@@ -6,6 +6,20 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-11-29
+
+The first stable release of 0.13: everything of its betas below, above all a home of its own on
+every server, Airzone being one integration among others; new hardware (Zigbee through a SONOFF
+ZBBridge Pro, Delta Dore Tydom, Anker SOLIX and SolarBank, Deye micro-inverters, batteries);
+automations with a priority, which take over the solar surplus; pages arranged as dashboards;
+access tokens and an MCP server for assistants; widgets on Android's home screen; and what follows.
+
+### Fixed
+
+- Mobile app: a shutter tapped to a position no longer jumps there and back before it moves: it
+  only moves, at the pace of a real one, from where it is (dragging still moves its edge under the
+  finger).
+
 ## [0.13.0-beta.15] - 2026-11-29
 
 ### Added
@@ -1818,7 +1832,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.10...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.12.0...v0.13.0
 [0.13.0-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.9...v0.13.0-beta.10
 [0.13.0-beta.9]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.8...v0.13.0-beta.9
 [0.13.0-beta.8]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.7...v0.13.0-beta.8

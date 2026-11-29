@@ -341,8 +341,9 @@ fun ShutterScreen(serverId: String, deviceId: Long, onBack: () -> Unit) {
 private fun ShutterControl(open: () -> Float, label: String, moving: Boolean, enabled: Boolean, onDraft: (Int?) -> Unit, onSet: (Int) -> Unit) {
     val draftTo by rememberUpdatedState(onDraft)
     val setTo by rememberUpdatedState(onSet)
-    // One gesture: the edge follows the finger from the touch on, the position is sent when it lifts (a
-    // tap included). Every change is consumed, or the list around would scroll.
+    // One gesture: the position is sent when the finger lifts (a tap included). Only a drag moves the edge
+    // under the finger: on a tap it would jump to the target, then back, to animate from where it is.
+    // Every change is consumed, or the list around would scroll.
     val touch = remember(enabled) {
         Modifier.pointerInput(enabled) {
             if (!enabled) return@pointerInput
@@ -351,7 +352,7 @@ private fun ShutterControl(open: () -> Float, label: String, moving: Boolean, en
                 val down = awaitFirstDown()
                 down.consume()
                 var value = at(down.position.y)
-                draftTo(value)
+                var dragging = false
                 while (true) {
                     val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     change.consume()
@@ -360,7 +361,8 @@ private fun ShutterControl(open: () -> Float, label: String, moving: Boolean, en
                         return@awaitEachGesture
                     }
                     value = at(change.position.y)
-                    draftTo(value)
+                    if (!dragging && abs(change.position.y - down.position.y) > viewConfiguration.touchSlop) dragging = true
+                    if (dragging) draftTo(value)
                 }
                 draftTo(null)
             }
