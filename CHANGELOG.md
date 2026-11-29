@@ -6,6 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The panels of an Anker SolarBank show one by one on the solar page (2 for the E1600 AC), their
+  power shared equally between them: Anker's cloud tells it for all of them together only, never
+  per panel, so each is named « estimé » (Anker SOLIX cloud module 1.2.1).
+
 ## [0.13.0-beta.13] - 2026-11-28
 
 ### Added

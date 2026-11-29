@@ -1,0 +1,103 @@
+{
+  "_source": "get_scen_info of the same SolarBank 2 E1600 AC by day, its panels producing 70 W (Breezone diagnostic of 2026-11-29; serial numbers replaced, pictures and names left out): still no power per input.",
+  "solarbank_info": {
+    "solarbank_list": [
+      {
+        "auto_switch": false,
+        "bat_charge_power": "0",
+        "bat_discharge_power": "0",
+        "battery_power": "10",
+        "bind_site_status": "",
+        "charging_power": "70",
+        "charging_status": "0",
+        "create_time": 1748181844,
+        "device_pn": "A17C2",
+        "device_sn": "SB2AC0001",
+        "device_name": "Solarbank 2 E1600 AC",
+        "err_code": 0,
+        "heating_power": "0",
+        "is_display": true,
+        "main_version": "",
+        "output_cutoff_data": 0,
+        "output_power": "70",
+        "photovoltaic_power": "70",
+        "power_unit": "W",
+        "priority": 0,
+        "pv_name": {
+          "micro_inverter_name": "",
+          "pv1_name": "PV1",
+          "pv2_name": "PV2",
+          "pv3_name": "PV3",
+          "pv4_name": "PV4"
+        },
+        "pv_power": null,
+        "running_time": null,
+        "set_load_power": "",
+        "status": "1",
+        "sub_package_num": 0,
+        "wireless_type": "1"
+      }
+    ],
+    "battery_discharge_power": "0",
+    "to_home_load": "0",
+    "grid_to_battery_power": "0",
+    "updated_time": "2026-11-29 10:25:24"
+  },
+  "grid_info": {
+    "grid_list": [
+      {
+        "bind_site_ids": null,
+        "bind_site_status": "",
+        "create_time": 1748193450,
+        "device_pn": "A17X7",
+        "device_sn": "SM1G0001",
+        "hardware_info": 0,
+        "hardware_main_sn": "",
+        "hardware_status": 0,
+        "status": "1",
+        "wireless_type": ""
+      }
+    ],
+    "grid_status": 0,
+    "grid_to_home_power": "2396",
+    "hardware_list": [],
+    "has_history_data": true,
+    "photovoltaic_to_grid_power": "0"
+  },
+  "smart_plug_info": {
+    "smartplug_list": [
+      {
+        "device_pn": "A17X8",
+        "device_sn": "SP0001",
+        "current_power": "0",
+        "status": "1"
+      },
+      {
+        "device_pn": "A17X8",
+        "device_sn": "SP0002",
+        "current_power": "5",
+        "status": "1"
+      }
+    ],
+    "total_power": "5"
+  },
+  "home_load_power": "2466",
+  "scene_mode": 1,
+  "statistics": [
+    {
+      "total": "2390.38",
+      "type": "1",
+      "unit": "kWh"
+    },
+    {
+      "total": "1179.64",
+      "type": "2",
+      "unit": "kg"
+    },
+    {
+      "total": "376.11",
+      "type": "3",
+      "unit": "€"
+    }
+  ]
+}

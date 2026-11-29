@@ -22,9 +22,12 @@
 //! The hardware of Anker, and where Breezone reads it. Each line seen on a real system keeps a
 //! test built on its answer (`tests/*.json`): a new device must not change how these are read.
 //!
-//! - SolarBank 2 E1600 AC (`A17C2`): here, the only way (no local access). Seen 2026-11-28: no
-//!   `solar_power_<n>` at night (`pv_power` null), so its inverter has no panel then; the
-//!   `statistics` of the site (type 1) give what it produced since the start.
+//! - SolarBank 2 E1600 AC (`A17C2`): here, the only way (no local access). Seen 2026-11-28 at
+//!   night and 2026-11-29 by day: the cloud tells the power of its panels together only
+//!   (`photovoltaic_power`), never per input (no `solar_power_<n>`, `pv_power` null). Its two
+//!   panels are then shown all the same, the power shared equally between them: an estimate, said
+//!   in their names (a shaded panel is not seen). The `statistics` of the site (type 1) give what
+//!   it produced since the start.
 //! - Smart Meter Gen 1 (`A17X7`): here, the only way: it has no Modbus, the local module `anker`
 //!   never finds it. Seen 2026-11-28 in `grid_info`: `grid_to_home_power` and
 //!   `photovoltaic_to_grid_power`, its `grid_list` entry without any value of its own.
@@ -249,8 +252,11 @@ pub struct Bank {
     pub sn: String,
     pub pn: String,
     pub name: String,
-    /// The solar inputs whose power the cloud tells (1 to 4).
+    /// The solar inputs shown (1 to 4).
     pub ports: Vec<usize>,
+    /// The cloud tells the power of the panels together only: the inputs of the model share it
+    /// equally (an estimate).
+    pub shared: bool,
 }
 
 /// A number the cloud gives as text ("75", "0.00", "") or as a number.
@@ -297,8 +303,10 @@ fn banks_of(site: &str, scene: &Value) -> Vec<Bank> {
             let sn = b["device_sn"].as_str().filter(|s| !s.is_empty())?.to_string();
             let pn = b["device_pn"].as_str().unwrap_or_default().to_string();
             let name = b["device_name"].as_str().filter(|n| !n.trim().is_empty()).map(str::to_string).unwrap_or_else(|| model_of(&pn).to_string());
-            let ports = ports_of(&pn, b);
-            Some(Bank { site: site.to_string(), sn, pn, name, ports })
+            let told = ports_of(&pn, b);
+            let shared = told.is_empty() && inputs_of(&pn).is_some();
+            let ports = if shared { (1..=inputs_of(&pn).unwrap_or(0)).collect() } else { told };
+            Some(Bank { site: site.to_string(), sn, pn, name, ports, shared })
         })
         .collect()
 }
@@ -347,7 +355,8 @@ fn devices_of(banks: &[Bank], meters: &[Meter]) -> Vec<DeviceInfo> {
         out.push(device(format!("sb:{}", b.sn), "energy.battery", &["energy.battery@1", "energy.power@1"], b.name.clone()));
         out.push(device(format!("pv:{}", b.sn), "solar.inverter", &["energy.power@1", "solar.inverter@1"], format!("{} · panneaux", b.name)));
         for port in &b.ports {
-            out.push(device(format!("pv:{}:{port}", b.sn), "solar.panel", &["solar.panel@1"], format!("Panneau {port} ({})", b.name)));
+            let name = if b.shared { format!("Panneau {port} ({}, estimé)", b.name) } else { format!("Panneau {port} ({})", b.name) };
+            out.push(device(format!("pv:{}:{port}", b.sn), "solar.panel", &["solar.panel@1"], name));
         }
     }
     out
@@ -416,16 +425,21 @@ fn states_of(bank: &Bank, scene: &Value, today: &mut dyn FnMut(&str, f64) -> f64
     panels.insert("panels".into(), json!(bank.ports.len()));
     // What the site produced since its start: this battery's panels when it is alone there.
     let produced = scene["statistics"].as_array().into_iter().flatten().find(|s| s["type"].as_str() == Some("1")).and_then(|s| num(&s["total"]));
-    if let Some(kwh) = produced.filter(|_| single) {
+    let produced = produced.filter(|_| single);
+    if let Some(kwh) = produced {
         panels.insert("energy_total".into(), json!(kwh));
     }
+    let share = bank.ports.len().max(1) as f64;
     let mut out = vec![(format!("sb:{}", bank.sn), battery), (inverter, panels)];
     for port in &bank.ports {
         let reference = format!("pv:{}:{port}", bank.sn);
-        let w = num(&b[format!("solar_power_{port}")]).unwrap_or(0.0).max(0.0);
+        let w = if bank.shared { solar / share } else { num(&b[format!("solar_power_{port}")]).unwrap_or(0.0).max(0.0) };
         let mut s = State::new();
         s.insert("power".into(), json!(w));
         s.insert("energy_today".into(), json!(today(&reference, w)));
+        if let Some(kwh) = produced.filter(|_| bank.shared) {
+            s.insert("energy_total".into(), json!((kwh / share * 100.0).round() / 100.0));
+        }
         s.insert("inverter".into(), json!(bank.sn));
         s.insert("port".into(), json!(port));
         out.push((reference, s));
@@ -638,7 +652,11 @@ mod tests {
     #[test]
     fn a_solarbank_and_its_panels() {
         let banks = banks_of("s1", &scene_json()["data"]);
-        assert_eq!(banks, vec![Bank { site: "s1".into(), sn: "SB2AC0001".into(), pn: "A17C2".into(), name: "Garage".into(), ports: vec![1, 2] }], "an AC has two inputs");
+        assert_eq!(
+            banks,
+            vec![Bank { site: "s1".into(), sn: "SB2AC0001".into(), pn: "A17C2".into(), name: "Garage".into(), ports: vec![1, 2], shared: false }],
+            "an AC has two inputs"
+        );
         let meters = meters_of("s1", &scene_json()["data"]);
         assert_eq!(meters, vec![Meter { site: "s1".into(), reference: "meter:SM0001".into(), pn: "A17X7".into() }]);
         assert_eq!(devices_of(&banks, &meters).len(), 5);
@@ -662,12 +680,30 @@ mod tests {
         assert_eq!(meters, vec![Meter { site: "s1".into(), reference: "meter:SM1G0001".into(), pn: SMART_METER_GEN1.into() }], "the Gen 1 is read here");
         assert_eq!(meter_state(&scene).unwrap()["power"], 315.0, "drawn from the grid");
         let banks = banks_of("s1", &scene);
-        assert_eq!((banks.len(), banks[0].ports.len()), (1, 0), "no power per input at night");
+        assert_eq!((banks.len(), banks[0].ports.clone(), banks[0].shared), (1, vec![1, 2], true), "no power per input: its two inputs share it");
         let devices = devices_of(&banks, &meters);
         assert!(devices.iter().all(|d| !d.reference.contains("SP000")), "the plugs are read locally");
         let states: std::collections::HashMap<String, State> = states_of(&banks[0], &scene, &mut |_, _| 0.0).into_iter().collect();
         assert_eq!(states["sb:SB2AC0001"]["soc"], 10);
-        assert_eq!((states["pv:SB2AC0001"]["panels"].clone(), states["pv:SB2AC0001"]["energy_total"].clone()), (json!(0), json!(2390.29)));
+        assert_eq!((states["pv:SB2AC0001"]["panels"].clone(), states["pv:SB2AC0001"]["energy_total"].clone()), (json!(2), json!(2390.29)));
+    }
+
+    #[test]
+    fn a_real_solarbank_2_ac_by_day_tells_its_panels_together_only() {
+        // Its real answer by day (see the head of this file).
+        let scene: Value = breezone_module_sdk::serde_json::from_str(include_str!("../tests/solarbank2-ac-by-day.json")).unwrap();
+        let banks = banks_of("s1", &scene);
+        assert!(banks[0].shared, "no power per input, even by day");
+        let devices = devices_of(&banks, &[]);
+        assert_eq!(devices.iter().map(|d| d.name.as_str()).collect::<Vec<_>>()[2..], ["Panneau 1 (Solarbank 2 E1600 AC, estimé)", "Panneau 2 (Solarbank 2 E1600 AC, estimé)"]);
+        let states: std::collections::HashMap<String, State> = states_of(&banks[0], &scene, &mut |_, _| 0.0).into_iter().collect();
+        let inverter = &states["pv:SB2AC0001"];
+        assert_eq!((inverter["power"].clone(), inverter["panels"].clone()), (json!(70.0), json!(2)));
+        for port in 1..=2 {
+            let panel = &states[&format!("pv:SB2AC0001:{port}")];
+            assert_eq!((panel["power"].clone(), panel["energy_total"].clone(), panel["port"].clone()), (json!(35.0), json!(1195.19), json!(port)), "half each");
+        }
+        assert_eq!(meter_state(&scene).unwrap()["power"], 2396.0);
     }
 
     #[test]
