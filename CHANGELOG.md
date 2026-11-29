@@ -6,11 +6,23 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0-beta.14] - 2026-11-29
+
 ### Changed
 
+- The switch "Programmation de son appli" of a charger is named « Minuterie de la borne », and says
+  that an eco mode of the charger's app is switched off in that app only.
 - The panels of an Anker SolarBank show one by one on the solar page (2 for the E1600 AC), their
   power shared equally between them: Anker's cloud tells it for all of them together only, never
   per panel, so each is named « estimé » (Anker SOLIX cloud module 1.2.1).
+
+### Fixed
+
+- A charge now starts on a charger whose timer is on: the timer kept it from charging outside its
+  hours. It is switched off for the charge now and on again once it is over (unless it was switched
+  by hand meanwhile); the "Charge now" window says so, on the web and in the app.
+- A charger told to charge that draws nothing (a full car, or a setting of the charger holding it
+  back: its subscribed power, an eco mode of its app, its timer) says so, instead of "charging".
 
 ## [0.13.0-beta.13] - 2026-11-28
 
