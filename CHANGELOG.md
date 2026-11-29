@@ -6,6 +6,22 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0-beta.15] - 2026-11-29
+
+### Added
+
+- The power profiles of a charger's own app can be switched off from Breezone (« Profils de
+  puissance de la borne », in its settings, on the web and in the app): they lower its contracted
+  power by the hour, down to no charge (V2C Trydan module 1.3.0).
+
+### Fixed
+
+- A plug switched from Breezone showed its power from before for up to ten seconds (off while still
+  drawing 300 W, on at 0 W): the device is read again a few seconds after a command, when its
+  measure has followed.
+- A charge now also switches off the power profiles of the charger's app, and on again once it is
+  over: on a V2C Trydan, a profile held the charge at 0 W, whatever the charge now asked.
+
 ## [0.13.0-beta.14] - 2026-11-29
 
 ### Changed

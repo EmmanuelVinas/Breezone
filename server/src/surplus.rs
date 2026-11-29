@@ -447,9 +447,9 @@ impl Regulator {
                             }
                             if m.ours && m.idle_since.is_some_and(|t| now - t >= SETTLE) {
                                 let text = crate::text!(
-                                    "La borne ne charge pas (0 W) : voiture pleine, ou un réglage de la borne la retient (puissance souscrite, mode éco, minuterie)",
-                                    "The charger does not charge (0 W): the car is full, or a setting of the charger holds it back (subscribed power, eco mode, timer)",
-                                    "El cargador no carga (0 W): coche lleno, o un ajuste del cargador lo retiene (potencia contratada, modo eco, temporizador)"
+                                    "La borne ne charge pas (0 W) : voiture pleine, ou un réglage de la borne la retient (profil de puissance de son appli, mode éco, minuterie)",
+                                    "The charger does not charge (0 W): the car is full, or a setting of the charger holds it back (a power profile of its app, eco mode, timer)",
+                                    "El cargador no carga (0 W): coche lleno, o un ajuste del cargador lo retiene (perfil de potencia de su app, modo eco, temporizador)"
                                 );
                                 statuses.insert(load.device_id, status("stalled", None, text));
                                 continue;

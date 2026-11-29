@@ -463,6 +463,17 @@ internal fun ChargerPanel(serverId: String, charger: DeviceView, onProfiles: (()
                                     })
                                 }
                             }
+                            if (s.powerSchedule != null) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(stringResource(Res.string.charger_power_schedule))
+                                        Caption(stringResource(Res.string.charger_power_schedule_hint))
+                                    }
+                                    Switch(checked = s.powerSchedule == true, enabled = charger.usable, onCheckedChange = { on ->
+                                        act("set_power_schedule", buildJsonObject { put("on", on) }, buildJsonObject { put("power_schedule", on) })
+                                    })
+                                }
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(stringResource(Res.string.charger_locked), modifier = Modifier.weight(1f))
                                 Switch(checked = s.locked, enabled = charger.usable, onCheckedChange = { locked ->

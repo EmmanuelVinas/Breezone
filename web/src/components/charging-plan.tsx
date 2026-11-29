@@ -492,6 +492,18 @@ export function ChargeNowDialog({
               </div>
             </div>
           )}
+          {s.power_schedule === true && (
+            <div className="rounded-2xl bg-muted/60 px-3 py-2.5 text-sm">
+              <div className="font-medium">
+                {t("Les profils de puissance de son appli sont actifs")}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {t(
+                  "Ils baissent sa puissance selon l'heure, jusqu'à ne plus charger : Breezone les coupe le temps de cette charge, puis les rallume."
+                )}
+              </div>
+            </div>
+          )}
           {s.auto_limit === true && (
             <p className="text-xs text-muted-foreground">
               {t(

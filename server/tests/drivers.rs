@@ -400,12 +400,12 @@ async fn a_trydan_charges_with_a_maximum_and_stops_once_its_energy_is_added() {
 }
 
 /// What happened on 2026-11-29: a charge asked now on a Trydan whose own schedule was on never
-/// started (the charger keeps to its hours). It is switched off for the charge now, and on again
-/// once it is over.
+/// started (the charger keeps to its hours, and its power profiles held it at 1.4 kW). They are
+/// switched off for the charge now, and on again once it is over.
 #[tokio::test]
 async fn a_charge_now_switches_the_own_schedule_of_the_charger_off_until_it_is_over() {
     let data = Arc::new(Mutex::new(json!({"ID":"XY99R6","FirmwareVersion":"2.5.1","ChargeState":1,"ChargeMode":0,"ChargePower":0.0,"VoltageInstallation":222,
-        "ChargeEnergy":0.0,"ChargeTime":0,"Paused":0,"Locked":0,"Intensity":0,"IntensityMeasure_L1":0.0,"Dynamic":1,"Timer":1,"MinIntensity":6,"MaxIntensity":32})));
+        "ChargeEnergy":0.0,"ChargeTime":0,"Paused":0,"Locked":0,"Intensity":0,"IntensityMeasure_L1":0.0,"Dynamic":1,"Timer":1,"DynamicPowerMode":0,"MinIntensity":6,"MaxIntensity":32})));
     let trydan = fake_trydan(data.clone()).await;
     let (server, token) = Server::start().await;
     let t = Some(token.as_str());
@@ -418,9 +418,12 @@ async fn a_charge_now_switches_the_own_schedule_of_the_charger_off_until_it_is_o
     let (s, view) = server.call("POST", &now, t, Some(json!({}))).await;
     assert_eq!(s, StatusCode::OK, "{view}");
     assert_eq!(data.lock().unwrap()["Timer"], 0, "off for the charge now");
+    assert_eq!(data.lock().unwrap()["DynamicPowerMode"], 1, "its power profiles too, its regulation kept");
+    assert_eq!(data.lock().unwrap()["Dynamic"], 1);
     let (s, _) = server.call("DELETE", &now, t, None).await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(data.lock().unwrap()["Timer"], 1, "on again once it is over");
+    assert_eq!(data.lock().unwrap()["DynamicPowerMode"], 0);
 
     // Switched off by hand during the charge now: it stays off after.
     server.call("POST", &format!("/api/sources/{}/refresh", charger["source_id"]), t, None).await;

@@ -592,6 +592,8 @@ const RELOCATE_AFTER: i64 = 180;
 const RELOCATE_EVERY: Duration = Duration::from_secs(15 * 60);
 /// How often the lost sources are checked.
 const RELOCATE_CHECK: Duration = Duration::from_secs(60);
+/// A source is read again this long after a command: what it measures follows its state late.
+const READ_AGAIN_AFTER_ACT: Duration = Duration::from_secs(3);
 
 /// A charge started with an energy to add (`ev.charger` `start`): Breezone stops it once added.
 /// Kept in memory: a restart forgets it, and the charge then goes on.
@@ -1163,7 +1165,7 @@ impl Runtime {
         driver.forecast(reference).await
     }
 
-    pub async fn act(&self, source_id: i64, reference: &str, trait_name: &str, action: &str, params: &State) -> Result<(), DriverError> {
+    pub async fn act(self: &Arc<Self>, source_id: i64, reference: &str, trait_name: &str, action: &str, params: &State) -> Result<(), DriverError> {
         // A button pressed from Breezone: as if on the remote, for the automations it starts (the
         // hardware is not asked: what the remote does in its own app stays there).
         if trait_name == "button" && action == "press" {
@@ -1202,6 +1204,13 @@ impl Runtime {
             };
         }
         self.poll(source_id).await;
+        // The state follows at once, a measure a little later (a plug switched off still tells
+        // its power before for a second or two): read again a little after.
+        let me = self.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(READ_AGAIN_AFTER_ACT).await;
+            me.poll(source_id).await;
+        });
         Ok(())
     }
 
@@ -1349,7 +1358,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let db = db::connect(&dir.join("breezone.db")).await.unwrap();
-        let rt = Runtime::new(db.clone(), [0; 32]);
+        let rt = Arc::new(Runtime::new(db.clone(), [0; 32]));
         let local_id = db::insert_source(&db, "homekit", "Passerelle", "{}").await.unwrap();
         let cloud_id = db::insert_source(&db, "netatmo", "Netatmo", "{}").await.unwrap();
         let sources = db::list_sources(&db).await.unwrap();

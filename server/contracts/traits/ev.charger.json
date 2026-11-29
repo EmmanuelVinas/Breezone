@@ -1,8 +1,8 @@
 {
   "trait": "ev.charger",
   "version": 1,
-  "revision": 1,
-  "since": { "timer": 1, "set_timer": 1 },
+  "revision": 2,
+  "since": { "timer": 1, "set_timer": 1, "power_schedule": 2, "set_power_schedule": 2 },
   "label": { "fr": "Borne de recharge", "en": "EV charger", "es": "Cargador de vehículo eléctrico" },
   "state": [
     { "name": "status", "type": "enum", "values": ["available", "plugged", "charging", "fault"], "value_labels": { "available": { "fr": "Libre", "en": "Available", "es": "Libre" }, "plugged": { "fr": "Véhicule branché", "en": "Vehicle plugged in", "es": "Vehículo conectado" }, "charging": { "fr": "En charge", "en": "Charging", "es": "Cargando" }, "fault": { "fr": "En défaut", "en": "Fault", "es": "Avería" } }, "label": { "fr": "État", "en": "Status", "es": "Estado" } },
@@ -17,7 +17,8 @@
     { "name": "phases", "type": "integer", "history": false, "optional": true, "label": { "fr": "Phases", "en": "Phases", "es": "Fases" } },
     { "name": "auto_limit", "type": "bool", "history": false, "optional": true, "label": { "fr": "Intensité réglée par la borne", "en": "Current set by the charger", "es": "Intensidad regulada por el cargador" } },
     { "name": "energy_goal", "type": "number", "history": false, "unit": "kWh", "optional": true, "label": { "fr": "Arrêt à", "en": "Stops at", "es": "Se detiene a los" } },
-    { "name": "timer", "type": "bool", "history": false, "optional": true, "label": { "fr": "Minuterie de la borne", "en": "Charger timer", "es": "Temporizador del cargador" } }
+    { "name": "timer", "type": "bool", "history": false, "optional": true, "label": { "fr": "Minuterie de la borne", "en": "Charger timer", "es": "Temporizador del cargador" } },
+    { "name": "power_schedule", "type": "bool", "history": false, "optional": true, "label": { "fr": "Profils de puissance de la borne", "en": "Power profiles of the charger", "es": "Perfiles de potencia del cargador" } }
   ],
   "actions": [
     {
@@ -52,6 +53,13 @@
       "label": { "fr": "Minuterie de la borne", "en": "Charger timer", "es": "Temporizador del cargador" },
       "params": [
         { "name": "on", "type": "bool", "label": { "fr": "Active", "en": "On", "es": "Activa" } }
+      ]
+    },
+    {
+      "name": "set_power_schedule",
+      "label": { "fr": "Profils de puissance de la borne", "en": "Power profiles of the charger", "es": "Perfiles de potencia del cargador" },
+      "params": [
+        { "name": "on", "type": "bool", "label": { "fr": "Actifs", "en": "On", "es": "Activos" } }
       ]
     },
     {

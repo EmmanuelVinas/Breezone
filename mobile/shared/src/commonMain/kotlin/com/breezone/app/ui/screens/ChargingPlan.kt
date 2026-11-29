@@ -404,6 +404,14 @@ internal fun ChargeNowSheet(charger: DeviceView, onDismiss: () -> Unit, onStart:
                 Until.Unplugged -> {}
             }
             if (s.autoLimit == true) Caption(stringResource(Res.string.charging_now_shedding))
+            if (s.powerSchedule == true) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp),
+                ) {
+                    Text(stringResource(Res.string.charging_now_power_schedule), fontWeight = FontWeight.Medium)
+                    Caption(stringResource(Res.string.charging_now_power_schedule_hint))
+                }
+            }
             if (s.timer == true) {
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp),

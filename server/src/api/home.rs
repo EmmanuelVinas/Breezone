@@ -221,6 +221,9 @@ pub async fn act(State(state): State<AppState>, user: AuthUser, Path(id): Path<i
     if input.trait_name == "ev.charger" && input.action == "set_timer" {
         db::forget_now_timer(&state.db, id).await?;
     }
+    if input.trait_name == "ev.charger" && input.action == "set_power_schedule" {
+        db::forget_now_power_schedule(&state.db, id).await?;
+    }
     viewed_by(&state, &access, id).await
 }
 

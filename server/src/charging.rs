@@ -7,8 +7,9 @@
 //! schedule is on (`timer` of `ev.charger`) is left to it: the automations do not drive it.
 //!
 //! A charger may also be told to **charge now** (at some kW, until it is unplugged, until a time or
-//! until some kWh more), which comes first; a charger whose own schedule is on has it switched off
-//! for that time (it would not charge outside its hours). The surplus regulator (`surplus`) does what they say:
+//! until some kWh more), which comes first; a charger whose own schedule or power profiles are on
+//! has them switched off for that time (it would not charge outside its hours, or under the power
+//! of a profile). The surplus regulator (`surplus`) does what they say:
 //! this module only tells it what the plan is at each moment.
 
 use crate::db::{self, ChargeProfileRow, ChargerPlanRow};
@@ -164,6 +165,8 @@ pub struct Charger {
     pub limit_max: i64,
     /// Its own schedule (the app of the charger) decides when it charges.
     pub own_schedule: bool,
+    /// The power profiles of its app lower its power by the hour.
+    pub power_schedule: bool,
 }
 
 impl Charger {
@@ -178,6 +181,7 @@ impl Charger {
             limit_min: num("limit_min").unwrap_or(6.0) as i64,
             limit_max: num("limit_max").unwrap_or(32.0) as i64,
             own_schedule: d.state.get("timer").and_then(Value::as_bool).unwrap_or(false),
+            power_schedule: d.state.get("power_schedule").and_then(Value::as_bool).unwrap_or(false),
         }
     }
 
@@ -278,7 +282,7 @@ pub async fn plans(state: &AppState, devices: &[DeviceView], now: i64) -> HashMa
                 };
                 state.hub.log("automation", "info", None, Some("Breezone"), text, None).await;
             }
-            row = ChargerPlanRow { now_amps: None, now_kw: None, now_until: None, now_kwh: None, now_base_energy: None, now_timer: false, ..row };
+            row = ChargerPlanRow { now_amps: None, now_kw: None, now_until: None, now_kwh: None, now_base_energy: None, now_timer: false, now_power_schedule: false, ..row };
         }
         let profile = row.profile_id.and_then(|id| profiles.get(&id));
         if let Some(plan) = plan_now(&row, profile, &c, now) {
@@ -320,14 +324,16 @@ pub async fn set(state: &AppState, device_id: i64, choice: Choice, automation: O
     Ok(())
 }
 
-/// The charge asked now is over (or called off): its own schedule is switched on again when the
-/// charge now had switched it off. `false`: there was none.
+/// The charge asked now is over (or called off): its own schedule and power profiles are switched
+/// on again when the charge now had switched them off. `false`: there was none.
 pub async fn end_now(state: &AppState, device_id: i64) -> crate::error::ApiResult<bool> {
-    let Some(timer) = db::clear_charge_now(&state.db, device_id).await? else { return Ok(false) };
-    if timer {
-        // The charge now is over all the same: the charger says what it does in the activity feed.
-        if let Err(e) = own_schedule(state, device_id, true).await {
-            tracing::warn!("charger {device_id}: its own schedule not switched on again: {e:?}");
+    let Some((timer, power)) = db::clear_charge_now(&state.db, device_id).await? else { return Ok(false) };
+    // The charge now is over all the same: the charger says what it does in the activity feed.
+    for (off, field, action) in [(timer, "timer", "set_timer"), (power, "power_schedule", "set_power_schedule")] {
+        if off {
+            if let Err(e) = app_setting(state, device_id, field, action, true).await {
+                tracing::warn!("charger {device_id}: {field} not switched on again: {e:?}");
+            }
         }
     }
     Ok(true)
@@ -335,12 +341,17 @@ pub async fn end_now(state: &AppState, device_id: i64) -> crate::error::ApiResul
 
 /// Switches the schedule of the charger's own app on or off, when it has one.
 pub async fn own_schedule(state: &AppState, device_id: i64, on: bool) -> crate::error::ApiResult<()> {
+    app_setting(state, device_id, "timer", "set_timer", on).await
+}
+
+/// Switches a setting of the charger's own app (`field`, by `action`) on or off, when it has it.
+async fn app_setting(state: &AppState, device_id: i64, field: &str, action: &str, on: bool) -> crate::error::ApiResult<()> {
     let Some(d) = crate::devices::get(state, device_id).await? else { return Ok(()) };
-    if d.state.get("timer").and_then(Value::as_bool).is_none() || d.state.get("timer").and_then(Value::as_bool) == Some(on) {
-        return Ok(());
+    match d.state.get(field).and_then(Value::as_bool) {
+        Some(now) if now != on => {}
+        _ => return Ok(()),
     }
-    let input =
-        crate::devices::ActionInput { trait_name: "ev.charger".into(), action: "set_timer".into(), params: serde_json::Map::from_iter([("on".to_string(), Value::Bool(on))]) };
+    let input = crate::devices::ActionInput { trait_name: "ev.charger".into(), action: action.into(), params: serde_json::Map::from_iter([("on".to_string(), Value::Bool(on))]) };
     crate::devices::act(state, d.id, &input, "Breezone").await
 }
 
@@ -426,6 +437,10 @@ pub async fn charge_now(state: &AppState, d: &DeviceView, input: &NowInput) -> c
     if c.own_schedule {
         own_schedule(state, d.id, false).await?;
     }
+    // Its power profiles would hold it under their power (down to nothing): off until it is over.
+    if c.power_schedule {
+        app_setting(state, d.id, "power_schedule", "set_power_schedule", false).await?;
+    }
     db::set_charger_plan(
         &state.db,
         &ChargerPlanRow {
@@ -435,6 +450,7 @@ pub async fn charge_now(state: &AppState, d: &DeviceView, input: &NowInput) -> c
             now_kwh: input.kwh,
             now_base_energy: Some(c.session_energy),
             now_timer: row.now_timer || c.own_schedule,
+            now_power_schedule: row.now_power_schedule || c.power_schedule,
             ..row
         },
     )
@@ -449,7 +465,7 @@ mod tests {
     use super::*;
 
     fn trydan() -> Charger {
-        Charger { online: true, plugged: true, session_energy: 0.0, voltage: 230.0, phases: 1, limit_min: 6, limit_max: 32, own_schedule: false }
+        Charger { online: true, plugged: true, session_energy: 0.0, voltage: 230.0, phases: 1, limit_min: 6, limit_max: 32, own_schedule: false, power_schedule: false }
     }
 
     fn profile(kw: Option<f64>) -> ChargeProfileRow {

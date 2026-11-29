@@ -8,7 +8,8 @@
 //!
 //! With `Dynamic` on, the charger sets its current itself from its clamp; Breezone then leaves it
 //! (`auto_limit`). Starting with a maximum current turns `Dynamic` off. Charging is started and
-//! stopped with `Paused`.
+//! stopped with `Paused`. The schedules of the V2C app (`Timer`, and the power profiles of
+//! `DynamicPowerMode` 0) can be switched off for Breezone to decide.
 
 use breezone_module_sdk::{device, host, json, module, Described, Driver, Error, Found, Map, Result, State, Value};
 
@@ -137,6 +138,11 @@ pub fn state_of(o: &Map<String, Value>) -> State {
     if let Some(t) = int(o, "Timer") {
         s.insert("timer".into(), json!(t == 1));
     }
+    // The power profiles set in the V2C app ("Timed Power", `DynamicPowerMode` 0): they lower the
+    // contracted power by the hour, and the charger sheds its charge to keep under it.
+    if let Some(m) = int(o, "DynamicPowerMode") {
+        s.insert("power_schedule".into(), json!(m == 0));
+    }
     s.insert("power".into(), json!(num(o, "ChargePower").unwrap_or(0.0)));
     if let Some(v) = num(o, "VoltageInstallation").filter(|v| *v > 0.0) {
         s.insert("voltage".into(), json!(v));
@@ -200,6 +206,8 @@ impl Driver for Trydan {
             (REFERENCE, "ev.charger", "lock") => self.write("Locked", flag("locked")?),
             (REFERENCE, "ev.charger", "set_auto_limit") => self.write("Dynamic", flag("on")?),
             (REFERENCE, "ev.charger", "set_timer") => self.write("Timer", flag("on")?),
+            // 1: "Timed Power" off, the charger keeps its own regulation.
+            (REFERENCE, "ev.charger", "set_power_schedule") => self.write("DynamicPowerMode", if flag("on")? == 1 { 0 } else { 1 }),
             _ => Err(Error::Unsupported(format!("{reference}: {trait_name}.{action}"))),
         }
     }
@@ -267,6 +275,7 @@ mod tests {
         assert_eq!(s["power"], 0.0);
         assert_eq!(s["voltage"], 222.0);
         assert_eq!(s["timer"], true, "the schedule of its app");
+        assert_eq!(s["power_schedule"], true, "the power profiles of its app");
     }
 
     #[test]
@@ -308,6 +317,8 @@ mod tests {
         assert_eq!(writes, ["GET http://192.168.1.37/write/Dynamic=0", "GET http://192.168.1.37/write/Intensity=10", "GET http://192.168.1.37/write/Paused=0"]);
         t.act(REFERENCE, "ev.charger", "set_timer", json!({"on": false}).as_object().unwrap()).unwrap();
         assert_eq!(testing::requests().last().map(String::as_str), Some("GET http://192.168.1.37/write/Timer=0"));
+        t.act(REFERENCE, "ev.charger", "set_power_schedule", json!({"on": false}).as_object().unwrap()).unwrap();
+        assert_eq!(testing::requests().last().map(String::as_str), Some("GET http://192.168.1.37/write/DynamicPowerMode=1"));
         testing::answer("GET", "/write/", 200, "ERROR");
         assert!(matches!(t.act(REFERENCE, "ev.charger", "stop", &State::new()), Err(Error::Invalid(_))));
         let other: Trydan = testing::open(json!({"host": "192.168.1.37", "device_id": "OTHER"}), None);

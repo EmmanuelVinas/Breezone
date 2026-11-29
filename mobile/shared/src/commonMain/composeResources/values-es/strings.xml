@@ -773,6 +773,10 @@
     <string name="charging_kw_unit">kW</string>
     <string name="charger_timer">Temporizador del cargador</string>
     <string name="charger_timer_hint">Las cargas programadas en la app del cargador: desactívelo para que solo decidan las automatizaciones de Breezone. Un modo eco de su app también puede retener la carga: solo se desactiva en la app.</string>
+    <string name="charger_power_schedule">Perfiles de potencia del cargador</string>
+    <string name="charger_power_schedule_hint">Los perfiles de carga de la app del cargador bajan su potencia según la hora, hasta no cargar: desactívelos para que decida Breezone.</string>
+    <string name="charging_now_power_schedule">Los perfiles de potencia de su app están activados</string>
+    <string name="charging_now_power_schedule_hint">Bajan su potencia según la hora, hasta no cargar: Breezone los desactiva durante esta carga y luego los vuelve a activar.</string>
     <string name="charge_profiles_title">Perfiles de carga</string>
     <string name="charge_profiles_manage">Perfiles</string>
     <string name="charge_profiles_every_day">Todos los días</string>

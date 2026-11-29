@@ -2117,6 +2117,13 @@ const es: Record<string, string> = {
   "son maximum": "su máximo",
   "jusqu'à une heure": "hasta una hora",
   "jusqu'à une énergie": "hasta una energía",
+  "Profils de puissance de la borne": "Perfiles de potencia del cargador",
+  "Les profils de charge de l'appli de la borne baissent sa puissance selon l'heure, jusqu'à ne plus charger : coupez-les pour que Breezone décide.":
+    "Los perfiles de carga de la app del cargador bajan su potencia según la hora, hasta no cargar: desactívelos para que decida Breezone.",
+  "Les profils de puissance de son appli sont actifs":
+    "Los perfiles de potencia de su app están activados",
+  "Ils baissent sa puissance selon l'heure, jusqu'à ne plus charger : Breezone les coupe le temps de cette charge, puis les rallume.":
+    "Bajan su potencia según la hora, hasta no cargar: Breezone los desactiva durante esta carga y luego los vuelve a activar.",
   "La minuterie de la borne est active":
     "El temporizador del cargador está activado",
   "Elle empêche la borne de charger en dehors de ses créneaux : Breezone la coupe le temps de cette charge, puis la rallume.":

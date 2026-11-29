@@ -792,6 +792,10 @@
     <string name="charging_kw_unit">kW</string>
     <string name="charger_timer">Minuterie de la borne</string>
     <string name="charger_timer_hint">Les charges programmées dans l’appli de la borne : coupez-la pour que seuls les automatismes de Breezone décident. Un mode éco de son appli peut aussi retenir la charge : il ne se coupe que dans l’appli.</string>
+    <string name="charger_power_schedule">Profils de puissance de la borne</string>
+    <string name="charger_power_schedule_hint">Les profils de charge de l’appli de la borne baissent sa puissance selon l’heure, jusqu’à ne plus charger : coupez-les pour que Breezone décide.</string>
+    <string name="charging_now_power_schedule">Les profils de puissance de son appli sont actifs</string>
+    <string name="charging_now_power_schedule_hint">Ils baissent sa puissance selon l’heure, jusqu’à ne plus charger : Breezone les coupe le temps de cette charge, puis les rallume.</string>
     <string name="charge_profiles_title">Profils de recharge</string>
     <string name="charge_profiles_manage">Profils</string>
     <string name="charge_profiles_every_day">Tous les jours</string>

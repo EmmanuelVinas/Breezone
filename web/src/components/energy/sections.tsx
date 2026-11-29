@@ -1205,7 +1205,11 @@ export function Measures({
   const relay = useMutation({
     mutationFn: ({ id, on }: { id: number; on: boolean }) =>
       api.act(id, "switch.relay", "set", { on }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["devices"] }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["devices"] })
+      // The server reads the plug again 3 s after: its power follows its state late.
+      setTimeout(() => qc.invalidateQueries({ queryKey: ["devices"] }), 4_000)
+    },
   })
   const measures = devices.filter((d) => d.traits.includes("energy.power@1"))
   const phases = measures.find((d) => typeof d.state?.power_a === "number")

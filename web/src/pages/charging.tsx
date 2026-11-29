@@ -82,6 +82,8 @@ type ChargerState = {
   auto_limit?: boolean
   /** The schedule set in the charger's own app (`ev.charger@1.1`). */
   timer?: boolean
+  /** The power profiles of the charger's own app (`ev.charger@1.2`). */
+  power_schedule?: boolean
   energy_goal?: number
   power?: number
   current?: number
@@ -384,6 +386,22 @@ function SettingsCard({
             loading={act.isPending && act.variables?.action === "set_timer"}
             onChange={(v) =>
               act.mutate({ action: "set_timer", params: { on: v } })
+            }
+          />
+        )}
+        {s.power_schedule !== undefined && (
+          <SettingSwitch
+            label={t("Profils de puissance de la borne")}
+            sub={t(
+              "Les profils de charge de l'appli de la borne baissent sa puissance selon l'heure, jusqu'à ne plus charger : coupez-les pour que Breezone décide."
+            )}
+            checked={s.power_schedule}
+            disabled={disabled}
+            loading={
+              act.isPending && act.variables?.action === "set_power_schedule"
+            }
+            onChange={(v) =>
+              act.mutate({ action: "set_power_schedule", params: { on: v } })
             }
           />
         )}

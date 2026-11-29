@@ -777,6 +777,10 @@
     <string name="charging_kw_unit">kW</string>
     <string name="charger_timer">Charger timer</string>
     <string name="charger_timer_hint">The charges scheduled in the app of the charger: switch it off so that only the automations of Breezone decide. An eco mode of its app may hold the charge back too: it is switched off in the app only.</string>
+    <string name="charger_power_schedule">Power profiles of the charger</string>
+    <string name="charger_power_schedule_hint">The charging profiles of the charger’s app lower its power by the hour, down to no charge: switch them off so that Breezone decides.</string>
+    <string name="charging_now_power_schedule">The power profiles of its app are on</string>
+    <string name="charging_now_power_schedule_hint">They lower its power by the hour, down to no charge: Breezone switches them off for this charge, then on again.</string>
     <string name="charge_profiles_title">Charging profiles</string>
     <string name="charge_profiles_manage">Profiles</string>
     <string name="charge_profiles_every_day">Every day</string>

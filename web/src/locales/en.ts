@@ -2092,6 +2092,13 @@ const en: Record<string, string> = {
   "son maximum": "its maximum",
   "jusqu'à une heure": "until a time",
   "jusqu'à une énergie": "until some energy",
+  "Profils de puissance de la borne": "Power profiles of the charger",
+  "Les profils de charge de l'appli de la borne baissent sa puissance selon l'heure, jusqu'à ne plus charger : coupez-les pour que Breezone décide.":
+    "The charging profiles of the charger's app lower its power by the hour, down to no charge: switch them off so that Breezone decides.",
+  "Les profils de puissance de son appli sont actifs":
+    "The power profiles of its app are on",
+  "Ils baissent sa puissance selon l'heure, jusqu'à ne plus charger : Breezone les coupe le temps de cette charge, puis les rallume.":
+    "They lower its power by the hour, down to no charge: Breezone switches them off for this charge, then on again.",
   "La minuterie de la borne est active": "The charger timer is on",
   "Elle empêche la borne de charger en dehors de ses créneaux : Breezone la coupe le temps de cette charge, puis la rallume.":
     "It keeps the charger from charging outside its hours: Breezone switches it off for this charge, then on again.",
