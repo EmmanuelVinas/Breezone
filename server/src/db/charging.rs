@@ -69,11 +69,13 @@ pub struct ChargerPlanRow {
     pub now_until: Option<i64>,
     pub now_kwh: Option<f64>,
     pub now_base_energy: Option<f64>,
+    /// The charge now switched the charger's own schedule off: on again when it is over.
+    pub now_timer: bool,
 }
 
 macro_rules! plan_query {
     ($rest:literal) => {
-        concat!("SELECT device_id, mode, profile_id, automation_id, solar, now_amps, now_kw, now_until, now_kwh, now_base_energy FROM charger_plans", $rest)
+        concat!("SELECT device_id, mode, profile_id, automation_id, solar, now_amps, now_kw, now_until, now_kwh, now_base_energy, now_timer FROM charger_plans", $rest)
     };
 }
 
@@ -87,11 +89,11 @@ pub async fn charger_plan(db: &Db, device_id: i64) -> sqlx::Result<Option<Charge
 
 pub async fn set_charger_plan(db: &Db, p: &ChargerPlanRow) -> sqlx::Result<()> {
     sqlx::query(
-        "INSERT INTO charger_plans (device_id, mode, profile_id, automation_id, solar, now_amps, now_kw, now_until, now_kwh, now_base_energy, updated_at) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
+        "INSERT INTO charger_plans (device_id, mode, profile_id, automation_id, solar, now_amps, now_kw, now_until, now_kwh, now_base_energy, now_timer, updated_at) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
          ON CONFLICT (device_id) DO UPDATE SET mode = excluded.mode, profile_id = excluded.profile_id, automation_id = excluded.automation_id, solar = excluded.solar, \
          now_amps = excluded.now_amps, now_kw = excluded.now_kw, now_until = excluded.now_until, now_kwh = excluded.now_kwh, \
-         now_base_energy = excluded.now_base_energy, updated_at = excluded.updated_at",
+         now_base_energy = excluded.now_base_energy, now_timer = excluded.now_timer, updated_at = excluded.updated_at",
     )
     .bind(p.device_id)
     .bind(&p.mode)
@@ -103,6 +105,7 @@ pub async fn set_charger_plan(db: &Db, p: &ChargerPlanRow) -> sqlx::Result<()> {
     .bind(p.now_until)
     .bind(p.now_kwh)
     .bind(p.now_base_energy)
+    .bind(p.now_timer)
     .bind(now())
     .execute(db)
     .await?;
@@ -110,13 +113,27 @@ pub async fn set_charger_plan(db: &Db, p: &ChargerPlanRow) -> sqlx::Result<()> {
 }
 
 /// The charge asked now is over (or called off): the charger follows what it followed again.
-pub async fn clear_charge_now(db: &Db, device_id: i64) -> sqlx::Result<bool> {
-    let r = sqlx::query(
-        "UPDATE charger_plans SET now_amps = NULL, now_kw = NULL, now_until = NULL, now_kwh = NULL, now_base_energy = NULL, updated_at = ? WHERE device_id = ? AND now_amps IS NOT NULL",
-    )
-    .bind(now())
-    .bind(device_id)
-    .execute(db)
-    .await?;
-    Ok(r.rows_affected() > 0)
+/// `Some(true)`: it had switched the charger's own schedule off (to be switched on again); `None`:
+/// there was none.
+pub async fn clear_charge_now(db: &Db, device_id: i64) -> sqlx::Result<Option<bool>> {
+    let mut tx = db.begin().await?;
+    let timer: Option<bool> =
+        sqlx::query_scalar("SELECT now_timer FROM charger_plans WHERE device_id = ? AND now_amps IS NOT NULL").bind(device_id).fetch_optional(&mut *tx).await?;
+    if timer.is_some() {
+        sqlx::query(
+            "UPDATE charger_plans SET now_amps = NULL, now_kw = NULL, now_until = NULL, now_kwh = NULL, now_base_energy = NULL, now_timer = 0, updated_at = ? WHERE device_id = ?",
+        )
+        .bind(now())
+        .bind(device_id)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(timer)
+}
+
+/// Its own schedule switched by hand during a charge now: it is no longer switched on again after.
+pub async fn forget_now_timer(db: &Db, device_id: i64) -> sqlx::Result<()> {
+    sqlx::query("UPDATE charger_plans SET now_timer = 0 WHERE device_id = ? AND now_timer = 1").bind(device_id).execute(db).await?;
+    Ok(())
 }

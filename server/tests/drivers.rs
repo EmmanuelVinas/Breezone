@@ -399,6 +399,38 @@ async fn a_trydan_charges_with_a_maximum_and_stops_once_its_energy_is_added() {
     assert_eq!(data.lock().unwrap()["Locked"], 1);
 }
 
+/// What happened on 2026-11-29: a charge asked now on a Trydan whose own schedule was on never
+/// started (the charger keeps to its hours). It is switched off for the charge now, and on again
+/// once it is over.
+#[tokio::test]
+async fn a_charge_now_switches_the_own_schedule_of_the_charger_off_until_it_is_over() {
+    let data = Arc::new(Mutex::new(json!({"ID":"XY99R6","FirmwareVersion":"2.5.1","ChargeState":1,"ChargeMode":0,"ChargePower":0.0,"VoltageInstallation":222,
+        "ChargeEnergy":0.0,"ChargeTime":0,"Paused":0,"Locked":0,"Intensity":0,"IntensityMeasure_L1":0.0,"Dynamic":1,"Timer":1,"MinIntensity":6,"MaxIntensity":32})));
+    let trydan = fake_trydan(data.clone()).await;
+    let (server, token) = Server::start().await;
+    let t = Some(token.as_str());
+    server.call("POST", "/api/sources", t, Some(json!({"driver":"trydan","name":"Borne","config":{"host": format!("127.0.0.1:{trydan}")}}))).await;
+    let (_, devices) = server.call("GET", "/api/devices", t, None).await;
+    let charger = devices.as_array().unwrap().iter().find(|d| d["source"] == "trydan").unwrap().clone();
+    let id = charger["id"].as_i64().unwrap();
+    let now = format!("/api/devices/{id}/charging/now");
+
+    let (s, view) = server.call("POST", &now, t, Some(json!({}))).await;
+    assert_eq!(s, StatusCode::OK, "{view}");
+    assert_eq!(data.lock().unwrap()["Timer"], 0, "off for the charge now");
+    let (s, _) = server.call("DELETE", &now, t, None).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(data.lock().unwrap()["Timer"], 1, "on again once it is over");
+
+    // Switched off by hand during the charge now: it stays off after.
+    server.call("POST", &format!("/api/sources/{}/refresh", charger["source_id"]), t, None).await;
+    server.call("POST", &now, t, Some(json!({}))).await;
+    assert_eq!(data.lock().unwrap()["Timer"], 0);
+    server.call("POST", &format!("/api/devices/{id}/actions"), t, Some(json!({"trait":"ev.charger","action":"set_timer","params":{"on":false}}))).await;
+    server.call("DELETE", &now, t, None).await;
+    assert_eq!(data.lock().unwrap()["Timer"], 0, "what was set by hand holds");
+}
+
 /// Protobuf fields, encoded the way a Hoymiles DTU does.
 fn pb(fields: &[(u32, PbValue)]) -> Vec<u8> {
     fn varint(out: &mut Vec<u8>, mut n: u64) {

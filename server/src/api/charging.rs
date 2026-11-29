@@ -357,7 +357,7 @@ pub async fn charge_now(State(state): State<AppState>, user: AuthUser, Path(id):
 /// The charge asked now is called off: back to what it was told.
 pub async fn cancel_now(State(state): State<AppState>, user: AuthUser, Path(id): Path<i64>) -> ApiResult<Json<ChargingView>> {
     let (d, can) = charger(&state, &user, id, true).await?;
-    db::clear_charge_now(&state.db, id).await?;
+    charging::end_now(&state, id).await?;
     state.surplus.release(id).await;
     Ok(Json(view(&state, &d, can).await?))
 }

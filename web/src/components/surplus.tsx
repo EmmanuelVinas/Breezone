@@ -29,6 +29,7 @@ const TONE: Record<SurplusStatus["state"], string> = {
   no_charge: "var(--muted-foreground)",
   charging: "var(--primary)",
   now: "var(--primary)",
+  stalled: "var(--warning)",
 }
 
 const ICON = { charger: PlugZap, relay: Power, climate: AirVent }

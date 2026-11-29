@@ -148,8 +148,12 @@ export function PlanLines({
 }) {
   if (!view) return null
   // A charge asked now has its own line; the regulator may not have seen yet one called off.
+  // Told to charge but drawing nothing is said all the same.
+  const stalled = view.status?.state === "stalled"
   const reason =
-    view.now || view.status?.state === "now" ? null : view.status?.reason
+    !stalled && (view.now || view.status?.state === "now")
+      ? null
+      : view.status?.reason
   const next = view.now ? null : view.next
   if (!reason && !next) return null
   return (
@@ -291,11 +295,11 @@ export function ProfileCard({
             <div className="text-xs text-muted-foreground">
               {view.automations.length
                 ? t(
-                    "{rules} ne s'appliquent pas à cette borne. Coupez « Programmation de son appli » dans les réglages.",
+                    "{rules} ne s'appliquent pas à cette borne. Coupez « Minuterie de la borne » dans les réglages.",
                     { rules: view.automations.map((a) => a.name).join(", ") }
                   )
                 : t(
-                    "Coupez « Programmation de son appli » dans les réglages pour que les automatismes de Breezone décident."
+                    "Coupez « Minuterie de la borne » dans les réglages pour que les automatismes de Breezone décident."
                   )}
             </div>
           </div>
@@ -476,6 +480,18 @@ export function ChargeNowDialog({
               />
             )}
           </div>
+          {s.timer === true && (
+            <div className="rounded-2xl bg-muted/60 px-3 py-2.5 text-sm">
+              <div className="font-medium">
+                {t("La minuterie de la borne est active")}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {t(
+                  "Elle empêche la borne de charger en dehors de ses créneaux : Breezone la coupe le temps de cette charge, puis la rallume."
+                )}
+              </div>
+            </div>
+          )}
           {s.auto_limit === true && (
             <p className="text-xs text-muted-foreground">
               {t(

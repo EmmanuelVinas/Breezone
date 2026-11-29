@@ -766,11 +766,13 @@
     <string name="charging_until_energy">Energía</string>
     <string name="charging_until_time">Hora</string>
     <string name="charging_now_shedding">El cargador mantiene su deslastre: baja solo si la casa consume demasiado.</string>
+    <string name="charging_now_own_schedule">El temporizador del cargador está activado</string>
+    <string name="charging_now_own_schedule_hint">Impide que el cargador cargue fuera de sus horarios: Breezone lo desactiva durante esta carga y luego lo vuelve a activar.</string>
     <string name="charging_now_start">Iniciar a %1$s kW</string>
     <string name="charging_kwh_unit">kWh</string>
     <string name="charging_kw_unit">kW</string>
-    <string name="charger_timer">Programación de su app</string>
-    <string name="charger_timer_hint">Las horas de carga ajustadas en la app del cargador: desactívela para que solo decidan las automatizaciones de Breezone.</string>
+    <string name="charger_timer">Temporizador del cargador</string>
+    <string name="charger_timer_hint">Las cargas programadas en la app del cargador: desactívelo para que solo decidan las automatizaciones de Breezone. Un modo eco de su app también puede retener la carga: solo se desactiva en la app.</string>
     <string name="charge_profiles_title">Perfiles de carga</string>
     <string name="charge_profiles_manage">Perfiles</string>
     <string name="charge_profiles_every_day">Todos los días</string>
@@ -786,8 +788,8 @@
     <string name="charging_plan_waiting">Ninguna automatización ha dicho aún qué hacer al cargador.</string>
     <string name="charging_plan_none">Ninguna automatización controla el cargador: carga cuando el coche está conectado.</string>
     <string name="charging_app_decides">La app del cargador decide las horas de carga</string>
-    <string name="charging_app_decides_rules">%1$s no se aplican a este cargador. Desactive «Programación de su app» en los ajustes.</string>
-    <string name="charging_app_decides_hint">Desactive «Programación de su app» en los ajustes para que decidan las automatizaciones de Breezone.</string>
+    <string name="charging_app_decides_rules">%1$s no se aplican a este cargador. Desactive «Temporizador del cargador» en los ajustes.</string>
+    <string name="charging_app_decides_hint">Desactive «Temporizador del cargador» en los ajustes para que decidan las automatizaciones de Breezone.</string>
     <string name="charge_profiles_list">Perfiles</string>
     <string name="charge_profiles_add">Añadir un perfil</string>
     <string name="charge_profiles_up_to">Hasta</string>

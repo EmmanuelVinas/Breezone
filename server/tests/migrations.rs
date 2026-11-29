@@ -56,6 +56,7 @@ const APPLIED: &[(&str, &str)] = &[
     ("0049_api_tokens.sql", "9c20c19af03169f9dc1bfeaf53f77811036627ad34c14e00a806dc55e4283f23"),
     ("0050_charge_profiles_power.sql", "8f90adad22e4dc106c42099a8028c97f24f51cd83fa771721bba8ba37fbc0d92"),
     ("0051_automation_priority.sql", "2a1540c2bfc2890c854e7e4d6cf2607f926e7d289053e7ff1da33ca593eff939"),
+    ("0052_charge_now_timer.sql", "1fed8ab0984acefee59a05697c39625870e012834767bf581c43405b2b879647"),
 ];
 
 #[test]

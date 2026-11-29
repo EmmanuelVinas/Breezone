@@ -215,8 +215,11 @@ pub async fn act(State(state): State<AppState>, user: AuthUser, Path(id): Path<i
         state.surplus.by_hand(id).await;
         // Stopped by hand: a charge asked now is over too.
         if input.action == "stop" {
-            db::clear_charge_now(&state.db, id).await?;
+            crate::charging::end_now(&state, id).await?;
         }
+    }
+    if input.trait_name == "ev.charger" && input.action == "set_timer" {
+        db::forget_now_timer(&state.db, id).await?;
     }
     viewed_by(&state, &access, id).await
 }

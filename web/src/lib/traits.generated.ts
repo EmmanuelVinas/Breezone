@@ -137,7 +137,7 @@ export type EvChargerState = {
   auto_limit: boolean | null
   /** Stops at (kWh) */
   energy_goal: number | null
-  /** Schedule of its app */
+  /** Charger timer */
   timer: boolean | null
 }
 

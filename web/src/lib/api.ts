@@ -1417,6 +1417,8 @@ export type SurplusStatus = {
     | "no_charge"
     | "charging"
     | "now"
+    /** A charger told to charge that draws nothing. */
+    | "stalled"
   amps: number | null
   power: number
   text: string

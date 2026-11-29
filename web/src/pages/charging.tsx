@@ -375,9 +375,9 @@ function SettingsCard({
         />
         {s.timer !== undefined && (
           <SettingSwitch
-            label={t("Programmation de son appli")}
+            label={t("Minuterie de la borne")}
             sub={t(
-              "Les heures de charge réglées dans l'appli de la borne : coupez-la pour que seuls les automatismes de Breezone décident."
+              "Les charges programmées dans l'appli de la borne : coupez-la pour que seuls les automatismes de Breezone décident. Un mode éco de son appli peut aussi retenir la charge : il ne se coupe que dans l'appli."
             )}
             checked={s.timer}
             disabled={disabled}

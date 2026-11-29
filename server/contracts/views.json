@@ -344,7 +344,7 @@
     "ChargeStatus": {
       "doc": "What the charger does now, as the surplus regulator says.",
       "fields": [
-        { "name": "state", "type": "string", "doc": "solar | guarantee | waiting | no_car | unavailable | no_meter | manual | no_charge | charging | now." },
+        { "name": "state", "type": "string", "doc": "solar | guarantee | waiting | no_car | unavailable | no_meter | manual | no_charge | charging | now | stalled (told to charge, it draws nothing)." },
         { "name": "reason", "type": "string", "doc": "In words, in the language of the request." }
       ]
     },

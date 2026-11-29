@@ -43,6 +43,8 @@ pub const MIN_OFF: i64 = 120;
 /// Time a charger takes to show what it was asked (a start, a stop): until then, what it shows is
 /// not taken as done by hand.
 const SETTLE: i64 = 120;
+/// Less than this, a charger told to charge does not (W).
+const IDLE_W: f64 = 100.0;
 /// A guarantee starts this much earlier than needed.
 const GUARANTEE_MARGIN: i64 = 15 * 60;
 /// How often the surplus is looked at.
@@ -212,6 +214,8 @@ struct Memory {
     /// A charger: seen paused since the surplus last started it (a charge going again then was
     /// resumed by someone else, its own app or its button).
     waiting: bool,
+    /// A charger told to charge: since when it draws nothing.
+    idle_since: Option<i64>,
 }
 
 /// Decides, look after look, what each load does.
@@ -434,6 +438,22 @@ impl Regulator {
                             m.amps = (!own).then_some(amps);
                             m.short_since = None;
                             m.enough_since = None;
+                            // Told to charge, it draws nothing: a car that is full, or the charger
+                            // holding back by a setting of its own. Said, not undone.
+                            if r.power < IDLE_W {
+                                m.idle_since.get_or_insert(now);
+                            } else {
+                                m.idle_since = None;
+                            }
+                            if m.ours && m.idle_since.is_some_and(|t| now - t >= SETTLE) {
+                                let text = crate::text!(
+                                    "La borne ne charge pas (0 W) : voiture pleine, ou un réglage de la borne la retient (puissance souscrite, mode éco, minuterie)",
+                                    "The charger does not charge (0 W): the car is full, or a setting of the charger holds it back (subscribed power, eco mode, timer)",
+                                    "El cargador no carga (0 W): coche lleno, o un ajuste del cargador lo retiene (potencia contratada, modo eco, temporizador)"
+                                );
+                                statuses.insert(load.device_id, status("stalled", None, text));
+                                continue;
+                            }
                             let watts = if own { r.power.max(0.0) } else { amps as f64 * per_amp };
                             budget -= watts;
                             let text = plan_text(plan, load.profile.as_deref(), (!own).then_some(watts), now, tz);
@@ -1414,6 +1434,22 @@ mod tests {
         let (c, s) = r.step(at(12, 10), PARIS, 300.0, &[(fixed(), car(true, 8, 1840.0))]);
         assert!(c.is_empty(), "{c:?}");
         assert_eq!(s[&1].amps, Some(8));
+    }
+
+    /// What happened on 2026-11-29: told to charge now, the charger said it was charging but drew
+    /// nothing (held back by its own load shedding). Said once it lasts.
+    #[test]
+    fn a_charger_told_to_charge_that_draws_nothing_says_so() {
+        let mut r = Regulator::default();
+        let max = || planned(Plan::Max { amps: 16, until: None, now: true, left_kwh: None });
+        let held = Reading { auto_limit: true, ..car(true, 0, 0.0) };
+        let (_, s) = r.step(at(20, 0), PARIS, 0.0, &[(max(), held)]);
+        assert_eq!(s[&1].state, "now", "not at once");
+        let (c, s) = r.step(at(20, 3), PARIS, 0.0, &[(max(), held)]);
+        assert!(c.is_empty(), "nothing undone: {c:?}");
+        assert_eq!(s[&1].state, "stalled");
+        let (_, s) = r.step(at(20, 4), PARIS, 0.0, &[(max(), Reading { auto_limit: true, ..car(true, 16, 0.0) })]);
+        assert_eq!(s[&1].state, "now");
     }
 
     /// Charging whatever the sun is taken off the surplus first.

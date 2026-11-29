@@ -184,8 +184,8 @@ private fun NextCharge(next: ChargeNext) {
 internal fun PlanCard(view: ChargingView, onCancelNow: () -> Unit) {
     val now = view.now
     val next = view.next.takeIf { now == null && !view.ownSchedule }
-    // The regulator may not have seen yet a charge now called off.
-    val reason = view.status?.takeIf { now == null && it.state != "now" }?.reason?.takeIf { it.isNotBlank() }
+    // The regulator may not have seen yet a charge now called off; drawing nothing is said all the same.
+    val reason = view.status?.takeIf { it.state == "stalled" || (now == null && it.state != "now") }?.reason?.takeIf { it.isNotBlank() }
     if (now == null && next == null && reason == null) return
     SectionCard {
         if (now != null) {
@@ -404,6 +404,14 @@ internal fun ChargeNowSheet(charger: DeviceView, onDismiss: () -> Unit, onStart:
                 Until.Unplugged -> {}
             }
             if (s.autoLimit == true) Caption(stringResource(Res.string.charging_now_shedding))
+            if (s.timer == true) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp),
+                ) {
+                    Text(stringResource(Res.string.charging_now_own_schedule), fontWeight = FontWeight.Medium)
+                    Caption(stringResource(Res.string.charging_now_own_schedule_hint))
+                }
+            }
             Button(
                 onClick = {
                     val input = ChargeNowInput(

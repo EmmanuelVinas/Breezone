@@ -7,7 +7,8 @@
 //! schedule is on (`timer` of `ev.charger`) is left to it: the automations do not drive it.
 //!
 //! A charger may also be told to **charge now** (at some kW, until it is unplugged, until a time or
-//! until some kWh more), which comes first. The surplus regulator (`surplus`) does what they say:
+//! until some kWh more), which comes first; a charger whose own schedule is on has it switched off
+//! for that time (it would not charge outside its hours). The surplus regulator (`surplus`) does what they say:
 //! this module only tells it what the plan is at each moment.
 
 use crate::db::{self, ChargeProfileRow, ChargerPlanRow};
@@ -253,7 +254,7 @@ pub async fn plans(state: &AppState, devices: &[DeviceView], now: i64) -> HashMa
         let Some(d) = devices.iter().find(|d| d.id == row.device_id && d.traits.iter().any(|t| t.starts_with("ev.charger@"))) else { continue };
         let c = Charger::of(d);
         if let Some(why) = now_over(&row, &c, now) {
-            if db::clear_charge_now(&state.db, row.device_id).await.unwrap_or(false) {
+            if end_now(state, row.device_id).await.unwrap_or(false) {
                 let name = d.name.clone();
                 let text = match why {
                     NowOver::Unplugged => crate::text!(
@@ -277,7 +278,7 @@ pub async fn plans(state: &AppState, devices: &[DeviceView], now: i64) -> HashMa
                 };
                 state.hub.log("automation", "info", None, Some("Breezone"), text, None).await;
             }
-            row = ChargerPlanRow { now_amps: None, now_kw: None, now_until: None, now_kwh: None, now_base_energy: None, ..row };
+            row = ChargerPlanRow { now_amps: None, now_kw: None, now_until: None, now_kwh: None, now_base_energy: None, now_timer: false, ..row };
         }
         let profile = row.profile_id.and_then(|id| profiles.get(&id));
         if let Some(plan) = plan_now(&row, profile, &c, now) {
@@ -308,12 +309,28 @@ pub async fn set(state: &AppState, device_id: i64, choice: Choice, automation: O
     let row = db::charger_plan(&state.db, device_id).await?.unwrap_or(ChargerPlanRow { device_id, ..Default::default() });
     let solar = (choice.mode == Mode::Solar).then(|| serde_json::to_string(&choice.solar.unwrap_or_default()).unwrap_or_default());
     let profile_id = choice.profile_id.filter(|_| choice.mode == Mode::Profile);
-    db::set_charger_plan(&state.db, &ChargerPlanRow { mode: choice.mode.stored().map(Into::into), profile_id, automation_id: automation, solar, ..row }).await?;
-    if choice.mode == Mode::Free {
+    // During a charge now, its own schedule waits for it to be over.
+    let asked_now = row.now_amps.is_some();
+    let now_timer = row.now_timer || (asked_now && choice.mode == Mode::Free);
+    db::set_charger_plan(&state.db, &ChargerPlanRow { mode: choice.mode.stored().map(Into::into), profile_id, automation_id: automation, solar, now_timer, ..row }).await?;
+    if choice.mode == Mode::Free && !asked_now {
         own_schedule(state, device_id, true).await?;
     }
     state.surplus.release(device_id).await;
     Ok(())
+}
+
+/// The charge asked now is over (or called off): its own schedule is switched on again when the
+/// charge now had switched it off. `false`: there was none.
+pub async fn end_now(state: &AppState, device_id: i64) -> crate::error::ApiResult<bool> {
+    let Some(timer) = db::clear_charge_now(&state.db, device_id).await? else { return Ok(false) };
+    if timer {
+        // The charge now is over all the same: the charger says what it does in the activity feed.
+        if let Err(e) = own_schedule(state, device_id, true).await {
+            tracing::warn!("charger {device_id}: its own schedule not switched on again: {e:?}");
+        }
+    }
+    Ok(true)
 }
 
 /// Switches the schedule of the charger's own app on or off, when it has one.
@@ -405,6 +422,10 @@ pub async fn charge_now(state: &AppState, d: &DeviceView, input: &NowInput) -> c
     }
     let amps = c.amps(input.kw);
     let row = db::charger_plan(&state.db, d.id).await?.unwrap_or(ChargerPlanRow { device_id: d.id, ..Default::default() });
+    // Its own schedule would keep it from charging outside its hours: off until the charge is over.
+    if c.own_schedule {
+        own_schedule(state, d.id, false).await?;
+    }
     db::set_charger_plan(
         &state.db,
         &ChargerPlanRow {
@@ -413,6 +434,7 @@ pub async fn charge_now(state: &AppState, d: &DeviceView, input: &NowInput) -> c
             now_until: input.until,
             now_kwh: input.kwh,
             now_base_energy: Some(c.session_energy),
+            now_timer: row.now_timer || c.own_schedule,
             ..row
         },
     )

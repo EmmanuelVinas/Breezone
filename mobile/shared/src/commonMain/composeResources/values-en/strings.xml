@@ -770,11 +770,13 @@
     <string name="charging_until_energy">Energy</string>
     <string name="charging_until_time">Time</string>
     <string name="charging_now_shedding">The charger keeps its load shedding: it lowers by itself if the home uses too much.</string>
+    <string name="charging_now_own_schedule">The charger timer is on</string>
+    <string name="charging_now_own_schedule_hint">It keeps the charger from charging outside its hours: Breezone switches it off for this charge, then on again.</string>
     <string name="charging_now_start">Start at %1$s kW</string>
     <string name="charging_kwh_unit">kWh</string>
     <string name="charging_kw_unit">kW</string>
-    <string name="charger_timer">Schedule of its app</string>
-    <string name="charger_timer_hint">The charging hours set in the app of the charger: switch it off so that only the automations of Breezone decide.</string>
+    <string name="charger_timer">Charger timer</string>
+    <string name="charger_timer_hint">The charges scheduled in the app of the charger: switch it off so that only the automations of Breezone decide. An eco mode of its app may hold the charge back too: it is switched off in the app only.</string>
     <string name="charge_profiles_title">Charging profiles</string>
     <string name="charge_profiles_manage">Profiles</string>
     <string name="charge_profiles_every_day">Every day</string>
@@ -790,8 +792,8 @@
     <string name="charging_plan_waiting">No automation has told the charger what to do yet.</string>
     <string name="charging_plan_none">No automation drives the charger: it charges when the car is plugged in.</string>
     <string name="charging_app_decides">The app of the charger decides when it charges</string>
-    <string name="charging_app_decides_rules">%1$s do not apply to this charger. Switch off “Schedule of its app” in the settings.</string>
-    <string name="charging_app_decides_hint">Switch off “Schedule of its app” in the settings so that the automations of Breezone decide.</string>
+    <string name="charging_app_decides_rules">%1$s do not apply to this charger. Switch off “Charger timer” in the settings.</string>
+    <string name="charging_app_decides_hint">Switch off “Charger timer” in the settings so that the automations of Breezone decide.</string>
     <string name="charge_profiles_list">Profiles</string>
     <string name="charge_profiles_add">Add a profile</string>
     <string name="charge_profiles_up_to">Up to</string>
