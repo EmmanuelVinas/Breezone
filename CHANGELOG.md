@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0-beta.4] - 2026-11-30
+
 ### Added
 
 - The « Ambience » page of the table of ambience is a mixing console, on the web and in the app:
