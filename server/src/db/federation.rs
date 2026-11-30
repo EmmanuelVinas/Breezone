@@ -29,6 +29,11 @@ pub struct Share {
     /// Capabilities of the node reading this share (JSON, ADR 0012) and when they were received.
     pub peer_caps: Option<String>,
     pub peer_caps_at: Option<i64>,
+    /// Parts given (JSON `[{part, permission}]`); `None`: a share made before, which gives its
+    /// installations with `permission`.
+    pub parts: Option<String>,
+    /// Rooms it is limited to (JSON ids); `None`: every room.
+    pub rooms: Option<String>,
 }
 
 impl Share {
@@ -208,6 +213,26 @@ pub struct Node {
     /// Capabilities of the node (JSON, ADR 0012) and when they were received.
     pub peer_caps: Option<String>,
     pub peer_caps_at: Option<i64>,
+    /// What this server shows of what the node shares (JSON, `federation::Received`).
+    pub received: Option<String>,
+    /// The source holding the devices the node shares.
+    pub source_id: Option<i64>,
+}
+
+pub async fn set_node_received(db: &Db, id: i64, received: &str) -> sqlx::Result<()> {
+    sqlx::query("UPDATE nodes SET received = ? WHERE id = ?").bind(received).bind(id).execute(db).await?;
+    Ok(())
+}
+
+pub async fn set_node_source(db: &Db, id: i64, source_id: Option<i64>) -> sqlx::Result<()> {
+    sqlx::query("UPDATE nodes SET source_id = ? WHERE id = ?").bind(source_id).bind(id).execute(db).await?;
+    Ok(())
+}
+
+/// The parts a share gives and the rooms it is limited to (JSON, see [`Share`]).
+pub async fn set_share_scope(db: &Db, id: i64, parts: &str, rooms: Option<&str>) -> sqlx::Result<()> {
+    sqlx::query("UPDATE shares SET parts = ?, rooms = ? WHERE id = ?").bind(parts).bind(rooms).bind(id).execute(db).await?;
+    Ok(())
 }
 
 pub async fn set_node_caps(db: &Db, id: i64, caps: &str) -> sqlx::Result<()> {
@@ -300,6 +325,8 @@ pub async fn set_node_seen(db: &Db, id: i64, name: Option<&str>, permission: Opt
 pub async fn delete_node(db: &Db, id: i64) -> sqlx::Result<()> {
     let mut tx = db.begin().await?;
     sqlx::query("DELETE FROM installations WHERE node_id = ?").bind(id).execute(&mut *tx).await?;
+    // Its devices go with their source.
+    sqlx::query("DELETE FROM sources WHERE id = (SELECT source_id FROM nodes WHERE id = ?)").bind(id).execute(&mut *tx).await?;
     sqlx::query("DELETE FROM nodes WHERE id = ?").bind(id).execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(())

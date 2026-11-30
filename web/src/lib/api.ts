@@ -153,11 +153,33 @@ export type PeerView = {
   modules: { id: string; version: string; provides: string[] }[]
 }
 
+/** A part of the home a share gives (as in the menu). */
+export type SharePartId =
+  | "climate"
+  | "energy"
+  | "solar"
+  | "lights"
+  | "shutters"
+  | "ventilation"
+  | "charging"
+  | "cameras"
+  | "other"
+
+export type SharePart = {
+  part: SharePartId
+  permission: "read" | "control"
+}
+
 export type Share = {
   id: number
   label: string
+  /** That of the climate (its installations). */
   permission: "read" | "control"
   installations: { id: number; name: string }[]
+  /** The parts given, each with its permission. */
+  parts: SharePart[]
+  /** The rooms the parts are limited to; null: every room. */
+  rooms: number[] | null
   expires_at: number | null
   expired: boolean
   created_at: number
@@ -183,8 +205,8 @@ export type Share = {
 
 export type ShareInput = {
   label: string
-  installation_ids: number[]
-  permission: "read" | "control"
+  parts: SharePart[]
+  rooms: number[] | null
   expires_in_days?: number | null
   url?: string | null
   /** Ask the other server to share its installations too (creation only). */
@@ -217,6 +239,19 @@ export type BreezoneNode = {
   certificate_pinned: boolean
   /** Its version and what it can do, once exchanged. */
   peer: PeerView | null
+  /** The parts it shares (null: its installations only, a server up to 0.14.0), what is
+   * shown here, and where its rooms go. */
+  shared: {
+    parts: {
+      part: SharePartId
+      permission: "read" | "control"
+      count: number
+      shown: boolean
+    }[]
+    rooms: { id: number; name: string; devices: number; choice: RoomChoice }[]
+  } | null
+  /** The source holding the devices it shares here. */
+  source_id: number | null
   /** Installations this server shares with us, and whether they are shown here. */
   offered: {
     remote_id: number
@@ -225,6 +260,9 @@ export type BreezoneNode = {
     included: boolean
   }[]
 }
+
+/** Where a room received from another server goes: a room of its own, nowhere, or a room here. */
+export type RoomChoice = "new" | "hidden" | { room: number }
 
 /** HTTPS certificate presented by another server, to review before trusting it. */
 export type CertificateInfo = {
@@ -2052,6 +2090,10 @@ export const api = {
     request<BreezoneNode>("PUT", `/api/nodes/${id}/certificate`, {
       fingerprint,
     }),
+  setNodeReceived: (
+    id: number,
+    data: { hidden_parts: SharePartId[]; rooms: Record<number, RoomChoice> }
+  ) => request<BreezoneNode>("PUT", `/api/nodes/${id}/received`, data),
   setNodeInstallations: (id: number, included: number[]) =>
     request<BreezoneNode>("PUT", `/api/nodes/${id}/installations`, {
       included,

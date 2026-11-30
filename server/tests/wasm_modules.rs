@@ -978,6 +978,7 @@ async fn the_shipped_modules_load() {
         ("hue", json!({"host": "192.168.1.20", "device_id": "001788FFFE6DBD26"})),
         ("renson", json!({"host": "192.168.1.70"})),
         ("overkiz", json!({"host": "192.168.1.80"})),
+        ("sonos", json!({"host": "192.168.1.90", "device_id": "Sonos_TEST"})),
         // A service: loaded, nothing to open.
         ("rte", json!(null)),
         ("weather", json!(null)),

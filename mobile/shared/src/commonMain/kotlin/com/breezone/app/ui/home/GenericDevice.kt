@@ -93,7 +93,7 @@ private fun fieldText(field: CatalogField, value: JsonElement?): String? {
 
 /**
  * A device of a kind this version of the app does not know (a module installed from a library may
- * bring one): its name, what sums it up, and its controls as its traits describe them.
+ * bring one), or a speaker: its name, what sums it up, and its controls as its traits describe them.
  */
 @Composable
 fun GenericEntry(d: DeviceView, ctx: HomeContext) {
@@ -105,9 +105,10 @@ fun GenericEntry(d: DeviceView, ctx: HomeContext) {
         val field = t.state.firstOrNull { it.name == t.ui?.primary }?.resolvedBy(state) ?: return@firstNotNullOfOrNull null
         fieldText(field, state[field.name])
     }
-    val kind = DeviceKind.Other
+    val kind = d.deviceKind
+    val active = kind == DeviceKind.Speaker && (state["playing"] as? JsonPrimitive)?.booleanOrNull == true
     Column {
-        DeviceLine(kind.icon, kind.color(), false, d.name, if (!d.available) stringResource(Res.string.device_unavailable) else primary, onClick = null)
+        DeviceLine(kind.icon, kind.color(), active, d.name, if (!d.available) stringResource(Res.string.device_unavailable) else primary, onClick = null)
         val shown = pieces(d, list)
         if (shown.isNotEmpty()) {
             Column(Modifier.padding(start = 52.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

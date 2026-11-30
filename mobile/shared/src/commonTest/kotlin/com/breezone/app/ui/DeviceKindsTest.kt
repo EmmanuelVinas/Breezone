@@ -19,6 +19,7 @@ class DeviceKindsTest {
         assertEquals(DeviceKind.Energy, kind("energy.power", "energy.power@1", "energy.meter@1"))
         assertEquals(DeviceKind.Switch, kind("switch.relay", "switch.relay@1", "energy.power@1"))
         assertEquals(DeviceKind.Sensor, kind("sensor", "environment.sensor@1"))
+        assertEquals(DeviceKind.Speaker, kind("media.player", "media.player@1"))
         assertEquals(DeviceKind.RoomAir, kind("ventilation.room", "ventilation.room@1"))
         assertEquals(DeviceKind.Other, kind("pool.filtration", "pool.filtration@1"), "a trait this app does not know")
     }

@@ -44,6 +44,7 @@ conditioning.
 | Plugs, relays, energy meters | **Shelly** Plus, Pro, Gen3 and Gen4 (Pro 3EM, Pro EM, relays, plugs…) | Local RPC API, no Shelly Cloud |
 | Solar panels | **Hoymiles** micro-inverters (Wi-Fi DTU) | Local API of the DTU: production per inverter and per panel |
 | EV charging | **V2C Trydan** | Local API of the charger: start, stop, current, dynamic mode, lock |
+| Speakers | **Sonos** (S1 and S2): playback, volume, favourites and groups of the whole Sonos household | Local API of the speakers, no Sonos account |
 | Ventilation | **Renson Healthbox 3.0** | Local API: air flow per room, boost, profiles; humidity, CO₂ and VOC per room with Renson's API key |
 
 **More are coming**, chosen for how common, how local and how simple to add they are: Matter, IKEA
@@ -52,7 +53,7 @@ Modbus SunSpec inverters, EZVIZ cameras, garden watering… A common device is m
 
 > Breezone is an independent project, **not affiliated with, endorsed by or supported by** any of the
 > manufacturers above. Their names and trademarks (Airzone, Philips Hue, Legrand, Netatmo, VELUX,
-> Shelly, Hoymiles, V2C, Renson, HomeKit…) belong to their owners and are used only to describe
+> Shelly, Hoymiles, V2C, Renson, Sonos, HomeKit…) belong to their owners and are used only to describe
 > compatibility.
 
 ## Features

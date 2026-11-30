@@ -17,6 +17,7 @@ import {
   Power,
   SolarPanel,
   Sparkles,
+  Speaker,
   Thermometer,
   Wind,
   Zap,
@@ -44,6 +45,7 @@ export const TYPES: DeviceType[] = [
   { id: "energy", label: t("Énergie"), icon: Zap },
   { id: "sensor", label: t("Capteurs"), icon: Gauge },
   { id: "camera", label: t("Caméras"), icon: Cctv },
+  { id: "speaker", label: t("Enceintes"), icon: Speaker },
   { id: "remote", label: t("Télécommandes"), icon: Gamepad2 },
   { id: "other", label: t("Autres"), icon: Box },
 ]

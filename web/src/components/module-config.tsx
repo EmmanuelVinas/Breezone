@@ -71,7 +71,8 @@ function Fields({
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {fields.map((f) => (
-        <div key={f.name} className="grid gap-1.5">
+        // Bottom-aligned: a label on two lines does not push its field below its neighbour's.
+        <div key={f.name} className="grid content-end gap-1.5">
           <Label htmlFor={`${id}-${f.name}`}>{f.label}</Label>
           <Input
             id={`${id}-${f.name}`}

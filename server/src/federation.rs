@@ -247,6 +247,16 @@ pub struct FedSnapshot {
     /// reading node asks for its capabilities again. Absent from nodes up to 0.10.0.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub caps_rev: Option<String>,
+    /// The parts of the home the share gives, each with its permission (absent from nodes up to
+    /// 0.14.0, which share installations only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<crate::node_devices::SharePart>,
+    /// The devices of these parts (those of the modules: the zones come with the installations).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub devices: Vec<crate::node_devices::FedDevice>,
+    /// The rooms of these devices.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rooms: Vec<crate::node_devices::FedRoom>,
 }
 
 impl FedSnapshot {
@@ -543,6 +553,13 @@ impl NodeClient {
         let path = format!("/api/federation/installations/{remote_id}/zones/{system_id}/{zone_id}");
         let body = serde_json::to_vec(cmd).expect("serializable command");
         self.send(reqwest::Method::PATCH, &path, Some(body), Some(actor)).await
+    }
+
+    /// Applies an action of a trait to a device the node shares (with control).
+    pub async fn act(&self, remote_id: i64, input: &serde_json::Value, actor: &str) -> Result<serde_json::Value, NodeError> {
+        let path = format!("/api/federation/devices/{remote_id}/actions");
+        let body = serde_json::to_vec(input).expect("serializable action");
+        self.send(reqwest::Method::POST, &path, Some(body), Some(actor)).await
     }
 
     /// Asks the node to change the Airzone schedules of one of its installations.

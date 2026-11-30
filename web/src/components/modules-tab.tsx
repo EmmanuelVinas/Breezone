@@ -28,6 +28,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Speaker,
   Sun,
   Trash2,
   Undo2,
@@ -361,12 +362,13 @@ function DeviceRow({
             .filter(Boolean)
             .join(" · ")}
         </div>
-        {/* A kind without a page of its own (a Zigbee bridge): its controls are here. */}
-        {device.available && deviceType(device).id === "other" && (
-          <div className="pt-2">
-            <GenericControls d={device} />
-          </div>
-        )}
+        {/* A kind without a page of its own (a Zigbee bridge, a speaker): its controls are here. */}
+        {device.available &&
+          ["other", "speaker"].includes(deviceType(device).id) && (
+            <div className="pt-2">
+              <GenericControls d={device} />
+            </div>
+          )}
       </div>
       {measuresEnergy && counting && (
         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -624,6 +626,23 @@ const DRIVER: Record<
     ),
     note: t(
       "L'API locale de la Trydan n'a pas de mot de passe : tout appareil du réseau local peut la piloter. Réservez-lui une adresse IP fixe (bail DHCP) ; si elle change, « Rechercher » retrouve la borne."
+    ),
+  },
+  sonos: {
+    icon: Speaker,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "API locale des enceintes (port 1400), par l'une d'elles : sans compte Sonos"
+    ),
+    every: t("toutes les 5 s"),
+    reads: t(
+      "lecture en cours (titre, artiste, radio, télévision), volume, son coupé, favoris et groupes de chaque enceinte"
+    ),
+    writes: t(
+      "lecture et pause, morceau suivant ou précédent, volume, son coupé, favori à jouer, regroupement des enceintes"
+    ),
+    note: t(
+      "Une seule source pour tout le réseau Sonos : les enceintes arrière, le caisson et la seconde enceinte d'une paire stéréo font partie de leur enceinte principale. Les favoris se gèrent dans l'application Sonos."
     ),
   },
   hue: {

@@ -124,7 +124,6 @@ const en: Record<string, string> = {
   "Aucune installation libre sur ce serveur : choisissez une autre façon.":
     "No free installation on this server: choose another way.",
   "Aucune installation locale à partager.": "No local installation to share.",
-  "Aucune installation locale.": "No local installation.",
   "Aucune installation partagée": "No shared installation",
   "Aucune installation.": "No installation.",
   "Aucune programmation dans l'application Airzone.":
@@ -326,7 +325,6 @@ const en: Record<string, string> = {
   "Installation supprimée": "Installation deleted",
   Installations: "Installations",
   "Installations affichées mises à jour": "Shown installations updated",
-  "Installations partagées": "Shared installations",
   "Installations que « {name} » partage avec ce serveur : cochez celles à afficher ici. Celles qu'il partagera plus tard seront affichées jusqu'à ce que vous les décochiez.":
     "Installations “{name}” shares with this server: check the ones to show here. Those it shares later will be shown until you uncheck them.",
   "Invitation expirée : supprimez-la et créez-en une nouvelle":
@@ -382,13 +380,11 @@ const en: Record<string, string> = {
   "Lecture seule": "Read-only",
   "Lecture seule : vous pouvez consulter cette installation, pas la piloter.":
     "Read-only: you can view this installation, not drive it.",
-  "Les autres serveurs Breezone qui voient des installations de celui-ci. Révoquer un partage coupe l'accès immédiatement.":
-    "The other Breezone servers that see installations of this one. Revoking a share cuts access at once.",
   "Les installations ajoutées plus tard ne sont données à personne : revenez ici pour les attribuer.":
     "Installations added later are given to nobody: come back here to give them.",
   "Les mots de passe ne correspondent pas": "The passwords do not match",
-  "Les serveurs d'autres sites qui partagent leurs installations avec celui-ci : vous les pilotez d'ici, sans VPN. Les serveurs se parlent entre eux ; la clé n'arrive jamais sur les téléphones.":
-    "Servers of other sites that share their installations with this one: you drive them from here, without a VPN. The servers talk to each other; the key never reaches the phones.",
+  "Les serveurs d'autres sites qui partagent une partie d'eux-mêmes avec celui-ci : vous la pilotez d'ici, sans VPN. Les serveurs se parlent entre eux ; la clé n'arrive jamais sur les téléphones.":
+    "The servers of other sites that share part of themselves with this one: you drive it from here, without a VPN. The servers talk to each other; the key never reaches the phones.",
   "Les WebServers Airzone que ce serveur Breezone joint directement (un WebServer = une installation).":
     "The Airzone WebServers this Breezone server reaches directly (one WebServer = one installation).",
   "Lien retiré": "Link removed",
@@ -561,8 +557,6 @@ const en: Record<string, string> = {
     "An administrator must first add an installation.",
   "Un administrateur voit et pilote toutes les installations.":
     "An administrator sees and drives every installation.",
-  "Un autre serveur Breezone pourra afficher (et piloter, si vous le permettez) les installations choisies. Seules les installations jointes directement par ce serveur sont partageables.":
-    "Another Breezone server will be able to show (and drive, if you allow it) the chosen installations. Only installations joined directly by this server can be shared.",
   "Une action plus tard sur une zone, un groupe ou toute une installation.":
     "An action later on a zone, a group or a whole installation.",
   Utilisateur: "User",
@@ -1868,6 +1862,18 @@ const en: Record<string, string> = {
     "Off: the EZVIZ module stops, no more pictures nor rings.",
   "{email} : {n} appareil(s)": "{email}: {n} device(s)",
   Caméras: "Cameras",
+  Enceintes: "Speakers",
+  "en lecture": "playing",
+  "en pause": "paused",
+  télévision: "TV",
+  "API locale des enceintes (port 1400), par l'une d'elles : sans compte Sonos":
+    "Local API of the speakers (port 1400), through one of them: no Sonos account",
+  "lecture en cours (titre, artiste, radio, télévision), volume, son coupé, favoris et groupes de chaque enceinte":
+    "what plays (title, artist, radio, TV), volume, mute, favourites and groups of each speaker",
+  "lecture et pause, morceau suivant ou précédent, volume, son coupé, favori à jouer, regroupement des enceintes":
+    "play and pause, next or previous track, volume, mute, a favourite to play, grouping of the speakers",
+  "Une seule source pour tout le réseau Sonos : les enceintes arrière, le caisson et la seconde enceinte d'une paire stéréo font partie de leur enceinte principale. Les favoris se gèrent dans l'application Sonos.":
+    "One source for the whole Sonos household: the surrounds, the sub and the second speaker of a stereo pair belong to their main speaker. Favourites are managed in the Sonos app.",
   "en ligne": "online",
   "hors ligne": "offline",
   "Cloud d'EZVIZ, par le compte lié (Réglages › Comptes et services), comme l'application EZVIZ":
@@ -2359,6 +2365,39 @@ const en: Record<string, string> = {
     "position and stop of the shutters, on, off and brightness of the lights, on and off of the plugs",
   "Le jeton se crée dans l'application Energeasy Connect : Réglages › Ma maison › Maintenance › la box › API locale (box V2, V3 et Rail DIN ; la première box n'en a pas). Les scénarios et le chauffage restent dans l'application.":
     "The token is made in the Energeasy Connect app: Settings › My home › Maintenance › the box › Local API (V2, V3 and DIN rail boxes; the first box has none). Scenarios and heating stay in the app.",
+  "partage des lumières, volets, énergie…":
+    "sharing of lights, shutters, energy…",
+  "Un autre serveur Breezone affichera les parties choisies, comme si elles étaient chez lui, et pourra les piloter si vous le permettez. Ce que ce serveur reçoit d'autres serveurs n'est pas partagé.":
+    "Another Breezone server will show the chosen parts as if they were its own, and may drive them if you allow it. What this server receives from other servers is not shared.",
+  "Parties partagées": "Shared parts",
+  "Les autres serveurs Breezone qui voient une partie de celui-ci. Révoquer un partage coupe l'accès immédiatement.":
+    "The other Breezone servers that see part of this one. Revoking a share cuts access immediately.",
+  "Choisir ce qui s'affiche ici ({n}/{total} parties)":
+    "Choose what shows here ({n}/{total} parts)",
+  "Serveur « {name} »": "Server “{name}”",
+  "Prises et autres appareils": "Plugs and other devices",
+  "Rien à partager sur ce serveur pour l'instant.":
+    "Nothing to share on this server yet.",
+  "Toutes les pièces": "All rooms",
+  "Seulement certaines": "Only some",
+  "Les parties choisies, limitées à ces pièces. Une pièce ajoutée plus tard n'est pas partagée tant que vous ne l'ajoutez pas ici.":
+    "The chosen parts, limited to these rooms. A room added later is not shared until you add it here.",
+  "Une partie partagée suit ce serveur : un appareil ajouté ici apparaît aussi là-bas.":
+    "A shared part follows this server: a device added here also shows there.",
+  "{parts} en pilotage": "{parts} with control",
+  "{parts} en lecture seule": "{parts} read-only",
+  rien: "nothing",
+  "Affichage mis à jour": "Display updated",
+  "Ce qui s'affiche ici · {name}": "What shows here · {name}",
+  "Les parties que « {name} » partage avec ce serveur. Elles apparaissent dans le menu, les routines, les automatismes et l'application, comme celles de ce serveur.":
+    "The parts “{name}” shares with this server. They show in the menu, the routines, the automations and the app, like this server's own.",
+  "Parties reçues": "Parts received",
+  "lecture seule": "read-only",
+  "Pièces reçues": "Rooms received",
+  "{node} · {room} (nouvelle)": "{node} · {room} (new)",
+  "Ne pas afficher": "Do not show",
+  "Ce que « {name} » ne partage pas n'apparaît pas ici ; ce serveur ne le partage pas non plus à d'autres.":
+    "What “{name}” does not share does not show here; this server does not share it with others either.",
 }
 
 export default en

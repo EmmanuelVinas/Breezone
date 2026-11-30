@@ -10,6 +10,7 @@ export const BRAND: Record<string, string> = {
   trydan: "V2C Trydan",
   hue: "Philips Hue",
   overkiz: "Rexel Energeasy Connect",
+  sonos: "Sonos",
   homekit: "HomeKit",
   renson: "Renson",
   netatmo: "Legrand Écocompteur",

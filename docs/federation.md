@@ -18,8 +18,20 @@ Dans ce guide, le serveur **Atelier** partage son installation avec le serveur *
 
 ## 1. Créer l'invitation (sur Atelier)
 
-**Réglages › Partages › Nouveau partage** : nommez le serveur invité, choisissez les installations
-partagées, le droit (**Lecture seule** ou **Lecture et pilotage**) et la durée de validité.
+**Réglages › Serveurs › Nouveau partage** : nommez le serveur invité, choisissez les **parties**
+partagées et la durée de validité. Les parties sont celles du menu : Climatisation, Énergie,
+Solaire, Lumières, Volets, Ventilation, Recharge, Caméras, et « Prises et autres appareils ». Chacune
+a son droit : **Aucun accès**, **Lecture seule** ou **Pilotage**. Seules celles que ce serveur a sont
+proposées.
+
+Une partie partagée suit le serveur : une lumière ajoutée plus tard sur Atelier apparaît aussi sur
+Maison, sans rien refaire. **Climatisation** donne toutes les installations Airzone d'Atelier.
+
+**Pièces** : *Toutes les pièces* (par défaut), ou *Seulement certaines*, à ajouter ou retirer une à
+une. Le partage est alors limité aux appareils et aux zones de ces pièces ; un appareil sans pièce
+n'est pas partagé, et une pièce ajoutée plus tard non plus tant que vous ne l'ajoutez pas.
+
+Ce qu'Atelier reçoit lui-même d'autres serveurs n'est jamais partagé de nouveau.
 
 ![Nouveau partage](images/web/share-new.webp)
 
@@ -62,13 +74,24 @@ Breezone.
 
 ![Installations jointes en local et via Atelier](images/web/settings-installations.webp)
 
-## Choisir les installations affichées
+Les appareils reçus (lumières, volets, prises…) sont des appareils comme ceux de Maison : ils
+apparaissent dans leurs pages, les routines, les automatismes et l'application. Une commande part
+vers Atelier, qui la vérifie (droit du partage) puis l'applique ; leur état revient par le même lien.
+Si Atelier ne répond plus, ils passent indisponibles.
+
+## Choisir ce qui s'affiche ici
 
 Le serveur qui partage décide **ce qu'il partage** ; celui qui reçoit décide **ce qu'il affiche**.
-Dans **Réglages › Nœuds**, **Choisir les installations** liste tout ce que l'autre serveur vous
-partage : décochez celles que vous ne voulez pas voir ici (tableau de bord, application, accès des
-utilisateurs). Une installation qu'il partagera plus tard est affichée jusqu'à ce que vous la
-décochiez.
+Dans **Réglages › Serveurs**, **Choisir ce qui s'affiche ici** liste les parties qu'Atelier vous
+partage, chacune avec un interrupteur : éteignez celles que vous ne voulez pas voir ici (par exemple
+l'énergie d'Atelier, pour garder la vôtre seule sur la page Énergie).
+
+Chaque pièce reçue va par défaut dans une pièce de Maison nommée « Atelier · Bureau », créée au
+besoin. Vous pouvez la ranger dans une pièce existante de Maison, ou choisir **Ne pas afficher**. Un
+appareil déplacé à la main dans une autre pièce y reste, jusqu'à ce que vous changiez ce choix.
+
+Un serveur en 0.14.0 ou avant ne partage que des installations : **Choisir les installations**
+permet alors de décocher celles à ne pas afficher ici.
 
 ## Partage réciproque
 

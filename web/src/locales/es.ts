@@ -126,7 +126,6 @@ const es: Record<string, string> = {
     "Ninguna instalación libre en este servidor: elija otra forma.",
   "Aucune installation locale à partager.":
     "Ninguna instalación local que compartir.",
-  "Aucune installation locale.": "Ninguna instalación local.",
   "Aucune installation partagée": "Ninguna instalación compartida",
   "Aucune installation.": "Ninguna instalación.",
   "Aucune programmation dans l'application Airzone.":
@@ -331,7 +330,6 @@ const es: Record<string, string> = {
   Installations: "Instalaciones",
   "Installations affichées mises à jour":
     "Instalaciones mostradas actualizadas",
-  "Installations partagées": "Instalaciones compartidas",
   "Installations que « {name} » partage avec ce serveur : cochez celles à afficher ici. Celles qu'il partagera plus tard seront affichées jusqu'à ce que vous les décochiez.":
     "Instalaciones que «{name}» comparte con este servidor: marque las que mostrar aquí. Las que comparta más adelante se mostrarán hasta que las desmarque.",
   "Invitation expirée : supprimez-la et créez-en une nouvelle":
@@ -387,13 +385,11 @@ const es: Record<string, string> = {
   "Lecture seule": "Solo lectura",
   "Lecture seule : vous pouvez consulter cette installation, pas la piloter.":
     "Solo lectura: puede consultar esta instalación, no controlarla.",
-  "Les autres serveurs Breezone qui voient des installations de celui-ci. Révoquer un partage coupe l'accès immédiatement.":
-    "Los otros servidores Breezone que ven instalaciones de este. Revocar un uso compartido corta el acceso de inmediato.",
   "Les installations ajoutées plus tard ne sont données à personne : revenez ici pour les attribuer.":
     "Las instalaciones añadidas más tarde no se asignan a nadie: vuelva aquí para asignarlas.",
   "Les mots de passe ne correspondent pas": "Las contraseñas no coinciden",
-  "Les serveurs d'autres sites qui partagent leurs installations avec celui-ci : vous les pilotez d'ici, sans VPN. Les serveurs se parlent entre eux ; la clé n'arrive jamais sur les téléphones.":
-    "Los servidores de otros sitios que comparten sus instalaciones con este: las controla desde aquí, sin VPN. Los servidores hablan entre ellos; la clave nunca llega a los teléfonos.",
+  "Les serveurs d'autres sites qui partagent une partie d'eux-mêmes avec celui-ci : vous la pilotez d'ici, sans VPN. Les serveurs se parlent entre eux ; la clé n'arrive jamais sur les téléphones.":
+    "Los servidores de otros sitios que comparten una parte de sí mismos con este: la controla desde aquí, sin VPN. Los servidores hablan entre ellos; la clave nunca llega a los teléfonos.",
   "Les WebServers Airzone que ce serveur Breezone joint directement (un WebServer = une installation).":
     "Los WebServers de Airzone a los que este servidor Breezone llega directamente (un WebServer = una instalación).",
   "Lien retiré": "Vínculo eliminado",
@@ -566,8 +562,6 @@ const es: Record<string, string> = {
     "Un administrador debe añadir primero una instalación.",
   "Un administrateur voit et pilote toutes les installations.":
     "Un administrador ve y controla todas las instalaciones.",
-  "Un autre serveur Breezone pourra afficher (et piloter, si vous le permettez) les installations choisies. Seules les installations jointes directement par ce serveur sont partageables.":
-    "Otro servidor Breezone podrá mostrar (y controlar, si lo permite) las instalaciones elegidas. Solo se pueden compartir las instalaciones unidas directamente a este servidor.",
   "Une action plus tard sur une zone, un groupe ou toute une installation.":
     "Una acción más tarde en una zona, un grupo o toda una instalación.",
   Utilisateur: "Usuario",
@@ -1889,6 +1883,18 @@ const es: Record<string, string> = {
     "Desactivado: el módulo EZVIZ se detiene, sin imágenes ni timbrazos.",
   "{email} : {n} appareil(s)": "{email}: {n} dispositivo(s)",
   Caméras: "Cámaras",
+  Enceintes: "Altavoces",
+  "en lecture": "reproduciendo",
+  "en pause": "en pausa",
+  télévision: "televisión",
+  "API locale des enceintes (port 1400), par l'une d'elles : sans compte Sonos":
+    "API local de los altavoces (puerto 1400), a través de uno de ellos: sin cuenta Sonos",
+  "lecture en cours (titre, artiste, radio, télévision), volume, son coupé, favoris et groupes de chaque enceinte":
+    "lo que suena (título, artista, radio, televisión), volumen, silencio, favoritos y grupos de cada altavoz",
+  "lecture et pause, morceau suivant ou précédent, volume, son coupé, favori à jouer, regroupement des enceintes":
+    "reproducción y pausa, pista siguiente o anterior, volumen, silencio, favorito que reproducir, agrupación de los altavoces",
+  "Une seule source pour tout le réseau Sonos : les enceintes arrière, le caisson et la seconde enceinte d'une paire stéréo font partie de leur enceinte principale. Les favoris se gèrent dans l'application Sonos.":
+    "Una sola fuente para todo el hogar Sonos: los altavoces traseros, el subwoofer y el segundo altavoz de un par estéreo forman parte de su altavoz principal. Los favoritos se gestionan en la aplicación Sonos.",
   "en ligne": "en línea",
   "hors ligne": "sin conexión",
   "Cloud d'EZVIZ, par le compte lié (Réglages › Comptes et services), comme l'application EZVIZ":
@@ -2385,6 +2391,39 @@ const es: Record<string, string> = {
     "posición y parada de las persianas, encendido, apagado e intensidad de las luces, encendido y apagado de los enchufes",
   "Le jeton se crée dans l'application Energeasy Connect : Réglages › Ma maison › Maintenance › la box › API locale (box V2, V3 et Rail DIN ; la première box n'en a pas). Les scénarios et le chauffage restent dans l'application.":
     "El token se crea en la aplicación Energeasy Connect: Ajustes › Mi casa › Mantenimiento › la caja › API local (cajas V2, V3 y carril DIN; la primera caja no la tiene). Los escenarios y la calefacción se quedan en la aplicación.",
+  "partage des lumières, volets, énergie…":
+    "uso compartido de luces, persianas, energía…",
+  "Un autre serveur Breezone affichera les parties choisies, comme si elles étaient chez lui, et pourra les piloter si vous le permettez. Ce que ce serveur reçoit d'autres serveurs n'est pas partagé.":
+    "Otro servidor Breezone mostrará las partes elegidas como si fueran suyas, y podrá controlarlas si lo permite. Lo que este servidor recibe de otros servidores no se comparte.",
+  "Parties partagées": "Partes compartidas",
+  "Les autres serveurs Breezone qui voient une partie de celui-ci. Révoquer un partage coupe l'accès immédiatement.":
+    "Los otros servidores Breezone que ven una parte de este. Revocar un uso compartido corta el acceso de inmediato.",
+  "Choisir ce qui s'affiche ici ({n}/{total} parties)":
+    "Elegir lo que se muestra aquí ({n}/{total} partes)",
+  "Serveur « {name} »": "Servidor «{name}»",
+  "Prises et autres appareils": "Enchufes y otros aparatos",
+  "Rien à partager sur ce serveur pour l'instant.":
+    "Nada que compartir en este servidor por ahora.",
+  "Toutes les pièces": "Todas las habitaciones",
+  "Seulement certaines": "Solo algunas",
+  "Les parties choisies, limitées à ces pièces. Une pièce ajoutée plus tard n'est pas partagée tant que vous ne l'ajoutez pas ici.":
+    "Las partes elegidas, limitadas a estas habitaciones. Una habitación añadida después no se comparte hasta que la añada aquí.",
+  "Une partie partagée suit ce serveur : un appareil ajouté ici apparaît aussi là-bas.":
+    "Una parte compartida sigue a este servidor: un aparato añadido aquí también aparece allí.",
+  "{parts} en pilotage": "{parts} con control",
+  "{parts} en lecture seule": "{parts} solo lectura",
+  rien: "nada",
+  "Affichage mis à jour": "Visualización actualizada",
+  "Ce qui s'affiche ici · {name}": "Lo que se muestra aquí · {name}",
+  "Les parties que « {name} » partage avec ce serveur. Elles apparaissent dans le menu, les routines, les automatismes et l'application, comme celles de ce serveur.":
+    "Las partes que «{name}» comparte con este servidor. Aparecen en el menú, las rutinas, las automatizaciones y la aplicación, como las de este servidor.",
+  "Parties reçues": "Partes recibidas",
+  "lecture seule": "solo lectura",
+  "Pièces reçues": "Habitaciones recibidas",
+  "{node} · {room} (nouvelle)": "{node} · {room} (nueva)",
+  "Ne pas afficher": "No mostrar",
+  "Ce que « {name} » ne partage pas n'apparaît pas ici ; ce serveur ne le partage pas non plus à d'autres.":
+    "Lo que «{name}» no comparte no aparece aquí; este servidor tampoco lo comparte con otros.",
 }
 
 export default es

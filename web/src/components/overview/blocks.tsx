@@ -245,6 +245,20 @@ function look(
     }
     case "sensor":
       return { ...none, value: sensorText(s) }
+    case "speaker": {
+      const playing = s.playing === true
+      const words = (v: unknown) => (typeof v === "string" && v ? v : null)
+      const what =
+        [words(s.artist), words(s.title)].filter(Boolean).join(" – ") ||
+        words(s.station) ||
+        (s.source === "tv" ? t("télévision") : null)
+      return {
+        ...none,
+        text: playing ? t("en lecture") : t("en pause"),
+        value: playing ? what : null,
+        tone: playing ? "text-primary" : null,
+      }
+    }
     default: {
       // A kind this version does not know: what its traits' descriptors say sums it up.
       const p = num(s.power)
@@ -612,8 +626,8 @@ function DeviceBlock({ id, curve }: { id: number; curve?: string }) {
     }
   }
   if (curve) return <MeasureTile d={d} curve={curve} />
-  // A kind this version does not know: its controls as its traits describe them.
-  if (deviceType(d).id === "other")
+  // A kind this version does not know, or a speaker: its controls as its traits describe them.
+  if (["other", "speaker"].includes(deviceType(d).id))
     return (
       <Card className="h-full rounded-3xl">
         <CardContent className="grid gap-3">

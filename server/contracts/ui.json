@@ -15,6 +15,7 @@
     { "id": "energy", "icon": "zap", "page": "energy", "label": { "fr": "Énergie", "en": "Energy", "es": "Energía" } },
     { "id": "sensor", "icon": "gauge", "label": { "fr": "Capteurs", "en": "Sensors", "es": "Sensores" } },
     { "id": "camera", "icon": "cctv", "page": "cameras", "label": { "fr": "Caméras", "en": "Cameras", "es": "Cámaras" } },
+    { "id": "speaker", "icon": "speaker", "label": { "fr": "Enceintes", "en": "Speakers", "es": "Altavoces" } },
     { "id": "remote", "icon": "gamepad", "label": { "fr": "Télécommandes", "en": "Remotes", "es": "Mandos" } },
     { "id": "other", "icon": "box", "label": { "fr": "Autres", "en": "Others", "es": "Otros" } }
   ],
@@ -30,5 +31,5 @@
     "picture": "The last picture of the device (`GET /api/devices/{id}/picture`).",
     "chart": "The history of a field, or its forecast with `forecast: true`."
   },
-  "icons": ["thermometer", "plug-zap", "lightbulb", "blinds", "app-window", "door-open", "fan", "wind", "power", "solar-panel", "battery", "zap", "gauge", "cctv", "gamepad", "box"]
+  "icons": ["thermometer", "plug-zap", "lightbulb", "blinds", "app-window", "door-open", "fan", "wind", "power", "solar-panel", "battery", "zap", "gauge", "cctv", "speaker", "gamepad", "box"]
 }

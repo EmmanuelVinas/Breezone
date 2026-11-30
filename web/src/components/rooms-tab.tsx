@@ -277,6 +277,7 @@ export function RoomsTab() {
   const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
   const sources = useQuery({ queryKey: ["sources"], queryFn: api.sources })
+  const nodes = useQuery({ queryKey: ["nodes"], queryFn: api.nodes })
   const installations = useQuery({
     queryKey: ["installations"],
     queryFn: api.installations,
@@ -311,14 +312,19 @@ export function RoomsTab() {
     let g = groups.find((x) => x.key === key)
     if (!g) {
       const source = sources.data?.find((s) => s.id === d.source_id)
+      const node = nodes.data?.find(
+        (n) => n.source_id !== null && n.source_id === d.source_id
+      )
       const inst = installations.data?.find((i) => i.id === d.installation_id)
       g = {
         key,
         title: source
           ? source.name
-          : inst
-            ? t("Airzone · {name}", { name: inst.name })
-            : "Airzone",
+          : node
+            ? t("Serveur « {name} »", { name: node.name })
+            : inst
+              ? t("Airzone · {name}", { name: inst.name })
+              : "Airzone",
         devices: [],
         hue: source?.driver === "hue" ? source.id : undefined,
       }

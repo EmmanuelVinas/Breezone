@@ -37,6 +37,7 @@ pub(super) fn type_label(kind: &str) -> Text {
         "solar" => crate::text!("Solaire", "Solar", "Solar"),
         "battery" => crate::text!("Batterie", "Battery", "Batería"),
         "energy" => crate::text!("Énergie", "Energy", "Energía"),
+        "speaker" => crate::text!("Enceintes", "Speakers", "Altavoces"),
         "remote" => crate::text!("Télécommandes", "Remotes", "Mandos"),
         _ => crate::text!("Autres", "Others", "Otros"),
     }

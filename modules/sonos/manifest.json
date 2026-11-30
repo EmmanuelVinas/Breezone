@@ -1,0 +1,71 @@
+{
+  "id": "sonos",
+  "version": "1.0.0",
+  "name": {
+    "en": "Sonos",
+    "es": "Sonos",
+    "fr": "Sonos"
+  },
+  "description": {
+    "en": "The speakers of a Sonos household, through their local API: playback, volume, favourites and groups.",
+    "es": "Los altavoces de un hogar Sonos, por su API local: reproducción, volumen, favoritos y grupos.",
+    "fr": "Les enceintes d'un réseau Sonos, par leur API locale : lecture, volume, favoris et groupes."
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "media.player@1.0"
+    ]
+  },
+  "models": [
+    "Sonos (S1, S2)"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name of a speaker",
+        "es": "Dirección IP o nombre de un altavoz",
+        "fr": "Adresse IP ou nom d'une enceinte"
+      }
+    },
+    {
+      "name": "device_id",
+      "type": "string",
+      "optional": true,
+      "label": {
+        "en": "Sonos household",
+        "es": "Hogar Sonos",
+        "fr": "Réseau Sonos"
+      }
+    }
+  ],
+  "discovery": {
+    "mdns": [
+      {
+        "service": "_sonos._tcp"
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true,
+      "mdns": [
+        "_sonos._tcp"
+      ]
+    }
+  },
+  "read_every_s": 5,
+  "optional_calls": [
+    "identify",
+    "probe",
+    "rooms",
+    "diagnostic"
+  ]
+}

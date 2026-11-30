@@ -43,6 +43,7 @@ que la climatisation.
 | Prises, relais, compteurs d'énergie | **Shelly** Plus, Pro, Gen3 et Gen4 (Pro 3EM, Pro EM, relais, prises…) | API RPC locale, sans Shelly Cloud |
 | Panneaux solaires | Micro-onduleurs **Hoymiles** (DTU Wi-Fi) | API locale du DTU : production par onduleur et par panneau |
 | Recharge de voiture | **V2C Trydan** | API locale de la borne : marche, arrêt, courant, mode dynamique, verrou |
+| Enceintes | **Sonos** (S1 et S2) : lecture, volume, favoris et groupes de tout le réseau Sonos | API locale des enceintes, sans compte Sonos |
 | Ventilation | **Renson Healthbox 3.0** | API locale : débit par pièce, boost, profils ; humidité, CO₂ et COV par pièce avec la clé API Renson |
 
 **D'autres arrivent**, choisis pour leur popularité, leur accès local et leur simplicité d'ajout :
@@ -52,7 +53,7 @@ Ouvrez une issue.
 
 > Breezone est un projet indépendant, **sans lien avec aucun des fabricants ci-dessus**, ni approuvé
 > ni soutenu par eux. Leurs noms et marques (Airzone, Philips Hue, Legrand, Netatmo, VELUX, Shelly,
-> Hoymiles, V2C, Renson, HomeKit…) appartiennent à leurs propriétaires et ne sont cités que pour
+> Hoymiles, V2C, Renson, Sonos, HomeKit…) appartiennent à leurs propriétaires et ne sont cités que pour
 > indiquer la compatibilité.
 
 ## Fonctions

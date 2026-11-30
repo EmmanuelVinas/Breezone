@@ -51,6 +51,7 @@ impl Hub {
     }
 
     async fn node_ok(&self, node_id: i64, node_name: &str, snap: FedSnapshot, latency: u64, commands: &HashMap<i64, u64>) {
+        self.node_devices.answered(node_id, &snap).await;
         // 1. Node state.
         let now = db::now();
         let (was, persist, permission_changed) = {
@@ -154,6 +155,9 @@ impl Hub {
             n.status.latency_ms = None;
             (was != n.status.state, n.status.state)
         };
+        if state_now != "online" {
+            self.node_devices.unreachable(node_id).await;
+        }
         if changed {
             let _ = db::set_node_seen(&self.db, node_id, None, None, Some(&message.store())).await;
             let text = match state_now {

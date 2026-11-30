@@ -608,13 +608,19 @@ pub struct Hub {
     secret: Arc<[u8; 32]>,
     state: RwLock<HashMap<i64, InstState>>,
     nodes: RwLock<HashMap<i64, NodeState>>,
+    /// The devices the nodes share with this one (read by their sources, see `node_devices`).
+    node_devices: Arc<crate::node_devices::NodeDevices>,
     tx: broadcast::Sender<HubMessage>,
 }
 
 impl Hub {
     pub fn new(db: Db, cfg: Arc<Config>, secret: Arc<[u8; 32]>) -> Arc<Self> {
         let (tx, _) = broadcast::channel(256);
-        Arc::new(Self { db, cfg, secret, state: RwLock::new(HashMap::new()), nodes: RwLock::new(HashMap::new()), tx })
+        Arc::new(Self { db, cfg, secret, state: RwLock::new(HashMap::new()), nodes: RwLock::new(HashMap::new()), node_devices: Arc::default(), tx })
+    }
+
+    pub fn node_devices(&self) -> Arc<crate::node_devices::NodeDevices> {
+        self.node_devices.clone()
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<HubMessage> {
@@ -664,7 +670,9 @@ impl Hub {
                     }
                 }
             }
-            states.values().map(|n| (n.node.id, (n.reference(), n.status.permission == "control"))).collect()
+            let refs = states.values().map(|n| (n.node.id, (n.reference(), n.status.permission == "control"))).collect();
+            self.node_devices.set_nodes(states.values().map(|n| (n.node.clone(), n.client.clone())).collect()).await;
+            refs
         };
         let mut changed = vec![];
         let mut removed = vec![];

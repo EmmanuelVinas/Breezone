@@ -56,6 +56,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { t } from "@/lib/i18n"
+import {
+  ReceivedDialog,
+  receivedSummary,
+  SharePartsEditor,
+  sharePartsSummary,
+  ShareRoomsPicker,
+  useRoomsSummary,
+} from "@/components/share-parts"
 
 const NODE_STATE: Record<NodeState, { label: string; tone: string }> = {
   online: { label: t("Connecté"), tone: "bg-success" },
@@ -82,6 +90,7 @@ const CAPABILITY_LABEL: Record<string, string> = {
   "federation.control": t("pilotage"),
   "federation.schedules": t("programmations Airzone"),
   "federation.hello": t("échange des versions"),
+  "federation.devices": t("partage des lumières, volets, énergie…"),
 }
 
 const capabilityLabel = (item: string) => {
@@ -345,18 +354,13 @@ function ShareDialog({
   onClose: () => void
 }) {
   const qc = useQueryClient()
-  const installations = useQuery({
-    queryKey: ["installations"],
-    queryFn: api.installations,
-  })
   const identity = useQuery({ queryKey: ["identity"], queryFn: api.identity })
-  const local = (installations.data ?? []).filter((i) => i.node_id === null)
   const [label, setLabel] = useState(share?.label ?? "")
-  const [selected, setSelected] = useState<Set<number>>(
-    () => new Set(share?.installations.map((i) => i.id) ?? [])
+  const [parts, setParts] = useState<ShareInput["parts"]>(
+    () => share?.parts ?? []
   )
-  const [permission, setPermission] = useState<ShareInput["permission"]>(
-    share?.permission ?? "control"
+  const [rooms, setRooms] = useState<ShareInput["rooms"]>(
+    () => share?.rooms ?? null
   )
   const [expiry, setExpiry] = useState("never")
   const [url, setUrl] = useState("")
@@ -365,8 +369,8 @@ function ShareDialog({
 
   const input = (): ShareInput => ({
     label: label.trim(),
-    installation_ids: [...selected],
-    permission,
+    parts,
+    rooms,
     expires_in_days: expiry === "never" ? null : Number(expiry),
     url: url.trim() || null,
     reciprocal: share ? undefined : reciprocal,
@@ -389,14 +393,6 @@ function ShareDialog({
     },
     onError: (e) => toast.error(errorText(e)),
   })
-  const toggle = (id: number, on: boolean) =>
-    setSelected((s) => {
-      const next = new Set(s)
-      if (on) next.add(id)
-      else next.delete(id)
-      return next
-    })
-
   if (token) {
     return (
       <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -449,7 +445,7 @@ function ShareDialog({
           </DialogTitle>
           <DialogDescription>
             {t(
-              "Un autre serveur Breezone pourra afficher (et piloter, si vous le permettez) les installations choisies. Seules les installations jointes directement par ce serveur sont partageables."
+              "Un autre serveur Breezone affichera les parties choisies, comme si elles étaient chez lui, et pourra les piloter si vous le permettez. Ce que ce serveur reçoit d'autres serveurs n'est pas partagé."
             )}
           </DialogDescription>
         </DialogHeader>
@@ -464,48 +460,14 @@ function ShareDialog({
             />
           </div>
           <div className="grid gap-2">
-            <Label>{t("Installations partagées")}</Label>
-            {local.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                {t("Aucune installation locale.")}
-              </p>
-            )}
-            {local.map((i) => (
-              <label
-                key={i.id}
-                className="flex items-center gap-3 rounded-xl border p-2.5 text-sm"
-              >
-                <Checkbox
-                  checked={selected.has(i.id)}
-                  onCheckedChange={(v) => toggle(i.id, v === true)}
-                />
-                <span className="flex-1">{i.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {i.location ?? `${i.host}:${i.port}`}
-                </span>
-              </label>
-            ))}
+            <Label>{t("Parties partagées")}</Label>
+            <SharePartsEditor value={parts} onChange={setParts} />
+          </div>
+          <div className="grid gap-2">
+            <Label>{t("Pièces")}</Label>
+            <ShareRoomsPicker value={rooms} onChange={setRooms} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label>{t("Droit")}</Label>
-              <Select
-                value={permission}
-                onValueChange={(v) =>
-                  setPermission(v as ShareInput["permission"])
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="control">
-                    {t("Lecture et pilotage")}
-                  </SelectItem>
-                  <SelectItem value="read">{t("Lecture seule")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
             <div className="grid gap-2">
               <Label>{t("Validité")}</Label>
               <Select value={expiry} onValueChange={setExpiry}>
@@ -577,7 +539,12 @@ function ShareDialog({
           </Button>
           <Button
             onClick={() => save.mutate()}
-            disabled={save.isPending || !label.trim() || selected.size === 0}
+            disabled={
+              save.isPending ||
+              !label.trim() ||
+              parts.length === 0 ||
+              rooms?.length === 0
+            }
           >
             {save.isPending && <Loader2 className="animate-spin" />}
             {share ? t("Enregistrer") : t("Créer le jeton")}
@@ -585,6 +552,26 @@ function ShareDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** What a share gives: its parts and rooms, or its installations (a share made before). */
+function ShareScope({ share }: { share: Share }) {
+  const rooms = useRoomsSummary(share.rooms)
+  if (share.parts.length === 0)
+    return (
+      <div className="text-xs text-muted-foreground">
+        {share.installations.map((i) => i.name).join(", ") ||
+          t("Aucune installation")}
+      </div>
+    )
+  return (
+    <>
+      <div className="text-xs text-muted-foreground">
+        {sharePartsSummary(share.parts)}
+      </div>
+      <div className="text-xs text-muted-foreground">{rooms}</div>
+    </>
   )
 }
 
@@ -622,7 +609,7 @@ function SharesCard() {
         <CardTitle>{t("À qui ce serveur est partagé")}</CardTitle>
         <CardDescription>
           {t(
-            "Les autres serveurs Breezone qui voient des installations de celui-ci. Révoquer un partage coupe l'accès immédiatement."
+            "Les autres serveurs Breezone qui voient une partie de celui-ci. Révoquer un partage coupe l'accès immédiatement."
           )}
         </CardDescription>
       </CardHeader>
@@ -646,7 +633,11 @@ function SharesCard() {
                     · {t("serveur « {name} »", { name: s.remote_name })}
                   </span>
                 )}
-                <Badge variant="outline">{permissionLabel(s.permission)}</Badge>
+                {s.parts.length === 0 && (
+                  <Badge variant="outline">
+                    {permissionLabel(s.permission)}
+                  </Badge>
+                )}
                 {s.expired && (
                   <Badge variant="destructive">{t("Expiré")}</Badge>
                 )}
@@ -667,10 +658,7 @@ function SharesCard() {
                 )}
                 <PeerBadges peer={s.peer} />
               </div>
-              <div className="text-xs text-muted-foreground">
-                {s.installations.map((i) => i.name).join(", ") ||
-                  t("Aucune installation")}
-              </div>
+              <ShareScope share={s} />
               <PeerLimits peer={s.peer} name={s.remote_name ?? s.label} />
               {s.status === "pending" && (
                 <p className="mt-1 text-sm">
@@ -845,8 +833,7 @@ export function AddNodeDialog({ onClose }: { onClose: () => void }) {
   const [url, setUrl] = useState("")
   const [shareBack, setShareBack] = useState(true)
   const [selected, setSelected] = useState<Set<number> | null>(null)
-  const [permission, setPermission] =
-    useState<ShareInput["permission"]>("control")
+  const [permission, setPermission] = useState<"read" | "control">("control")
   const invitation = readInvitation(token)
   const reciprocal = invitation?.reciprocal === true
   const installations = useQuery({
@@ -1006,7 +993,7 @@ export function AddNodeDialog({ onClose }: { onClose: () => void }) {
                     <Select
                       value={permission}
                       onValueChange={(v) =>
-                        setPermission(v as ShareInput["permission"])
+                        setPermission(v as "read" | "control")
                       }
                     >
                       <SelectTrigger className="w-fit">
@@ -1083,6 +1070,9 @@ function NodeRow({ node }: { node: BreezoneNode }) {
     onSuccess: invalidate,
     onError: (e) => toast.error(errorText(e)),
   })
+  // What it shares is shown here: its parts (and rooms), or its installations (older servers).
+  const [receiving, setReceiving] = useState(false)
+  const received = receivedSummary(node)
   // Which of the installations it shares are shown on this server.
   const [picking, setPicking] = useState<Set<number> | null>(null)
   const pick = useMutation({
@@ -1128,6 +1118,9 @@ function NodeRow({ node }: { node: BreezoneNode }) {
   const s = node.status
   return (
     <div className="grid gap-3 rounded-2xl border p-3">
+      {receiving && (
+        <ReceivedDialog node={node} onClose={() => setReceiving(false)} />
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <Server className="size-4 text-muted-foreground" />
         <div className="min-w-0 flex-1">
@@ -1135,7 +1128,7 @@ function NodeRow({ node }: { node: BreezoneNode }) {
             <span className="font-medium">{node.name}</span>
             <NodeStateBadge state={s.state} latency={s.latency_ms} />
             {/* The permission is only known once the other server accepted. */}
-            {s.state !== "pending" && (
+            {s.state !== "pending" && !node.shared && (
               <Badge variant="outline">{permissionLabel(s.permission)}</Badge>
             )}
             {node.certificate_pinned && (
@@ -1149,7 +1142,8 @@ function NodeRow({ node }: { node: BreezoneNode }) {
             <PeerBadges peer={node.peer} />
           </div>
           <div className="text-xs text-muted-foreground">
-            {node.installations.map((i) => i.name).join(", ") ||
+            {received ||
+              node.installations.map((i) => i.name).join(", ") ||
               (s.state === "pending"
                 ? t(
                     "Ses installations apparaîtront quand « {name} » aura accepté la demande (Réglages › Serveurs sur ce serveur)",
@@ -1222,7 +1216,15 @@ function NodeRow({ node }: { node: BreezoneNode }) {
             {t("Examiner le certificat")}
           </Button>
         )}
-        {node.offered.length > 0 && picking === null && (
+        {node.shared && (
+          <Button variant="outline" onClick={() => setReceiving(true)}>
+            {t("Choisir ce qui s'affiche ici ({n}/{total} parties)", {
+              n: node.shared.parts.filter((p) => p.shown).length,
+              total: node.shared.parts.length,
+            })}
+          </Button>
+        )}
+        {!node.shared && node.offered.length > 0 && picking === null && (
           <Button
             variant="outline"
             onClick={() =>
@@ -1325,7 +1327,7 @@ function NodesCard() {
         <CardTitle>{t("Quels serveurs partagent avec celui-ci")}</CardTitle>
         <CardDescription>
           {t(
-            "Les serveurs d'autres sites qui partagent leurs installations avec celui-ci : vous les pilotez d'ici, sans VPN. Les serveurs se parlent entre eux ; la clé n'arrive jamais sur les téléphones."
+            "Les serveurs d'autres sites qui partagent une partie d'eux-mêmes avec celui-ci : vous la pilotez d'ici, sans VPN. Les serveurs se parlent entre eux ; la clé n'arrive jamais sur les téléphones."
           )}
         </CardDescription>
       </CardHeader>

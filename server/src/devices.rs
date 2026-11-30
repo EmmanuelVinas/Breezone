@@ -204,6 +204,8 @@ pub fn type_of(kind: &str, traits: &[String]) -> &'static str {
         "sensor"
     } else if has("camera") {
         "camera"
+    } else if has("media.player") {
+        "speaker"
     } else if kind == "remote" || has("button") {
         "remote"
     } else {
@@ -212,8 +214,25 @@ pub fn type_of(kind: &str, traits: &[String]) -> &'static str {
 }
 
 /// The types a grant may name.
-pub const TYPES: &[&str] =
-    &["climate", "charger", "light", "shutter", "window", "door", "ventilation", "room-air", "switch", "solar", "battery", "energy", "sensor", "camera", "remote", "other"];
+pub const TYPES: &[&str] = &[
+    "climate",
+    "charger",
+    "light",
+    "shutter",
+    "window",
+    "door",
+    "ventilation",
+    "room-air",
+    "switch",
+    "solar",
+    "battery",
+    "energy",
+    "sensor",
+    "camera",
+    "speaker",
+    "remote",
+    "other",
+];
 
 /// A device of a module, as an access to it is judged.
 pub fn module_device(d: &DeviceView) -> crate::access::ModuleDevice {

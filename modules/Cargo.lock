@@ -226,7 +226,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-overkiz"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "breezone-module-sdk",
 ]
@@ -265,6 +265,13 @@ dependencies = [
 [[package]]
 name = "breezone-module-shelly"
 version = "1.1.0"
+dependencies = [
+ "breezone-module-sdk",
+]
+
+[[package]]
+name = "breezone-module-sonos"
+version = "1.0.0"
 dependencies = [
  "breezone-module-sdk",
 ]

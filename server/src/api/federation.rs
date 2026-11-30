@@ -12,6 +12,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::federation::{self, FedInstallation, FedSnapshot, Identity, Invitation, NodeClient, PairRequest, PairResponse, ACTOR_HEADER};
 use crate::hub::{HubMessage, NodeStatus, ZoneCommand};
 use crate::i18n::Text;
+use crate::node_devices::{self, Scope, SharePart};
 use crate::tls;
 use crate::AppState;
 use axum::body::Bytes;
@@ -49,9 +50,13 @@ pub async fn save_identity(State(state): State<AppState>, _admin: AdminUser, Jso
 pub struct ShareView {
     pub id: i64,
     pub label: String,
-    /// "read" | "control"
+    /// "read" | "control": that of the climate (the installations).
     pub permission: String,
     pub installations: Vec<ShareInstallation>,
+    /// The parts given, each with its permission.
+    pub parts: Vec<SharePart>,
+    /// The rooms it is limited to; `None`: every room.
+    pub rooms: Option<Vec<i64>>,
     pub expires_at: Option<i64>,
     pub expired: bool,
     pub created_at: i64,
@@ -87,7 +92,8 @@ pub struct ShareInstallation {
 }
 
 async fn share_view(state: &AppState, s: Share) -> ApiResult<ShareView> {
-    let ids = db::share_installation_ids(&state.db, s.id).await?;
+    let scope = Scope::of(&s);
+    let ids = shared_installations(state, &s, &scope).await?;
     let mut installations = vec![];
     for id in ids {
         if let Some(i) = db::installation_by_id(&state.db, id).await? {
@@ -107,6 +113,8 @@ async fn share_view(state: &AppState, s: Share) -> ApiResult<ShareView> {
         label: s.label,
         permission: s.permission,
         installations,
+        parts: scope.parts,
+        rooms: scope.rooms,
         expires_at: s.expires_at,
         created_at: s.created_at,
         created_by: s.created_by,
@@ -132,6 +140,14 @@ pub async fn list_shares(State(state): State<AppState>, _admin: AdminUser) -> Ap
 #[derive(Deserialize)]
 pub struct ShareInput {
     pub label: String,
+    /// The parts given (`climate` gives every installation of this server). Absent: the
+    /// installations below, with `permission` (clients up to 0.14.0).
+    #[serde(default)]
+    pub parts: Option<Vec<SharePart>>,
+    /// The rooms the parts are limited to; absent: every room.
+    #[serde(default)]
+    pub rooms: Option<Vec<i64>>,
+    #[serde(default)]
     pub installation_ids: Vec<i64>,
     #[serde(default = "read")]
     pub permission: String,
@@ -158,7 +174,18 @@ async fn validate_share(state: &AppState, req: &ShareInput) -> ApiResult<(String
     if !["read", "control"].contains(&req.permission.as_str()) {
         return Err(ApiError::bad_request("droit attendu : read ou control"));
     }
-    if req.installation_ids.is_empty() {
+    if let Some(parts) = &req.parts {
+        let parts = node_devices::checked_parts(parts).map_err(ApiError::bad_request)?;
+        if parts.is_empty() {
+            return Err(ApiError::bad_request(crate::text!("choisissez au moins une partie", "choose at least one part", "elija al menos una parte")));
+        }
+        if let Some(rooms) = &req.rooms {
+            let known: Vec<i64> = db::list_rooms(&state.db).await?.iter().map(|r| r.id).collect();
+            if rooms.is_empty() || rooms.iter().any(|r| !known.contains(r)) {
+                return Err(ApiError::bad_request(crate::text!("pièces inconnues", "unknown rooms", "habitaciones desconocidas")));
+            }
+        }
+    } else if req.installation_ids.is_empty() {
         return Err(ApiError::bad_request("choisissez au moins une installation"));
     }
     for id in &req.installation_ids {
@@ -183,6 +210,56 @@ async fn validate_share(state: &AppState, req: &ShareInput) -> ApiResult<(String
     Ok((label, expires_at))
 }
 
+/// What a share asks, as stored: its parts and rooms (JSON), the permission on the climate and
+/// the installations given (those a share made before keeps).
+struct Asked {
+    parts: Option<(String, Option<String>)>,
+    permission: String,
+    installation_ids: Vec<i64>,
+    count: usize,
+}
+
+async fn asked(state: &AppState, req: &ShareInput) -> ApiResult<Asked> {
+    match &req.parts {
+        Some(parts) => {
+            let parts = node_devices::checked_parts(parts).map_err(ApiError::bad_request)?;
+            let permission = parts.iter().find(|p| p.part == "climate").map(|p| p.permission.clone()).unwrap_or_else(read);
+            let installation_ids = if parts.iter().any(|p| p.part == "climate") { local_installations(state).await? } else { vec![] };
+            let mut rooms = req.rooms.clone();
+            if let Some(r) = rooms.as_mut() {
+                r.sort_unstable();
+                r.dedup();
+            }
+            let json = serde_json::to_string(&parts).map_err(anyhow::Error::from)?;
+            let rooms = rooms.map(|r| serde_json::to_string(&r)).transpose().map_err(anyhow::Error::from)?;
+            Ok(Asked { count: parts.len(), parts: Some((json, rooms)), permission, installation_ids })
+        }
+        None => {
+            let mut ids = req.installation_ids.clone();
+            ids.sort_unstable();
+            ids.dedup();
+            Ok(Asked { count: ids.len(), parts: None, permission: req.permission.clone(), installation_ids: ids })
+        }
+    }
+}
+
+/// The installations of this server (not those of another node), switched on.
+async fn local_installations(state: &AppState) -> ApiResult<Vec<i64>> {
+    Ok(db::list_installations(&state.db).await?.into_iter().filter(|i| i.is_local() && i.enabled).map(|i| i.id).collect())
+}
+
+/// The installations a share gives: with the climate, every installation of this server (those
+/// added later too); a share made before, those chosen then.
+async fn shared_installations(state: &AppState, share: &Share, scope: &Scope) -> ApiResult<Vec<i64>> {
+    if scope.legacy {
+        return Ok(db::share_installation_ids(&state.db, share.id).await?);
+    }
+    if scope.permission("climate").is_none() {
+        return Ok(vec![]);
+    }
+    local_installations(state).await
+}
+
 #[derive(Serialize)]
 pub struct CreatedShare {
     pub share: ShareView,
@@ -200,12 +277,14 @@ pub async fn create_share(State(state): State<AppState>, AdminUser(admin): Admin
         }
     };
     let (code, hash) = federation::new_pairing_code();
-    let mut ids = req.installation_ids.clone();
-    ids.sort_unstable();
-    ids.dedup();
-    let share = db::insert_share(&state.db, &label, &hash, &req.permission, expires_at, &admin.username, &ids, req.reciprocal).await?;
+    let asked = asked(&state, &req).await?;
+    let mut share = db::insert_share(&state.db, &label, &hash, &asked.permission, expires_at, &admin.username, &asked.installation_ids, req.reciprocal).await?;
+    if let Some((parts, rooms)) = &asked.parts {
+        db::set_share_scope(&state.db, share.id, parts, rooms.as_deref()).await?;
+        share = db::share_by_id(&state.db, share.id).await?.ok_or_else(|| ApiError::internal("share not stored"))?;
+    }
     let token = federation::encode_token(&Invitation { v: 2, node_id: me.node_id, name: me.name, url, code, reciprocal: req.reciprocal });
-    state.hub.log("system", "info", None, Some(&admin.username), share_created(false, &label, ids.len(), &req.permission), None).await;
+    state.hub.log("system", "info", None, Some(&admin.username), share_created(false, &label, asked.count, asked.parts.is_some(), &asked.permission), None).await;
     Ok((StatusCode::CREATED, Json(CreatedShare { share: share_view(&state, share).await?, token })))
 }
 
@@ -214,11 +293,12 @@ pub async fn update_share(State(state): State<AppState>, AdminUser(admin): Admin
     let share = db::share_by_id(&state.db, id).await?.ok_or_else(|| ApiError::not_found("partage introuvable"))?;
     let (label, expires_at) = validate_share(&state, &req).await?;
     let expires_at = if req.expires_in_days.is_some() { expires_at } else { share.expires_at };
-    let mut ids = req.installation_ids.clone();
-    ids.sort_unstable();
-    ids.dedup();
-    db::update_share(&state.db, id, &label, &req.permission, expires_at).await?;
-    db::set_share_installations(&state.db, id, &ids).await?;
+    let asked = asked(&state, &req).await?;
+    db::update_share(&state.db, id, &label, &asked.permission, expires_at).await?;
+    db::set_share_installations(&state.db, id, &asked.installation_ids).await?;
+    if let Some((parts, rooms)) = &asked.parts {
+        db::set_share_scope(&state.db, id, parts, rooms.as_deref()).await?;
+    }
     state
         .hub
         .log("system", "info", None, Some(&admin.username), crate::text!("Partage « {0} » modifié", "Share “{0}” changed", "Uso compartido «{0}» modificado", label), None)
@@ -289,7 +369,10 @@ pub async fn delete_share(State(state): State<AppState>, AdminUser(admin): Admin
 }
 
 /// "Share … created (n installations, read)" for the activity feed.
-fn share_created(reciprocal: bool, label: &str, count: usize, permission: &str) -> Text {
+fn share_created(reciprocal: bool, label: &str, count: usize, parts: bool, permission: &str) -> Text {
+    if parts {
+        return crate::text!("Partage « {0} » créé ({1} partie(s))", "Share “{0}” created ({1} part(s))", "Uso compartido «{0}» creado ({1} parte(s))", label, count);
+    }
     let permission = if permission == "control" { crate::text!("pilotage", "control", "control") } else { crate::text!("lecture", "read", "lectura") };
     if reciprocal {
         crate::text!(
@@ -330,6 +413,36 @@ pub struct NodeView {
     pub offered: Vec<OfferedView>,
     /// Version and capabilities of the node (ADR 0012), once exchanged.
     pub peer: Option<PeerView>,
+    /// The parts the node shares (`None`: installations only, a node up to 0.14.0), what is
+    /// shown here and where its rooms go.
+    pub shared: Option<SharedView>,
+    /// The source holding the devices it shares here.
+    pub source_id: Option<i64>,
+}
+
+#[derive(Serialize)]
+pub struct SharedView {
+    pub parts: Vec<SharedPartView>,
+    pub rooms: Vec<SharedRoomView>,
+}
+
+#[derive(Serialize)]
+pub struct SharedPartView {
+    pub part: String,
+    /// "read" | "control"
+    pub permission: String,
+    /// Its devices (installations for the climate).
+    pub count: usize,
+    pub shown: bool,
+}
+
+#[derive(Serialize)]
+pub struct SharedRoomView {
+    /// Its id on the other node.
+    pub id: i64,
+    pub name: String,
+    pub devices: usize,
+    pub choice: node_devices::RoomChoice,
 }
 
 #[derive(Serialize)]
@@ -342,8 +455,36 @@ pub struct OfferedView {
     pub included: bool,
 }
 
+fn shared_view(inbound: &node_devices::Inbound, installations: usize) -> Option<SharedView> {
+    if inbound.parts.is_empty() {
+        return None;
+    }
+    let parts = inbound
+        .parts
+        .iter()
+        .map(|p| SharedPartView {
+            count: if p.part == "climate" { installations } else { inbound.devices.iter().filter(|d| d.part == p.part).count() },
+            shown: !inbound.received.hidden_parts.contains(&p.part),
+            part: p.part.clone(),
+            permission: p.permission.clone(),
+        })
+        .collect();
+    let rooms = inbound
+        .rooms
+        .iter()
+        .map(|r| SharedRoomView {
+            id: r.id,
+            name: r.name.clone(),
+            devices: inbound.devices.iter().filter(|d| d.room_id == Some(r.id)).count(),
+            choice: inbound.received.room(r.id),
+        })
+        .collect();
+    Some(SharedView { parts, rooms })
+}
+
 async fn node_views(state: &AppState) -> ApiResult<Vec<NodeView>> {
     let statuses = state.hub.node_statuses().await;
+    let inbound: HashMap<i64, node_devices::Inbound> = state.hub.node_devices().all().await.into_iter().collect();
     let mut offers = state.hub.node_offers().await;
     let installations = db::list_installations(&state.db).await?;
     let mut exclusions = HashMap::new();
@@ -354,6 +495,8 @@ async fn node_views(state: &AppState) -> ApiResult<Vec<NodeView>> {
         .await?
         .into_iter()
         .map(|n| NodeView {
+            shared: inbound.get(&n.id).and_then(|i| shared_view(i, offers.get(&n.id).map_or(0, Vec::len))),
+            source_id: n.source_id,
             offered: offers
                 .remove(&n.id)
                 .unwrap_or_default()
@@ -385,6 +528,7 @@ pub async fn list_nodes(State(state): State<AppState>, user: AuthUser) -> ApiRes
         for n in &mut nodes {
             n.installations.retain(|i| access.can_view(i.id));
             n.offered.clear();
+            n.shared = None;
         }
     }
     Ok(Json(nodes))
@@ -417,6 +561,12 @@ async fn certificate_error(url: &str, who: &str, reason: &Text) -> ApiError {
 
 #[derive(Deserialize)]
 pub struct ReciprocalInput {
+    /// The parts shared back (see [`ShareInput`]); absent: the installations below.
+    #[serde(default)]
+    pub parts: Option<Vec<SharePart>>,
+    #[serde(default)]
+    pub rooms: Option<Vec<i64>>,
+    #[serde(default)]
     pub installation_ids: Vec<i64>,
     #[serde(default = "read")]
     pub permission: String,
@@ -442,6 +592,8 @@ pub async fn add_node(State(state): State<AppState>, AdminUser(admin): AdminUser
         (Some(r), true) => {
             let input = ShareInput {
                 label: inv.name.clone(),
+                parts: r.parts.clone(),
+                rooms: r.rooms.clone(),
                 installation_ids: r.installation_ids.clone(),
                 permission: r.permission.clone(),
                 expires_in_days: None,
@@ -449,6 +601,7 @@ pub async fn add_node(State(state): State<AppState>, AdminUser(admin): AdminUser
                 reciprocal: false,
             };
             let (label, _) = validate_share(&state, &input).await?;
+            let asked = asked(&state, &input).await?;
             let my_url = match r.url.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
                 Some(u) => federation::normalize_url(u)?,
                 None => me
@@ -456,10 +609,7 @@ pub async fn add_node(State(state): State<AppState>, AdminUser(admin): AdminUser
                     .clone()
                     .ok_or_else(|| ApiError::bad_request("indiquez l'adresse à laquelle l'autre serveur joindra celui-ci (Réglages › Serveurs › Adresse publique)"))?,
             };
-            let mut ids = r.installation_ids.clone();
-            ids.sort_unstable();
-            ids.dedup();
-            Some((label, ids, r.permission.clone(), my_url))
+            Some((label, asked, my_url))
         }
         (Some(_), false) => return Err(ApiError::bad_request("ce jeton ne demande pas de partage réciproque")),
         _ => None,
@@ -470,7 +620,7 @@ pub async fn add_node(State(state): State<AppState>, AdminUser(admin): AdminUser
     };
     let key = federation::signing_key(&state.db, &state.data_key).await?;
     let client = NodeClient::new(&url, &me.node_id, key, pinned.as_deref());
-    let back_url = share_back.as_ref().map(|(_, _, _, u)| u.as_str());
+    let back_url = share_back.as_ref().map(|(_, _, u)| u.as_str());
     let paired = match client.pair(&inv.code, &me.name, back_url).await {
         Ok(p) => p,
         Err(federation::NodeError::Certificate(reason)) => return Err(certificate_error(&url, &inv.name, &reason).await),
@@ -495,10 +645,13 @@ pub async fn add_node(State(state): State<AppState>, AdminUser(admin): AdminUser
             inv.name
         )));
     }
-    if let Some((label, ids, permission, _)) = &share_back {
+    if let Some((label, asked, _)) = &share_back {
         let public_key = paired.public_key.as_deref().ok_or_else(|| ApiError::bad_gateway("l'autre serveur n'a pas envoyé sa clé publique : mettez-le à jour"))?;
-        db::insert_reverse_share(&state.db, label, permission, &admin.username, ids, &paired.node_id, &paired.name, public_key).await?;
-        state.hub.log("system", "info", None, Some(&admin.username), share_created(true, label, ids.len(), permission), None).await;
+        let share = db::insert_reverse_share(&state.db, label, &asked.permission, &admin.username, &asked.installation_ids, &paired.node_id, &paired.name, public_key).await?;
+        if let Some((parts, rooms)) = &asked.parts {
+            db::set_share_scope(&state.db, share.id, parts, rooms.as_deref()).await?;
+        }
+        state.hub.log("system", "info", None, Some(&admin.username), share_created(true, label, asked.count, asked.parts.is_some(), &asked.permission), None).await;
     }
     let node = db::upsert_node(&state.db, &paired.node_id, &paired.name, &url, "", "read").await?;
     db::set_node_fingerprint(&state.db, node.id, pinned.as_deref()).await?;
@@ -668,8 +821,62 @@ pub async fn set_node_installations(
     node_views(&state).await?.into_iter().find(|n| n.id == id).map(Json).ok_or_else(|| ApiError::not_found("nœud introuvable"))
 }
 
+#[derive(Deserialize)]
+pub struct ReceivedInput {
+    /// Parts of the node not shown on this server.
+    #[serde(default)]
+    pub hidden_parts: Vec<String>,
+    /// Where each room of the node goes (its id there); one not listed gets a room of its own.
+    #[serde(default)]
+    pub rooms: std::collections::BTreeMap<i64, node_devices::RoomChoice>,
+}
+
+/// Chooses what this server shows of what a node shares: its parts, and where its rooms go.
+pub async fn set_node_received(State(state): State<AppState>, AdminUser(admin): AdminUser, Path(id): Path<i64>, Json(req): Json<ReceivedInput>) -> ApiResult<Json<NodeView>> {
+    let node = db::node_by_id(&state.db, id).await?.ok_or_else(|| ApiError::not_found("nœud introuvable"))?;
+    if let Some(p) = req.hidden_parts.iter().find(|p| !node_devices::PARTS.contains(&p.as_str())) {
+        return Err(ApiError::bad_request(format!("unknown part: {p}")));
+    }
+    let local: Vec<i64> = db::list_rooms(&state.db).await?.iter().map(|r| r.id).collect();
+    if req.rooms.values().any(|c| matches!(c, node_devices::RoomChoice::Room(r) if !local.contains(r))) {
+        return Err(ApiError::bad_request(crate::text!("pièces inconnues", "unknown rooms", "habitaciones desconocidas")));
+    }
+    let before = node_devices::Received::of(node.received.as_deref());
+    let mut hidden = req.hidden_parts.clone();
+    hidden.sort();
+    hidden.dedup();
+    let received = node_devices::Received { hidden_parts: hidden, rooms: req.rooms.clone() };
+    db::set_node_received(&state.db, id, &serde_json::to_string(&received).map_err(anyhow::Error::from)?).await?;
+    // The climate is the installations it shares: hidden or shown again all together.
+    let climate = |r: &node_devices::Received| r.hidden_parts.iter().any(|p| p == "climate");
+    if climate(&received) != climate(&before) {
+        let offered: Vec<i64> = state.hub.node_offers().await.remove(&id).unwrap_or_default().into_iter().map(|o| o.remote_id).collect();
+        let mut excluded: Vec<i64> = db::node_exclusions(&state.db, id).await?.into_iter().filter(|r| !offered.contains(r)).collect();
+        if climate(&received) {
+            excluded.extend(offered);
+        }
+        db::set_node_exclusions(&state.db, id, &excluded).await?;
+    }
+    state.hub.reload_installations().await?;
+    state.hub.poll_node(id).await;
+    state.drivers.sync_nodes().await;
+    state
+        .hub
+        .log(
+            "system",
+            "info",
+            None,
+            Some(&admin.username),
+            crate::text!("Serveur « {0} » : ce qui s'affiche ici a changé", "Server “{0}”: what is shown here changed", "Servidor «{0}»: lo que se muestra aquí cambió", node.name),
+            None,
+        )
+        .await;
+    node_views(&state).await?.into_iter().find(|n| n.id == id).map(Json).ok_or_else(|| ApiError::not_found("nœud introuvable"))
+}
+
 pub async fn refresh_node(State(state): State<AppState>, _user: AuthUser, Path(id): Path<i64>) -> ApiResult<Json<NodeView>> {
     state.hub.poll_node(id).await;
+    state.drivers.sync_nodes().await;
     node_views(&state).await?.into_iter().find(|n| n.id == id).map(Json).ok_or_else(|| ApiError::not_found("nœud introuvable"))
 }
 
@@ -678,6 +885,7 @@ pub async fn delete_node(State(state): State<AppState>, AdminUser(admin): AdminU
     let node = db::node_by_id(&state.db, id).await?.ok_or_else(|| ApiError::not_found("nœud introuvable"))?;
     db::delete_node(&state.db, id).await?;
     state.hub.reload_installations().await?;
+    state.drivers.reload().await?;
     state.hub.log("system", "info", None, Some(&admin.username), crate::text!("Nœud « {0} » retiré", "Node “{0}” removed", "Nodo «{0}» eliminado", node.name), None).await;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -744,6 +952,8 @@ impl FromRequest<AppState> for Signed {
 /// A signed call from a paired node whose access was accepted.
 pub struct ShareAuth {
     pub share: Share,
+    /// What the share gives.
+    pub scope: Scope,
     pub installation_ids: Vec<i64>,
     pub address: Option<String>,
     pub body: Bytes,
@@ -765,8 +975,9 @@ impl FromRequest<AppState> for ShareAuth {
         if share.status != "active" {
             return Err(ApiError::forbidden("pairing pending approval"));
         }
-        let installation_ids = db::share_installation_ids(&state.db, share.id).await?;
-        Ok(ShareAuth { share, installation_ids, address: signed.address, body: signed.body, headers: signed.headers })
+        let scope = Scope::of(&share);
+        let installation_ids = shared_installations(state, &share, &scope).await?;
+        Ok(ShareAuth { share, scope, installation_ids, address: signed.address, body: signed.body, headers: signed.headers })
     }
 }
 
@@ -778,13 +989,38 @@ fn client_address(headers: &HeaderMap) -> Option<String> {
 
 async fn fed_snapshot(state: &AppState, auth: &ShareAuth) -> ApiResult<FedSnapshot> {
     let me = federation::identity(&state.db).await?;
+    let mut installations = state.hub.federated(&auth.installation_ids).await;
+    let (mut devices, mut rooms) = (vec![], vec![]);
+    if !auth.scope.legacy {
+        let all = crate::devices::list(state).await?;
+        // Limited to some rooms: the zones of the other rooms are left out too.
+        if auth.scope.rooms.is_some() {
+            let zone_rooms = node_devices::zone_rooms(&all);
+            for inst in &mut installations {
+                let id = inst.id;
+                inst.zones.retain(|z| auth.scope.in_rooms(zone_rooms.get(&(id, z.system_id, z.zone_id)).copied().flatten()));
+                let kept: Vec<(i64, i64)> = inst.zones.iter().map(|z| (z.system_id, z.zone_id)).collect();
+                inst.meta.retain(|m| kept.contains(&(m.system_id, m.zone_id)));
+            }
+        }
+        devices = node_devices::shared_devices(&auth.scope, &all);
+        rooms = db::list_rooms(&state.db)
+            .await?
+            .into_iter()
+            .filter(|r| devices.iter().any(|d| d.room_id == Some(r.id)))
+            .map(|r| node_devices::FedRoom { id: r.id, name: r.name })
+            .collect();
+    }
     let mut snap = FedSnapshot {
         node_id: me.node_id,
         name: me.name,
         permission: auth.share.permission.clone(),
-        installations: state.hub.federated(&auth.installation_ids).await,
+        installations,
         revision: None,
         caps_rev: Some(Capabilities::local().caps_rev),
+        parts: if auth.scope.legacy { vec![] } else { auth.scope.parts.clone() },
+        devices,
+        rooms,
     };
     snap.revision = Some(snap.compute_revision());
     Ok(snap)
@@ -866,6 +1102,9 @@ pub async fn hello(State(state): State<AppState>, auth: ShareAuth) -> ApiResult<
     Ok(Json(Capabilities::local()))
 }
 
+/// How often the devices shared are read again while another node waits for a change.
+const DEVICES_CHECK_SECS: u64 = 3;
+
 #[derive(Deserialize)]
 pub struct WatchQuery {
     /// Seconds to wait for a change (long polling), at most [`federation::WATCH_SECS`].
@@ -888,9 +1127,14 @@ pub async fn installations(State(state): State<AppState>, Query(q): Query<WatchQ
     }
     let deadline = tokio::time::sleep(std::time::Duration::from_secs(wait));
     tokio::pin!(deadline);
+    // The devices of the modules tell no change: read again every few seconds.
+    let mut tick = tokio::time::interval(std::time::Duration::from_secs(DEVICES_CHECK_SECS));
+    tick.tick().await;
+    let devices = !auth.scope.legacy && auth.scope.parts.iter().any(|p| p.part != "climate");
     loop {
         let relevant = tokio::select! {
             _ = &mut deadline => break,
+            _ = tick.tick(), if devices => true,
             msg = changes.recv() => match msg {
                 Ok(HubMessage::Installation { installation }) => auth.installation_ids.contains(&installation.id),
                 Ok(HubMessage::InstallationRemoved { id }) => auth.installation_ids.contains(&id),
@@ -920,13 +1164,18 @@ pub async fn control(State(state): State<AppState>, Path((id, system_id, zone_id
     if !auth.installation_ids.contains(&id) {
         return Err(ApiError::not_found("installation non partagée"));
     }
-    if auth.share.permission != "control" {
+    if auth.scope.permission("climate") != Some("control") {
         return Err(ApiError::forbidden("ce partage est en lecture seule"));
     }
+    if auth.scope.rooms.is_some() {
+        let all = crate::devices::list(&state).await?;
+        let room = node_devices::zone_rooms(&all).get(&(id, system_id, zone_id)).copied().flatten();
+        if !auth.scope.in_rooms(room) {
+            return Err(ApiError::not_found("zone non partagée"));
+        }
+    }
     db::touch_share(&state.db, auth.share.id, None, None, auth.address.as_deref()).await?;
-    let node = auth.share.remote_name.clone().unwrap_or_else(|| auth.share.label.clone());
-    let user: String = auth.headers.get(ACTOR_HEADER).and_then(|v| v.to_str().ok()).map(|v| v.chars().filter(|c| !c.is_control()).take(60).collect()).unwrap_or_default();
-    let actor = if user.is_empty() { format!("nœud {node}") } else { format!("{user} (nœud {node})") };
+    let actor = actor_of(&auth);
     state.hub.control(id, system_id, zone_id, &cmd, &actor).await?;
     state.hub.federated(&[id]).await.into_iter().next().map(Json).ok_or_else(|| ApiError::not_found("installation non partagée"))
 }
@@ -939,7 +1188,7 @@ pub async fn schedule(State(state): State<AppState>, Path(id): Path<i64>, auth: 
     if !auth.installation_ids.contains(&id) {
         return Err(ApiError::not_found("installation non partagée"));
     }
-    if auth.share.permission != "control" {
+    if auth.scope.permission("climate") != Some("control") {
         return Err(ApiError::forbidden("ce partage est en lecture seule"));
     }
     let inst = db::installation_by_id(&state.db, id).await?.ok_or_else(|| ApiError::not_found("installation non partagée"))?;
@@ -952,11 +1201,36 @@ pub async fn schedule(State(state): State<AppState>, Path(id): Path<i64>, auth: 
         ))
     })?;
     db::touch_share(&state.db, auth.share.id, None, None, auth.address.as_deref()).await?;
-    let node = auth.share.remote_name.clone().unwrap_or_else(|| auth.share.label.clone());
-    let user: String = auth.headers.get(ACTOR_HEADER).and_then(|v| v.to_str().ok()).map(|v| v.chars().filter(|c| !c.is_control()).take(60).collect()).unwrap_or_default();
-    let actor = if user.is_empty() { format!("nœud {node}") } else { format!("{user} (nœud {node})") };
+    let actor = actor_of(&auth);
     crate::airzone_schedules::apply(&state, &cloud_id, &op, &actor).await?;
     Ok(Json(serde_json::json!({ "ok": true })))
+}
+
+/// Who acts, for the activity feed: the person on the other node, and that node.
+fn actor_of(auth: &ShareAuth) -> String {
+    let node = auth.share.remote_name.clone().unwrap_or_else(|| auth.share.label.clone());
+    let user: String = auth.headers.get(ACTOR_HEADER).and_then(|v| v.to_str().ok()).map(|v| v.chars().filter(|c| !c.is_control()).take(60).collect()).unwrap_or_default();
+    if user.is_empty() {
+        format!("nœud {node}")
+    } else {
+        format!("{user} (nœud {node})")
+    }
+}
+
+/// Another node drives a device of a part this node shares with control: checked like an action
+/// of this server, then applied.
+pub async fn act(State(state): State<AppState>, Path(id): Path<i64>, auth: ShareAuth) -> ApiResult<Json<serde_json::Value>> {
+    let input: crate::devices::ActionInput =
+        serde_json::from_slice(&auth.body).map_err(|e| ApiError::bad_request(crate::text!("action invalide : {0}", "invalid action: {0}", "acción no válida: {0}", e)))?;
+    let all = crate::devices::list(&state).await?;
+    let shared = node_devices::shared_devices(&auth.scope, &all).into_iter().find(|d| d.id == id).ok_or_else(|| ApiError::not_found("appareil non partagé"))?;
+    if !shared.control {
+        return Err(ApiError::forbidden("ce partage est en lecture seule pour cet appareil"));
+    }
+    db::touch_share(&state.db, auth.share.id, None, None, auth.address.as_deref()).await?;
+    crate::devices::act(&state, id, &input, &actor_of(&auth)).await?;
+    let state_now = crate::devices::get(&state, id).await?.map(|d| d.state).unwrap_or_default();
+    Ok(Json(serde_json::json!({ "ok": true, "state": state_now })))
 }
 
 fn certificate_trusted(server: &str) -> Text {

@@ -38,6 +38,7 @@ pub mod mdns;
 pub mod mock;
 pub mod mock_devices;
 pub mod modules;
+pub mod node_devices;
 pub mod price;
 pub mod rollup;
 pub mod routines;
@@ -118,7 +119,7 @@ pub async fn init_state(cfg: Config) -> anyhow::Result<AppState> {
     updater.set_beta(db::get_setting(&db, update::CHANNEL_SETTING).await?.as_deref() == Some("beta"));
     #[cfg(feature = "wasm")]
     modules::wasm::set_context(db.clone(), *data_key);
-    let drivers = Arc::new(drivers::Runtime::new(db.clone(), *data_key));
+    let drivers = Arc::new(drivers::Runtime::new(db.clone(), *data_key).with_nodes(hub.node_devices()));
     drivers.reload().await?;
     drivers.clone().hear();
     let weather = Arc::new(weather::Weather::new(db.clone(), cfg.timezone, cfg.weather));

@@ -145,6 +145,10 @@ pub trait Driver: Send + Sync {
     fn diagnostic(&self) -> DriverFuture<'_, Value> {
         Box::pin(async { Ok(Value::Null) })
     }
+    /// Its devices may change at any reading (those another node shares): described each time.
+    fn describe_each_read(&self) -> bool {
+        false
+    }
 }
 
 /// What a schedule of the hardware does at its end: the same action with these parameters.
@@ -584,6 +588,11 @@ pub struct Runtime {
     heard: std::sync::Mutex<Option<tokio::sync::mpsc::UnboundedReceiver<Heard>>>,
     /// When this server started: a source not read since is not lost before `RELOCATE_AFTER`.
     started: i64,
+    /// The devices other nodes share with this one, read by their sources.
+    nodes: Arc<crate::node_devices::NodeDevices>,
+    /// The version of each node's devices last applied to its source, and the choices of rooms
+    /// then.
+    node_versions: std::sync::Mutex<HashMap<i64, (u64, crate::node_devices::Received)>>,
 }
 
 /// A source unreachable this long (seconds) is looked for on the network by its identity.
@@ -625,6 +634,55 @@ impl Runtime {
             presses,
             heard: std::sync::Mutex::new(Some(heard)),
             started: db::now(),
+            nodes: Arc::default(),
+            node_versions: std::sync::Mutex::new(HashMap::new()),
+        }
+    }
+
+    /// The devices other nodes share, as the hub receives them.
+    pub fn with_nodes(mut self, nodes: Arc<crate::node_devices::NodeDevices>) -> Self {
+        self.nodes = nodes;
+        self
+    }
+
+    /// Gives each node sharing devices its source, reads again the sources of the nodes whose
+    /// devices changed, and puts these devices in their rooms.
+    pub async fn sync_nodes(&self) {
+        let nodes = self.nodes.all().await;
+        let mut created = false;
+        for (id, n) in &nodes {
+            if n.source_id.is_some() || n.devices.is_empty() {
+                continue;
+            }
+            match db::insert_source(&self.db, crate::node_devices::NODE_DRIVER, &n.name, &serde_json::json!({ "node": id }).to_string()).await {
+                Ok(source_id) => {
+                    if let Err(e) = db::set_node_source(&self.db, *id, Some(source_id)).await {
+                        tracing::error!("cannot link node {} to its source: {e}", n.name);
+                    }
+                    self.nodes.set_source(*id, source_id).await;
+                    created = true;
+                }
+                Err(e) => tracing::error!("cannot add the source of node {}: {e}", n.name),
+            }
+        }
+        if created {
+            if let Err(e) = self.reload().await {
+                tracing::error!("cannot reload the sources: {e}");
+            }
+        }
+        for (id, _) in nodes {
+            let Some(n) = self.nodes.get(id).await else { continue };
+            let Some(source_id) = n.source_id else { continue };
+            let before = self.node_versions.lock().ok().and_then(|mut v| v.insert(id, (n.version, n.received.clone())));
+            if before.as_ref().is_some_and(|(version, _)| *version == n.version) {
+                continue;
+            }
+            // Rooms chosen anew: every device goes where they say (else only those of no room).
+            let replace = before.is_some_and(|(_, received)| received.rooms != n.received.rooms);
+            self.poll(source_id).await;
+            if let Err(e) = crate::node_devices::settle(&self.db, &n, source_id, replace).await {
+                tracing::error!("cannot place the devices of node {}: {e}", n.name);
+            }
         }
     }
 
@@ -646,7 +704,16 @@ impl Runtime {
                     let config: Value = serde_json::from_str(&source.config).unwrap_or(Value::Null);
                     let secret = source.secret.as_deref().and_then(|s| crate::crypto::decrypt(&self.key, s));
                     // A module is loaded only for a source that runs.
-                    let created = if source.enabled { crate::modules::open_source(&source.driver, Some(source.id), &config, secret.as_deref()).await } else { Err(String::new()) };
+                    let created = if !source.enabled {
+                        Err(String::new())
+                    } else if source.driver == crate::node_devices::NODE_DRIVER {
+                        match config["node"].as_i64() {
+                            Some(node_id) => Ok(Arc::new(crate::node_devices::NodeDriver { node_id, nodes: self.nodes.clone() }) as Arc<dyn Driver>),
+                            None => Err("no node".to_string()),
+                        }
+                    } else {
+                        crate::modules::open_source(&source.driver, Some(source.id), &config, secret.as_deref()).await
+                    };
                     let (driver, error) = match created {
                         Err(e) if e.is_empty() => (None, None),
                         Ok(d) => {
@@ -702,7 +769,7 @@ impl Runtime {
         if let Some(r) = self.sources.write().await.get_mut(&id) {
             r.last_read = Some(Instant::now());
         }
-        let mut described = if known { None } else { Some(driver.describe().await) };
+        let mut described = if known && !driver.describe_each_read() { None } else { Some(driver.describe().await) };
         let result = match &described {
             Some(Err(e)) => Err(e.clone()),
             _ => driver.read().await,
@@ -724,8 +791,10 @@ impl Runtime {
         let (locals, in_cloud): (Vec<(i64, DeviceInfo)>, HashSet<LocalKey>) = {
             let sources = self.sources.read().await;
             let is_cloud = |o: &Running| o.driver.as_ref().is_some_and(|d| d.cloud());
+            // The devices another node shares are its own: never a cloud's twins.
+            let is_node = |o: &Running| o.source.driver == crate::node_devices::NODE_DRIVER;
             (
-                sources.values().filter(|o| o.source.id != id && !is_cloud(o)).flat_map(|o| o.devices.iter().map(|d| (o.source.id, d.clone()))).collect(),
+                sources.values().filter(|o| o.source.id != id && !is_cloud(o) && !is_node(o)).flat_map(|o| o.devices.iter().map(|d| (o.source.id, d.clone()))).collect(),
                 sources.values().filter(|o| is_cloud(o)).flat_map(|o| o.twins.keys().cloned()).collect(),
             )
         };
@@ -913,6 +982,7 @@ impl Runtime {
         let mut recorded = Instant::now();
         let mut checked = Instant::now();
         loop {
+            self.sync_nodes().await;
             self.poll_all().await;
             if recorded.elapsed() >= record_every {
                 recorded = Instant::now();
