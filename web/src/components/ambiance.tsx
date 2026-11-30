@@ -10,10 +10,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react"
 import { toast } from "sonner"
 import type { DeviceView } from "@/lib/api"
-import { api } from "@/lib/api"
+import { api, ApiError, currentUser } from "@/lib/api"
 import { deviceType } from "@/lib/device-icons"
 import { errorText } from "@/lib/format"
-import { t } from "@/lib/i18n"
+import { t, tn } from "@/lib/i18n"
 import { glow, type LightLook } from "@/lib/light-color"
 import { cn } from "@/lib/utils"
 
@@ -26,6 +26,10 @@ const num = (v: unknown) => (typeof v === "number" ? v : null)
 const words = (v: unknown) =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []
 const text = (v: unknown) => (typeof v === "string" && v ? v : null)
+
+/** What a speaker plays among the files dropped. */
+const AUDIO_ACCEPT = ".mp3,.m4a,.aac,.flac,.wav,.ogg,audio/*"
+const isAudio = (f: File) => /\.(mp3|m4a|aac|flac|wav|ogg)$/i.test(f.name)
 
 /** The colour of each deck, as in the mockups. */
 const DECK_COLOR = ["var(--color-primary)", "var(--color-warning)"] as const
@@ -231,6 +235,87 @@ function DeckTag({ deck }: { deck: 0 | 1 | null }) {
   )
 }
 
+/** Columns of coloured cells and their reflection behind the speakers, moving while one plays
+ * (higher as its volume rises), dying down when all stop. Sonos does not give the sound itself:
+ * an animation, not the spectrum of the track. */
+function Equalizer({ level }: { level: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const target = useRef(level)
+  useEffect(() => {
+    target.current = level
+  }, [level])
+  useEffect(() => {
+    const c = canvas.current
+    if (!c) return
+    const g = c.getContext("2d")
+    if (!g) return
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    const columns = 28
+    const heights = new Array<number>(columns).fill(0)
+    let shown = 0
+    let frame = 0
+    let t = 0
+    const draw = () => {
+      const r = c.getBoundingClientRect()
+      const dpr = window.devicePixelRatio || 1
+      if (c.width !== Math.round(r.width * dpr))
+        c.width = Math.round(r.width * dpr)
+      if (c.height !== Math.round(r.height * dpr))
+        c.height = Math.round(r.height * dpr)
+      const w = c.width
+      const h = c.height
+      g.clearRect(0, 0, w, h)
+      shown += (target.current - shown) * 0.04
+      t += still ? 0 : 0.016
+      if (shown > 0.01) {
+        const cw = w / columns
+        const base = h * 0.72
+        const cell = h * 0.035
+        for (let i = 0; i < columns; i++) {
+          const wave =
+            0.25 +
+            0.55 *
+              Math.abs(
+                Math.sin(t * 1.7 + i * 0.55) * Math.cos(t * 0.9 + i * 0.23)
+              ) +
+            (still ? 0 : 0.2 * Math.random())
+          heights[i] += (wave * shown - heights[i]) * 0.25
+          const cells = Math.round(heights[i] * 14)
+          const hue = 280 - i * (300 / columns)
+          for (let k = 0; k < cells; k++) {
+            g.fillStyle = `hsla(${hue}, 85%, ${55 + k * 1.2}%, ${0.55 * Math.min(1, shown * 1.5)})`
+            g.fillRect(
+              i * cw + cw * 0.12,
+              base - (k + 1) * (cell + 2),
+              cw * 0.76,
+              cell
+            )
+          }
+          for (let k = 0; k < Math.min(cells, 6); k++) {
+            g.fillStyle = `hsla(${hue}, 85%, 55%, ${(0.14 - k * 0.022) * Math.min(1, shown * 1.5)})`
+            g.fillRect(
+              i * cw + cw * 0.12,
+              base + 4 + k * (cell + 2),
+              cw * 0.76,
+              cell
+            )
+          }
+        }
+      }
+      frame = requestAnimationFrame(draw)
+    }
+    frame = requestAnimationFrame(draw)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return (
+    <canvas
+      ref={canvas}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 size-full"
+    />
+  )
+}
+
 /** The speakers of the home on a stage, each with the deck that plays on it. */
 export function SpeakerStage({
   speakers,
@@ -249,15 +334,26 @@ export function SpeakerStage({
     return (
       <p className="text-sm text-muted-foreground">{t("Aucune enceinte.")}</p>
     )
+  // The loudest speaker that plays sets how high the columns go.
+  const level = Math.max(
+    0,
+    ...speakers
+      .filter((d) => d.available && stateOf(d).playing === true)
+      .map((d) => 0.45 + 0.55 * ((num(stateOf(d).volume) ?? 50) / 100))
+  )
   return (
-    <div className="flex flex-wrap items-end justify-around gap-6 rounded-3xl bg-[radial-gradient(ellipse_at_50%_100%,var(--color-muted),transparent_70%)] px-4 pt-6 pb-4">
+    <div className="relative flex flex-wrap items-end justify-around gap-6 overflow-hidden rounded-3xl bg-[radial-gradient(ellipse_at_50%_100%,var(--color-muted),transparent_70%)] px-4 pt-6 pb-4">
+      <Equalizer level={level} />
       {speakers.map((d) => {
         const s = stateOf(d)
         const deck = deckOf(d.name)
         const color = deck === null ? null : DECK_COLOR[deck]
         const volume = num(s.volume) ?? 0
         return (
-          <div key={d.id} className="flex min-w-28 flex-col items-center gap-1">
+          <div
+            key={d.id}
+            className="relative flex min-w-28 flex-col items-center gap-1"
+          >
             <div className="flex h-44 items-end">
               <SpeakerDrawing
                 model={text(s.model)}
@@ -952,10 +1048,48 @@ function Deck({
   onLibrary: () => void
 }) {
   const act = useAct()
+  const qc = useQueryClient()
   const [panel, setPanel] = useState<"sound" | "speakers">("sound")
+  const [showQueue, setShowQueue] = useState(false)
+  const [dropping, setDropping] = useState(false)
+  const [sending, setSending] = useState<string | null>(null)
+  const picker = useRef<HTMLInputElement>(null)
   const st = stateOf(d)
   const position = usePosition(num(st.track_position), st.playing === true)
   if (!d) return null
+  /* Songs dropped or picked: kept a day by Breezone, then played at once (the first, when the
+   * deck plays nothing) or added to its queue. */
+  const sendFiles = async (list: File[]) => {
+    const files = list.filter(isAudio)
+    if (!files.length) {
+      toast.error(
+        t("Fichiers audio seulement : MP3, M4A, AAC, FLAC, WAV ou OGG")
+      )
+      return
+    }
+    let first = stateOf(d).playing !== true
+    try {
+      for (const f of files) {
+        setSending(f.name)
+        const media = await api.uploadMedia(f)
+        await api.act(
+          d.id,
+          "audio.deck",
+          first ? "play_url" : "queue_url",
+          media
+        )
+        first = false
+      }
+      setShowQueue(true)
+    } catch (e) {
+      if (e instanceof ApiError && e.data.code === "lan_url")
+        qc.invalidateQueries({ queryKey: ["media-settings"] })
+      toast.error(errorText(e))
+    } finally {
+      setSending(null)
+      qc.invalidateQueries({ queryKey: ["devices"] })
+    }
+  }
   const color = DECK_COLOR[index]
   const letter = index === 0 ? "A" : "B"
   const s = stateOf(d)
@@ -991,6 +1125,70 @@ function Deck({
       >
         {t("ENCEINTES")}
       </SideButton>
+      <SideButton
+        on={showQueue}
+        color={color}
+        onClick={() => setShowQueue((v) => !v)}
+      >
+        {t("PLAYLIST")}
+      </SideButton>
+    </div>
+  )
+  const queue = words(s.queue)
+  const track = num(s.track)
+  const queuePanel = (
+    <div className="mt-3 rounded-xl bg-background/60 p-2.5">
+      <div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="flex-1">
+          {queue.length
+            ? tn(queue.length, "{n} titre", "{n} titres")
+            : t("Déposez des fichiers audio sur la platine, ou ajoutez-les.")}
+        </span>
+        <button
+          type="button"
+          disabled={!usable || !zone.length || sending !== null}
+          onClick={() => picker.current?.click()}
+          className="rounded-lg border px-2 py-1 font-semibold text-foreground disabled:opacity-50"
+        >
+          {t("Ajouter des fichiers")}
+        </button>
+        <input
+          ref={picker}
+          type="file"
+          multiple
+          accept={AUDIO_ACCEPT}
+          className="hidden"
+          onChange={(e) => {
+            void sendFiles([...(e.target.files ?? [])])
+            e.target.value = ""
+          }}
+        />
+      </div>
+      {!!queue.length && (
+        <ol className="max-h-56 overflow-y-auto">
+          {queue.map((title, i) => {
+            const current = track === i + 1
+            return (
+              <li key={`${i}-${title}`}>
+                <button
+                  type="button"
+                  disabled={!usable}
+                  onClick={() => send("play_track", { track: i + 1 })}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-muted disabled:opacity-60"
+                  style={current ? { color } : undefined}
+                >
+                  <span className="w-6 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+                    {current && playing ? "▶" : i + 1}
+                  </span>
+                  <span className={cn("truncate", current && "font-semibold")}>
+                    {title || t("Sans titre")}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+      )}
     </div>
   )
   const controls = (
@@ -1128,12 +1326,42 @@ function Deck({
   return (
     <div
       className={cn(
-        "@container grid gap-3 rounded-3xl bg-card p-3.5",
+        "@container relative grid gap-3 rounded-3xl bg-card p-3.5",
         index === 0
           ? "grid-cols-[64px_minmax(0,1fr)]"
-          : "grid-cols-[minmax(0,1fr)_64px]"
+          : "grid-cols-[minmax(0,1fr)_64px]",
+        dropping && "ring-2"
       )}
+      style={dropping ? { ["--tw-ring-color" as string]: color } : undefined}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files") || !usable) return
+        e.preventDefault()
+        setDropping(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+          setDropping(false)
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return
+        e.preventDefault()
+        setDropping(false)
+        if (!zone.length) {
+          toast.error(
+            t("Donnez d'abord une enceinte à la platine (bouton ENCEINTES).")
+          )
+          return
+        }
+        void sendFiles([...e.dataTransfer.files])
+      }}
     >
+      {(dropping || sending) && (
+        <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-3xl bg-background/70 text-sm font-semibold">
+          {sending
+            ? t("Envoi de « {name} »…", { name: sending })
+            : t("Déposez pour jouer sur la platine {deck}", { deck: letter })}
+        </div>
+      )}
       {index === 0 && side}
       <div className="min-w-0">
         <div className="flex items-start gap-2">
@@ -1195,6 +1423,7 @@ function Deck({
           <div className="w-[44%] min-w-32 shrink-0">{jog}</div>
           {controls}
         </div>
+        {showQueue && queuePanel}
       </div>
       {index === 1 && side}
       <div className="col-span-2">
@@ -1373,6 +1602,67 @@ export function AmbianceConsole({
   )
 }
 
+/** Where the speakers reach Breezone to play the songs dropped on a deck: asked of an
+ * administrator while Breezone cannot tell it itself (inside a container). */
+function LanAddress() {
+  const qc = useQueryClient()
+  const settings = useQuery({
+    queryKey: ["media-settings"],
+    queryFn: api.mediaSettings,
+  })
+  const [typed, setTyped] = useState("")
+  const save = useMutation({
+    mutationFn: () => api.saveMediaSettings(typed.trim() || null),
+    onSuccess: (s) => {
+      qc.setQueryData(["media-settings"], s)
+      toast.success(
+        t("Les enceintes prendront les fichiers à {url}", {
+          url: s.lan_url ?? "",
+        })
+      )
+    },
+    onError: (e) => toast.error(errorText(e)),
+  })
+  if (!settings.data || settings.data.lan_url) return null
+  const admin = currentUser()?.role === "admin"
+  return (
+    <div className="mt-3 grid gap-2 rounded-2xl border border-warning/40 bg-warning/5 p-3 text-sm">
+      <div>
+        {t(
+          "Pour jouer les fichiers déposés sur une platine, les enceintes doivent joindre Breezone sur le réseau local : son adresse et son port (ceux du conteneur, publiés sur le serveur)."
+        )}
+      </div>
+      {admin ? (
+        <form
+          className="flex flex-wrap gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            save.mutate()
+          }}
+        >
+          <input
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            placeholder="http://192.168.1.10:8427"
+            className="h-9 min-w-64 flex-1 rounded-xl border bg-transparent px-3"
+          />
+          <button
+            type="submit"
+            disabled={!typed.trim() || save.isPending}
+            className="rounded-xl bg-primary px-3 font-semibold text-primary-foreground disabled:opacity-50"
+          >
+            {t("Vérifier et enregistrer")}
+          </button>
+        </form>
+      ) : (
+        <div className="text-muted-foreground">
+          {t("Un administrateur doit l'indiquer ici.")}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** The music to load on the decks: the favourites of the speakers (dragged on a wheel, or « A » / « B »). */
 export function MusicLibrary({
   module,
@@ -1416,6 +1706,7 @@ export function MusicLibrary({
           className="h-9 w-64 rounded-xl border bg-transparent px-3 text-sm"
         />
       </div>
+      <LanAddress />
       {!hasSpeaker.some(Boolean) ? (
         <p className="mt-3 text-sm text-muted-foreground">
           {t(

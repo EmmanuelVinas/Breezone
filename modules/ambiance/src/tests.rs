@@ -156,3 +156,17 @@ fn a_deck_seeks_and_sets_the_sound_of_its_speakers() {
     assert!(table.act("deck_a", "audio.deck", "tone", &Map::new()).is_err());
     assert!(table.act("deck_b", "audio.deck", "tone", &p(json!({"bass": 1}))).is_err(), "no speaker on deck B");
 }
+
+#[test]
+fn files_and_the_queue_go_to_the_leader() {
+    home();
+    let table: Ambiance = testing::open(json!({}), None);
+    table.act("deck_a", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Salon"}))).unwrap();
+    let file = json!({"url": "http://192.168.1.10:8427/media/abc/f.mp3", "title": "Minor Swing"});
+    table.act("deck_a", "audio.deck", "play_url", &p(file.clone())).unwrap();
+    assert_eq!(acted().last(), Some(&(10, "play_url".into(), file.clone())));
+    table.act("deck_a", "audio.deck", "queue_url", &p(file.clone())).unwrap();
+    table.act("deck_a", "audio.deck", "play_track", &p(json!({"track": 2}))).unwrap();
+    assert_eq!(acted().last(), Some(&(10, "play_track".into(), json!({"track": 2}))));
+    assert!(table.act("deck_b", "audio.deck", "play_url", &p(file)).is_err(), "no speaker on deck B");
+}

@@ -203,6 +203,32 @@ pub struct Playback {
     /// Where it is in the track, and how long the track is (seconds): music only.
     pub position: Option<i64>,
     pub duration: Option<i64>,
+    /// The titles of the queue, while the group plays it, and the number of the track playing (from 1).
+    pub queue: Option<Vec<String>>,
+    pub track: Option<i64>,
+}
+
+/// The titles of the queue (`Browse Q:0`, its `Result` unescaped once).
+pub fn queue_of(result: &str) -> Vec<String> {
+    elements(result, "item").into_iter().map(|i| text(i.inner, "dc:title").unwrap_or_default()).collect()
+}
+
+/// The metadata Sonos keeps with a file it is given by its address.
+pub fn file_meta(url: &str, title: &str) -> String {
+    let ext = url.rsplit('.').next().unwrap_or_default().to_ascii_lowercase();
+    let mime = match ext.as_str() {
+        "flac" => "audio/flac",
+        "m4a" => "audio/mp4",
+        "aac" => "audio/aac",
+        "wav" => "audio/wav",
+        "ogg" => "audio/ogg",
+        _ => "audio/mpeg",
+    };
+    format!(
+        r#"<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="-1" parentID="-1" restricted="true"><dc:title>{}</dc:title><upnp:class>object.item.audioItem.musicTrack</upnp:class><res protocolInfo="http-get:*:{mime}:*">{}</res></item></DIDL-Lite>"#,
+        escape(title),
+        escape(url)
+    )
 }
 
 /// "0:01:42" → 102 seconds.
@@ -214,6 +240,25 @@ pub fn seconds(hms: &str) -> Option<i64> {
         parts += 1;
     }
     (parts >= 2).then_some(total)
+}
+
+/// The address and the title of a file to play (`play_url`, `queue_url`): an address of the local
+/// network over HTTP only (the speakers fetch it).
+fn file_of(params: &State) -> Result<(String, String)> {
+    let url = params
+        .get("url")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|u| u.starts_with("http://") && !u.contains(char::is_whitespace))
+        .ok_or_else(|| Error::Invalid("`url`: http://…".into()))?;
+    let title = params
+        .get("title")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| url.rsplit('/').next().unwrap_or(url).to_string());
+    Ok((url.to_string(), title))
 }
 
 /// 102 seconds → "0:01:42", as `Seek` takes it.
@@ -411,7 +456,33 @@ impl Sonos {
         let transport = soap(base, AV_TRANSPORT, "GetTransportInfo", INSTANCE)?;
         let position = soap(base, AV_TRANSPORT, "GetPositionInfo", INSTANCE)?;
         let media = soap(base, AV_TRANSPORT, "GetMediaInfo", INSTANCE)?;
-        Ok(playback_of(&transport, &position, &media))
+        let mut p = playback_of(&transport, &position, &media);
+        if p.uri.starts_with("x-rincon-queue:") {
+            let args = "<ObjectID>Q:0</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>dc:title</Filter><StartingIndex>0</StartingIndex><RequestedCount>200</RequestedCount><SortCriteria></SortCriteria>";
+            p.queue = soap(base, CONTENT, "Browse", args).ok().map(|a| queue_of(&text(&a, "Result").unwrap_or_default()));
+            p.track = text(&position, "Track").and_then(|t| t.parse().ok()).filter(|t| *t >= 1);
+        }
+        Ok(p)
+    }
+
+    /// Plays the queue of a group from a track.
+    fn play_queue(coordinator: &Zone, track: i64) -> Result<()> {
+        let base = &coordinator.base;
+        let queue = format!("x-rincon-queue:{}#0", coordinator.uid);
+        soap(base, AV_TRANSPORT, "SetAVTransportURI", &format!("{INSTANCE}<CurrentURI>{}</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>", escape(&queue)))?;
+        soap(base, AV_TRANSPORT, "Seek", &format!("{INSTANCE}<Unit>TRACK_NR</Unit><Target>{track}</Target>"))?;
+        soap(base, AV_TRANSPORT, "Play", &format!("{INSTANCE}<Speed>1</Speed>")).map(|_| ())
+    }
+
+    /// Adds a file to the queue of a group: the number of its track.
+    fn enqueue(coordinator: &Zone, url: &str, title: &str) -> Result<i64> {
+        let add = format!(
+            "{INSTANCE}<EnqueuedURI>{}</EnqueuedURI><EnqueuedURIMetaData>{}</EnqueuedURIMetaData><DesiredFirstTrackNumberEnqueued>0</DesiredFirstTrackNumberEnqueued><EnqueueAsNext>0</EnqueueAsNext>",
+            escape(url),
+            escape(&file_meta(url, title))
+        );
+        let answer = soap(&coordinator.base, AV_TRANSPORT, "AddURIToQueue", &add)?;
+        Ok(text(&answer, "FirstTrackNumberEnqueued").and_then(|n| n.parse().ok()).unwrap_or(1))
     }
 
     /// The zone of a reference, its coordinator, and all the zones.
@@ -473,6 +544,12 @@ pub fn state_of(zone: &Zone, zones: &[Zone], playback: &Playback, volume: Option
     }
     if let Some(source) = playback.source {
         s.insert("source".into(), json!(source));
+    }
+    if let Some(q) = &playback.queue {
+        s.insert("queue".into(), json!(q));
+    }
+    if let Some(t) = playback.track {
+        s.insert("track".into(), json!(t));
     }
     if let (Some(at), Some(of)) = (playback.position, playback.duration) {
         s.insert("track_position".into(), json!(at.clamp(0, of)));
@@ -607,6 +684,28 @@ impl Driver for Sonos {
             "seek" => {
                 let at = params.get("position").and_then(Value::as_i64).ok_or_else(|| Error::Invalid("`position` is required".into()))?;
                 transport("Seek", &format!("{INSTANCE}<Unit>REL_TIME</Unit><Target>{}</Target>", hms(at)))
+            }
+            // A file Breezone serves (dropped on a deck): the queue is it alone, and plays.
+            "play_url" => {
+                let (url, title) = file_of(params)?;
+                transport("RemoveAllTracksFromQueue", INSTANCE)?;
+                let n = Self::enqueue(&coordinator, &url, &title)?;
+                Self::play_queue(&coordinator, n)
+            }
+            // At the end of the queue; played at once when nothing played.
+            "queue_url" => {
+                let (url, title) = file_of(params)?;
+                let n = Self::enqueue(&coordinator, &url, &title)?;
+                let playing = Self::playback(&coordinator.base).map(|p| p.playing && p.uri.starts_with("x-rincon-queue:")).unwrap_or(false);
+                if playing {
+                    Ok(())
+                } else {
+                    Self::play_queue(&coordinator, n)
+                }
+            }
+            "play_track" => {
+                let n = params.get("track").and_then(Value::as_i64).filter(|n| *n >= 1).ok_or_else(|| Error::Invalid("`track`: 1, 2…".into()))?;
+                Self::play_queue(&coordinator, n)
             }
             "tone" => {
                 let mut done = false;

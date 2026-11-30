@@ -596,6 +596,9 @@
     <string name="ambiance_play">Play</string>
     <string name="ambiance_pause">Pause</string>
     <string name="ambiance_seek">%1$s s → %2$s</string>
+    <string name="ambiance_playlist">PLAYLIST</string>
+    <string name="ambiance_queue_empty">Empty queue: drop audio files on the deck from the web.</string>
+    <string name="ambiance_untitled">Untitled</string>
     <string name="kind_remotes">Remotes</string>
     <string name="kind_sensors">Sensors</string>
     <string name="kind_other">Others</string>

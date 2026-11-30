@@ -1,8 +1,8 @@
 {
   "trait": "media.player",
   "version": 1,
-  "revision": 1,
-  "since": {"track_position": 1, "track_duration": 1, "bass": 1, "treble": 1, "loudness": 1, "model": 1, "seek": 1, "tone": 1},
+  "revision": 2,
+  "since": {"track_position": 1, "track_duration": 1, "bass": 1, "treble": 1, "loudness": 1, "model": 1, "seek": 1, "tone": 1, "queue": 2, "track": 2, "play_url": 2, "queue_url": 2, "play_track": 2},
   "label": {"fr": "Enceinte", "en": "Speaker", "es": "Altavoz"},
   "state": [
     {"name": "playing", "type": "bool", "label": {"fr": "En lecture", "en": "Playing", "es": "Reproduciendo"}},
@@ -23,7 +23,9 @@
     {"name": "bass", "type": "integer", "history": false, "min": -10, "max": 10, "optional": true, "label": {"fr": "Graves", "en": "Bass", "es": "Graves"}},
     {"name": "treble", "type": "integer", "history": false, "min": -10, "max": 10, "optional": true, "label": {"fr": "Aigus", "en": "Treble", "es": "Agudos"}},
     {"name": "loudness", "type": "bool", "history": false, "optional": true, "label": {"fr": "Loudness", "en": "Loudness", "es": "Loudness"}},
-    {"name": "model", "type": "string", "history": false, "optional": true, "label": {"fr": "Modèle", "en": "Model", "es": "Modelo"}}
+    {"name": "model", "type": "string", "history": false, "optional": true, "label": {"fr": "Modèle", "en": "Model", "es": "Modelo"}},
+    {"name": "queue", "type": "list", "history": false, "optional": true, "label": {"fr": "File d'attente", "en": "Queue", "es": "Cola"}},
+    {"name": "track", "type": "integer", "history": false, "min": 1, "optional": true, "label": {"fr": "Morceau en cours dans la file", "en": "Track playing in the queue", "es": "Pista en curso en la cola"}}
   ],
   "actions": [
     {"name": "set", "label": {"fr": "Régler", "en": "Set", "es": "Ajustar"}, "params": [{"name": "playing", "type": "bool", "optional": true, "label": {"fr": "En lecture", "en": "Playing", "es": "Reproduciendo"}}, {"name": "volume", "type": "integer", "unit": "%", "min": 0, "max": 100, "optional": true, "label": {"fr": "Volume", "en": "Volume", "es": "Volumen"}}, {"name": "muted", "type": "bool", "optional": true, "label": {"fr": "Son coupé", "en": "Muted", "es": "Silenciado"}}]},
@@ -33,7 +35,10 @@
     {"name": "join", "label": {"fr": "Jouer avec", "en": "Play with", "es": "Sonar con"}, "params": [{"name": "speaker", "type": "string", "values_from": "speakers", "label": {"fr": "Enceinte", "en": "Speaker", "es": "Altavoz"}}]},
     {"name": "leave", "label": {"fr": "Jouer seule", "en": "Play alone", "es": "Sonar sola"}, "params": []},
     {"name": "seek", "label": {"fr": "Aller à", "en": "Go to", "es": "Ir a"}, "params": [{"name": "position", "type": "integer", "unit": "s", "min": 0, "label": {"fr": "Position (s)", "en": "Position (s)", "es": "Posición (s)"}}]},
-    {"name": "tone", "label": {"fr": "Régler le son", "en": "Set the sound", "es": "Ajustar el sonido"}, "params": [{"name": "bass", "type": "integer", "min": -10, "max": 10, "optional": true, "label": {"fr": "Graves", "en": "Bass", "es": "Graves"}}, {"name": "treble", "type": "integer", "min": -10, "max": 10, "optional": true, "label": {"fr": "Aigus", "en": "Treble", "es": "Agudos"}}, {"name": "loudness", "type": "bool", "optional": true, "label": {"fr": "Loudness", "en": "Loudness", "es": "Loudness"}}]}
+    {"name": "tone", "label": {"fr": "Régler le son", "en": "Set the sound", "es": "Ajustar el sonido"}, "params": [{"name": "bass", "type": "integer", "min": -10, "max": 10, "optional": true, "label": {"fr": "Graves", "en": "Bass", "es": "Graves"}}, {"name": "treble", "type": "integer", "min": -10, "max": 10, "optional": true, "label": {"fr": "Aigus", "en": "Treble", "es": "Agudos"}}, {"name": "loudness", "type": "bool", "optional": true, "label": {"fr": "Loudness", "en": "Loudness", "es": "Loudness"}}]},
+    {"name": "play_url", "label": {"fr": "Jouer un fichier", "en": "Play a file", "es": "Reproducir un archivo"}, "params": [{"name": "url", "type": "string", "label": {"fr": "Adresse du fichier", "en": "Address of the file", "es": "Dirección del archivo"}}, {"name": "title", "type": "string", "optional": true, "label": {"fr": "Titre", "en": "Title", "es": "Título"}}]},
+    {"name": "queue_url", "label": {"fr": "Ajouter à la file", "en": "Add to the queue", "es": "Añadir a la cola"}, "params": [{"name": "url", "type": "string", "label": {"fr": "Adresse du fichier", "en": "Address of the file", "es": "Dirección del archivo"}}, {"name": "title", "type": "string", "optional": true, "label": {"fr": "Titre", "en": "Title", "es": "Título"}}]},
+    {"name": "play_track", "label": {"fr": "Jouer le morceau n de la file", "en": "Play track n of the queue", "es": "Reproducir la pista n de la cola"}, "params": [{"name": "track", "type": "integer", "min": 1, "label": {"fr": "Morceau", "en": "Track", "es": "Pista"}}]}
   ],
   "ui": {"kind": "speaker", "primary": "title", "card": [{"widget": "toggle", "field": "playing", "action": "set", "param": "playing"}, {"widget": "value", "field": "title"}, {"widget": "value", "field": "artist"}, {"widget": "value", "field": "station"}, {"widget": "slider", "field": "volume", "action": "set", "param": "volume"}, {"widget": "button", "action": "previous"}, {"widget": "button", "action": "next"}], "detail": [{"widget": "toggle", "field": "playing", "action": "set", "param": "playing"}, {"widget": "value", "field": "title"}, {"widget": "value", "field": "artist"}, {"widget": "value", "field": "album"}, {"widget": "value", "field": "station"}, {"widget": "value", "field": "source"}, {"widget": "slider", "field": "volume", "action": "set", "param": "volume"}, {"widget": "toggle", "field": "muted", "action": "set", "param": "muted"}, {"widget": "button", "action": "previous"}, {"widget": "button", "action": "next"}, {"widget": "enum", "field": "favorite", "action": "play_favorite", "param": "favorite"}, {"widget": "value", "field": "group"}, {"widget": "button", "action": "leave", "when": "grouped"}]}
 }

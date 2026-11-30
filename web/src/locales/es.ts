@@ -1883,6 +1883,27 @@ const es: Record<string, string> = {
     "Desactivado: el módulo EZVIZ se detiene, sin imágenes ni timbrazos.",
   "{email} : {n} appareil(s)": "{email}: {n} dispositivo(s)",
   Caméras: "Cámaras",
+  "Fichiers audio seulement : MP3, M4A, AAC, FLAC, WAV ou OGG":
+    "Solo archivos de audio: MP3, M4A, AAC, FLAC, WAV u OGG",
+  PLAYLIST: "LISTA",
+  "Déposez des fichiers audio sur la platine, ou ajoutez-les.":
+    "Suelte archivos de audio en el plato, o añádalos.",
+  "Ajouter des fichiers": "Añadir archivos",
+  "Sans titre": "Sin título",
+  "Donnez d'abord une enceinte à la platine (bouton ENCEINTES).":
+    "Primero dé un altavoz al plato (botón ALTAVOCES).",
+  "Envoi de « {name} »…": "Enviando «{name}»…",
+  "Déposez pour jouer sur la platine {deck}":
+    "Suelte para reproducir en el plato {deck}",
+  "Les enceintes prendront les fichiers à {url}":
+    "Los altavoces tomarán los archivos en {url}",
+  "Pour jouer les fichiers déposés sur une platine, les enceintes doivent joindre Breezone sur le réseau local : son adresse et son port (ceux du conteneur, publiés sur le serveur).":
+    "Para reproducir los archivos soltados en un plato, los altavoces deben alcanzar Breezone en la red local: su dirección y su puerto (los del contenedor, publicados en el servidor).",
+  "Vérifier et enregistrer": "Comprobar y guardar",
+  "Un administrateur doit l'indiquer ici.":
+    "Un administrador debe indicarla aquí.",
+  "{n} titre": "{n} pista",
+  "{n} titres": "{n} pistas",
   Libre: "Libre",
   "Aucune enceinte.": "Ningún altavoz.",
   "Éteindre « {name} »": "Apagar «{name}»",

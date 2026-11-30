@@ -592,6 +592,9 @@
     <string name="ambiance_play">Reproducir</string>
     <string name="ambiance_pause">Pausa</string>
     <string name="ambiance_seek">%1$s s → %2$s</string>
+    <string name="ambiance_playlist">LISTA</string>
+    <string name="ambiance_queue_empty">Cola vacía: suelte archivos de audio en el plato desde la web.</string>
+    <string name="ambiance_untitled">Sin título</string>
     <string name="kind_remotes">Mandos</string>
     <string name="kind_sensors">Sensores</string>
     <string name="kind_other">Otros</string>

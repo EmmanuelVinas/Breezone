@@ -84,8 +84,13 @@ fn speaker(ip: &'static str, answer: impl Fn(&str, &str) -> Answer + Clone + 'st
 fn household() {
     testing::reset();
     ASKED.with(|a| a.borrow_mut().clear());
-    let common = |action: &str| -> Option<Answer> {
+    let common = |action: &str, body: &str| -> Option<Answer> {
         match action {
+            "Browse" if body.contains("<ObjectID>Q:0</ObjectID>") => {
+                let didl = r#"<DIDL-Lite><item id="Q:0/1"><dc:title>So What</dc:title></item><item id="Q:0/2"><dc:title>Blue in Green</dc:title></item><item id="Q:0/3"><dc:title>Flamenco Sketches</dc:title></item></DIDL-Lite>"#;
+                Some(ok(envelope("Browse", "ContentDirectory", &format!("<Result>{}</Result><NumberReturned>3</NumberReturned>", escape(didl)))))
+            }
+            "AddURIToQueue" => Some(ok(envelope("AddURIToQueue", "AVTransport", "<FirstTrackNumberEnqueued>4</FirstTrackNumberEnqueued><NumTracksAdded>1</NumTracksAdded>"))),
             "GetZoneGroupState" => Some(ok(topology())),
             "GetHouseholdID" => Some(ok(envelope("GetHouseholdID", "DeviceProperties", "<CurrentHouseholdID>Sonos_TEST</CurrentHouseholdID>"))),
             "Browse" => Some(ok(favorites())),
@@ -96,8 +101,8 @@ fn household() {
             _ => None,
         }
     };
-    speaker("192.168.1.27", move |action, _| {
-        common(action).unwrap_or_else(|| match action {
+    speaker("192.168.1.27", move |action, body| {
+        common(action, body).unwrap_or_else(|| match action {
             "GetTransportInfo" => ok(envelope("GetTransportInfo", "AVTransport", "<CurrentTransportState>PLAYING</CurrentTransportState>")),
             "GetPositionInfo" => {
                 let meta = r#"<DIDL-Lite><item id="-1" parentID="-1"><upnp:class>object.item</upnp:class><r:streamContent>Miles Davis - So What</r:streamContent><dc:title>x-sonosapi-stream:s1234</dc:title></item></DIDL-Lite>"#;
@@ -113,13 +118,13 @@ fn household() {
             _ => ok(envelope(action, "AVTransport", "")),
         })
     });
-    speaker("192.168.1.28", move |action, _| match action {
+    speaker("192.168.1.28", move |action, body| match action {
         "GetVolume" => ok(envelope("GetVolume", "RenderingControl", "<CurrentVolume>20</CurrentVolume>")),
         "GetMute" => ok(envelope("GetMute", "RenderingControl", "<CurrentMute>1</CurrentMute>")),
-        _ => common(action).unwrap_or_else(|| ok(envelope(action, "AVTransport", ""))),
+        _ => common(action, body).unwrap_or_else(|| ok(envelope(action, "AVTransport", ""))),
     });
-    speaker("192.168.1.29", move |action, _| {
-        common(action).unwrap_or_else(|| match action {
+    speaker("192.168.1.29", move |action, body| {
+        common(action, body).unwrap_or_else(|| match action {
             "GetTransportInfo" => ok(envelope("GetTransportInfo", "AVTransport", "<CurrentTransportState>PAUSED_PLAYBACK</CurrentTransportState>")),
             "GetPositionInfo" => {
                 let meta = r#"<DIDL-Lite><item id="-1"><dc:title>Blue in Green</dc:title><dc:creator>Miles Davis</dc:creator><upnp:album>Kind of Blue</upnp:album><upnp:class>object.item.audioItem.musicTrack</upnp:class></item></DIDL-Lite>"#;
@@ -342,4 +347,36 @@ fn a_track_has_its_position_and_the_speakers_their_sound() {
     assert!(did("192.168.1.28", "SetTreble").unwrap().contains("<DesiredTreble>-1</DesiredTreble>"));
     assert!(did("192.168.1.28", "SetLoudness").unwrap().contains("<DesiredLoudness>0</DesiredLoudness>"));
     assert!(sonos.act("RINCON_CCC01400", "media.player", "tone", &Map::new()).is_err());
+}
+
+#[test]
+fn files_go_through_the_queue() {
+    household();
+    let sonos: Sonos = testing::open(json!({"host": "192.168.1.27"}), None);
+    // The Bureau plays its queue: its titles and its track.
+    let state = testing::check(&sonos, MANIFEST);
+    let bureau = &state["RINCON_BBB01400"];
+    assert_eq!(bureau["queue"], json!(["So What", "Blue in Green", "Flamenco Sketches"]));
+    assert_eq!(bureau["track"], json!(2));
+    assert!(state["RINCON_AAA01400"].get("queue").is_none(), "a radio has no queue");
+    // A file dropped: the queue is it alone, and it plays.
+    let url = "http://192.168.1.10:8427/media/abc/f00.mp3";
+    sonos.act("RINCON_CCC01400", "media.player", "play_url", &p(json!({"url": url, "title": "Minor Swing & co"}))).unwrap();
+    let order: Vec<String> = asked().into_iter().filter(|(ip, a, _)| ip == "192.168.1.27" && !a.starts_with("Get") && a != "Browse").map(|(_, a, _)| a).collect();
+    assert_eq!(order, ["RemoveAllTracksFromQueue", "AddURIToQueue", "SetAVTransportURI", "Seek", "Play"]);
+    let add = did("192.168.1.27", "AddURIToQueue").unwrap();
+    assert!(add.contains(&format!("<EnqueuedURI>{url}</EnqueuedURI>")), "{add}");
+    assert!(add.contains("Minor Swing &amp;amp; co") && add.contains("audio/mpeg"), "its title, escaped twice: {add}");
+    assert!(did("192.168.1.27", "Seek").unwrap().contains("<Unit>TRACK_NR</Unit><Target>4</Target>"));
+    // Added to the queue of the Bureau, which is paused: it plays from the file added.
+    household();
+    sonos.act("RINCON_BBB01400", "media.player", "queue_url", &p(json!({"url": url}))).unwrap();
+    assert!(did("192.168.1.29", "AddURIToQueue").unwrap().contains("<dc:title>f00.mp3</dc:title>".replace('<', "&lt;").replace('>', "&gt;").as_str()), "named after its file");
+    assert!(did("192.168.1.29", "Seek").unwrap().contains("<Target>4</Target>"));
+    household();
+    sonos.act("RINCON_BBB01400", "media.player", "play_track", &p(json!({"track": 3}))).unwrap();
+    assert!(did("192.168.1.29", "Seek").unwrap().contains("<Target>3</Target>"));
+    for bad in [json!({"url": "file:///etc/passwd"}), json!({"url": "https://x/y.mp3"}), json!({})] {
+        assert!(sonos.act("RINCON_BBB01400", "media.player", "play_url", &p(bad.clone())).is_err(), "{bad}");
+    }
 }

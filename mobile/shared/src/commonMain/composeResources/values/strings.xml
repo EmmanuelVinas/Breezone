@@ -610,6 +610,9 @@
     <string name="ambiance_play">Lecture</string>
     <string name="ambiance_pause">Pause</string>
     <string name="ambiance_seek">%1$s s → %2$s</string>
+    <string name="ambiance_playlist">PLAYLIST</string>
+    <string name="ambiance_queue_empty">File vide : déposez des fichiers audio sur la platine depuis le web.</string>
+    <string name="ambiance_untitled">Sans titre</string>
     <string name="kind_remotes">Télécommandes</string>
     <string name="kind_sensors">Capteurs</string>
     <string name="kind_other">Autres</string>

@@ -6,6 +6,17 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Audio files (MP3, M4A, AAC, FLAC, WAV, OGG) dropped on a deck of the « Ambience » page, or added
+  with its button, play on its speakers: Breezone keeps them for a day and serves them to the
+  speakers on the local network through a signed link. Inside a container, an administrator gives
+  once the address of Breezone on the local network, checked when it is saved.
+- Each deck shows its playlist (the queue of its speakers, the track playing), a track played with
+  a click; on the web and in the app (Sonos module 1.2.0, table of ambience module 1.2.0).
+- An equalizer moves behind the speakers while one plays, higher as its volume rises (an
+  animation: Sonos does not give the sound itself).
+
 ## [0.14.0-beta.4] - 2026-11-30
 
 ### Added

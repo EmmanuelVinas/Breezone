@@ -724,12 +724,17 @@ export async function request<T>(
   const send = async (token: string | null) => {
     // Server messages (errors, activity feed) in the language of the page.
     const headers: Record<string, string> = { "Accept-Language": lang() }
-    if (body !== undefined) headers["Content-Type"] = "application/json"
+    // A file goes as it is (a song dropped on a deck), anything else as JSON.
+    const file = body instanceof Blob
+    if (body !== undefined)
+      headers["Content-Type"] = file
+        ? body.type || "application/octet-stream"
+        : "application/json"
     if (token) headers["Authorization"] = `Bearer ${token}`
     return fetch(appUrl(path), {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : file ? body : JSON.stringify(body),
     })
   }
   let res = await send(auth ? await getAccessToken() : null)
@@ -978,6 +983,13 @@ export type TraitLabel = { fr: string; en: string; es: string }
 
 /** A block of a module's page (`blocks` of `GET /api/ui`): its name and its parameters. */
 export type UiBlock = { block: string } & Record<string, unknown>
+
+/** Where the speakers reach Breezone to play the songs dropped on a deck. */
+export type MediaSettings = {
+  lan_url: string | null
+  guessed: boolean
+  in_container: boolean
+}
 
 /** A page a module adds to the menu (`GET /api/ui/pages`), drawn from its blocks. */
 export type UiPage = {
@@ -1645,6 +1657,16 @@ export const api = {
   surplus: () => request<SurplusView>("GET", "/api/surplus"),
   traits: () => request<TraitInfo[]>("GET", "/api/traits"),
   uiPages: () => request<UiPage[]>("GET", "/api/ui/pages"),
+  /** A song dropped on a deck: kept a day by the server, the link the speakers play. */
+  uploadMedia: (file: File) =>
+    request<{ url: string; title: string }>(
+      "POST",
+      `/api/media?name=${encodeURIComponent(file.name)}`,
+      file
+    ),
+  mediaSettings: () => request<MediaSettings>("GET", "/api/media/settings"),
+  saveMediaSettings: (lan_url: string | null) =>
+    request<MediaSettings>("PUT", "/api/media/settings", { lan_url }),
   charted: () => request<Charted[]>("GET", "/api/devices/charted"),
   /** The layout of a page of an installation ("overview", "energy"…). */
   dashboard: (installationId: number, page: DashboardPage = "overview") =>

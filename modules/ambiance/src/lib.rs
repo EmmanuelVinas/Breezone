@@ -155,7 +155,7 @@ pub fn deck_state(table: &Table, deck: usize, speakers: &[Speaker]) -> State {
     let told = |k: &str| leader.and_then(|l| l.state.get(k)).filter(|v| !v.is_null()).cloned();
     s.insert("playing".into(), json!(told("playing").and_then(|v| v.as_bool()).unwrap_or(false)));
     s.insert("volume".into(), json!(d.volume));
-    for k in ["title", "artist", "station", "source", "favorite", "favorites", "track_position", "track_duration", "bass", "treble", "loudness"] {
+    for k in ["title", "artist", "station", "source", "favorite", "favorites", "track_position", "track_duration", "bass", "treble", "loudness", "queue", "track"] {
         if let Some(v) = told(k) {
             s.insert(k.into(), v);
         }
@@ -273,6 +273,14 @@ impl Ambiance {
                 let at = params.get("position").and_then(Value::as_i64).ok_or_else(|| Error::Invalid("`position` is required".into()))?;
                 let leader = Ambiance::group(&t, deck, &speakers)?;
                 host::act(leader.id, PLAYER, "seek", &json!({"position": at.max(0)}))
+            }
+            // A file Breezone serves (dropped on the deck), and the queue of its leader.
+            "play_url" | "queue_url" | "play_track" => {
+                let leader = Ambiance::group(&t, deck, &speakers)?;
+                if action == "play_url" {
+                    Ambiance::apply_volumes(&t, t.crossfader, &speakers, &mut HashMap::new())?;
+                }
+                host::act(leader.id, PLAYER, action, &Value::Object(params.clone()))
             }
             // The sound of every speaker of the deck.
             "tone" => {

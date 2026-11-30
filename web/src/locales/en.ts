@@ -1862,6 +1862,26 @@ const en: Record<string, string> = {
     "Off: the EZVIZ module stops, no more pictures nor rings.",
   "{email} : {n} appareil(s)": "{email}: {n} device(s)",
   Caméras: "Cameras",
+  "Fichiers audio seulement : MP3, M4A, AAC, FLAC, WAV ou OGG":
+    "Audio files only: MP3, M4A, AAC, FLAC, WAV or OGG",
+  PLAYLIST: "PLAYLIST",
+  "Déposez des fichiers audio sur la platine, ou ajoutez-les.":
+    "Drop audio files on the deck, or add them.",
+  "Ajouter des fichiers": "Add files",
+  "Sans titre": "Untitled",
+  "Donnez d'abord une enceinte à la platine (bouton ENCEINTES).":
+    "First give the deck a speaker (SPEAKERS button).",
+  "Envoi de « {name} »…": "Sending « {name} »…",
+  "Déposez pour jouer sur la platine {deck}": "Drop to play on deck {deck}",
+  "Les enceintes prendront les fichiers à {url}":
+    "The speakers will take the files at {url}",
+  "Pour jouer les fichiers déposés sur une platine, les enceintes doivent joindre Breezone sur le réseau local : son adresse et son port (ceux du conteneur, publiés sur le serveur).":
+    "To play the files dropped on a deck, the speakers must reach Breezone on the local network: its address and its port (those of the container, published on the server).",
+  "Vérifier et enregistrer": "Check and save",
+  "Un administrateur doit l'indiquer ici.":
+    "An administrator must give it here.",
+  "{n} titre": "{n} track",
+  "{n} titres": "{n} tracks",
   Libre: "Free",
   "Aucune enceinte.": "No speaker.",
   "Éteindre « {name} »": "Switch off « {name} »",

@@ -11,6 +11,7 @@ pub(crate) mod home;
 mod hvac;
 mod linked;
 mod mcp;
+mod media;
 mod modules;
 pub(crate) mod price;
 mod routines;
@@ -35,6 +36,10 @@ use serde_json::json;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/health", get(health))
+        // Files dropped on a deck of the table of ambience: for the speakers (signed links) and to send them.
+        .route("/media/{sig}/{file}", get(media::serve))
+        .route("/api/media", post(media::upload).layer(axum::extract::DefaultBodyLimit::max(media::MAX_BYTES + 1)))
+        .route("/api/media/settings", get(media::settings).put(media::save_settings))
         .route("/api/version", get(version))
         // First start & authentication
         .route("/api/setup", get(account::setup_status).post(account::setup))

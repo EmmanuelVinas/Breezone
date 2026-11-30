@@ -153,10 +153,35 @@ private fun DeckTag(deck: Int?) {
     Text(text, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(color.copy(alpha = .16f)).padding(horizontal = 6.dp, vertical = 2.dp))
 }
 
+/** Columns of coloured cells and their reflection behind the speakers while one plays (an
+ * animation: Sonos does not give the sound itself). */
+@Composable
+private fun Equalizer(level: Float, modifier: Modifier) {
+    val shown by androidx.compose.animation.core.animateFloatAsState(level, tween(1200))
+    val t by rememberInfiniteTransition().animateFloat(0f, 100f, infiniteRepeatable(tween(100_000, easing = LinearEasing)))
+    Canvas(modifier) {
+        if (shown < .01f) return@Canvas
+        val columns = 24
+        val cw = size.width / columns
+        val base = size.height * .74f
+        val cell = size.height * .04f
+        for (i in 0 until columns) {
+            val wave = .25f + .6f * kotlin.math.abs(kotlin.math.sin(t * 1.7f + i * .55f) * kotlin.math.cos(t * .9f + i * .23f))
+            val cells = (wave * shown * 12).roundToInt()
+            val hue = (280f - i * (300f / columns) + 360f) % 360f
+            for (k in 0 until cells) drawRect(Color.hsl(hue, .85f, (.55f + k * .012f).coerceAtMost(.8f), .5f * shown), Offset(i * cw + cw * .12f, base - (k + 1) * (cell + 2f)), Size(cw * .76f, cell))
+            for (k in 0 until minOf(cells, 5)) drawRect(Color.hsl(hue, .85f, .55f, (.14f - k * .025f) * shown), Offset(i * cw + cw * .12f, base + 4f + k * (cell + 2f)), Size(cw * .76f, cell))
+        }
+    }
+}
+
 /** The speakers of the home on a stage, each with the deck that plays on it. */
 @Composable
 fun SpeakerStage(speakers: List<DeviceView>, ctx: HomeContext, module: String) {
     val zones = listOf("deck_a", "deck_b").map { ctx.moduleDevice(module, it)?.st?.words("zone_speakers").orEmpty() }
+    val level = speakers.filter { it.available && it.st.flag("playing") }.maxOfOrNull { .45f + .55f * ((it.st.int("volume") ?: 50) / 100f) } ?: 0f
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))) {
+    Equalizer(level, Modifier.matchParentSize())
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
@@ -177,6 +202,7 @@ fun SpeakerStage(speakers: List<DeviceView>, ctx: HomeContext, module: String) {
                 }
             }
         }
+    }
     }
 }
 
@@ -449,6 +475,7 @@ private fun Deck(d: DeviceView, pads: DeviceView?, index: Int, ctx: HomeContext,
                         SideChip(stringResource(Res.string.ambiance_sound), panel == "sound", color) { panel = "sound" }
                         SideChip(stringResource(Res.string.ambiance_music), false, color, onLibrary)
                         SideChip(stringResource(Res.string.ambiance_speakers), panel == "speakers", color) { panel = "speakers" }
+                        SideChip(stringResource(Res.string.ambiance_playlist), panel == "queue", color) { panel = "queue" }
                     }
                     if (panel == "sound") {
                         val ok = usable && zone.isNotEmpty()
@@ -460,7 +487,7 @@ private fun Deck(d: DeviceView, pads: DeviceView?, index: Int, ctx: HomeContext,
                                 Switch(s.flag("loudness"), { v -> ctx.act(d, "audio.deck", "tone", buildJsonObject { put("loudness", v) }) }, enabled = ok)
                             }
                         }
-                    } else {
+                    } else if (panel == "speakers") {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             speakers.forEach { name ->
                                 val mine = name in zone
@@ -475,7 +502,29 @@ private fun Deck(d: DeviceView, pads: DeviceView?, index: Int, ctx: HomeContext,
                 }
             }
         }
+        if (panel == "queue") QueueList(s.words("queue"), s.int("track"), playing, color, usable) { n -> ctx.act(d, "audio.deck", "play_track", buildJsonObject { put("track", n) }) }
         DeckPads(pads, ctx)
+    }
+}
+
+/** The queue of a deck: a tap plays a track. */
+@Composable
+private fun QueueList(queue: List<String>, track: Int?, playing: Boolean, color: Color, enabled: Boolean, onPlay: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.background.copy(alpha = .6f)).padding(8.dp)) {
+        if (queue.isEmpty()) {
+            Muted(stringResource(Res.string.ambiance_queue_empty))
+        } else {
+            queue.take(60).forEachIndexed { i, title ->
+                val current = track == i + 1
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled) { onPlay(i + 1) }.padding(horizontal = 6.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(if (current && playing) "▶" else "${i + 1}", fontSize = 12.sp, color = if (current) color else Fz.colors.muted, modifier = Modifier.width(22.dp))
+                    Text(title.ifEmpty { stringResource(Res.string.ambiance_untitled) }, fontSize = 13.sp, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, color = if (current) color else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
     }
 }
 
