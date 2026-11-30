@@ -1,5 +1,5 @@
 {
-  "doc": "The words of the presentation of traits (their `ui`), shared by the server, the web and the app: the kinds of devices in the order lists show them, the widgets a card or a detail is made of, and the icons a kind may have. A client that does not know a widget shows the field as a `value`; one that does not know a kind puts the device under `other`. Growing these lists is an addition (a revision of the catalog), never a change.",
+  "doc": "The words of the presentation of traits (their `ui`), shared by the server, the web and the app: the kinds of devices in the order lists show them, the widgets a card or a detail is made of, the blocks the page of a module is made of, and the icons a kind or a page may have. A client that does not know a widget shows the field as a `value`; one that does not know a kind puts the device under `other`; one that does not know a block shows that it needs an update in its place. Growing these lists is an addition (a revision of the catalog), never a change.",
   "kinds": [
     { "id": "climate", "icon": "thermometer", "page": "climate", "label": { "fr": "Climatisation", "en": "Air conditioning", "es": "Climatización" } },
     { "id": "charger", "icon": "plug-zap", "page": "charging", "label": { "fr": "Recharge", "en": "Charging", "es": "Recarga" } },
@@ -30,6 +30,14 @@
     "color": "A colour picker for a `#rrggbb` field, sent as `param` of `action`.",
     "picture": "The last picture of the device (`GET /api/devices/{id}/picture`).",
     "chart": "The history of a field, or its forecast with `forecast: true`."
+  },
+  "blocks": {
+    "devices": "The devices of a kind (`kind`, a kind above), as cards with a picture of the device (`style: \"visual\"`) or as lines (`\"list\"`, the default); each with the controls its traits describe.",
+    "console": "A panel kept at the bottom of the page (`dock: \"bottom\"`), its `parts` side by side: blocks of their own (deck, mixer).",
+    "deck": "A player of the module (`reference`: one of its devices): what it plays, its transport, its pads.",
+    "mixer": "The table of the module (`reference`): the volume of each deck, the main volume, the crossfader.",
+    "pads": "The pads of a device of the module (`reference`): buttons the automations listen to.",
+    "library": "The music the module can play, to load onto its decks."
   },
   "icons": ["thermometer", "plug-zap", "lightbulb", "blinds", "app-window", "door-open", "fan", "wind", "power", "solar-panel", "battery", "zap", "gauge", "cctv", "speaker", "gamepad", "box"]
 }

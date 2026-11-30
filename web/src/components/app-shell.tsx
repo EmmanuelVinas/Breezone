@@ -41,7 +41,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { t } from "@/lib/i18n"
+import { lang, t } from "@/lib/i18n"
+import { uiIcon } from "@/lib/ui-icons"
 import { useProfileLanguage } from "@/hooks/use-profile-language"
 
 type NavItem = {
@@ -258,6 +259,11 @@ export function AppShell({
   const energy = useEnergy()
   const modules = useModules()
   const here = useModulesHere()
+  const pages = useQuery({
+    queryKey: ["ui-pages"],
+    queryFn: api.uiPages,
+    staleTime: 60_000,
+  }).data
   // Climatisation as soon as an installation has Airzone (its own or through another server).
   const climate = !!useQuery({
     queryKey: ["status"],
@@ -277,9 +283,19 @@ export function AppShell({
     (n.when === "camera" && here && modules.camera) ||
     (n.when === "charger" && here && modules.charger) ||
     (n.when === "admin" && user?.role === "admin")
-  const sections = NAV.map((s) => ({
+  // The pages of the modules (an « Ambiance » page…), with those of the home, for this server's
+  // installations only.
+  const modulePages: NavItem[] = here
+    ? (pages ?? []).map((p) => ({
+        to: `/m/${p.module}/${p.id}`,
+        label: p.label[lang()],
+        icon: uiIcon(p.icon),
+        end: false,
+      }))
+    : []
+  const sections = NAV.map((s, i) => ({
     ...s,
-    items: s.items.filter(shown),
+    items: [...s.items.filter(shown), ...(i === 1 ? modulePages : [])],
   })).filter((s) => s.items.length > 0)
   // Modules is a tab of the settings: each of the two entries is active on its own.
   const onModules =

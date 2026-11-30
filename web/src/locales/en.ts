@@ -1862,6 +1862,10 @@ const en: Record<string, string> = {
     "Off: the EZVIZ module stops, no more pictures nor rings.",
   "{email} : {n} appareil(s)": "{email}: {n} device(s)",
   Caméras: "Cameras",
+  "Cette partie de la page demande une version plus récente de Breezone.":
+    "This part of the page needs a newer version of Breezone.",
+  "Cette page n'existe plus : son module a été retiré ou désactivé.":
+    "This page no longer exists: its module was removed or switched off.",
   Enceintes: "Speakers",
   "en lecture": "playing",
   "en pause": "paused",

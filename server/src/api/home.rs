@@ -25,6 +25,34 @@ pub async fn ui(_user: AuthUser) -> Json<&'static crate::traits::Vocabulary> {
     Json(crate::traits::vocabulary())
 }
 
+/// A page a module adds to the clients, as its manifest describes it.
+#[derive(Debug, serde::Serialize)]
+pub struct PageView {
+    pub module: String,
+    pub id: String,
+    pub label: crate::traits::Label,
+    pub icon: String,
+    pub blocks: &'static [serde_json::Map<String, serde_json::Value>],
+}
+
+/// The pages of the modules switched on, those whose devices the user sees (`when.kind`).
+pub async fn pages(State(state): State<AppState>, user: AuthUser) -> ApiResult<Json<Vec<PageView>>> {
+    let rows = db::list_modules(&state.db).await?;
+    let access = Access::of(&state.db, &user).await?;
+    let seen = devices::for_user(devices::list(&state).await?, &access);
+    let kinds: std::collections::HashSet<&str> = seen.iter().map(|d| devices::type_of(&d.kind, &d.traits)).collect();
+    let mut out = vec![];
+    for m in crate::modules::manifests() {
+        if !rows.iter().any(|r| r.id == m.id && r.enabled && r.state == "installed") {
+            continue;
+        }
+        for p in m.pages.iter().filter(|p| p.when.as_ref().is_none_or(|w| kinds.contains(w.kind.as_str()))) {
+            out.push(PageView { module: m.id.clone(), id: p.id.clone(), label: p.label.clone(), icon: p.icon.clone(), blocks: &p.blocks });
+        }
+    }
+    Ok(Json(out))
+}
+
 /// The catalog of service contracts (`contracts/services`).
 pub async fn services(_user: AuthUser) -> Json<&'static [crate::services::Service]> {
     Json(crate::services::catalog())

@@ -172,6 +172,9 @@ pub struct Kind {
 pub struct Vocabulary {
     pub kinds: Vec<Kind>,
     pub widgets: BTreeMap<String, String>,
+    /// The blocks the page of a module is made of (`pages` of its manifest).
+    #[serde(default)]
+    pub blocks: BTreeMap<String, String>,
     pub icons: Vec<String>,
 }
 

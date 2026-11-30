@@ -127,6 +127,8 @@ pub async fn init_state(cfg: Config) -> anyhow::Result<AppState> {
     let surplus = Arc::new(surplus::Surplus::default());
     let library = Arc::new(modules::library::Library::new(&cfg));
     let state = AppState { db, cfg, hub, auth, data_key, updater, drivers, weather, automations, surplus, library };
+    #[cfg(feature = "wasm")]
+    modules::wasm::set_app(state.clone());
     bootstrap(&state).await?;
     // An account whose module brings its devices (Netatmo, EZVIZ) has its source.
     for m in modules::manifests().filter(|m| accounts::comes_with_account(&m.id)) {

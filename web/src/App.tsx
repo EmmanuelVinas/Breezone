@@ -20,6 +20,9 @@ import { OverviewPage } from "@/pages/overview"
 const ZonePage = lazy(() =>
   import("@/pages/zone").then((m) => ({ default: m.ZonePage }))
 )
+const ModulePage = lazy(() =>
+  import("@/pages/module-page").then((m) => ({ default: m.ModulePage }))
+)
 const RoutinesPage = lazy(() =>
   import("@/pages/routines").then((m) => ({ default: m.RoutinesPage }))
 )
@@ -147,6 +150,14 @@ function Protected() {
             element={
               <ThisServerOnly>
                 <VentilationPage />
+              </ThisServerOnly>
+            }
+          />
+          <Route
+            path="/m/:module/:page"
+            element={
+              <ThisServerOnly>
+                <ModulePage />
               </ThisServerOnly>
             }
           />

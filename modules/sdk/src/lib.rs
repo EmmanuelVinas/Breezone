@@ -527,6 +527,23 @@ pub mod host {
         imp::changed()
     }
 
+    /// The devices of other modules this module may drive (`permissions.devices` of its
+    /// manifest: kinds such as "speaker"), each `{id, kind, type, traits, name, room_id, available,
+    /// state}`. Interface 1.5: `"requires": {"api": "^1.5"}`.
+    pub fn devices() -> Result<Vec<serde_json::Value>> {
+        let text = imp::devices().map_err(Error::Unsupported)?;
+        match serde_json::from_str(&text) {
+            Ok(serde_json::Value::Array(list)) => Ok(list),
+            _ => Err(Error::Invalid("devices: not a list".into())),
+        }
+    }
+
+    /// Applies an action of a trait to one of those devices, checked by Breezone against the
+    /// catalog (interface 1.5).
+    pub fn act(device: i64, trait_name: &str, action: &str, params: &serde_json::Value) -> Result<()> {
+        imp::act(device, trait_name, action, &params.to_string()).map_err(Error::Invalid)
+    }
+
     #[cfg(target_arch = "wasm32")]
     mod imp {
         use crate::bindings::breezone::module::host as h;
@@ -608,6 +625,14 @@ pub mod host {
         pub fn changed() {
             h::changed()
         }
+
+        pub fn devices() -> Result<String, String> {
+            h::devices()
+        }
+
+        pub fn act(device: i64, trait_name: &str, action: &str, params: &str) -> Result<(), String> {
+            h::act(device, trait_name, action, params)
+        }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -648,6 +673,9 @@ pub mod testing {
         /// what is sent (`answer_sent`).
         incoming: std::collections::VecDeque<(u32, Vec<u8>)>,
         on_sent: Option<Device>,
+        /// The devices of other modules the module sees (`host::devices`), and what it did to them.
+        devices: Option<Vec<Value>>,
+        acted: Vec<(i64, String, String, Value)>,
     }
 
     thread_local! {
@@ -728,6 +756,16 @@ pub mod testing {
     /// after it (a fake device on a TCP stream).
     pub fn answer_sent(f: impl Fn(u32, &[u8]) -> Vec<Vec<u8>> + 'static) {
         with(|b| b.on_sent = Some(std::rc::Rc::new(f)));
+    }
+
+    /// The devices of other modules `host::devices` gives (none: the module may drive none).
+    pub fn devices(list: Vec<Value>) {
+        with(|b| b.devices = Some(list));
+    }
+
+    /// The actions applied with `host::act`: (device, trait, action, parameters).
+    pub fn acted() -> Vec<(i64, String, String, Value)> {
+        with(|b| b.acted.clone())
     }
 
     /// The access `host::access_token` gives (none: the account is not connected).
@@ -942,6 +980,21 @@ pub mod testing {
 
         pub fn changed() {
             with(|b| b.changed += 1);
+        }
+
+        pub fn devices() -> Result<String, String> {
+            with(|b| b.devices.clone()).map(|list| serde_json::Value::Array(list).to_string()).ok_or_else(|| "this module drives no device of others".to_string())
+        }
+
+        pub fn act(device: i64, trait_name: &str, action: &str, params: &str) -> Result<(), String> {
+            let params: serde_json::Value = serde_json::from_str(params).map_err(|e| e.to_string())?;
+            with(|b| {
+                if !b.devices.as_ref().is_some_and(|list| list.iter().any(|d| d["id"] == device)) {
+                    return Err(format!("device {device}: not one this module may drive"));
+                }
+                b.acted.push((device, trait_name.to_string(), action.to_string(), params));
+                Ok(())
+            })
         }
     }
 }

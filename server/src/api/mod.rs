@@ -125,6 +125,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/capabilities", get(capabilities))
         .route("/api/traits", get(home::traits))
         .route("/api/ui", get(home::ui))
+        .route("/api/ui/pages", get(home::pages))
         .route("/api/services", get(home::services))
         .route("/api/devices", get(home::list_devices))
         .route("/api/devices/{id}", put(home::update_device))

@@ -121,6 +121,16 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
   it, in an instance of its own, when a device is named in Breezone (the answer does not wait for
   it). `modules/tasmota/` gives the name to a Zigbee device (`ZbName`) and to a relay
   (`FriendlyName`).
+- A module that orchestrates the devices of others (a table of ambience driving the speakers)
+  names their kinds in `permissions.devices` (kinds of `contracts/ui.json`: `["speaker"]`, interface
+  1.5: `"api": "^1.5"`): `host::devices()` lists those of other modules (id, traits, name, room,
+  state) and `host::act(id, trait, action, params)` drives one, checked against the catalog as any
+  action. Never its own devices, never a kind it does not name; the bench gives them with
+  `testing::devices` and tells what it did with `testing::acted`.
+- A page of its own in the web and the app: `pages` of its manifest, made of the blocks of
+  `contracts/ui.json` (`devices`, `console`, `deck`, `mixer`, `pads`, `library`), which each client
+  draws with its own components (`GET /api/ui/pages`). No HTML, no code of interface: a client that
+  does not know a block says so in its place.
 - The network scan: a module lists `identify` in `optional_calls` and implements
   `Driver::identify(host, announced)`, which gives a `Found` (model, note, device id, firmware,
   MAC, flags for its appairage, whether it is supported). It is asked for an address where one of

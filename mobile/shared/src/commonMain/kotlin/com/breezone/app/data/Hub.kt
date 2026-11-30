@@ -340,11 +340,13 @@ class Hub(
         val devices = runCatching { api.devices() }.getOrNull()
         val rooms = runCatching { api.rooms() }.getOrNull()
         val scenes = if (withScenes) runCatching { api.scenes() }.getOrNull() else null
+        val pages = runCatching { api.uiPages() }.getOrNull()
         updateDevices(serverId) { d ->
             d.copy(
                 devices = devices ?: d.devices,
                 rooms = rooms ?: d.rooms,
                 scenes = scenes ?: d.scenes,
+                pages = pages ?: d.pages,
                 loaded = d.loaded || devices != null,
             )
         }

@@ -15,7 +15,9 @@
 //   older server does not offer it.
 // Version 1.1: `host.receive`, `extras.forget`, `extras.identify`. Version 1.2: `extras.history`
 // (an older server refuses a manifest that lists `history` in its `optional_calls`). Version 1.3:
-// `host.subscribe-with` (headers when a WebSocket opens, frames sent as binary).
+// `host.subscribe-with` (headers when a WebSocket opens, frames sent as binary). Version 1.4:
+// `extras.rename`. Version 1.5: `host.devices` and `host.act` (the devices of other modules, of the
+// kinds its manifest's `permissions.devices` names).
 package breezone:module@1.0.0;
 
 interface types {
@@ -237,6 +239,15 @@ interface host {
 
     /// Asks the host to read this source again soon (the hardware said something changed).
     changed: func();
+
+    /// The devices of the home of the kinds the manifest allows (`permissions.devices`, kinds of
+    /// `contracts/ui.json`: "speaker"), those of other modules: a JSON list of
+    /// `{id, kind, type, traits, name, room_id, available, state}` (1.5).
+    devices: func() -> result<string, string>;
+
+    /// Applies an action of a trait to one of those devices, checked against the catalog as any
+    /// other (1.5).
+    act: func(device: s64, trait-name: string, action: string, params: string) -> result<_, string>;
 }
 
 interface driver {

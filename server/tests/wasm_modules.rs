@@ -42,7 +42,7 @@ fn wasm(name: &str) -> Vec<u8> {
 static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 fn local() -> Permissions {
-    Permissions { lan: true, hosts: vec![], loopback: true, memory_mb: 16, accounts: vec![], oauth_token_url: None, account_fields: vec![] }
+    Permissions { lan: true, hosts: vec![], loopback: true, memory_mb: 16, accounts: vec![], oauth_token_url: None, account_fields: vec![], devices: vec![] }
 }
 
 /// A Tasmota with a dimmer on relay 1, a plug on relay 2, an energy meter and a sensor; it keeps

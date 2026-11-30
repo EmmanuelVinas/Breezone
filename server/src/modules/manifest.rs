@@ -66,6 +66,59 @@ pub struct Manifest {
     /// `conditions@1`: `query("conditions@1", "read")` gives their values).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub conditions: Vec<crate::traits::Field>,
+    /// The pages it adds to the clients, made of the blocks of `contracts/ui.json`: the web and the
+    /// app draw them with their own components.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pages: Vec<Page>,
+}
+
+/// A page a module adds to the menu of the web and the app.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Page {
+    /// Unique within the module (`/m/<module>/<id>` on the web).
+    pub id: String,
+    pub label: Label,
+    /// One of the icons of `contracts/ui.json`.
+    pub icon: String,
+    /// Shown only while the user sees a device of this kind (`kinds` of `contracts/ui.json`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub when: Option<PageWhen>,
+    /// Its blocks, top to bottom: each an object whose `block` is one of `contracts/ui.json`, with
+    /// its parameters.
+    pub blocks: Vec<serde_json::Map<String, serde_json::Value>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PageWhen {
+    pub kind: String,
+}
+
+/// What is wrong with the blocks of a page (`at` names where), those of a console's `parts` too.
+fn check_blocks(at: &str, blocks: &[serde_json::Map<String, serde_json::Value>], errors: &mut Vec<String>) {
+    let v = crate::traits::vocabulary();
+    for (i, b) in blocks.iter().enumerate() {
+        let here = format!("{at}.blocks[{i}]");
+        let Some(name) = b.get("block").and_then(|x| x.as_str()) else {
+            errors.push(format!("{here}: no `block`"));
+            continue;
+        };
+        if !v.blocks.contains_key(name) {
+            errors.push(format!("{here}: unknown block {name} (a newer Breezone may have it: requires.breezone)"));
+            continue;
+        }
+        if let Some(kind) = b.get("kind") {
+            if !kind.as_str().is_some_and(|k| v.kinds.iter().any(|x| x.id == k)) {
+                errors.push(format!("{here}: unknown kind {kind}"));
+            }
+        }
+        if let Some(parts) = b.get("parts") {
+            match serde_json::from_value::<Vec<serde_json::Map<String, serde_json::Value>>>(parts.clone()) {
+                Ok(parts) if name == "console" => check_blocks(&here, &parts, errors),
+                Ok(_) => errors.push(format!("{here}: only a console has parts")),
+                Err(_) => errors.push(format!("{here}: parts is a list of blocks")),
+            }
+        }
+    }
 }
 
 /// The service contract of the conditions a module brings to the automations.
@@ -175,11 +228,15 @@ pub struct Permissions {
     /// Memory of one instance, at most 64.
     #[serde(default = "default_memory")]
     pub memory_mb: u32,
+    /// The kinds of devices of other modules it reads and drives (`host.devices`, `host.act`,
+    /// interface 1.5): kinds of `contracts/ui.json`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub devices: Vec<String>,
 }
 
 impl Default for Permissions {
     fn default() -> Self {
-        Self { network: Network::default(), memory_mb: default_memory() }
+        Self { network: Network::default(), memory_mb: default_memory(), devices: vec![] }
     }
 }
 
@@ -401,6 +458,36 @@ impl Manifest {
                 fail(format!("optional_calls: unknown call {c}"));
             }
         }
+        let vocabulary = crate::traits::vocabulary();
+        for k in &self.permissions.devices {
+            if !vocabulary.kinds.iter().any(|x| &x.id == k) {
+                fail(format!("permissions.devices: {k} is not a kind"));
+            }
+        }
+        let mut pages = std::collections::HashSet::new();
+        let mut page_errors = vec![];
+        for page in &self.pages {
+            let at = format!("pages.{}", page.id);
+            if !is_id(&page.id) || !pages.insert(&page.id) {
+                fail(format!("{at}: an id of its own, 2 to 40 of a-z, 0-9 and _"));
+            }
+            if !label_ok(&page.label) {
+                fail(format!("{at}: a label is missing"));
+            }
+            if !vocabulary.icons.contains(&page.icon) {
+                fail(format!("{at}: unknown icon {}", page.icon));
+            }
+            if let Some(w) = &page.when {
+                if !vocabulary.kinds.iter().any(|k| k.id == w.kind) {
+                    fail(format!("{at}: when.kind {} is not a kind", w.kind));
+                }
+            }
+            if page.blocks.is_empty() {
+                fail(format!("{at}: no block"));
+            }
+            check_blocks(&at, &page.blocks, &mut page_errors);
+        }
+        page_errors.into_iter().for_each(&mut fail);
         if errors.is_empty() {
             Ok(())
         } else {
@@ -446,6 +533,21 @@ mod tests {
         m.optional_calls = vec!["exec".into()];
         let errors = m.validate().unwrap_err();
         assert_eq!(errors.len(), 8, "{errors:#?}");
+    }
+
+    #[test]
+    fn pages_are_made_of_known_blocks() {
+        let mut m = example();
+        assert_eq!(m.pages[0].blocks[0]["block"], "devices");
+        let page = |v: serde_json::Value| serde_json::from_value::<Page>(v).unwrap();
+        m.pages = vec![page(serde_json::json!({"id": "ambiance", "label": {"fr": "Ambiance", "en": "Ambience", "es": "Ambiente"}, "icon": "speaker", "when": {"kind": "speaker"},
+                "blocks": [{"block": "devices", "kind": "speaker", "style": "visual"}, {"block": "console", "dock": "bottom", "parts": [{"block": "deck", "reference": "a"}, {"block": "mixer"}]}]}))];
+        assert_eq!(m.validate(), Ok(()));
+        m.pages.push(page(serde_json::json!({"id": "ambiance", "label": {"fr": "", "en": "x", "es": "x"}, "icon": "rocket", "when": {"kind": "spaceship"},
+            "blocks": [{"block": "hologram"}, {"kind": "speaker"}, {"block": "devices", "kind": "boat"}, {"block": "deck", "parts": []}, {"block": "console", "parts": [{"block": "radar"}]}]})));
+        let errors = m.validate().unwrap_err();
+        assert_eq!(errors.len(), 9, "{errors:#?}");
+        assert!(errors.iter().any(|e| e.contains("unknown block hologram")) && errors.iter().any(|e| e.contains("unknown block radar")), "{errors:#?}");
     }
 
     #[test]

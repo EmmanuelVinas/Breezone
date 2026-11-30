@@ -29,5 +29,14 @@
     { "name": "overload", "type": "bool", "label": { "fr": "Tableau en surcharge", "en": "Switchboard overloaded", "es": "Cuadro sobrecargado" } },
     { "name": "phase", "type": "enum", "values": ["a", "b", "c"], "value_labels": { "a": { "fr": "A", "en": "A", "es": "A" }, "b": { "fr": "B", "en": "B", "es": "B" }, "c": { "fr": "C", "en": "C", "es": "C" } }, "label": { "fr": "Phase la plus chargée", "en": "Most loaded phase", "es": "Fase más cargada" } },
     { "name": "peak", "type": "number", "unit": "W", "label": { "fr": "Pointe du jour", "en": "Peak of the day", "es": "Pico del día" } }
+  ],
+  "pages": [
+    {
+      "id": "switchboard",
+      "label": { "fr": "Tableau", "en": "Switchboard", "es": "Cuadro" },
+      "icon": "power",
+      "when": { "kind": "switch" },
+      "blocks": [{ "block": "devices", "kind": "switch", "style": "list" }]
+    }
   ]
 }

@@ -580,6 +580,8 @@
     <string name="kind_switches">Prises et relais</string>
     <string name="kind_battery">Batterie</string>
     <string name="kind_speakers">Enceintes</string>
+    <string name="module_page_gone">Cette page n\'existe plus : son module a été retiré ou désactivé.</string>
+    <string name="module_page_update">Cette partie de la page demande une version plus récente de l\'app.</string>
     <string name="kind_remotes">Télécommandes</string>
     <string name="kind_sensors">Capteurs</string>
     <string name="kind_other">Autres</string>

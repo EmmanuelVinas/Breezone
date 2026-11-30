@@ -58,6 +58,9 @@ import com.breezone.app.data.zoneRef
 import com.breezone.app.resources.Res
 import com.breezone.app.resources.tab_installations
 import com.breezone.app.ui.home.AppPage
+import com.breezone.app.ui.home.ModulePageScreen
+import com.breezone.app.ui.home.modulePages
+import com.breezone.app.ui.home.uiIcon
 import com.breezone.app.ui.home.DeviceKind
 import com.breezone.app.ui.home.HomeBoard
 import com.breezone.app.ui.home.HomeNav
@@ -108,6 +111,7 @@ import org.koin.compose.koinInject
 @Serializable data class ShutterRoute(val serverId: String, val deviceId: Long)
 @Serializable data class VentilationRoute(val serverId: String)
 @Serializable data class VentilationRoomRoute(val serverId: String, val deviceId: Long)
+@Serializable data class ModulePageRoute(val serverId: String, val installationId: Long, val module: String, val page: String)
 @Serializable data class ZoneRoute(val serverId: String, val installationId: Long, val systemId: Long, val zoneId: Long)
 
 /** The screen of a page of the bar, for the installation shown. */
@@ -125,8 +129,8 @@ private fun AppPage.route(c: CurrentInstallation): Any = when (this) {
     AppPage.Settings -> SettingsRoute
 }
 
-/** An entry of the bottom bar. */
-private data class BarItem(val route: Any, val label: StringResource, val icon: ImageVector)
+/** An entry of the bottom bar: its words from the app's resources, or those of a module's page. */
+private data class BarItem(val route: Any, val label: StringResource?, val icon: ImageVector, val text: String? = null)
 
 @Composable
 fun App() {
@@ -154,7 +158,12 @@ fun App() {
             val server = servers.firstOrNull { it.account.id == c.serverId }
             val inst = servers.installation(c.serverId, c.installationId)
             val ctx = PageContext(inst, devices[c.serverId] ?: ServerDevices(), server?.modulesHere(inst) ?: false)
-            AppPage.of(ctx).map { BarItem(it.route(c), it.label, it.icon) }
+            val pages = AppPage.of(ctx).map { BarItem(it.route(c), it.label, it.icon) }
+            // The pages of the modules go before the settings, the last entry.
+            val fromModules = modulePages(ctx.devices, ctx.modulesHere).map { p ->
+                BarItem(ModulePageRoute(c.serverId, c.installationId, p.module, p.id), null, uiIcon(p.icon), p.label.text())
+            }
+            pages.dropLast(1) + fromModules + pages.takeLast(1)
         } ?: listOf(BarItem(HomeRoute, Res.string.tab_installations, FzIcons.House), BarItem(SettingsRoute, AppPage.Settings.label, AppPage.Settings.icon))
         val onRoot = items.any { destination?.hasRoute(it.route::class) == true } && !(current != null && destination?.hasRoute<HomeRoute>() == true)
 
@@ -267,6 +276,10 @@ fun App() {
                     val r = entry.toRoute<ShutterRoute>()
                     ShutterScreen(r.serverId, r.deviceId, onBack = { nav.popBackStack() })
                 }
+                composable<ModulePageRoute> { entry ->
+                    val r = entry.toRoute<ModulePageRoute>()
+                    ModulePageScreen(r.serverId, r.installationId, r.module, r.page, homeNav(r.serverId))
+                }
                 composable<VentilationRoute> { entry ->
                     val r = entry.toRoute<VentilationRoute>()
                     VentilationScreen(r.serverId, layoutOf(r.serverId), homeNav(r.serverId), onBack = null)
@@ -340,7 +353,12 @@ private fun PageBar(nav: NavHostController, destination: NavDestination?, items:
             horizontalArrangement = Arrangement.SpaceAround,
         ) {
             items.forEach { item ->
-                val selected = destination?.hasRoute(item.route::class) == true
+                // The pages of the modules share a route: told apart by its arguments.
+                val selected = when (val route = item.route) {
+                    is ModulePageRoute -> destination?.hasRoute<ModulePageRoute>() == true &&
+                        runCatching { nav.currentBackStackEntry?.toRoute<ModulePageRoute>() }.getOrNull() == route
+                    else -> destination?.hasRoute(route::class) == true
+                }
                 val color = if (selected) MaterialTheme.colorScheme.primary else Fz.colors.muted
                 Column(
                     Modifier
@@ -358,7 +376,7 @@ private fun PageBar(nav: NavHostController, destination: NavDestination?, items:
                     ) {
                         Icon(item.icon, null, Modifier.size(22.dp), tint = color)
                     }
-                    Text(stringResource(item.label), fontSize = 12.sp, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    Text(item.text ?: item.label?.let { stringResource(it) }.orEmpty(), fontSize = 12.sp, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }

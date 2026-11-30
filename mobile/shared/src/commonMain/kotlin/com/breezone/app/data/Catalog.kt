@@ -47,6 +47,19 @@ fun CatalogField.resolvedBy(state: JsonObject?): CatalogField {
 @Serializable
 data class CatalogAction(val name: String, val label: ModuleLabel = ModuleLabel(), val params: List<CatalogField> = emptyList())
 
+/**
+ * A page a module adds to the bar (`GET /api/ui/pages`), drawn from its blocks: each an object whose
+ * `block` is one of `server/contracts/ui.json`, with its parameters.
+ */
+@Serializable
+data class UiPage(
+    val module: String,
+    val id: String,
+    val label: ModuleLabel = ModuleLabel(),
+    val icon: String = "box",
+    val blocks: List<JsonObject> = emptyList(),
+)
+
 /** A piece of a card of a trait (see `server/contracts/ui.json`). */
 @Serializable
 data class CatalogWidget(

@@ -976,6 +976,19 @@ export type DeviceHistory = {
 /** A label of the catalog of traits, in every language. */
 export type TraitLabel = { fr: string; en: string; es: string }
 
+/** A block of a module's page (`blocks` of `GET /api/ui`): its name and its parameters. */
+export type UiBlock = { block: string } & Record<string, unknown>
+
+/** A page a module adds to the menu (`GET /api/ui/pages`), drawn from its blocks. */
+export type UiPage = {
+  module: string
+  id: string
+  label: TraitLabel
+  /** One of the icons of `GET /api/ui`. */
+  icon: string
+  blocks: UiBlock[]
+}
+
 /** A value of the state of a trait, or a parameter of one of its actions. */
 export type TraitField = {
   name: string
@@ -1631,6 +1644,7 @@ export const api = {
     request<ChargingView>("DELETE", `/api/devices/${deviceId}/charging/now`),
   surplus: () => request<SurplusView>("GET", "/api/surplus"),
   traits: () => request<TraitInfo[]>("GET", "/api/traits"),
+  uiPages: () => request<UiPage[]>("GET", "/api/ui/pages"),
   charted: () => request<Charted[]>("GET", "/api/devices/charted"),
   /** The layout of a page of an installation ("overview", "energy"…). */
   dashboard: (installationId: number, page: DashboardPage = "overview") =>

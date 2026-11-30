@@ -1883,6 +1883,10 @@ const es: Record<string, string> = {
     "Desactivado: el módulo EZVIZ se detiene, sin imágenes ni timbrazos.",
   "{email} : {n} appareil(s)": "{email}: {n} dispositivo(s)",
   Caméras: "Cámaras",
+  "Cette partie de la page demande une version plus récente de Breezone.":
+    "Esta parte de la página necesita una versión más reciente de Breezone.",
+  "Cette page n'existe plus : son module a été retiré ou désactivé.":
+    "Esta página ya no existe: su módulo se quitó o se desactivó.",
   Enceintes: "Altavoces",
   "en lecture": "reproduciendo",
   "en pause": "en pausa",

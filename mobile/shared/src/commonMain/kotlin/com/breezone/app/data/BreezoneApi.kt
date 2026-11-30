@@ -201,6 +201,9 @@ class BreezoneApi(
     suspend fun rooms(): List<Room> = call(HttpMethod.Get, "/api/rooms")
     /** The catalog of traits the server knows (their fields, actions and presentation). */
     suspend fun traits(): List<CatalogTrait> = call(HttpMethod.Get, "/api/traits")
+
+    /** The pages of the modules (none before Breezone 0.14). */
+    suspend fun uiPages(): List<UiPage> = call(HttpMethod.Get, "/api/ui/pages")
     /** The modules of the server (administrators). */
     suspend fun modules(): List<ModuleInfo> = call(HttpMethod.Get, "/api/modules")
     /** The weather of an installation (servers before 0.11.0-beta.19 give that of the home). */

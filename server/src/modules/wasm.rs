@@ -35,6 +35,8 @@ wasmtime::component::bindgen!({
         "breezone:module/host.access-token": async,
         "breezone:module/host.account-update": async,
         "breezone:module/host.receive": async,
+        "breezone:module/host.devices": async,
+        "breezone:module/host.act": async,
         default: trappable,
     },
     exports: { default: async },
@@ -80,6 +82,8 @@ pub struct Permissions {
     pub oauth_token_url: Option<String>,
     /// The fields of its account's form: once the account is kept, the module may not change them.
     pub account_fields: Vec<String>,
+    /// The kinds of devices of other modules it may read and drive (`permissions.devices`).
+    pub devices: Vec<String>,
 }
 
 impl Permissions {
@@ -235,6 +239,24 @@ pub fn set_context(db: crate::db::Db, key: [u8; 32]) {
 
 fn context() -> Option<(crate::db::Db, [u8; 32])> {
     CONTEXT.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// The server, for the devices a module may drive (`host.devices`, `host.act`): the last started in
+/// the process.
+static APP: std::sync::RwLock<Option<crate::AppState>> = std::sync::RwLock::new(None);
+
+/// Gives the host the devices of the home (once the server is set up).
+pub fn set_app(state: crate::AppState) {
+    *APP.write().unwrap_or_else(|e| e.into_inner()) = Some(state);
+}
+
+fn app() -> Option<crate::AppState> {
+    APP.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// A device of another module than `module`, of one of the `kinds` it may drive.
+fn may_drive(module: &str, kinds: &[String], d: &crate::devices::DeviceView) -> bool {
+    d.source != module && d.source_id.is_some() && kinds.iter().any(|k| k == crate::devices::type_of(&d.kind, &d.traits))
 }
 
 impl HostState {
@@ -547,6 +569,50 @@ impl breezone::module::host::Host for HostState {
             sink.changed();
         }
         Ok(())
+    }
+
+    async fn devices(&mut self) -> Result<String, String> {
+        let started = std::time::Instant::now();
+        let (module, kinds) = (self.ctx.module.clone(), self.permissions.devices.clone());
+        let r: Result<String, String> = async move {
+            if kinds.is_empty() {
+                return Err("this module drives no device of others (permissions.devices)".into());
+            }
+            let app = app().ok_or("no devices here")?;
+            let list = crate::devices::list(&app).await.map_err(|e| e.message.en)?;
+            let shown: Vec<serde_json::Value> = list
+                .iter()
+                .filter(|d| may_drive(&module, &kinds, d))
+                .map(|d| {
+                    serde_json::json!({"id": d.id, "kind": d.kind, "type": crate::devices::type_of(&d.kind, &d.traits), "traits": d.traits, "name": d.name,
+                        "room_id": d.room_id, "available": d.available, "state": d.state})
+                })
+                .collect();
+            Ok(serde_json::Value::Array(shown).to_string())
+        }
+        .await;
+        self.waited += started.elapsed();
+        r
+    }
+
+    async fn act(&mut self, device: i64, trait_name: String, action: String, params: String) -> Result<(), String> {
+        let started = std::time::Instant::now();
+        let (module, kinds) = (self.ctx.module.clone(), self.permissions.devices.clone());
+        let r: Result<(), String> = async move {
+            let app = app().ok_or("no devices here")?;
+            let view = crate::devices::get(&app, device).await.map_err(|e| e.message.en)?.ok_or_else(|| format!("device {device}: not found"))?;
+            if !may_drive(&module, &kinds, &view) {
+                return Err(format!("device {device}: not one this module may drive (permissions.devices)"));
+            }
+            let params: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&params).map_err(|e| format!("params: {e}"))?;
+            let input = crate::devices::ActionInput { trait_name, action, params };
+            crate::devices::check_action(&view, &input).map_err(|e| e.message.en)?;
+            let actor = format!("module {module}");
+            crate::devices::apply(&app, &view, &input, &actor).await.map_err(|e| e.message.en)
+        }
+        .await;
+        self.waited += started.elapsed();
+        r
     }
 }
 
@@ -1561,6 +1627,7 @@ pub async fn loaded(m: &crate::modules::manifest::Manifest, dir: &Path) -> Resul
         accounts: m.requires.accounts.iter().cloned().chain(m.has(crate::modules::manifest::Role::Account).then(|| m.id.clone())).collect(),
         oauth_token_url: m.oauth.as_ref().map(|o| o.token_url.clone()),
         account_fields: m.config.iter().map(|f| f.name.clone()).collect(),
+        devices: m.permissions.devices.clone(),
     };
     // The tests share one cache (`BREEZONE_MODULES_CACHE`, development builds only): each of their
     // servers would compile the same modules again.
@@ -1602,6 +1669,33 @@ pub async fn identify(m: &crate::modules::manifest::Manifest, dir: &Path, host: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_module_drives_only_the_kinds_it_names_of_others() {
+        let device = |source: &str, kind: &str, traits: &[&str], source_id: Option<i64>| crate::devices::DeviceView {
+            id: 1,
+            kind: kind.into(),
+            traits: traits.iter().map(|t| t.to_string()).collect(),
+            source: source.into(),
+            source_id,
+            installation_id: None,
+            reference: serde_json::json!("x"),
+            name: "x".into(),
+            room_id: None,
+            role: None,
+            measures: Default::default(),
+            position: 0,
+            available: true,
+            state: serde_json::Value::Null,
+            can_control: true,
+        };
+        let kinds = vec!["speaker".to_string()];
+        assert!(may_drive("ambiance", &kinds, &device("sonos", "media.player", &["media.player@1"], Some(3))));
+        assert!(!may_drive("ambiance", &kinds, &device("ambiance", "media.player", &["media.player@1"], Some(4))), "never its own");
+        assert!(!may_drive("ambiance", &kinds, &device("hue", "light", &["light@1"], Some(5))), "a kind it does not name");
+        assert!(!may_drive("ambiance", &kinds, &device("airzone", "climate.zone", &["climate.zone@1"], None)), "not a zone of an installation");
+        assert!(!may_drive("ambiance", &[], &device("sonos", "media.player", &["media.player@1"], Some(3))));
+    }
 
     #[test]
     fn a_websocket_opens_with_the_headers_of_its_module_but_not_those_of_the_handshake() {

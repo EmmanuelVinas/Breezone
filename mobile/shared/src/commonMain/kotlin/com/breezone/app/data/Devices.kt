@@ -66,6 +66,8 @@ data class ServerDevices(
     val devices: List<DeviceView> = emptyList(),
     val rooms: List<Room> = emptyList(),
     val scenes: List<SceneView> = emptyList(),
+    /** The pages the modules add to the bar. */
+    val pages: List<UiPage> = emptyList(),
     val loaded: Boolean = false,
 ) {
     /** The devices of modules (not the Airzone zones, shown by the climate screens). */
