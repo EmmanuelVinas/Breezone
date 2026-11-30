@@ -6,6 +6,18 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0-beta.1] - 2026-11-30
+
+### Added
+
+- Rexel Energeasy Connect boxes (V2, V3, Ambiance V3, DIN rail), through their local API, with the
+  token made in the Energeasy Connect app: their shutters (position and stop), lights (on, off and
+  brightness) and plugs become devices like the others. The changes the box reports show within a
+  few seconds, also after a button pressed or an order from the Rexel app; the box is found by the
+  network scan (Overkiz module 1.0.0).
+- A box that holds other devices shows as a gateway in Settings › Modules: whether it is connected,
+  how many devices it holds and how many do not answer.
+
 ## [0.13.0] - 2026-11-29
 
 The first stable release of 0.13: everything of its betas below, above all a home of its own on
