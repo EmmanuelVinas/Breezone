@@ -135,6 +135,7 @@ Variables d'environnement, toutes facultatives (voir aussi [`.env.sample`](../..
 | `BREEZONE_WEATHER` | `true` | Météo et villes consultées sur Internet (Open-Meteo, MeteoAlarm) |
 | `BREEZONE_MATTER` / `BREEZONE_MATTER_PORT` / `BREEZONE_MATTER_INTERFACE` | coupé / `5540` / trouvée | Pont Matter (Google Home, Apple Maison, Alexa) |
 | `BREEZONE_MODULES_DEV` | — | **Builds de développement seulement** (`cargo run`, `scripts/dev.sh` ; ignoré par l'image) : un dossier de modules en cours d'écriture, installés à chaque démarrage sans signature. Voir [Écrire un module](../../modules/README.md) |
+| `BREEZONE_AMBIANCE_MUSIC` | — | Un dossier d'albums (MP3, M4A, AAC, FLAC, WAV, OGG) que la page « Ambiance » joue sur les enceintes, en lecture seule : montez-le dans le conteneur (`/volume1/musique:/musique:ro`) et donnez son chemin dans le conteneur (`/musique`). Avec le module table d'ambiance |
 | `RUST_LOG` | `info,…` | Niveau des journaux |
 
 ## Modules

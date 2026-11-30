@@ -232,11 +232,25 @@ pub struct Permissions {
     /// interface 1.5): kinds of `contracts/ui.json`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub devices: Vec<String>,
+    /// The environment variable that names a folder of the server it may offer, read only
+    /// (`BREEZONE_AMBIANCE_MUSIC`): served by Breezone itself, never opened by the module.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 impl Default for Permissions {
     fn default() -> Self {
-        Self { network: Network::default(), memory_mb: default_memory(), devices: vec![] }
+        Self { network: Network::default(), memory_mb: default_memory(), devices: vec![], folder: None }
+    }
+}
+
+impl Permissions {
+    /// Only a variable of its own, `BREEZONE_<ID>_…`: a module never names a folder of another
+    /// part of the server.
+    pub fn folder_ok(&self, module: &str) -> bool {
+        let Some(var) = &self.folder else { return true };
+        let prefix = format!("BREEZONE_{}_", module.to_ascii_uppercase());
+        var.len() > prefix.len() && var.starts_with(&prefix) && var.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
     }
 }
 
@@ -464,6 +478,9 @@ impl Manifest {
                 fail(format!("permissions.devices: {k} is not a kind"));
             }
         }
+        if !self.permissions.folder_ok(&self.id) {
+            fail(format!("permissions.folder: a variable BREEZONE_{}_… in capitals", self.id.to_ascii_uppercase()));
+        }
         let mut pages = std::collections::HashSet::new();
         let mut page_errors = vec![];
         for page in &self.pages {
@@ -531,8 +548,9 @@ mod tests {
         m.permissions.memory_mb = 500;
         m.permissions.network.hosts = vec!["https://api.example.com".into()];
         m.optional_calls = vec!["exec".into()];
+        m.permissions.folder = Some("BREEZONE_DATA_DIR".into());
         let errors = m.validate().unwrap_err();
-        assert_eq!(errors.len(), 8, "{errors:#?}");
+        assert_eq!(errors.len(), 9, "{errors:#?}");
     }
 
     #[test]
@@ -548,6 +566,16 @@ mod tests {
         let errors = m.validate().unwrap_err();
         assert_eq!(errors.len(), 9, "{errors:#?}");
         assert!(errors.iter().any(|e| e.contains("unknown block hologram")) && errors.iter().any(|e| e.contains("unknown block radar")), "{errors:#?}");
+    }
+
+    #[test]
+    fn a_folder_is_named_by_a_variable_of_the_module() {
+        let p = |v: &str| Permissions { folder: Some(v.into()), ..Default::default() };
+        assert!(p("BREEZONE_AMBIANCE_MUSIC").folder_ok("ambiance"));
+        assert!(Permissions::default().folder_ok("ambiance"));
+        for bad in ["BREEZONE_DATA_DIR", "BREEZONE_AMBIANCE_", "BREEZONE_AMBIANCE_music", "HOME", "BREEZONE_SONOS_MUSIC"] {
+            assert!(!p(bad).folder_ok("ambiance"), "{bad}");
+        }
     }
 
     #[test]

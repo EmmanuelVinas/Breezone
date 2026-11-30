@@ -15,9 +15,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
 import com.breezone.app.resources.Res
 import com.breezone.app.resources.common_failure
 import com.breezone.app.resources.hub_command_refused
@@ -392,6 +394,34 @@ class Hub(
         } catch (e: Exception) {
             _messages.tryEmit(getString(Res.string.hub_command_refused, e.message.orEmpty()))
             null
+        }
+    }
+
+    /** Songs on a deck of the table of ambience: the first played at once, the others queued after it. */
+    fun playSongs(serverId: String, deck: DeviceView, songs: List<MediaTrack>) {
+        val api = apis[serverId] ?: return
+        val key = "$serverId/${deck.id}"
+        _deviceStatus.update { it + (key to CommandStatus.Pending) }
+        scope.launch {
+            try {
+                songs.filter { it.url != null }.forEachIndexed { i, s ->
+                    val params = buildJsonObject {
+                        put("url", s.url)
+                        put("title", s.title)
+                    }
+                    val after = api.act(deck.id, DeviceActionInput("audio.deck", if (i == 0) "play_url" else "queue_url", params))
+                    updateDevices(serverId) { d -> d.copy(devices = d.devices.map { if (it.id == after.id) after else it }) }
+                }
+                _deviceStatus.update { it - key }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _deviceStatus.update { it + (key to CommandStatus.Error) }
+                _messages.tryEmit(getString(Res.string.hub_command_refused, e.message.orEmpty()))
+                refreshDevices(serverId)
+                delay(3_000)
+                _deviceStatus.update { it - key }
+            }
         }
     }
 

@@ -147,7 +147,7 @@ private fun PageBlock(block: JsonObject, ctx: HomeContext, module: String, focus
             "spots" -> LightSpotsRow(ctx.devices.filter { it.deviceKind.id == block.text("kind") }, ctx)
             else -> DevicesBlock(block, ctx)
         }
-        "library" -> MusicLibrary(block.words("decks").map { ctx.moduleDevice(module, it) }, ctx, focus)
+        "library" -> MusicLibrary(module, block.words("decks").map { ctx.moduleDevice(module, it) }, ctx, focus)
         "deck", "mixer" -> ctx.moduleDevice(module, block.text("reference"))?.let { d ->
             SectionCard {
                 GenericEntry(d, ctx)

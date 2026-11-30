@@ -132,6 +132,7 @@ Environment variables, all optional (see also [`.env.sample`](../../.env.sample)
 | `BREEZONE_WEATHER` | `true` | Weather and cities looked up on the internet (Open-Meteo, MeteoAlarm) |
 | `BREEZONE_MATTER` / `BREEZONE_MATTER_PORT` / `BREEZONE_MATTER_INTERFACE` | off / `5540` / found | Matter bridge (Google Home, Apple Home, Alexa) |
 | `BREEZONE_MODULES_DEV` | — | **Development builds only** (`cargo run`, `scripts/dev.sh`; ignored by the image): a folder of modules being written, installed at each start without a signature. See [Writing a module](../../modules/README.md) |
+| `BREEZONE_AMBIANCE_MUSIC` | — | A folder of albums (MP3, M4A, AAC, FLAC, WAV, OGG) the « Ambience » page plays on the speakers, read only: mount it in the container (`/volume1/music:/music:ro`) and give its path there (`/music`). Needs the table of ambience module |
 | `RUST_LOG` | `info,…` | Log level |
 
 ## Modules

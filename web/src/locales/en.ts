@@ -1918,6 +1918,15 @@ const en: Record<string, string> = {
   "Chercher un favori…": "Search a favourite…",
   "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s'affichent ici.":
     "First give a deck a speaker (SPEAKERS button): its favourites show here.",
+  Albums: "Albums",
+  "Tout jouer": "Play all",
+  "Rien ne correspond.": "Nothing matches.",
+  "Ni dossier ni fichier audio ici.": "No folder nor audio file here.",
+  "Dossier trop grand : seules les 2 000 premières entrées sont affichées.":
+    "Folder too large: only its first 2,000 entries are shown.",
+  "Chercher dans ce dossier…": "Search this folder…",
+  "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) pour y jouer les albums.":
+    "First give a deck a speaker (SPEAKERS button) to play the albums on it.",
   "Aucun favori.": "No favourite.",
   "Ou sans adresse": "Or without an address",
   "Aucun matériel : la table pilote les enceintes des autres modules (Sonos…)":

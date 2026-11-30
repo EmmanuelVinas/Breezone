@@ -7,7 +7,15 @@ import {
   type ReactNode,
 } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Pause, Play, SkipBack, SkipForward } from "lucide-react"
+import {
+  ChevronRight,
+  Folder,
+  Music,
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+} from "lucide-react"
 import { toast } from "sonner"
 import type { DeviceView } from "@/lib/api"
 import { api, ApiError, currentUser } from "@/lib/api"
@@ -30,6 +38,17 @@ const text = (v: unknown) => (typeof v === "string" && v ? v : null)
 /** What a speaker plays among the files dropped. */
 const AUDIO_ACCEPT = ".mp3,.m4a,.aac,.flac,.wav,.ogg,audio/*"
 const isAudio = (f: File) => /\.(mp3|m4a|aac|flac|wav|ogg)$/i.test(f.name)
+
+/** What a line of the library carries when dragged on a wheel: a favourite, or songs of the folder. */
+const FAVORITE_TYPE = "text/x-breezone-favorite"
+const SONGS_TYPE = "text/x-breezone-songs"
+type Song = { url: string; title: string }
+
+/** Songs on a deck: the first played at once (its queue emptied), the others after it. */
+async function loadSongs(d: DeviceView, songs: Song[]) {
+  for (const [i, song] of songs.entries())
+    await api.act(d.id, "audio.deck", i === 0 ? "play_url" : "queue_url", song)
+}
 
 /** The colour of each deck, as in the mockups. */
 const DECK_COLOR = ["var(--color-primary)", "var(--color-warning)"] as const
@@ -847,6 +866,7 @@ function Jog({
   duration,
   onSeek,
   onDrop,
+  onSongs,
 }: {
   letter: string
   color: string
@@ -855,6 +875,7 @@ function Jog({
   duration: number | null
   onSeek: (to: number) => void
   onDrop: (favorite: string) => void
+  onSongs: (songs: Song[]) => void
 }) {
   const [turned, setTurned] = useState(0)
   const [shift, setShift] = useState<number | null>(null)
@@ -877,7 +898,9 @@ function Jog({
         ...(over ? { ["--tw-ring-color" as string]: color } : {}),
       }}
       onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes("text/x-breezone-favorite")) return
+        const types = e.dataTransfer.types
+        if (!types.includes(FAVORITE_TYPE) && !types.includes(SONGS_TYPE))
+          return
         e.preventDefault()
         setOver(true)
       }}
@@ -885,8 +908,16 @@ function Jog({
       onDrop={(e) => {
         e.preventDefault()
         setOver(false)
-        const f = e.dataTransfer.getData("text/x-breezone-favorite")
-        if (f) onDrop(f)
+        const f = e.dataTransfer.getData(FAVORITE_TYPE)
+        if (f) return onDrop(f)
+        try {
+          const songs: unknown = JSON.parse(
+            e.dataTransfer.getData(SONGS_TYPE) || "[]"
+          )
+          if (Array.isArray(songs) && songs.length) onSongs(songs as Song[])
+        } catch {
+          // Not songs of the library.
+        }
       }}
       onPointerDown={(e) => {
         const r = e.currentTarget.getBoundingClientRect()
@@ -1321,6 +1352,12 @@ function Deck({
       duration={duration}
       onSeek={(to) => send("seek", { position: to })}
       onDrop={(favorite) => send("play_favorite", { favorite })}
+      onSongs={(songs) => {
+        loadSongs(d, songs)
+          .then(() => setShowQueue(true))
+          .catch((e) => toast.error(errorText(e)))
+          .finally(() => qc.invalidateQueries({ queryKey: ["devices"] }))
+      }}
     />
   )
   return (
@@ -1663,7 +1700,191 @@ function LanAddress() {
   )
 }
 
-/** The music to load on the decks: the favourites of the speakers (dragged on a wheel, or « A » / « B »). */
+/** The deck buttons « A » / « B » of a line of the library. */
+function DeckButtons({
+  devices,
+  hasSpeaker,
+  focus,
+  disabled,
+  onLoad,
+}: {
+  devices: (DeviceView | undefined)[]
+  hasSpeaker: boolean[]
+  focus: 0 | 1 | null
+  disabled?: boolean
+  onLoad: (d: DeviceView) => void
+}) {
+  return devices.map((d, i) =>
+    d ? (
+      <button
+        key={d.id}
+        type="button"
+        disabled={disabled || !hasSpeaker[i] || !d.can_control}
+        onClick={() => onLoad(d)}
+        className={cn(
+          "rounded-lg border px-2.5 py-1 text-[11px] font-bold disabled:opacity-40",
+          i === 0 ? "text-primary" : "text-warning",
+          focus === i && "ring-2 ring-current"
+        )}
+      >
+        {i === 0 ? "A" : "B"}
+      </button>
+    ) : null
+  )
+}
+
+/** The albums of the folder the module offers, read only: its folders, then its songs. */
+function FolderBrowser({
+  module,
+  devices,
+  hasSpeaker,
+  focus,
+  search,
+  path,
+  onPath,
+}: {
+  module: string
+  devices: (DeviceView | undefined)[]
+  hasSpeaker: boolean[]
+  focus: 0 | 1 | null
+  search: string
+  path: string
+  onPath: (path: string) => void
+}) {
+  const qc = useQueryClient()
+  const folder = useQuery({
+    queryKey: ["media-folder", module, path],
+    queryFn: () => api.mediaFolder(module, path),
+  })
+  const [loading, setLoading] = useState(false)
+  const songs = (folder.data?.tracks ?? []).flatMap((s) =>
+    s.url ? [{ url: s.url, title: s.title }] : []
+  )
+  const load = async (d: DeviceView, from: number) => {
+    setLoading(true)
+    try {
+      await loadSongs(d, songs.slice(from))
+    } catch (e) {
+      toast.error(errorText(e))
+    } finally {
+      setLoading(false)
+      qc.invalidateQueries({ queryKey: ["devices"] })
+    }
+  }
+  const crumbs = path ? path.split("/") : []
+  const match = (name: string) =>
+    name.toLowerCase().includes(search.trim().toLowerCase())
+  const folders = (folder.data?.folders ?? []).filter(match)
+  const tracks = (folder.data?.tracks ?? []).filter(
+    (s) => match(s.name) || match(s.title)
+  )
+  return (
+    <div className="mt-3">
+      <div className="flex flex-wrap items-center gap-1 text-sm">
+        {["", ...crumbs].map((c, i) => {
+          const to = crumbs.slice(0, i).join("/")
+          const last = i === crumbs.length
+          return (
+            <span key={to} className="flex items-center gap-1">
+              {i > 0 && (
+                <ChevronRight className="size-3.5 text-muted-foreground" />
+              )}
+              <button
+                type="button"
+                disabled={last}
+                onClick={() => onPath(to)}
+                className={cn(
+                  "rounded px-1",
+                  last
+                    ? "font-semibold"
+                    : "text-muted-foreground hover:underline"
+                )}
+              >
+                {c || t("Albums")}
+              </button>
+            </span>
+          )
+        })}
+        {!!folder.data?.tracks.length && (
+          <span className="flex flex-1 items-center justify-end gap-2 text-xs text-muted-foreground">
+            {tn(folder.data.tracks.length, "{n} titre", "{n} titres")}
+            <span>{t("Tout jouer")}</span>
+            <DeckButtons
+              devices={devices}
+              hasSpeaker={hasSpeaker}
+              focus={focus}
+              disabled={loading || !songs.length}
+              onLoad={(d) => void load(d, 0)}
+            />
+          </span>
+        )}
+      </div>
+      {folder.isError ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          {errorText(folder.error)}
+        </p>
+      ) : folder.data && !folders.length && !tracks.length ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          {search.trim()
+            ? t("Rien ne correspond.")
+            : t("Ni dossier ni fichier audio ici.")}
+        </p>
+      ) : (
+        <div className="mt-2 grid gap-x-6 md:grid-cols-2">
+          {folders.map((f) => (
+            <button
+              key={`d-${f}`}
+              type="button"
+              onClick={() => onPath(path ? `${path}/${f}` : f)}
+              className="flex items-center gap-3 border-t px-1.5 py-2 text-left text-sm first:border-t-0 hover:bg-muted/50 md:[&:nth-child(2)]:border-t-0"
+            >
+              <Folder className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate">{f}</span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+            </button>
+          ))}
+          {tracks.map((s) => {
+            const from = songs.findIndex((x) => x.url === s.url)
+            return (
+              <div
+                key={`t-${s.name}`}
+                draggable={from >= 0}
+                onDragStart={(e) =>
+                  e.dataTransfer.setData(
+                    SONGS_TYPE,
+                    JSON.stringify(songs.slice(from))
+                  )
+                }
+                title={s.name}
+                className="flex cursor-grab items-center gap-3 border-t px-1.5 py-2 text-sm first:border-t-0 hover:bg-muted/50 md:[&:nth-child(2)]:border-t-0"
+              >
+                <Music className="size-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate">{s.title}</span>
+                <DeckButtons
+                  devices={devices}
+                  hasSpeaker={hasSpeaker}
+                  focus={focus}
+                  disabled={loading || from < 0}
+                  onLoad={(d) => void load(d, from)}
+                />
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {folder.data?.truncated && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {t(
+            "Dossier trop grand : seules les 2 000 premières entrées sont affichées."
+          )}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** The music to load on the decks: the favourites of the speakers and the albums of the folder
+ * the module offers (dragged on a wheel, or « A » / « B »). */
 export function MusicLibrary({
   module,
   decks,
@@ -1676,12 +1897,37 @@ export function MusicLibrary({
   const { of } = useTable(module)
   const act = useAct()
   const [search, setSearch] = useState("")
+  const [chosen, setChosen] = useState<"favorites" | "folder" | null>(null)
+  const [path, setPath] = useState("")
+  const root = useQuery({
+    queryKey: ["media-folder", module, ""],
+    queryFn: () => api.mediaFolder(module, ""),
+  })
+  const hasFolder = root.data?.configured === true
+  const tab = chosen ?? (hasFolder ? "folder" : "favorites")
   const devices = decks.map((r) => of(r))
   const favorites = [
     ...new Set(devices.flatMap((d) => words(stateOf(d).favorites))),
   ].filter((f) => f.toLowerCase().includes(search.trim().toLowerCase()))
   const hasSpeaker = devices.map(
     (d) => words(stateOf(d).zone_speakers).length > 0
+  )
+  const tabButton = (id: "favorites" | "folder", label: string) => (
+    <button
+      type="button"
+      onClick={() => {
+        setChosen(id)
+        setSearch("")
+      }}
+      className={cn(
+        "rounded-full px-3 py-1 text-xs font-semibold",
+        tab === id
+          ? "bg-primary text-primary-foreground"
+          : "border text-muted-foreground"
+      )}
+    >
+      {label}
+    </button>
   )
   return (
     <div id="ambiance-library" className="rounded-3xl border bg-card p-4">
@@ -1696,23 +1942,51 @@ export function MusicLibrary({
                 })}
           </span>
         </h2>
-        <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
-          {t("Favoris Sonos")}
-        </span>
+        {hasFolder ? (
+          <>
+            {tabButton("folder", t("Albums"))}
+            {tabButton("favorites", t("Favoris Sonos"))}
+          </>
+        ) : (
+          <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
+            {t("Favoris Sonos")}
+          </span>
+        )}
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder={t("Chercher un favori…")}
-          className="h-9 w-64 rounded-xl border bg-transparent px-3 text-sm"
+          placeholder={
+            tab === "folder"
+              ? t("Chercher dans ce dossier…")
+              : t("Chercher un favori…")
+          }
+          className="h-9 w-64 max-w-full rounded-xl border bg-transparent px-3 text-sm"
         />
       </div>
       <LanAddress />
       {!hasSpeaker.some(Boolean) ? (
         <p className="mt-3 text-sm text-muted-foreground">
-          {t(
-            "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s'affichent ici."
-          )}
+          {tab === "folder"
+            ? t(
+                "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) pour y jouer les albums."
+              )
+            : t(
+                "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s'affichent ici."
+              )}
         </p>
+      ) : tab === "folder" ? (
+        <FolderBrowser
+          module={module}
+          devices={devices}
+          hasSpeaker={hasSpeaker}
+          focus={focus}
+          search={search}
+          path={path}
+          onPath={(p) => {
+            setPath(p)
+            setSearch("")
+          }}
+        />
       ) : !favorites.length ? (
         <p className="mt-3 text-sm text-muted-foreground">
           {t("Aucun favori.")}
@@ -1723,36 +1997,23 @@ export function MusicLibrary({
             <div
               key={f}
               draggable
-              onDragStart={(e) =>
-                e.dataTransfer.setData("text/x-breezone-favorite", f)
-              }
+              onDragStart={(e) => e.dataTransfer.setData(FAVORITE_TYPE, f)}
               className="flex cursor-grab items-center gap-3 border-t px-1.5 py-2 text-sm first:border-t-0 hover:bg-muted/50 md:[&:nth-child(2)]:border-t-0"
             >
               <span className="min-w-0 flex-1 truncate">{f}</span>
-              {devices.map((d, i) =>
-                d ? (
-                  <button
-                    key={d.id}
-                    type="button"
-                    disabled={!hasSpeaker[i] || !d.can_control}
-                    onClick={() =>
-                      act.mutate({
-                        d,
-                        trait: "audio.deck",
-                        action: "play_favorite",
-                        params: { favorite: f },
-                      })
-                    }
-                    className={cn(
-                      "rounded-lg border px-2.5 py-1 text-[11px] font-bold disabled:opacity-40",
-                      i === 0 ? "text-primary" : "text-warning",
-                      focus === i && "ring-2 ring-current"
-                    )}
-                  >
-                    {i === 0 ? "A" : "B"}
-                  </button>
-                ) : null
-              )}
+              <DeckButtons
+                devices={devices}
+                hasSpeaker={hasSpeaker}
+                focus={focus}
+                onLoad={(d) =>
+                  act.mutate({
+                    d,
+                    trait: "audio.deck",
+                    action: "play_favorite",
+                    params: { favorite: f },
+                  })
+                }
+              />
             </div>
           ))}
         </div>

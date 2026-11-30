@@ -189,6 +189,22 @@ object FzIcons {
         )
     }
 
+    val Folder: ImageVector by lazy {
+        lucide(
+            "Folder",
+            "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
+        )
+    }
+
+    val Music: ImageVector by lazy {
+        lucide(
+            "Music",
+            "M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19",
+            "M15 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+            "M3 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
+        )
+    }
+
     val House: ImageVector by lazy {
         lucide(
             "House",

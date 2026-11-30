@@ -61,6 +61,20 @@ data class DeviceActionInput(
     val params: JsonObject,
 )
 
+/** A folder of the albums a module offers, read only (`GET /api/media/folder`). */
+@Serializable
+data class MediaFolder(
+    val configured: Boolean = false,
+    val path: String = "",
+    val folders: List<String> = emptyList(),
+    val tracks: List<MediaTrack> = emptyList(),
+    val truncated: Boolean = false,
+)
+
+/** A song of the folder; no [url] while Breezone's address on the local network is unknown. */
+@Serializable
+data class MediaTrack(val name: String, val title: String, val url: String? = null)
+
 /** What a server's modules provide (lights, shutters, ventilation…), read on demand. */
 data class ServerDevices(
     val devices: List<DeviceView> = emptyList(),

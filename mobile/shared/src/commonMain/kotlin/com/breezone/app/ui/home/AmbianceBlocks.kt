@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.breezone.app.data.DeviceView
+import com.breezone.app.data.MediaFolder
 import com.breezone.app.data.LightState
 import com.breezone.app.resources.*
 import com.breezone.app.ui.icons.FzIcons
@@ -76,6 +77,7 @@ import com.breezone.app.ui.screens.Muted
 import com.breezone.app.ui.screens.SectionCard
 import com.breezone.app.ui.screens.glow
 import com.breezone.app.ui.theme.Fz
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -84,6 +86,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -612,31 +615,129 @@ fun AmbianceConsole(parts: List<JsonObject>, ctx: HomeContext, module: String, o
     }
 }
 
-/** The music to load on the decks: the favourites of their speakers. */
 @Composable
-fun MusicLibrary(decks: List<DeviceView?>, ctx: HomeContext, focus: Int?) {
+private fun DeckButtons(decks: List<DeviceView?>, hasSpeaker: List<Boolean>, focus: Int?, enabled: Boolean = true, onLoad: (DeviceView) -> Unit) {
+    decks.forEachIndexed { i, d ->
+        if (d != null) {
+            val c = deckColor(i)
+            val on = enabled && hasSpeaker[i] && d.usable
+            Text(
+                if (i == 0) "A" else "B", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (on) c else Fz.colors.muted,
+                modifier = Modifier.clip(RoundedCornerShape(9.dp)).border(if (focus == i) 2.dp else 1.dp, if (focus == i) c else Color.White.copy(alpha = .14f), RoundedCornerShape(9.dp))
+                    .clickable(enabled = on) { onLoad(d) }.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+/** The albums of the folder the module offers, read only: its folders, then its songs (one played with those after it). */
+@Composable
+private fun FolderBrowser(root: MediaFolder, module: String, decks: List<DeviceView?>, hasSpeaker: List<Boolean>, ctx: HomeContext, focus: Int?) {
+    var path by remember { mutableStateOf("") }
+    var folder by remember { mutableStateOf<MediaFolder?>(root) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(path) {
+        if (path.isEmpty()) {
+            folder = root
+            return@LaunchedEffect
+        }
+        folder = null
+        error = null
+        try {
+            folder = ctx.hub.api(ctx.serverId)?.mediaFolder(module, path)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message.orEmpty()
+        }
+    }
+    val crumbs = if (path.isEmpty()) emptyList() else path.split('/')
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+        (listOf(stringResource(Res.string.ambiance_albums)) + crumbs).forEachIndexed { i, c ->
+            if (i > 0) Icon(FzIcons.ChevronRight, null, Modifier.size(14.dp), tint = Fz.colors.muted)
+            val last = i == crumbs.size
+            Text(
+                c, fontSize = 13.sp, fontWeight = if (last) FontWeight.SemiBold else FontWeight.Normal, color = if (last) MaterialTheme.colorScheme.onSurface else Fz.colors.muted,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(enabled = !last) { path = crumbs.take(i).joinToString("/") }.padding(horizontal = 4.dp, vertical = 4.dp),
+            )
+        }
+    }
+    val f = folder
+    when {
+        error != null -> Muted(error.orEmpty())
+        f == null -> Unit
+        f.folders.isEmpty() && f.tracks.isEmpty() -> Muted(stringResource(Res.string.ambiance_folder_empty))
+        else -> {
+            val songs = f.tracks.filter { it.url != null }
+            if (songs.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(pluralStringResource(Res.plurals.ambiance_tracks, f.tracks.size, f.tracks.size), fontSize = 12.sp, color = Fz.colors.muted, modifier = Modifier.weight(1f))
+                    Text(stringResource(Res.string.ambiance_play_all), fontSize = 12.sp, color = Fz.colors.muted)
+                    DeckButtons(decks, hasSpeaker, focus) { ctx.hub.playSongs(ctx.serverId, it, songs) }
+                }
+            }
+            f.folders.forEach { name ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { path = if (path.isEmpty()) name else "$path/$name" }.padding(vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(FzIcons.Folder, null, Modifier.size(16.dp), tint = Fz.colors.muted)
+                    Text(name, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(FzIcons.ChevronRight, null, Modifier.size(16.dp), tint = Fz.colors.muted)
+                }
+            }
+            f.tracks.forEach { t ->
+                val from = songs.indexOf(t)
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(FzIcons.Music, null, Modifier.size(16.dp), tint = Fz.colors.muted)
+                    Text(t.title, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    DeckButtons(decks, hasSpeaker, focus, enabled = from >= 0) { ctx.hub.playSongs(ctx.serverId, it, songs.drop(from)) }
+                }
+            }
+            if (f.truncated) Muted(stringResource(Res.string.ambiance_folder_truncated))
+        }
+    }
+}
+
+/** The music to load on the decks: the albums of the folder the module offers, and the favourites of their speakers. */
+@Composable
+fun MusicLibrary(module: String, decks: List<DeviceView?>, ctx: HomeContext, focus: Int?) {
     val favorites = decks.flatMap { it?.st?.words("favorites", true).orEmpty() }.distinct()
     val hasSpeaker = decks.map { (it?.st?.words("zone_speakers", true) ?: emptyList()).isNotEmpty() }
+    var root by remember(module) { mutableStateOf<MediaFolder?>(null) }
+    LaunchedEffect(module, ctx.serverId) {
+        root = try {
+            ctx.hub.api(ctx.serverId)?.mediaFolder(module, "")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // An older server, or none set: the favourites only.
+            null
+        }
+    }
+    val hasFolder = root?.configured == true
+    var chosen by remember { mutableStateOf<Boolean?>(null) }
+    val showFolder = chosen ?: hasFolder
     SectionCard {
         Text(stringResource(Res.string.ambiance_library), fontWeight = FontWeight.SemiBold)
-        Text(stringResource(Res.string.ambiance_favorites), fontSize = 12.sp, color = Fz.colors.muted)
+        if (hasFolder) {
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SideChip(stringResource(Res.string.ambiance_albums), showFolder, MaterialTheme.colorScheme.primary) { chosen = true }
+                SideChip(stringResource(Res.string.ambiance_favorites), !showFolder, MaterialTheme.colorScheme.primary) { chosen = false }
+            }
+        } else {
+            Text(stringResource(Res.string.ambiance_favorites), fontSize = 12.sp, color = Fz.colors.muted)
+        }
         Spacer(Modifier.height(6.dp))
+        val r = root
         when {
-            hasSpeaker.none { it } -> Muted(stringResource(Res.string.ambiance_library_empty))
+            hasSpeaker.none { it } -> Muted(stringResource(if (hasFolder && showFolder) Res.string.ambiance_library_empty_albums else Res.string.ambiance_library_empty))
+            hasFolder && showFolder && r != null -> FolderBrowser(r, module, decks, hasSpeaker, ctx, focus)
             favorites.isEmpty() -> Muted(stringResource(Res.string.ambiance_no_favorite))
             else -> favorites.forEach { f ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(f, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    decks.forEachIndexed { i, d ->
-                        if (d != null) {
-                            val c = deckColor(i)
-                            Text(
-                                if (i == 0) "A" else "B", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (hasSpeaker[i]) c else Fz.colors.muted,
-                                modifier = Modifier.clip(RoundedCornerShape(9.dp)).border(if (focus == i) 2.dp else 1.dp, if (focus == i) c else Color.White.copy(alpha = .14f), RoundedCornerShape(9.dp))
-                                    .clickable(enabled = hasSpeaker[i] && d.usable) { ctx.act(d, "audio.deck", "play_favorite", buildJsonObject { put("favorite", f) }) }.padding(horizontal = 12.dp, vertical = 6.dp),
-                            )
-                        }
-                    }
+                    DeckButtons(decks, hasSpeaker, focus) { d -> ctx.act(d, "audio.deck", "play_favorite", buildJsonObject { put("favorite", f) }) }
                 }
             }
         }

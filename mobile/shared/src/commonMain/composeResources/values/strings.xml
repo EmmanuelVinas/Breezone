@@ -603,6 +603,15 @@
     <string name="ambiance_library">Bibliothèque</string>
     <string name="ambiance_favorites">Favoris Sonos</string>
     <string name="ambiance_library_empty">Donnez d\'abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s\'affichent ici.</string>
+    <string name="ambiance_albums">Albums</string>
+    <string name="ambiance_play_all">Tout jouer</string>
+    <string name="ambiance_folder_empty">Ni dossier ni fichier audio ici.</string>
+    <string name="ambiance_folder_truncated">Dossier trop grand : seules les 2 000 premières entrées sont affichées.</string>
+    <string name="ambiance_library_empty_albums">Donnez d\'abord une enceinte à une platine (bouton ENCEINTES) pour y jouer les albums.</string>
+    <plurals name="ambiance_tracks">
+        <item quantity="one">%1$d titre</item>
+        <item quantity="other">%1$d titres</item>
+    </plurals>
     <string name="ambiance_no_favorite">Aucun favori.</string>
     <string name="ambiance_off">éteinte</string>
     <string name="ambiance_previous">Précédent</string>

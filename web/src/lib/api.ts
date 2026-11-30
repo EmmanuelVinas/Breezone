@@ -991,6 +991,16 @@ export type MediaSettings = {
   in_container: boolean
 }
 
+/** A folder of the albums a module offers (its variable set on the server), read only. */
+export type MediaFolder = {
+  configured: boolean
+  path: string
+  folders: string[]
+  /** `url`: the link the speakers play, none while Breezone's address on the local network is unknown. */
+  tracks: { name: string; title: string; url: string | null }[]
+  truncated: boolean
+}
+
 /** A page a module adds to the menu (`GET /api/ui/pages`), drawn from its blocks. */
 export type UiPage = {
   module: string
@@ -1665,6 +1675,11 @@ export const api = {
       file
     ),
   mediaSettings: () => request<MediaSettings>("GET", "/api/media/settings"),
+  mediaFolder: (module: string, path: string) =>
+    request<MediaFolder>(
+      "GET",
+      `/api/media/folder?module=${encodeURIComponent(module)}&path=${encodeURIComponent(path)}`
+    ),
   saveMediaSettings: (lan_url: string | null) =>
     request<MediaSettings>("PUT", "/api/media/settings", { lan_url }),
   charted: () => request<Charted[]>("GET", "/api/devices/charted"),

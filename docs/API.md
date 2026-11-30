@@ -883,6 +883,16 @@ routine peut avoir `delay_minutes` : lancée avec la routine, elle devient une m
 appareil, sa cible est `{kind:"device", device_id, trait, action, params}` (et `command` est vide),
 visible des administrateurs seulement. On ne crée pas ce type de minuterie par `POST /api/timers`.
 
+## Fichiers audio (table d'ambiance)
+
+| Méthode | Chemin | Description |
+|---------|--------|-------------|
+| POST 🔒 | `/api/media?name=…` | Un fichier audio (le corps tel quel, 500 Mo au plus), gardé un jour : `{url, title}`, le lien que jouent les enceintes. `409` (`code: "lan_url"`) tant que l'adresse de Breezone sur le réseau local est inconnue |
+| GET 🔒 | `/api/media/settings` | `{lan_url, guessed, in_container}` : où les enceintes joignent Breezone |
+| PUT 👑 | `/api/media/settings` | `{lan_url}` (null : trouvée seule), vérifiée avant d'être gardée |
+| GET 🔒 | `/api/media/folder?module=…&path=…` | Le dossier qu'offre un module (`permissions.folder` de son manifeste, la variable réglée sur le serveur, ex. `BREEZONE_AMBIANCE_MUSIC`), en lecture seule : `{configured, path, folders: [nom], tracks: [{name, title, url}], truncated}`. `url` vaut `null` tant que l'adresse sur le réseau local est inconnue ; `configured: false` sans dossier |
+| GET | `/media/{sig}/{fichier}`, `/media/folder/{sig}/{module}/{chemin}` | Le fichier pour une enceinte (lien signé, sans session, requêtes partielles) |
+
 ## Programmations Airzone (miroir d'Airzone Cloud)
 
 Airzone reste maître de ses programmations et les exécute ; Breezone les affiche et les modifie

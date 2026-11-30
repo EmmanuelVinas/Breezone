@@ -84,7 +84,8 @@
           }
         },
         "memory_mb": { "type": "integer", "minimum": 1, "maximum": 64 },
-        "devices": { "type": "array", "description": "Kinds of devices of other modules (contracts/ui.json) it reads and drives through host.devices and host.act (interface 1.5).", "items": { "type": "string" } }
+        "devices": { "type": "array", "description": "Kinds of devices of other modules (contracts/ui.json) it reads and drives through host.devices and host.act (interface 1.5).", "items": { "type": "string" } },
+        "folder": { "type": "string", "pattern": "^BREEZONE_[A-Z0-9_]+$", "description": "The environment variable (BREEZONE_<ID>_…) that names a folder of the server it may offer, read only: Breezone lists and serves it itself, the module never opens it." }
       }
     },
     "read_every_s": { "type": "integer", "minimum": 0 },

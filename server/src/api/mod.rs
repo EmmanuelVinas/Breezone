@@ -38,6 +38,8 @@ pub fn router() -> Router<AppState> {
         .route("/health", get(health))
         // Files dropped on a deck of the table of ambience: for the speakers (signed links) and to send them.
         .route("/media/{sig}/{file}", get(media::serve))
+        .route("/media/folder/{sig}/{module}/{*path}", get(media::serve_folder))
+        .route("/api/media/folder", get(media::folder))
         .route("/api/media", post(media::upload).layer(axum::extract::DefaultBodyLimit::max(media::MAX_BYTES + 1)))
         .route("/api/media/settings", get(media::settings).put(media::save_settings))
         .route("/api/version", get(version))

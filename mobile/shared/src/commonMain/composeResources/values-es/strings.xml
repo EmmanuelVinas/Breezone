@@ -585,6 +585,15 @@
     <string name="ambiance_library">Biblioteca</string>
     <string name="ambiance_favorites">Favoritos de Sonos</string>
     <string name="ambiance_library_empty">Primero dé un altavoz a un plato (botón ALTAVOCES): sus favoritos aparecen aquí.</string>
+    <string name="ambiance_albums">Álbumes</string>
+    <string name="ambiance_play_all">Reproducir todo</string>
+    <string name="ambiance_folder_empty">Ni carpeta ni archivo de audio aquí.</string>
+    <string name="ambiance_folder_truncated">Carpeta demasiado grande: solo se muestran sus 2000 primeras entradas.</string>
+    <string name="ambiance_library_empty_albums">Primero dé un altavoz a un plato (botón ALTAVOCES) para reproducir los álbumes en él.</string>
+    <plurals name="ambiance_tracks">
+        <item quantity="one">%1$d pista</item>
+        <item quantity="other">%1$d pistas</item>
+    </plurals>
     <string name="ambiance_no_favorite">Ningún favorito.</string>
     <string name="ambiance_off">apagada</string>
     <string name="ambiance_previous">Anterior</string>

@@ -1940,6 +1940,15 @@ const es: Record<string, string> = {
   "Chercher un favori…": "Buscar un favorito…",
   "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s'affichent ici.":
     "Primero dé un altavoz a un plato (botón ALTAVOCES): sus favoritos aparecen aquí.",
+  Albums: "Álbumes",
+  "Tout jouer": "Reproducir todo",
+  "Rien ne correspond.": "Nada coincide.",
+  "Ni dossier ni fichier audio ici.": "Ni carpeta ni archivo de audio aquí.",
+  "Dossier trop grand : seules les 2 000 premières entrées sont affichées.":
+    "Carpeta demasiado grande: solo se muestran sus 2000 primeras entradas.",
+  "Chercher dans ce dossier…": "Buscar en esta carpeta…",
+  "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) pour y jouer les albums.":
+    "Primero dé un altavoz a un plato (botón ALTAVOCES) para reproducir los álbumes en él.",
   "Aucun favori.": "Ningún favorito.",
   "Ou sans adresse": "O sin dirección",
   "Aucun matériel : la table pilote les enceintes des autres modules (Sonos…)":

@@ -6,6 +6,15 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The « Ambience » page plays the albums of a folder of the server, read only: the variable
+  `BREEZONE_AMBIANCE_MUSIC` names it (a folder of the NAS mounted in the container). Its library
+  gains an « Albums » tab to browse its folders, play a whole album or a song and those after it
+  on a deck, or drag them onto a wheel; on the web and in the app (table of ambience module 1.3.0).
+  A module names such a folder with `permissions.folder` of its manifest; Breezone lists and
+  serves it itself, the module never opens it.
+
 ## [0.14.0-beta.5] - 2026-11-30
 
 ### Added

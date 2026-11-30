@@ -127,6 +127,11 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
   state) and `host::act(id, trait, action, params)` drives one, checked against the catalog as any
   action. Never its own devices, never a kind it does not name; the bench gives them with
   `testing::devices` and tells what it did with `testing::acted`.
+- A folder of the server to offer, read only (the albums of a table of ambience):
+  `permissions.folder` names the environment variable an administrator sets to it, always one of
+  the module's own (`BREEZONE_<ID>_…`: `"BREEZONE_AMBIANCE_MUSIC"`). The module never opens it:
+  Breezone lists it (`GET /api/media/folder?module=<id>&path=…`) and serves its audio files to the
+  speakers through signed links, which the page then plays with the module's actions (`play_url`).
 - A page of its own in the web and the app: `pages` of its manifest, made of the blocks of
   `contracts/ui.json` (`devices`, `console`, `deck`, `mixer`, `pads`, `library`), which each client
   draws with its own components (`GET /api/ui/pages`). No HTML, no code of interface: a client that

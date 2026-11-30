@@ -83,6 +83,12 @@ fn var(name: &str) -> Option<String> {
     value.filter(|v| !v.trim().is_empty())
 }
 
+/// The folder a module names in its manifest (`permissions.folder`), set for the server: read
+/// when asked, as a module may be installed after the start.
+pub fn module_folder(name: &str) -> Option<PathBuf> {
+    var(name).map(|v| PathBuf::from(v.trim()))
+}
+
 /// A yes/no variable: `None` when not set.
 fn flag(name: &str) -> Option<bool> {
     var(name).map(|v| !matches!(v.trim().to_lowercase().as_str(), "false" | "0" | "no" | "off"))

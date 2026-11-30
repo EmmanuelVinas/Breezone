@@ -11,7 +11,7 @@ const out = resolve(root, "mobile/shared/src/commonMain/kotlin/com/breezone/app/
 
 const ICONS = [
   "utility-pole", "puzzle", "flame", "snowflake", "fan", "droplets", "droplet", "power", "sparkles", "heater", "moon", "wind",
-  "thermometer", "map-pin", "plus", "minus", "chevron-right", "chevron-left", "house", "calendar-clock",
+  "thermometer", "map-pin", "plus", "minus", "chevron-right", "chevron-left", "folder", "music", "house", "calendar-clock",
   "settings", "cloud", "cloud-off", "refresh-cw", "play", "trash-2", "pencil", "log-out", "server",
   "battery-warning", "triangle-alert", "check", "x", "search", "clock", "radar", "user", "eye", "eye-off",
   "circle-check", "wifi-off", "activity", "list-plus", "leaf",

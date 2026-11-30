@@ -12,6 +12,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
 import io.ktor.websocket.Frame
@@ -250,6 +251,9 @@ class BreezoneApi(
         call(HttpMethod.Put, "/api/installations/$installationId/dashboard?page=$page", FzJson.encodeToString(DashboardLayout.serializer(), layout))
     suspend fun resetDashboard(installationId: Long, page: String): DashboardView =
         call(HttpMethod.Delete, "/api/installations/$installationId/dashboard?page=$page")
+    /** The folders and songs of the folder a module offers (none before Breezone 0.14). */
+    suspend fun mediaFolder(module: String, path: String): MediaFolder =
+        call(HttpMethod.Get, "/api/media/folder?module=${module.encodeURLParameter()}&path=${path.encodeURLParameter()}")
     suspend fun act(deviceId: Long, input: DeviceActionInput): DeviceView =
         call(HttpMethod.Post, "/api/devices/$deviceId/actions", FzJson.encodeToString(DeviceActionInput.serializer(), input))
     suspend fun activateScene(sourceId: Long, id: String) =
