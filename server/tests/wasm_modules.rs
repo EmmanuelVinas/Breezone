@@ -977,6 +977,7 @@ async fn the_shipped_modules_load() {
         ("tplink", json!({"host": "192.168.1.31"})),
         ("hue", json!({"host": "192.168.1.20", "device_id": "001788FFFE6DBD26"})),
         ("renson", json!({"host": "192.168.1.70"})),
+        ("overkiz", json!({"host": "192.168.1.80"})),
         // A service: loaded, nothing to open.
         ("rte", json!(null)),
         ("weather", json!(null)),
@@ -1008,6 +1009,7 @@ async fn the_shipped_modules_load() {
             // A HomeKit accessory with the pairing the driver compiled in kept.
             "homekit" => Some(pairing.as_str()),
             "tydom" => Some(r#"{"password": "secret"}"#),
+            "overkiz" => Some(r#"{"token": "secret"}"#),
             _ => None,
         };
         module.open(None, &config, secret).await.unwrap_or_else(|e| panic!("{id}: {e}"));

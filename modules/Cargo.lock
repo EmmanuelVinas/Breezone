@@ -225,6 +225,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "breezone-module-overkiz"
+version = "1.0.0"
+dependencies = [
+ "breezone-module-sdk",
+]
+
+[[package]]
 name = "breezone-module-renson"
 version = "1.1.0"
 dependencies = [

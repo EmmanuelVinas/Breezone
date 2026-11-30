@@ -641,6 +641,23 @@ const DRIVER: Record<
       "Les lampes, pièces et scènes restent gérées par l'application Hue : Breezone les lit et les pilote, sans rien y changer."
     ),
   },
+  overkiz: {
+    icon: Blinds,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "API locale de la box (port 8443), avec le jeton créé dans son application : sans compte ni cloud"
+    ),
+    every: t("toutes les 3 s, par les changements que la box signale"),
+    reads: t(
+      "position des volets, marche et arrêt des lumières (et leur intensité) et des prises, appareils injoignables"
+    ),
+    writes: t(
+      "position et arrêt des volets, marche, arrêt et intensité des lumières, marche et arrêt des prises"
+    ),
+    note: t(
+      "Le jeton se crée dans l'application Energeasy Connect : Réglages › Ma maison › Maintenance › la box › API locale (box V2, V3 et Rail DIN ; la première box n'en a pas). Les scénarios et le chauffage restent dans l'application."
+    ),
+  },
   renson: {
     icon: Fan,
     tone: "bg-primary/15 text-primary",

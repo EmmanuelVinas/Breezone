@@ -2349,6 +2349,16 @@ const en: Record<string, string> = {
     "The WebServer is removed from this home: its zones and their history are deleted. The home, its rooms and its devices stay. The WebServer is not changed.",
   "Réglages de « {name} »": "Settings of “{name}”",
   "sans WebServer Airzone": "without an Airzone WebServer",
+  "API locale de la box (port 8443), avec le jeton créé dans son application : sans compte ni cloud":
+    "Local API of the box (port 8443), with the token made in its app: no account, no cloud",
+  "toutes les 3 s, par les changements que la box signale":
+    "every 3 s, through the changes the box reports",
+  "position des volets, marche et arrêt des lumières (et leur intensité) et des prises, appareils injoignables":
+    "position of the shutters, on and off of the lights (and their brightness) and plugs, unreachable devices",
+  "position et arrêt des volets, marche, arrêt et intensité des lumières, marche et arrêt des prises":
+    "position and stop of the shutters, on, off and brightness of the lights, on and off of the plugs",
+  "Le jeton se crée dans l'application Energeasy Connect : Réglages › Ma maison › Maintenance › la box › API locale (box V2, V3 et Rail DIN ; la première box n'en a pas). Les scénarios et le chauffage restent dans l'application.":
+    "The token is made in the Energeasy Connect app: Settings › My home › Maintenance › the box › Local API (V2, V3 and DIN rail boxes; the first box has none). Scenarios and heating stay in the app.",
 }
 
 export default en
