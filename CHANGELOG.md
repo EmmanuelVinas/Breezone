@@ -6,6 +6,32 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0-beta.2] - 2026-11-30
+
+### Added
+
+- Sonos speakers, through their local API: play, pause, volume, favourites and groups, as a new
+  kind of device (a media player) in the web UI and in the app; the speakers are found by the
+  network scan (Sonos module 1.0.0).
+- Sharing between servers works by parts of the home (Climate, Energy, Solar, Lights, Shutters,
+  Ventilation, Charging, Cameras, Plugs and other devices), each with its own right (no access,
+  read only, control), and can be limited to some rooms. A part follows the server: a light added
+  later shows on the other server too. The devices received appear in their pages, routines,
+  automations and in the app, and go unavailable when the sharing server stops answering. Each
+  room received goes into a room of the home of your choice, or stays hidden.
+- A module can add its own page to the menu of the web UI and to the bar of the app (on a phone as
+  on a tablet): it describes the page in its manifest with blocks Breezone knows (devices shown
+  with their picture, a panel kept at the bottom…), which each client draws with its own
+  components; a block a client does not know yet asks for an update in its place.
+- A module can read and drive the devices of other modules of the kinds its manifest names (a
+  table of ambience driving the speakers), never its own and never another kind: module interface
+  1.5.
+
+### Changed
+
+- The Overkiz module asks for « Local API token » only, the path to it is in its documentation
+  (Overkiz module 1.0.1).
+
 ## [0.14.0-beta.1] - 2026-11-30
 
 ### Added
