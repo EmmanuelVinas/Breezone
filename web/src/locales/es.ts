@@ -1885,7 +1885,6 @@ const es: Record<string, string> = {
   Caméras: "Cámaras",
   "Fichiers audio seulement : MP3, M4A, AAC, FLAC, WAV ou OGG":
     "Solo archivos de audio: MP3, M4A, AAC, FLAC, WAV u OGG",
-  PLAYLIST: "LISTA",
   "Déposez des fichiers audio sur la platine, ou ajoutez-les.":
     "Suelte archivos de audio en el plato, o añádalos.",
   "Ajouter des fichiers": "Añadir archivos",
@@ -1908,9 +1907,6 @@ const es: Record<string, string> = {
     "Sin posición en lo que suena en el plato",
   "Rien en lecture": "Nada en reproducción",
   "Aucune enceinte": "Ningún altavoz",
-  SON: "SONIDO",
-  MUSIQUE: "MÚSICA",
-  ENCEINTES: "ALTAVOCES",
   Précédent: "Anterior",
   Pause: "Pausa",
   Lecture: "Reproducir",
@@ -1957,6 +1953,10 @@ const es: Record<string, string> = {
     "Los altavoces toman allí los archivos y álbumes que reproducen. Vacía: encontrada por Breezone.",
   "Plein écran": "Pantalla completa",
   "Quitter le plein écran": "Salir de la pantalla completa",
+  Son: "Sonido",
+  Musique: "Música",
+  Playlist: "Lista",
+  "Replier la playlist": "Plegar la lista",
   "Aucun favori.": "Ningún favorito.",
   "Ou sans adresse": "O sin dirección",
   "Aucun matériel : la table pilote les enceintes des autres modules (Sonos…)":

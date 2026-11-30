@@ -10,11 +10,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ChevronRight,
   Folder,
+  ListMusic,
   Music,
   Pause,
   Play,
   SkipBack,
   SkipForward,
+  Speaker,
+  Upload,
+  Volume2,
+  X,
 } from "lucide-react"
 import { Link } from "react-router"
 import { toast } from "sonner"
@@ -38,7 +43,8 @@ const text = (v: unknown) => (typeof v === "string" && v ? v : null)
 
 /** What a speaker plays among the files dropped. */
 const AUDIO_ACCEPT = ".mp3,.m4a,.aac,.flac,.wav,.ogg,audio/*"
-const isAudio = (f: File) => /\.(mp3|m4a|aac|flac|wav|ogg)$/i.test(f.name)
+const AUDIO_EXT = /\.(mp3|m4a|aac|flac|wav|ogg)$/i
+const isAudio = (f: File) => AUDIO_EXT.test(f.name)
 
 /** What a line of the library carries when dragged on a wheel: a favourite, or songs of the folder. */
 const FAVORITE_TYPE = "text/x-breezone-favorite"
@@ -1041,11 +1047,14 @@ function Pads({ d }: { d: DeviceView | undefined }) {
 function SideButton({
   on,
   color,
+  label,
   children,
   onClick,
 }: {
   on: boolean
   color: string
+  /** Its name, shown as a tooltip and read by screen readers: the button shows an icon. */
+  label: string
   children: ReactNode
   onClick: () => void
 }) {
@@ -1053,17 +1062,24 @@ function SideButton({
     <button
       type="button"
       onClick={onClick}
-      className="flex h-12 flex-col items-center justify-center gap-1 rounded-xl border text-[10px] font-semibold"
+      title={label}
+      aria-label={label}
+      aria-pressed={on}
+      className="flex h-11 flex-col items-center justify-center gap-1 rounded-xl border [&_svg]:size-4.5"
       style={on ? { borderColor: color, color } : undefined}
     >
       <i
-        className="block h-[3px] w-6 rounded-full"
+        className="block h-[3px] w-5 rounded-full"
         style={{ background: on ? color : "var(--color-muted)" }}
       />
       {children}
     </button>
   )
 }
+
+/** Where the playlist of a deck shows: folded, beside the deck (room enough in width), over
+ * the deck (the console in a row without that room), under the deck (the console in a column). */
+type QueuePlace = "closed" | "side" | "over" | "under"
 
 /** A deck: what it plays, its wheel, its transport, its sound or its speakers, its pads. */
 function Deck({
@@ -1072,17 +1088,22 @@ function Deck({
   index,
   speakers,
   onLibrary,
+  queue: place,
+  onQueue,
 }: {
   d: DeviceView | undefined
   pads: DeviceView | undefined
   index: 0 | 1
   speakers: string[]
   onLibrary: () => void
+  queue: QueuePlace
+  /** Opens or folds the playlist (`true`: opens it). */
+  onQueue: (open?: boolean) => void
 }) {
   const act = useAct()
   const qc = useQueryClient()
   const [panel, setPanel] = useState<"sound" | "speakers">("sound")
-  const [showQueue, setShowQueue] = useState(false)
+  const showQueue = place !== "closed"
   const [dropping, setDropping] = useState(false)
   const [sending, setSending] = useState<string | null>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -1112,7 +1133,7 @@ function Deck({
         )
         first = false
       }
-      setShowQueue(true)
+      onQueue(true)
     } catch (e) {
       if (e instanceof ApiError && e.data.code === "lan_url")
         qc.invalidateQueries({ queryKey: ["media-settings"] })
@@ -1143,84 +1164,137 @@ function Deck({
       <SideButton
         on={panel === "sound"}
         color={color}
+        label={t("Son")}
         onClick={() => setPanel("sound")}
       >
-        {t("SON")}
+        <Volume2 />
       </SideButton>
-      <SideButton on={false} color={color} onClick={onLibrary}>
-        {t("MUSIQUE")}
+      <SideButton
+        on={false}
+        color={color}
+        label={t("Musique")}
+        onClick={onLibrary}
+      >
+        <Music />
       </SideButton>
       <SideButton
         on={panel === "speakers"}
         color={color}
+        label={t("Enceintes")}
         onClick={() => setPanel("speakers")}
       >
-        {t("ENCEINTES")}
+        <Speaker />
       </SideButton>
       <SideButton
         on={showQueue}
         color={color}
-        onClick={() => setShowQueue((v) => !v)}
+        label={t("Playlist")}
+        onClick={() => onQueue()}
       >
-        {t("PLAYLIST")}
+        <ListMusic />
       </SideButton>
     </div>
   )
   const queue = words(s.queue)
   const track = num(s.track)
-  const queuePanel = (
-    <div className="mt-3 rounded-xl bg-background/60 p-2.5">
-      <div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground">
-        <span className="flex-1">
-          {queue.length
-            ? tn(queue.length, "{n} titre", "{n} titres")
-            : t("Déposez des fichiers audio sur la platine, ou ajoutez-les.")}
-        </span>
-        <button
-          type="button"
-          disabled={!usable || !zone.length || sending !== null}
-          onClick={() => picker.current?.click()}
-          className="rounded-lg border px-2 py-1 font-semibold text-foreground disabled:opacity-50"
-        >
-          {t("Ajouter des fichiers")}
-        </button>
-        <input
-          ref={picker}
-          type="file"
-          multiple
-          accept={AUDIO_ACCEPT}
-          className="hidden"
-          onChange={(e) => {
-            void sendFiles([...(e.target.files ?? [])])
-            e.target.value = ""
-          }}
-        />
+  const queueHead = (
+    <div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground">
+      <ListMusic className="size-4 shrink-0" style={{ color }} />
+      <span className="flex-1 truncate">
+        {tn(queue.length, "{n} titre", "{n} titres")}
+      </span>
+      <button
+        type="button"
+        disabled={!usable || !zone.length || sending !== null}
+        onClick={() => picker.current?.click()}
+        title={t("Ajouter des fichiers")}
+        aria-label={t("Ajouter des fichiers")}
+        className="grid size-8 shrink-0 place-items-center rounded-lg border text-foreground disabled:opacity-50"
+      >
+        <Upload className="size-4" />
+      </button>
+      <button
+        type="button"
+        onClick={() => onQueue(false)}
+        title={t("Replier la playlist")}
+        aria-label={t("Replier la playlist")}
+        className="grid size-8 shrink-0 place-items-center rounded-lg border text-foreground"
+      >
+        <X className="size-4" />
+      </button>
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        accept={AUDIO_ACCEPT}
+        className="hidden"
+        onChange={(e) => {
+          void sendFiles([...(e.target.files ?? [])])
+          e.target.value = ""
+        }}
+      />
+    </div>
+  )
+  const queueList = (className: string) =>
+    !queue.length ? (
+      <p className="px-2 py-1.5 text-sm text-muted-foreground">
+        {t("Déposez des fichiers audio sur la platine, ou ajoutez-les.")}
+      </p>
+    ) : (
+      <ol className={className}>
+        {queue.map((title, i) => {
+          const current = track === i + 1
+          return (
+            <li key={`${i}-${title}`}>
+              <button
+                type="button"
+                disabled={!usable}
+                onClick={() => send("play_track", { track: i + 1 })}
+                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-muted disabled:opacity-60"
+                style={current ? { color } : undefined}
+              >
+                <span className="w-6 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+                  {current && playing ? "▶" : i + 1}
+                </span>
+                <span className={cn("truncate", current && "font-semibold")}>
+                  {title.replace(AUDIO_EXT, "") || t("Sans titre")}
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+    )
+  const border = `color-mix(in oklch, ${color} 45%, transparent)`
+  /* Beside the deck: as high as the console, never higher (its list scrolls). */
+  const queueSide = place === "side" && (
+    <div
+      className="relative min-h-72 rounded-3xl border bg-card"
+      style={{ borderColor: border }}
+    >
+      <div className="absolute inset-0 flex flex-col p-3.5">
+        {queueHead}
+        {queueList("min-h-0 flex-1 overflow-y-auto")}
       </div>
-      {!!queue.length && (
-        <ol className="max-h-56 overflow-y-auto">
-          {queue.map((title, i) => {
-            const current = track === i + 1
-            return (
-              <li key={`${i}-${title}`}>
-                <button
-                  type="button"
-                  disabled={!usable}
-                  onClick={() => send("play_track", { track: i + 1 })}
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-muted disabled:opacity-60"
-                  style={current ? { color } : undefined}
-                >
-                  <span className="w-6 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-                    {current && playing ? "▶" : i + 1}
-                  </span>
-                  <span className={cn("truncate", current && "font-semibold")}>
-                    {title || t("Sans titre")}
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ol>
+    </div>
+  )
+  /* Over the deck, from its outer edge. */
+  const queueOver = place === "over" && (
+    <div
+      className={cn(
+        "absolute inset-y-0 z-20 flex w-[min(300px,88%)] flex-col rounded-3xl border bg-card p-3.5 shadow-2xl",
+        index === 0 ? "left-0" : "right-0"
       )}
+      style={{ borderColor: border }}
+    >
+      {queueHead}
+      {queueList("min-h-0 flex-1 overflow-y-auto")}
+    </div>
+  )
+  const queueUnder = place === "under" && (
+    <div className="mt-3 rounded-xl bg-background/60 p-2.5">
+      {queueHead}
+      {queueList("max-h-56 overflow-y-auto")}
     </div>
   )
   const controls = (
@@ -1355,119 +1429,126 @@ function Deck({
       onDrop={(favorite) => send("play_favorite", { favorite })}
       onSongs={(songs) => {
         loadSongs(d, songs)
-          .then(() => setShowQueue(true))
+          .then(() => onQueue(true))
           .catch((e) => toast.error(errorText(e)))
           .finally(() => qc.invalidateQueries({ queryKey: ["devices"] }))
       }}
     />
   )
   return (
-    <div
-      className={cn(
-        "@container relative grid gap-3 rounded-3xl bg-card p-3.5",
-        index === 0
-          ? "grid-cols-[64px_minmax(0,1fr)]"
-          : "grid-cols-[minmax(0,1fr)_64px]",
-        dropping && "ring-2"
-      )}
-      style={dropping ? { ["--tw-ring-color" as string]: color } : undefined}
-      onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes("Files") || !usable) return
-        e.preventDefault()
-        setDropping(true)
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+    <>
+      {index === 0 && queueSide}
+      <div
+        className={cn(
+          "@container relative grid gap-3 rounded-3xl bg-card p-3.5",
+          index === 0
+            ? "grid-cols-[48px_minmax(0,1fr)]"
+            : "grid-cols-[minmax(0,1fr)_48px]",
+          dropping && "ring-2"
+        )}
+        style={dropping ? { ["--tw-ring-color" as string]: color } : undefined}
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes("Files") || !usable) return
+          e.preventDefault()
+          setDropping(true)
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+            setDropping(false)
+        }}
+        onDrop={(e) => {
+          if (!e.dataTransfer.files.length) return
+          e.preventDefault()
           setDropping(false)
-      }}
-      onDrop={(e) => {
-        if (!e.dataTransfer.files.length) return
-        e.preventDefault()
-        setDropping(false)
-        if (!zone.length) {
-          toast.error(
-            t("Donnez d'abord une enceinte à la platine (bouton ENCEINTES).")
-          )
-          return
-        }
-        void sendFiles([...e.dataTransfer.files])
-      }}
-    >
-      {(dropping || sending) && (
-        <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-3xl bg-background/70 text-sm font-semibold">
-          {sending
-            ? t("Envoi de « {name} »…", { name: sending })
-            : t("Déposez pour jouer sur la platine {deck}", { deck: letter })}
-        </div>
-      )}
-      {index === 0 && side}
-      <div className="min-w-0">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-lg font-semibold">{title}</div>
-            <div className="truncate text-xs text-muted-foreground">
-              {subtitle || " "}
-            </div>
+          if (!zone.length) {
+            toast.error(
+              t("Donnez d'abord une enceinte à la platine (bouton ENCEINTES).")
+            )
+            return
+          }
+          void sendFiles([...e.dataTransfer.files])
+        }}
+      >
+        {(dropping || sending) && (
+          <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-3xl bg-background/70 text-sm font-semibold">
+            {sending
+              ? t("Envoi de « {name} »…", { name: sending })
+              : t("Déposez pour jouer sur la platine {deck}", { deck: letter })}
           </div>
-          {!!zone.length && (
-            <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-              {zone.join(" + ")}
+        )}
+        {index === 0 && side}
+        <div className="min-w-0">
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-lg font-semibold">{title}</div>
+              <div className="truncate text-xs text-muted-foreground">
+                {subtitle || " "}
+              </div>
+            </div>
+            {!!zone.length && (
+              <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                {zone.join(" + ")}
+              </span>
+            )}
+          </div>
+          <div className="mt-2 flex justify-between text-[11px] text-muted-foreground tabular-nums">
+            <span>{position !== null ? clock(position) : " "}</span>
+            <span>
+              {position !== null && duration !== null
+                ? `−${clock(duration - position)}`
+                : ""}
             </span>
-          )}
+          </div>
+          <button
+            type="button"
+            aria-label={t("Aller à")}
+            disabled={!usable || duration === null}
+            className="relative mt-1 block h-7 w-full overflow-hidden rounded-lg bg-muted disabled:cursor-default"
+            onClick={(e) => {
+              if (duration === null) return
+              const r = e.currentTarget.getBoundingClientRect()
+              send("seek", {
+                position: Math.round(
+                  ((e.clientX - r.left) / r.width) * duration
+                ),
+              })
+            }}
+          >
+            {position !== null && duration !== null && (
+              <>
+                <i
+                  className="absolute inset-y-0 left-0"
+                  style={{
+                    width: `${(position / duration) * 100}%`,
+                    background: `color-mix(in oklch, ${color} 30%, transparent)`,
+                  }}
+                />
+                <i
+                  className="absolute inset-y-0 w-0.5 bg-foreground"
+                  style={{ left: `${(position / duration) * 100}%` }}
+                />
+              </>
+            )}
+          </button>
+          <div
+            className={cn(
+              "mt-3 flex items-center gap-3",
+              index === 1 && "flex-row-reverse"
+            )}
+          >
+            <div className="w-[44%] min-w-32 shrink-0">{jog}</div>
+            {controls}
+          </div>
+          {queueUnder}
         </div>
-        <div className="mt-2 flex justify-between text-[11px] text-muted-foreground tabular-nums">
-          <span>{position !== null ? clock(position) : " "}</span>
-          <span>
-            {position !== null && duration !== null
-              ? `−${clock(duration - position)}`
-              : ""}
-          </span>
+        {index === 1 && side}
+        <div className="col-span-2">
+          <Pads d={pads} />
         </div>
-        <button
-          type="button"
-          aria-label={t("Aller à")}
-          disabled={!usable || duration === null}
-          className="relative mt-1 block h-7 w-full overflow-hidden rounded-lg bg-muted disabled:cursor-default"
-          onClick={(e) => {
-            if (duration === null) return
-            const r = e.currentTarget.getBoundingClientRect()
-            send("seek", {
-              position: Math.round(((e.clientX - r.left) / r.width) * duration),
-            })
-          }}
-        >
-          {position !== null && duration !== null && (
-            <>
-              <i
-                className="absolute inset-y-0 left-0"
-                style={{
-                  width: `${(position / duration) * 100}%`,
-                  background: `color-mix(in oklch, ${color} 30%, transparent)`,
-                }}
-              />
-              <i
-                className="absolute inset-y-0 w-0.5 bg-foreground"
-                style={{ left: `${(position / duration) * 100}%` }}
-              />
-            </>
-          )}
-        </button>
-        <div
-          className={cn(
-            "mt-3 flex items-center gap-3",
-            index === 1 && "flex-row-reverse"
-          )}
-        >
-          <div className="w-[44%] min-w-32 shrink-0">{jog}</div>
-          {controls}
-        </div>
-        {showQueue && queuePanel}
+        {queueOver}
       </div>
-      {index === 1 && side}
-      <div className="col-span-2">
-        <Pads d={pads} />
-      </div>
-    </div>
+      {index === 1 && queueSide}
+    </>
   )
 }
 
@@ -1598,7 +1679,29 @@ function Mixer({
   )
 }
 
-/** The console of the table: deck A, the table, deck B. */
+/** The width of the console's parts: a deck at least, the table, a playlist beside its deck,
+ * the space between them. */
+const DECK_MIN = 330
+const TABLE_W = 250
+const QUEUE_W = 260
+const GAP = 14
+
+/** The width of an element, followed. */
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const seen = new ResizeObserver(([e]) => setWidth(e.contentRect.width))
+    seen.observe(el)
+    return () => seen.disconnect()
+  }, [])
+  return [ref, width] as const
+}
+
+/** The console of the table: deck A, the table, deck B; the playlists open beside their deck
+ * when the width allows, else over it (in a row) or under it (in a column). */
 export function AmbianceConsole({
   module,
   parts,
@@ -1609,33 +1712,74 @@ export function AmbianceConsole({
   onLibrary: (deck: 0 | 1) => void
 }) {
   const { of } = useTable(module)
+  const [ref, width] = useWidth()
+  const [open, setOpen] = useState<[boolean, boolean]>([false, false])
+  const [last, setLast] = useState<0 | 1>(1)
   const decks = parts.filter((p) => p.block === "deck")
   const mixer = parts.find((p) => p.block === "mixer")
   const deckDevices = decks.map((p) => of(String(p.reference)))
   const speakers = words(stateOf(deckDevices[0] ?? deckDevices[1]).speakers)
+  // The console's padding (2 × 14 px) and border taken off.
+  const inner = width - 30
+  const row = inner >= 2 * DECK_MIN + TABLE_W + 2 * GAP
+  const beside = Math.max(
+    0,
+    Math.floor((inner - 2 * DECK_MIN - TABLE_W - 2 * GAP) / (QUEUE_W + GAP))
+  )
+  const opened = open.filter(Boolean).length
+  const place = (i: 0 | 1): QueuePlace => {
+    if (!open[i]) return "closed"
+    if (!row) return "under"
+    // All beside when they fit, else the one opened last.
+    return beside >= opened || (beside >= 1 && last === i) ? "side" : "over"
+  }
+  const places = [place(0), place(1)] as const
+  const toggle = (i: 0 | 1) => (to?: boolean) => {
+    const next = to ?? !open[i]
+    setOpen((o) => (i === 0 ? [next, o[1]] : [o[0], next]))
+    if (next) setLast(i)
+  }
+  const columns = [
+    places[0] === "side" && `${QUEUE_W}px`,
+    "minmax(0,1fr)",
+    `${TABLE_W}px`,
+    "minmax(0,1fr)",
+    places[1] === "side" && `${QUEUE_W}px`,
+  ]
+    .filter(Boolean)
+    .join(" ")
   return (
-    <div className="grid items-start gap-3.5 rounded-[26px] border bg-background/70 p-3.5 xl:grid-cols-[minmax(0,1fr)_250px_minmax(0,1fr)]">
-      {decks[0] && (
-        <Deck
-          d={deckDevices[0]}
-          pads={of(String(decks[0].pads))}
-          index={0}
-          speakers={speakers}
-          onLibrary={() => onLibrary(0)}
-        />
-      )}
-      {mixer && (
-        <Mixer table={of(String(mixer.reference))} decks={deckDevices} />
-      )}
-      {decks[1] && (
-        <Deck
-          d={deckDevices[1]}
-          pads={of(String(decks[1].pads))}
-          index={1}
-          speakers={speakers}
-          onLibrary={() => onLibrary(1)}
-        />
-      )}
+    <div ref={ref}>
+      <div
+        className="grid items-stretch gap-3.5 rounded-[26px] border bg-background/70 p-3.5"
+        style={row ? { gridTemplateColumns: columns } : undefined}
+      >
+        {decks[0] && (
+          <Deck
+            d={deckDevices[0]}
+            pads={of(String(decks[0].pads))}
+            index={0}
+            speakers={speakers}
+            onLibrary={() => onLibrary(0)}
+            queue={places[0]}
+            onQueue={toggle(0)}
+          />
+        )}
+        {mixer && (
+          <Mixer table={of(String(mixer.reference))} decks={deckDevices} />
+        )}
+        {decks[1] && (
+          <Deck
+            d={deckDevices[1]}
+            pads={of(String(decks[1].pads))}
+            index={1}
+            speakers={speakers}
+            onLibrary={() => onLibrary(1)}
+            queue={places[1]}
+            onQueue={toggle(1)}
+          />
+        )}
+      </div>
     </div>
   )
 }

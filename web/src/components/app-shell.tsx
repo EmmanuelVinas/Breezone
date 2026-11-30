@@ -565,7 +565,12 @@ export function AppShell({
             "mx-auto",
             presentation.on
               ? "max-w-[1800px] px-4 py-6 md:px-10 md:py-8"
-              : "max-w-7xl px-4 pt-6 pb-28 md:px-8 md:pb-12"
+              : "px-4 pt-6 pb-28 md:px-8 md:pb-12",
+            // The pages of the modules (a mixing console) take the width of the screen.
+            !presentation.on &&
+              (location.pathname.startsWith("/m/")
+                ? "max-w-[1800px]"
+                : "max-w-7xl")
           )}
         >
           {children}

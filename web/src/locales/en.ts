@@ -1864,7 +1864,6 @@ const en: Record<string, string> = {
   Caméras: "Cameras",
   "Fichiers audio seulement : MP3, M4A, AAC, FLAC, WAV ou OGG":
     "Audio files only: MP3, M4A, AAC, FLAC, WAV or OGG",
-  PLAYLIST: "PLAYLIST",
   "Déposez des fichiers audio sur la platine, ou ajoutez-les.":
     "Drop audio files on the deck, or add them.",
   "Ajouter des fichiers": "Add files",
@@ -1886,9 +1885,6 @@ const en: Record<string, string> = {
     "No position in what the deck plays",
   "Rien en lecture": "Nothing playing",
   "Aucune enceinte": "No speaker",
-  SON: "SOUND",
-  MUSIQUE: "MUSIC",
-  ENCEINTES: "SPEAKERS",
   Précédent: "Previous",
   Pause: "Pause",
   Lecture: "Play",
@@ -1935,6 +1931,10 @@ const en: Record<string, string> = {
     "The speakers take the files and albums they play there. Empty: found by Breezone.",
   "Plein écran": "Full screen",
   "Quitter le plein écran": "Leave full screen",
+  Son: "Sound",
+  Musique: "Music",
+  Playlist: "Playlist",
+  "Replier la playlist": "Fold the playlist",
   "Aucun favori.": "No favourite.",
   "Ou sans adresse": "Or without an address",
   "Aucun matériel : la table pilote les enceintes des autres modules (Sonos…)":
