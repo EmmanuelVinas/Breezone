@@ -628,6 +628,23 @@ const DRIVER: Record<
       "L'API locale de la Trydan n'a pas de mot de passe : tout appareil du réseau local peut la piloter. Réservez-lui une adresse IP fixe (bail DHCP) ; si elle change, « Rechercher » retrouve la borne."
     ),
   },
+  ambiance: {
+    icon: Speaker,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "Aucun matériel : la table pilote les enceintes des autres modules (Sonos…)"
+    ),
+    every: t("toutes les 3 s"),
+    reads: t(
+      "ce que joue chaque platine (par la première de ses enceintes), ses enceintes, le crossfader et le volume général"
+    ),
+    writes: t(
+      "lecture, volume et favori de chaque platine, regroupement de ses enceintes, crossfader avec ou sans fondu, noms et couleurs des pads"
+    ),
+    note: t(
+      "Ajoutez la table : la page « Ambiance » apparaît dans le menu, où chaque platine reçoit ses enceintes. Les pads sont des boutons que les automatisations écoutent."
+    ),
+  },
   sonos: {
     icon: Speaker,
     tone: "bg-primary/15 text-primary",

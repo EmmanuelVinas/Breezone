@@ -9,6 +9,8 @@ use std::sync::LazyLock;
 
 /// Every trait file, embedded at build time (the tests check that none is forgotten).
 const FILES: &[(&str, &str)] = &[
+    ("audio.deck.json", include_str!("../contracts/traits/audio.deck.json")),
+    ("audio.mixer.json", include_str!("../contracts/traits/audio.mixer.json")),
     ("button.json", include_str!("../contracts/traits/button.json")),
     ("camera.json", include_str!("../contracts/traits/camera.json")),
     ("climate.zone.json", include_str!("../contracts/traits/climate.zone.json")),

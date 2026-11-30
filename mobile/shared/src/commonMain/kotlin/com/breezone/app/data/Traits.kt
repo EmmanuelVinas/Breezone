@@ -6,6 +6,88 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
+enum class AudioDeckSource {
+    @SerialName("music") Music,
+    @SerialName("radio") Radio,
+    @SerialName("tv") Tv,
+    @SerialName("line_in") LineIn,
+}
+
+/** Deck (`audio.deck@1`): state. */
+@Serializable
+data class AudioDeckState(
+    val playing: Boolean = false,
+    val volume: Long = 0,
+    val title: String? = null,
+    val artist: String? = null,
+    val station: String? = null,
+    val source: AudioDeckSource? = null,
+    val favorite: String? = null,
+    val favorites: List<String>? = null,
+    val zone: String? = null,
+    val zoneSpeakers: List<String>? = null,
+    val speaker: String? = null,
+    val speakers: List<String>? = null,
+)
+
+/** Deck (`audio.deck@1`): action `set`. */
+@Serializable
+data class AudioDeckSet(
+    val playing: Boolean? = null,
+    val volume: Long? = null,
+)
+
+/** Deck (`audio.deck@1`): action `previous`, without parameters. */
+@Serializable
+class AudioDeckPrevious
+
+/** Deck (`audio.deck@1`): action `next`, without parameters. */
+@Serializable
+class AudioDeckNext
+
+/** Deck (`audio.deck@1`): action `play_favorite`. */
+@Serializable
+data class AudioDeckPlayFavorite(
+    val favorite: String? = null,
+)
+
+/** Deck (`audio.deck@1`): action `toggle_speaker`. */
+@Serializable
+data class AudioDeckToggleSpeaker(
+    val speaker: String? = null,
+)
+
+/** Deck (`audio.deck@1`): action `set_pad`. */
+@Serializable
+data class AudioDeckSetPad(
+    val pad: Long? = null,
+    val name: String? = null,
+    val color: String? = null,
+)
+
+/** Mixing desk (`audio.mixer@1`): state. */
+@Serializable
+data class AudioMixerState(
+    val crossfader: Long = 0,
+    val master: Long = 0,
+    val fadeS: Long = 0,
+)
+
+/** Mixing desk (`audio.mixer@1`): action `set`. */
+@Serializable
+data class AudioMixerSet(
+    val crossfader: Long? = null,
+    val master: Long? = null,
+    val fadeS: Long? = null,
+)
+
+/** Mixing desk (`audio.mixer@1`): action `fade`. */
+@Serializable
+data class AudioMixerFade(
+    val crossfader: Long? = null,
+)
+
+@Serializable
 enum class ButtonLastPress {
     @SerialName("single") Single,
     @SerialName("double") Double,
@@ -26,6 +108,8 @@ data class ButtonState(
     val lastButton: Long? = null,
     val lastPress: ButtonLastPress? = null,
     val lastAt: Long? = null,
+    val labels: List<String>? = null,
+    val colors: List<String>? = null,
 )
 
 /** Remote or button (`button@1`): action `press`. */
@@ -517,13 +601,13 @@ data class ZigbeeBridgePair(
 )
 
 /** Traits described by this version (`trait@version`). */
-val TRAITS = listOf("button@1", "camera@1", "climate.zone@1", "cover.position@1", "energy.battery@1", "energy.meter@1", "ev.charger@1", "gateway@1", "light@1", "media.player@1", "solar.inverter@1", "solar.panel@1", "energy.power@1", "environment.sensor@1", "generic.button@1", "generic.number@1", "generic.select@1", "generic.sensor@1", "generic.switch@1", "solar.forecast@1", "switch.relay@1", "ventilation.room@1", "ventilation.unit@1", "zigbee.bridge@1")
+val TRAITS = listOf("audio.deck@1", "audio.mixer@1", "button@1", "camera@1", "climate.zone@1", "cover.position@1", "energy.battery@1", "energy.meter@1", "ev.charger@1", "gateway@1", "light@1", "media.player@1", "solar.inverter@1", "solar.panel@1", "energy.power@1", "environment.sensor@1", "generic.button@1", "generic.number@1", "generic.select@1", "generic.sensor@1", "generic.switch@1", "solar.forecast@1", "switch.relay@1", "ventilation.room@1", "ventilation.unit@1", "zigbee.bridge@1")
 
 /** Highest revision of each trait known to this version. */
-val TRAIT_REVISIONS = mapOf("button@1" to 0, "camera@1" to 0, "climate.zone@1" to 0, "cover.position@1" to 0, "energy.battery@1" to 0, "energy.meter@1" to 0, "ev.charger@1" to 2, "gateway@1" to 0, "light@1" to 0, "media.player@1" to 0, "solar.inverter@1" to 0, "solar.panel@1" to 0, "energy.power@1" to 0, "environment.sensor@1" to 0, "generic.button@1" to 0, "generic.number@1" to 0, "generic.select@1" to 0, "generic.sensor@1" to 0, "generic.switch@1" to 0, "solar.forecast@1" to 0, "switch.relay@1" to 0, "ventilation.room@1" to 0, "ventilation.unit@1" to 0, "zigbee.bridge@1" to 0)
+val TRAIT_REVISIONS = mapOf("audio.deck@1" to 0, "audio.mixer@1" to 0, "button@1" to 1, "camera@1" to 0, "climate.zone@1" to 0, "cover.position@1" to 0, "energy.battery@1" to 0, "energy.meter@1" to 0, "ev.charger@1" to 2, "gateway@1" to 0, "light@1" to 0, "media.player@1" to 0, "solar.inverter@1" to 0, "solar.panel@1" to 0, "energy.power@1" to 0, "environment.sensor@1" to 0, "generic.button@1" to 0, "generic.number@1" to 0, "generic.select@1" to 0, "generic.sensor@1" to 0, "generic.switch@1" to 0, "solar.forecast@1" to 0, "switch.relay@1" to 0, "ventilation.room@1" to 0, "ventilation.unit@1" to 0, "zigbee.bridge@1" to 0)
 
 /** Kind of device each trait makes (its `ui.kind`). */
-val TRAIT_KINDS = mapOf("button" to "remote", "camera" to "camera", "climate.zone" to "climate", "cover.position" to "shutter", "energy.battery" to "battery", "energy.meter" to "energy", "ev.charger" to "charger", "gateway" to "other", "light" to "light", "media.player" to "speaker", "solar.inverter" to "solar", "solar.panel" to "solar", "energy.power" to "energy", "environment.sensor" to "sensor", "generic.button" to "other", "generic.number" to "other", "generic.select" to "other", "generic.sensor" to "other", "generic.switch" to "other", "solar.forecast" to "solar", "switch.relay" to "switch", "ventilation.room" to "room-air", "ventilation.unit" to "ventilation", "zigbee.bridge" to "other")
+val TRAIT_KINDS = mapOf("audio.deck" to "other", "audio.mixer" to "other", "button" to "remote", "camera" to "camera", "climate.zone" to "climate", "cover.position" to "shutter", "energy.battery" to "battery", "energy.meter" to "energy", "ev.charger" to "charger", "gateway" to "other", "light" to "light", "media.player" to "speaker", "solar.inverter" to "solar", "solar.panel" to "solar", "energy.power" to "energy", "environment.sensor" to "sensor", "generic.button" to "other", "generic.number" to "other", "generic.select" to "other", "generic.sensor" to "other", "generic.switch" to "other", "solar.forecast" to "solar", "switch.relay" to "switch", "ventilation.room" to "room-air", "ventilation.unit" to "ventilation", "zigbee.bridge" to "other")
 
 /** Kinds of devices, in the order of lists (`contracts/ui.json`). */
 val KIND_IDS = listOf("climate", "charger", "light", "shutter", "window", "door", "ventilation", "room-air", "switch", "solar", "battery", "energy", "sensor", "camera", "speaker", "remote", "other")

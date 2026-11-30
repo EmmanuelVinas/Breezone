@@ -564,6 +564,7 @@
     <string name="kind_speakers">Altavoces</string>
     <string name="module_page_gone">Esta página ya no existe: su módulo se quitó o se desactivó.</string>
     <string name="module_page_update">Esta parte de la página necesita una versión más reciente de la app.</string>
+    <string name="module_pad">Pad %1$d</string>
     <string name="kind_remotes">Mandos</string>
     <string name="kind_sensors">Sensores</string>
     <string name="kind_other">Otros</string>

@@ -979,6 +979,8 @@ async fn the_shipped_modules_load() {
         ("renson", json!({"host": "192.168.1.70"})),
         ("overkiz", json!({"host": "192.168.1.80"})),
         ("sonos", json!({"host": "192.168.1.90", "device_id": "Sonos_TEST"})),
+        // Nothing of its own to reach: the speakers of other modules.
+        ("ambiance", json!({})),
         // A service: loaded, nothing to open.
         ("rte", json!(null)),
         ("weather", json!(null)),

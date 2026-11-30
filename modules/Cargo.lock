@@ -98,6 +98,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "breezone-module-ambiance"
+version = "1.0.0"
+dependencies = [
+ "breezone-module-sdk",
+]
+
+[[package]]
 name = "breezone-module-anker"
 version = "1.0.1"
 dependencies = [

@@ -1,0 +1,65 @@
+{
+  "id": "ambiance",
+  "version": "1.0.0",
+  "name": {
+    "en": "Table of ambience",
+    "es": "Mesa de ambiente",
+    "fr": "Table d'ambiance"
+  },
+  "description": {
+    "en": "Drives the speakers like a mixing desk: two decks each playing on its own speakers, a crossfader between them, and pads the automations listen to. Adds the « Ambience » page.",
+    "es": "Maneja los altavoces como una mesa de mezclas: dos platos que suenan cada uno en sus altavoces, un crossfader entre ellos y pads que escuchan las automatizaciones. Añade la página «Ambiente».",
+    "fr": "Pilote les enceintes comme une table de mixage : deux platines qui jouent chacune sur leurs enceintes, un crossfader entre les deux, et des pads que les automatisations écoutent. Ajoute la page « Ambiance »."
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.5"
+  },
+  "provides": {
+    "traits": [
+      "audio.deck@1.0",
+      "audio.mixer@1.0",
+      "button@1.1"
+    ]
+  },
+  "models": [
+    "Table d'ambiance"
+  ],
+  "permissions": {
+    "devices": [
+      "speaker"
+    ]
+  },
+  "read_every_s": 3,
+  "optional_calls": [
+    "diagnostic"
+  ],
+  "pages": [
+    {
+      "id": "ambiance",
+      "label": {
+        "en": "Ambience",
+        "es": "Ambiente",
+        "fr": "Ambiance"
+      },
+      "icon": "speaker",
+      "when": {
+        "kind": "speaker"
+      },
+      "blocks": [
+        { "block": "devices", "kind": "speaker", "style": "visual" },
+        {
+          "block": "console",
+          "dock": "bottom",
+          "parts": [
+            { "block": "deck", "reference": "deck_a", "pads": "pads_a" },
+            { "block": "mixer", "reference": "table" },
+            { "block": "deck", "reference": "deck_b", "pads": "pads_b" }
+          ]
+        }
+      ]
+    }
+  ]
+}

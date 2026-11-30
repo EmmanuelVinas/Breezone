@@ -35,15 +35,20 @@ pub struct PageView {
     pub blocks: &'static [serde_json::Map<String, serde_json::Value>],
 }
 
-/// The pages of the modules switched on, those whose devices the user sees (`when.kind`).
+/// The pages of the modules switched on, those whose devices the user sees (`when.kind`); a driver's
+/// once one of its sources is switched on (a table of ambience added).
 pub async fn pages(State(state): State<AppState>, user: AuthUser) -> ApiResult<Json<Vec<PageView>>> {
     let rows = db::list_modules(&state.db).await?;
+    let sources = db::list_sources(&state.db).await?;
     let access = Access::of(&state.db, &user).await?;
     let seen = devices::for_user(devices::list(&state).await?, &access);
     let kinds: std::collections::HashSet<&str> = seen.iter().map(|d| devices::type_of(&d.kind, &d.traits)).collect();
     let mut out = vec![];
     for m in crate::modules::manifests() {
         if !rows.iter().any(|r| r.id == m.id && r.enabled && r.state == "installed") {
+            continue;
+        }
+        if m.has(crate::modules::manifest::Role::Driver) && !sources.iter().any(|s| s.driver == m.id && s.enabled) {
             continue;
         }
         for p in m.pages.iter().filter(|p| p.when.as_ref().is_none_or(|w| kinds.contains(w.kind.as_str()))) {

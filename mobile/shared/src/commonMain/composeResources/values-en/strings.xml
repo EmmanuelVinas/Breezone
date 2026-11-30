@@ -568,6 +568,7 @@
     <string name="kind_speakers">Speakers</string>
     <string name="module_page_gone">This page no longer exists: its module was removed or switched off.</string>
     <string name="module_page_update">This part of the page needs a newer version of the app.</string>
+    <string name="module_pad">Pad %1$d</string>
     <string name="kind_remotes">Remotes</string>
     <string name="kind_sensors">Sensors</string>
     <string name="kind_other">Others</string>

@@ -1862,6 +1862,16 @@ const en: Record<string, string> = {
     "Off: the EZVIZ module stops, no more pictures nor rings.",
   "{email} : {n} appareil(s)": "{email}: {n} device(s)",
   Caméras: "Cameras",
+  "Aucun matériel : la table pilote les enceintes des autres modules (Sonos…)":
+    "No hardware: the table drives the speakers of other modules (Sonos…)",
+  "toutes les 3 s": "every 3 s",
+  "ce que joue chaque platine (par la première de ses enceintes), ses enceintes, le crossfader et le volume général":
+    "what each deck plays (through the first of its speakers), its speakers, the crossfader and the main volume",
+  "lecture, volume et favori de chaque platine, regroupement de ses enceintes, crossfader avec ou sans fondu, noms et couleurs des pads":
+    "play, volume and favourite of each deck, grouping of its speakers, crossfader with or without a fade, names and colours of the pads",
+  "Ajoutez la table : la page « Ambiance » apparaît dans le menu, où chaque platine reçoit ses enceintes. Les pads sont des boutons que les automatisations écoutent.":
+    "Add the table: the « Ambience » page shows in the menu, where each deck gets its speakers. The pads are buttons the automations listen to.",
+  "Pad {n}": "Pad {n}",
   "Cette partie de la page demande une version plus récente de Breezone.":
     "This part of the page needs a newer version of Breezone.",
   "Cette page n'existe plus : son module a été retiré ou désactivé.":

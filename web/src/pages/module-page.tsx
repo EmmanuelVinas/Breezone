@@ -1,9 +1,11 @@
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useParams } from "react-router"
 import { CircleAlert } from "lucide-react"
+import { toast } from "sonner"
 import type { DeviceView, UiBlock } from "@/lib/api"
 import { api } from "@/lib/api"
 import { deviceType, DeviceTypeIcon } from "@/lib/device-icons"
+import { errorText } from "@/lib/format"
 import { primaryText } from "@/lib/generic-device"
 import { lang, t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
@@ -13,7 +15,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 
 /** The blocks this version draws; any other says that it needs an update. */
-const KNOWN = new Set(["devices", "console"])
+const KNOWN = new Set(["devices", "console", "deck", "mixer", "pads"])
 
 /** A speaker drawn flat, lit while it plays. */
 function SpeakerPicture({ lit }: { lit: boolean }) {
@@ -124,23 +126,101 @@ function UnknownBlock() {
   )
 }
 
-function Block({ block }: { block: UiBlock }) {
+/** A device of the page's module, by its reference in its source (`deck_a`). */
+function useModuleDevice(module: string, reference: unknown) {
+  const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
+  return devices.data?.find(
+    (d) => d.source === module && d.reference === reference
+  )
+}
+
+/** Its pads: buttons the automations listen to, with the names and colours given them. */
+function Pads({ module, reference }: { module: string; reference: unknown }) {
+  const qc = useQueryClient()
+  const d = useModuleDevice(module, reference)
+  const press = useMutation({
+    mutationFn: (button: number) =>
+      api.act(d!.id, "button", "press", { button, press: "single" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["devices"] }),
+    onError: (e) => toast.error(errorText(e)),
+  })
+  if (!d) return null
+  const s = (d.state ?? {}) as Record<string, unknown>
+  const count = Math.max(1, Number(s.buttons) || 1)
+  const words = (k: string) => (Array.isArray(s[k]) ? (s[k] as string[]) : [])
+  const labels = words("labels")
+  const colors = words("colors")
+  return (
+    <div className="grid grid-cols-4 gap-2">
+      {Array.from({ length: count }, (_, i) => {
+        const color = /^#[0-9a-f]{6}$/i.test(colors[i] ?? "") ? colors[i] : null
+        return (
+          <button
+            key={i}
+            type="button"
+            disabled={!d.can_control || !d.available}
+            onClick={() => press.mutate(i + 1)}
+            className={cn(
+              "h-14 truncate rounded-2xl px-2 text-left text-xs font-semibold transition active:scale-95 disabled:opacity-50",
+              color
+                ? "text-black/80"
+                : "border border-dashed bg-muted text-muted-foreground"
+            )}
+            style={color ? { background: color } : undefined}
+          >
+            {labels[i] || t("Pad {n}", { n: i + 1 })}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** A device of the module (a deck, the table) with its controls, and its pads under it. */
+function ModuleDeviceBlock({
+  module,
+  block,
+}: {
+  module: string
+  block: UiBlock
+}) {
+  const d = useModuleDevice(module, block.reference)
+  if (!d) return null
+  return (
+    <Card className="rounded-3xl">
+      <CardContent className="grid gap-3">
+        <div className="font-medium">{d.name}</div>
+        {d.available ? (
+          <GenericControls d={d} />
+        ) : (
+          <div className="text-sm text-muted-foreground">
+            {t("Indisponible")}
+          </div>
+        )}
+        {block.pads !== undefined && (
+          <Pads module={module} reference={block.pads} />
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function Block({ module, block }: { module: string; block: UiBlock }) {
   if (!KNOWN.has(block.block)) return <UnknownBlock />
   switch (block.block) {
     case "devices":
       return <DevicesBlock block={block} />
+    case "deck":
+    case "mixer":
+      return <ModuleDeviceBlock module={module} block={block} />
+    case "pads":
+      return <Pads module={module} reference={block.reference} />
     case "console": {
       const parts = Array.isArray(block.parts) ? (block.parts as UiBlock[]) : []
       return (
-        <div
-          className={cn(
-            "grid gap-4 rounded-3xl border bg-card/60 p-4 md:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]",
-            block.dock === "bottom" &&
-              "sticky bottom-4 z-10 backdrop-blur supports-[backdrop-filter]:bg-card/80"
-          )}
-        >
+        <div className="grid items-start gap-4 rounded-3xl border bg-card/60 p-4 md:grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
           {parts.map((p, i) => (
-            <Block key={i} block={p} />
+            <Block key={i} module={module} block={p} />
           ))}
         </div>
       )
@@ -166,7 +246,7 @@ export function ModulePage() {
       <PageHeader title={found.label[lang()]} />
       <div className="grid gap-6">
         {found.blocks.map((b, i) => (
-          <Block key={i} block={b} />
+          <Block key={i} module={found.module} block={b} />
         ))}
       </div>
     </>

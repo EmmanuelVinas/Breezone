@@ -2,6 +2,7 @@ package com.breezone.app.ui.home
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,7 +35,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.breezone.app.data.DeviceView
 import com.breezone.app.data.Hub
 import com.breezone.app.data.ServerDevices
@@ -41,6 +45,7 @@ import com.breezone.app.data.UiPage
 import com.breezone.app.data.installation
 import com.breezone.app.data.modulesHere
 import com.breezone.app.resources.Res
+import com.breezone.app.resources.module_pad
 import com.breezone.app.resources.module_page_gone
 import com.breezone.app.resources.module_page_update
 import com.breezone.app.ui.icons.FzIcons
@@ -52,12 +57,14 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 /** The blocks this version of the app draws; any other says that it needs an update. */
-private val KNOWN_BLOCKS = setOf("devices", "console")
+private val KNOWN_BLOCKS = setOf("devices", "console", "deck", "mixer", "pads")
 
 /** The icon a module's page names (`icons` of `server/contracts/ui.json`). */
 fun uiIcon(name: String): ImageVector = when (name) {
@@ -108,23 +115,76 @@ fun ModulePageScreen(serverId: String, installationId: Long?, module: String, pa
             if (page == null) {
                 if (data.loaded) item(key = "gone", contentType = "note") { SectionCard { Muted(stringResource(Res.string.module_page_gone)) } }
             } else {
-                itemsIndexed(page.blocks, key = { i, _ -> "block-$i" }, contentType = { _, b -> b.text("block") ?: "" }) { _, b -> PageBlock(b, ctx) }
+                itemsIndexed(page.blocks, key = { i, _ -> "block-$i" }, contentType = { _, b -> b.text("block") ?: "" }) { _, b -> PageBlock(b, ctx, page.module) }
             }
         }
     }
 }
 
 @Composable
-private fun PageBlock(block: JsonObject, ctx: HomeContext) {
+private fun PageBlock(block: JsonObject, ctx: HomeContext, module: String) {
     when (block.text("block")?.takeIf { it in KNOWN_BLOCKS }) {
         "devices" -> DevicesBlock(block, ctx)
+        "deck", "mixer" -> ctx.moduleDevice(module, block.text("reference"))?.let { d ->
+            SectionCard {
+                GenericEntry(d, ctx)
+                block.text("pads")?.let { ref -> ctx.moduleDevice(module, ref)?.let { PadsGrid(it, ctx) } }
+            }
+        }
+        "pads" -> ctx.moduleDevice(module, block.text("reference"))?.let { SectionCard { PadsGrid(it, ctx) } }
         "console" -> Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Fz.colors.card).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            (block["parts"] as? JsonArray)?.mapNotNull { it as? JsonObject }?.forEach { PageBlock(it, ctx) }
+            (block["parts"] as? JsonArray)?.mapNotNull { it as? JsonObject }?.forEach { PageBlock(it, ctx, module) }
         }
         else -> SectionCard { Muted(stringResource(Res.string.module_page_update)) }
+    }
+}
+
+/** A device of the page's module, by its reference in its source (`deck_a`). */
+private fun HomeContext.moduleDevice(module: String, reference: String?): DeviceView? =
+    devices.firstOrNull { it.source == module && (it.reference as? JsonPrimitive)?.contentOrNull == reference }
+
+private fun JsonObject.words(key: String): List<String> = (this[key] as? JsonArray)?.map { (it as? JsonPrimitive)?.contentOrNull.orEmpty() }.orEmpty()
+
+/** "#rrggbb" → its colour (the colour a pad was given). */
+private fun padColor(hex: String): Color? =
+    hex.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { Color(0xFF000000 or it) }
+
+/** Its pads: buttons the automations listen to, with the names and colours given them. */
+@Composable
+private fun PadsGrid(d: DeviceView, ctx: HomeContext) {
+    val state = d.state ?: JsonObject(emptyMap())
+    val count = ((state["buttons"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 1).coerceAtLeast(1)
+    val labels = state.words("labels")
+    val colors = state.words("colors")
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (0 until count).chunked(4).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { i ->
+                    val color = colors.getOrNull(i)?.let(::padColor)
+                    Box(
+                        Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(14.dp))
+                            .background(color ?: MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable(enabled = d.usable) {
+                                ctx.hub.act(ctx.serverId, d, "button", "press", buildJsonObject { put("button", i + 1); put("press", "single") })
+                            }
+                            .padding(8.dp),
+                        contentAlignment = Alignment.BottomStart,
+                    ) {
+                        Text(
+                            labels.getOrNull(i)?.ifEmpty { null } ?: stringResource(Res.string.module_pad, i + 1),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            color = if (color != null) Color.Black.copy(alpha = 0.8f) else Fz.colors.muted,
+                        )
+                    }
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 }
 

@@ -1,13 +1,16 @@
 {
   "trait": "button",
   "version": 1,
-  "revision": 0,
+  "revision": 1,
+  "since": { "labels": 1, "colors": 1 },
   "label": { "fr": "Télécommande ou bouton", "en": "Remote or button", "es": "Mando o botón" },
   "state": [
     { "name": "buttons", "type": "integer", "history": false, "min": 1, "label": { "fr": "Boutons", "en": "Buttons", "es": "Botones" } },
     { "name": "last_button", "type": "integer", "history": false, "min": 1, "optional": true, "label": { "fr": "Dernier bouton appuyé", "en": "Last button pressed", "es": "Último botón pulsado" } },
     { "name": "last_press", "type": "enum", "values": ["single", "double", "long"], "value_labels": { "single": { "fr": "Appui simple", "en": "Single press", "es": "Pulsación simple" }, "double": { "fr": "Double appui", "en": "Double press", "es": "Doble pulsación" }, "long": { "fr": "Appui long", "en": "Long press", "es": "Pulsación larga" } }, "optional": true, "label": { "fr": "Dernier appui", "en": "Last press", "es": "Última pulsación" } },
-    { "name": "last_at", "type": "integer", "history": false, "unit": "s", "optional": true, "label": { "fr": "Heure du dernier appui", "en": "Time of the last press", "es": "Hora de la última pulsación" } }
+    { "name": "last_at", "type": "integer", "history": false, "unit": "s", "optional": true, "label": { "fr": "Heure du dernier appui", "en": "Time of the last press", "es": "Hora de la última pulsación" } },
+    { "name": "labels", "type": "list", "history": false, "optional": true, "label": { "fr": "Noms des boutons", "en": "Names of the buttons", "es": "Nombres de los botones" } },
+    { "name": "colors", "type": "list", "history": false, "optional": true, "label": { "fr": "Couleurs des boutons (#rrvvbb)", "en": "Colours of the buttons (#rrggbb)", "es": "Colores de los botones (#rrvvaa)" } }
   ],
   "actions": [
     { "name": "press", "label": { "fr": "Appuyer", "en": "Press", "es": "Pulsar" }, "params": [

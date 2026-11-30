@@ -6,6 +6,15 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A table of ambience (module 1.0.0) drives the speakers like a mixing desk: two decks each playing
+  on its own speakers (grouped behind the first), with their favourites, a crossfader that lowers
+  one deck's speakers while it raises the other's (at once, or step by step over the time of the
+  fade), a main volume, and eight pads per deck the automations listen to, each with a name and a
+  colour. It adds the « Ambience » page to the web UI and to the app.
+- Remotes and pads may give their buttons a name and a colour.
+
 ## [0.14.0-beta.2] - 2026-11-30
 
 ### Added
