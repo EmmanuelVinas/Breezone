@@ -1,0 +1,25 @@
+{
+  "trait": "gateway",
+  "version": 1,
+  "revision": 0,
+  "label": { "fr": "Passerelle", "en": "Gateway", "es": "Pasarela" },
+  "state": [
+    { "name": "online", "type": "bool", "history": false, "label": { "fr": "Connectée", "en": "Connected", "es": "Conectada" } },
+    { "name": "devices", "type": "integer", "history": false, "min": 0, "label": { "fr": "Appareils", "en": "Devices", "es": "Dispositivos" } },
+    { "name": "unavailable", "type": "integer", "history": false, "min": 0, "label": { "fr": "Appareils injoignables", "en": "Unreachable devices", "es": "Dispositivos inaccesibles" } }
+  ],
+  "actions": [],
+  "ui": {
+    "kind": "other",
+    "primary": "devices",
+    "card": [
+      {"widget": "value", "field": "devices"},
+      {"widget": "value", "field": "unavailable"}
+    ],
+    "detail": [
+      {"widget": "value", "field": "online"},
+      {"widget": "value", "field": "devices"},
+      {"widget": "value", "field": "unavailable"}
+    ]
+  }
+}
