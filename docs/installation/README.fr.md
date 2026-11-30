@@ -135,7 +135,7 @@ Variables d'environnement, toutes facultatives (voir aussi [`.env.sample`](../..
 | `BREEZONE_WEATHER` | `true` | Météo et villes consultées sur Internet (Open-Meteo, MeteoAlarm) |
 | `BREEZONE_MATTER` / `BREEZONE_MATTER_PORT` / `BREEZONE_MATTER_INTERFACE` | coupé / `5540` / trouvée | Pont Matter (Google Home, Apple Maison, Alexa) |
 | `BREEZONE_MODULES_DEV` | — | **Builds de développement seulement** (`cargo run`, `scripts/dev.sh` ; ignoré par l'image) : un dossier de modules en cours d'écriture, installés à chaque démarrage sans signature. Voir [Écrire un module](../../modules/README.md) |
-| `BREEZONE_AMBIANCE_MUSIC` | — | Un dossier d'albums (MP3, M4A, AAC, FLAC, WAV, OGG) que la page « Ambiance » joue sur les enceintes, en lecture seule : montez-le dans le conteneur (`/volume1/musique:/musique:ro`) et donnez son chemin dans le conteneur (`/musique`). Avec le module table d'ambiance |
+| `BREEZONE_AMBIANCE_MUSIC` | — | Un dossier d'albums (MP3, M4A, AAC, FLAC, WAV, OGG) que la page « Ambiance » joue sur les enceintes, en lecture seule : montez-le dans le conteneur (`/volume1/musique:/musique:ro`) et donnez son chemin dans le conteneur (`/musique`). Voir [Table d'ambiance](#table-dambiance--jouer-vos-albums) |
 | `RUST_LOG` | `info,…` | Niveau des journaux |
 
 ## Modules
@@ -154,7 +154,41 @@ lorsqu'un appareil ou un compte s'en sert.
 - **Un paquet envoyé à la main** (`.bzm` et sa `.bzm.sig`) n'est accepté que si l'une des sources
   l'a signé.
 - Chaque module déclare ce qu'il peut joindre sur le réseau ; il tourne dans un bac à sable, sans
-  accès aux fichiers du serveur.
+  accès aux fichiers du serveur (un dossier qu'il propose, comme les albums de la table
+  d'ambiance, est lu par Breezone lui-même).
+
+### Table d'ambiance : jouer vos albums
+
+Le module **Table d'ambiance** (livré avec Breezone) pilote les enceintes depuis la page
+« Ambiance ». En plus des favoris Sonos et des fichiers déposés sur une platine, il joue les albums
+d'un dossier du serveur : c'est la variable `BREEZONE_AMBIANCE_MUSIC` qui le désigne. Sans elle,
+l'onglet **Albums** de la bibliothèque n'apparaît pas.
+
+1. Montez le dossier de musique dans le conteneur, **en lecture seule** (`:ro`) : Breezone ne
+   l'écrit jamais.
+2. Donnez à `BREEZONE_AMBIANCE_MUSIC` son chemin **dans le conteneur** (pas celui du serveur).
+3. Redémarrez le conteneur.
+
+```yaml
+services:
+  breezone:
+    environment:
+      BREEZONE_AMBIANCE_MUSIC: /musique
+    volumes:
+      - breezone_data:/data
+      - /volume1/musique:/musique:ro
+```
+
+- Un sous-dossier par album (ou par artiste, puis par album) : la page parcourt les dossiers et
+  joue un album entier, ou un morceau et ceux qui le suivent. Formats : MP3, M4A, AAC, FLAC, WAV,
+  OGG ; les fichiers cachés et les dossiers internes du NAS (`@eaDir`, `#recycle`) sont ignorés.
+- Le conteneur tourne sous l'utilisateur `10001` : les fichiers doivent être lisibles par lui
+  (droit de lecture pour « tout le monde » sur le dossier partagé, par exemple).
+- Les enceintes prennent les morceaux chez Breezone, sur le réseau local : dans un conteneur, un
+  administrateur indique une fois l'adresse de Breezone sur le réseau local (la page le demande),
+  par exemple `http://192.168.1.20:8427`.
+- Le module n'ouvre jamais ce dossier lui-même : Breezone le lit et l'envoie aux enceintes par des
+  liens signés ; rien hors de ce dossier n'est accessible, même par un lien symbolique.
 
 Écrire un module, publier sa propre source, essayer un module sans le signer :
 [`modules/README.md`](../../modules/README.md) (en anglais).

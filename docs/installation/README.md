@@ -132,7 +132,7 @@ Environment variables, all optional (see also [`.env.sample`](../../.env.sample)
 | `BREEZONE_WEATHER` | `true` | Weather and cities looked up on the internet (Open-Meteo, MeteoAlarm) |
 | `BREEZONE_MATTER` / `BREEZONE_MATTER_PORT` / `BREEZONE_MATTER_INTERFACE` | off / `5540` / found | Matter bridge (Google Home, Apple Home, Alexa) |
 | `BREEZONE_MODULES_DEV` | — | **Development builds only** (`cargo run`, `scripts/dev.sh`; ignored by the image): a folder of modules being written, installed at each start without a signature. See [Writing a module](../../modules/README.md) |
-| `BREEZONE_AMBIANCE_MUSIC` | — | A folder of albums (MP3, M4A, AAC, FLAC, WAV, OGG) the « Ambience » page plays on the speakers, read only: mount it in the container (`/volume1/music:/music:ro`) and give its path there (`/music`). Needs the table of ambience module |
+| `BREEZONE_AMBIANCE_MUSIC` | — | A folder of albums (MP3, M4A, AAC, FLAC, WAV, OGG) the « Ambience » page plays on the speakers, read only: mount it in the container (`/volume1/music:/music:ro`) and give its path there (`/music`). See [Table of ambience](#table-of-ambience-playing-your-albums) |
 | `RUST_LOG` | `info,…` | Log level |
 
 ## Modules
@@ -150,7 +150,40 @@ account uses them.
 - **A package sent by hand** (`.bzm` with its `.bzm.sig`) is accepted only if one of the sources
   signed it.
 - Each module declares what it may reach on the network; it runs in a sandbox, with no access to
-  the files of the server.
+  the files of the server (a folder it offers, such as the albums of the table of ambience, is
+  read by Breezone itself).
+
+### Table of ambience: playing your albums
+
+The **Table of ambience** module (shipped with Breezone) drives the speakers from the « Ambience »
+page. Besides the Sonos favourites and the files dropped on a deck, it plays the albums of a
+folder of the server, named by the variable `BREEZONE_AMBIANCE_MUSIC`. Without it, the **Albums**
+tab of the library does not show.
+
+1. Mount the music folder in the container, **read only** (`:ro`): Breezone never writes to it.
+2. Give `BREEZONE_AMBIANCE_MUSIC` its path **inside the container** (not the one of the server).
+3. Restart the container.
+
+```yaml
+services:
+  breezone:
+    environment:
+      BREEZONE_AMBIANCE_MUSIC: /music
+    volumes:
+      - breezone_data:/data
+      - /volume1/music:/music:ro
+```
+
+- One folder per album (or per artist, then per album): the page browses the folders and plays a
+  whole album, or a song and those after it. Formats: MP3, M4A, AAC, FLAC, WAV, OGG; hidden files
+  and the NAS's own folders (`@eaDir`, `#recycle`) are skipped.
+- The container runs as user `10001`: the files must be readable by it (read access for
+  « everyone » on the shared folder, for instance).
+- The speakers fetch the songs from Breezone on the local network: inside a container, an
+  administrator gives once the address of Breezone on the local network (the page asks for it),
+  such as `http://192.168.1.20:8427`.
+- The module never opens the folder itself: Breezone reads it and serves it to the speakers through
+  signed links; nothing outside the folder can be reached, not even through a symbolic link.
 
 Writing a module, publishing your own source, trying a module without signing it:
 [`modules/README.md`](../../modules/README.md).

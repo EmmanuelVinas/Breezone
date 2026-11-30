@@ -48,6 +48,25 @@ volumes:
 Cliquez sur **Suivant**, passez l'écran « Web Station », puis **Terminé** : Container Manager
 télécharge l'image et démarre le conteneur (une minute environ).
 
+**Facultatif : vos albums sur la page « Ambiance ».** Pour que la table d'ambiance joue la musique
+du NAS, ajoutez ces deux lignes aux blocs `environment` et `volumes` déjà présents, avant de
+cliquer sur **Suivant** (ou plus tard : **Projet › breezone › Modifier**, puis **Créer**) :
+
+```yaml
+    environment:
+      # … TZ, BREEZONE_PORT
+      BREEZONE_AMBIANCE_MUSIC: /musique
+    volumes:
+      - breezone_data:/data
+      - /volume1/music:/musique:ro
+```
+
+`/volume1/music` est le dossier partagé de la musique (celui d'Audio Station) ; `:ro` le monte en
+lecture seule. Les fichiers doivent être lisibles par le conteneur (utilisateur `10001`) : dans
+**Panneau de configuration › Dossier partagé › music › Modifier › Autorisations**, laissez la
+lecture à tout le monde, ou lancez `sudo chmod -R o+rX /volume1/music`. Détails :
+[Table d'ambiance](README.fr.md#table-dambiance--jouer-vos-albums).
+
 ## 2 bis. Avec l'ancien paquet « Docker »
 
 Ce paquet ne sait pas télécharger une image depuis `ghcr.io` (« Invalid Docker Repository Url »,
