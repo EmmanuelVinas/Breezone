@@ -1955,6 +1955,8 @@ const es: Record<string, string> = {
     "Los altavoces toman allí los archivos y álbumes que reproducen. En un contenedor, Breezone no puede encontrarla solo: la dirección del servidor y el puerto publicado.",
   "Les enceintes y prennent les fichiers et les albums qu'elles jouent. Vide : trouvée par Breezone.":
     "Los altavoces toman allí los archivos y álbumes que reproducen. Vacía: encontrada por Breezone.",
+  "Plein écran": "Pantalla completa",
+  "Quitter le plein écran": "Salir de la pantalla completa",
   "Aucun favori.": "Ningún favorito.",
   "Ou sans adresse": "O sin dirección",
   "Aucun matériel : la table pilote les enceintes des autres modules (Sonos…)":

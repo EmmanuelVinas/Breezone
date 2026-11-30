@@ -1933,6 +1933,8 @@ const en: Record<string, string> = {
     "The speakers take the files and albums they play there. Inside a container, Breezone cannot find it itself: the address of the server and the published port.",
   "Les enceintes y prennent les fichiers et les albums qu'elles jouent. Vide : trouvée par Breezone.":
     "The speakers take the files and albums they play there. Empty: found by Breezone.",
+  "Plein écran": "Full screen",
+  "Quitter le plein écran": "Leave full screen",
   "Aucun favori.": "No favourite.",
   "Ou sans adresse": "Or without an address",
   "Aucun matériel : la table pilote les enceintes des autres modules (Sonos…)":

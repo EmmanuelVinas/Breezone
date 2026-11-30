@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, NavLink, useLocation, useNavigate } from "react-router"
 import {
   Activity,
@@ -10,6 +10,8 @@ import {
   Lightbulb,
   Thermometer,
   LogOut,
+  Maximize,
+  Minimize,
   Moon,
   PlugZap,
   Puzzle,
@@ -242,6 +244,80 @@ function useServerVersion() {
   return version
 }
 
+/** A page shown alone, like a presentation: the browser in full screen, the bars of the
+ * application hidden. Where the browser has no full screen (an iPhone), the bars are hidden all
+ * the same. Leaves with Escape, the button that shows when the mouse moves, or when the browser
+ * leaves full screen. */
+function usePresentation() {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    if (!on) return
+    const left = () => {
+      if (!document.fullscreenElement) setOn(false)
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOn(false)
+    }
+    document.addEventListener("fullscreenchange", left)
+    window.addEventListener("keydown", key)
+    return () => {
+      document.removeEventListener("fullscreenchange", left)
+      window.removeEventListener("keydown", key)
+    }
+  }, [on])
+  const enter = async () => {
+    const root = document.documentElement
+    if (root.requestFullscreen && !document.fullscreenElement) {
+      try {
+        await root.requestFullscreen({ navigationUI: "hide" })
+      } catch {
+        // Refused by the browser: the bars are hidden all the same.
+      }
+    }
+    setOn(true)
+  }
+  const leave = () => {
+    setOn(false)
+    if (document.fullscreenElement) void document.exitFullscreen()
+  }
+  return { on, enter, leave }
+}
+
+/** The way out of a presentation: shown a few seconds after the mouse or a finger moves. */
+function LeavePresentation({ onLeave }: { onLeave: () => void }) {
+  const [shown, setShown] = useState(true)
+  useEffect(() => {
+    let timer = window.setTimeout(() => setShown(false), 2500)
+    const moved = () => {
+      setShown(true)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setShown(false), 2500)
+    }
+    window.addEventListener("pointermove", moved)
+    window.addEventListener("pointerdown", moved)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener("pointermove", moved)
+      window.removeEventListener("pointerdown", moved)
+    }
+  }, [])
+  return (
+    <Button
+      variant="outline"
+      size="icon"
+      onClick={onLeave}
+      aria-label={t("Quitter le plein écran")}
+      title={t("Quitter le plein écran")}
+      className={cn(
+        "fixed top-4 right-4 z-50 rounded-full bg-card/80 shadow-lg backdrop-blur-xl transition-opacity duration-500",
+        shown ? "opacity-100" : "pointer-events-none opacity-0"
+      )}
+    >
+      <Minimize />
+    </Button>
+  )
+}
+
 export function AppShell({
   live,
   children,
@@ -258,6 +334,7 @@ export function AppShell({
   useProfileLanguage()
   const energy = useEnergy()
   const modules = useModules()
+  const presentation = usePresentation()
   const here = useModulesHere()
   const pages = useQuery({
     queryKey: ["ui-pages"],
@@ -335,7 +412,12 @@ export function AppShell({
 
   return (
     <div className="fz-backdrop min-h-svh">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r bg-sidebar/70 p-4 backdrop-blur-xl md:flex">
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 hidden w-64 flex-col border-r bg-sidebar/70 p-4 backdrop-blur-xl",
+          !presentation.on && "md:flex"
+        )}
+      >
         <div className="px-2 py-3">
           <Brand />
         </div>
@@ -400,8 +482,13 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="md:pl-64">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/70 px-4 backdrop-blur-xl md:px-8">
+      <div className={cn(!presentation.on && "md:pl-64")}>
+        <header
+          className={cn(
+            "sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-background/70 px-4 backdrop-blur-xl md:px-8",
+            presentation.on && "hidden"
+          )}
+        >
           <div className="md:hidden">
             <BrandMark className="size-8" />
           </div>
@@ -409,6 +496,15 @@ export function AppShell({
             <LiveIndicator state={live} />
           </div>
           <div className="ml-auto flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => void presentation.enter()}
+              aria-label={t("Plein écran")}
+              title={t("Plein écran")}
+            >
+              <Maximize />
+            </Button>
             <Button
               variant="ghost"
               size="icon"
@@ -464,12 +560,25 @@ export function AppShell({
             </DropdownMenu>
           </div>
         </header>
-        <main className="mx-auto max-w-7xl px-4 pt-6 pb-28 md:px-8 md:pb-12">
+        <main
+          className={cn(
+            "mx-auto",
+            presentation.on
+              ? "max-w-[1800px] px-4 py-6 md:px-10 md:py-8"
+              : "max-w-7xl px-4 pt-6 pb-28 md:px-8 md:pb-12"
+          )}
+        >
           {children}
         </main>
       </div>
+      {presentation.on && <LeavePresentation onLeave={presentation.leave} />}
 
-      <nav className="fixed inset-x-3 bottom-3 z-40 flex overflow-x-auto rounded-3xl border bg-card/80 p-1.5 shadow-2xl backdrop-blur-xl md:hidden">
+      <nav
+        className={cn(
+          "fixed inset-x-3 bottom-3 z-40 flex overflow-x-auto rounded-3xl border bg-card/80 p-1.5 shadow-2xl backdrop-blur-xl md:hidden",
+          presentation.on && "hidden"
+        )}
+      >
         {nav.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}

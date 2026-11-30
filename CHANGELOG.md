@@ -6,6 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A « Full screen » button at the top of every page of the web UI shows the page alone, like a
+  presentation: the browser goes full screen and the top bar and the side menu are hidden. Escape,
+  or the button that shows when the mouse moves, brings them back.
+
 ### Changed
 
 - Breezone finds by itself its address on the local network, which the speakers play the files
