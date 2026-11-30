@@ -100,6 +100,9 @@ private val DeviceView.st get() = state ?: JsonObject(emptyMap())
 @Composable
 private fun deckColor(index: Int) = if (index == 0) MaterialTheme.colorScheme.primary else Fz.colors.warning
 
+/** Until a speaker has read the tags of a file, its title is the name of the file. */
+private val AUDIO_EXT = Regex("\\.(mp3|m4a|aac|flac|wav|ogg)$", RegexOption.IGNORE_CASE)
+
 private fun clock(seconds: Int): String {
     val s = seconds.coerceAtLeast(0)
     return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
@@ -524,7 +527,7 @@ private fun QueueList(queue: List<String>, track: Int?, playing: Boolean, color:
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(if (current && playing) "▶" else "${i + 1}", fontSize = 12.sp, color = if (current) color else Fz.colors.muted, modifier = Modifier.width(22.dp))
-                    Text(title.ifEmpty { stringResource(Res.string.ambiance_untitled) }, fontSize = 13.sp, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, color = if (current) color else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(title.replace(AUDIO_EXT, "").ifEmpty { stringResource(Res.string.ambiance_untitled) }, fontSize = 13.sp, fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal, color = if (current) color else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

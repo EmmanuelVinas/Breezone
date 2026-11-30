@@ -38,6 +38,7 @@ pub fn router() -> Router<AppState> {
         .route("/health", get(health))
         // Files dropped on a deck of the table of ambience: for the speakers (signed links) and to send them.
         .route("/media/{sig}/{file}", get(media::serve))
+        .route("/media/{sig}/{file}/{name}", get(media::serve_named))
         .route("/media/folder/{sig}/{module}/{*path}", get(media::serve_folder))
         .route("/media/instance", get(media::instance))
         .route("/api/media/folder", get(media::folder))

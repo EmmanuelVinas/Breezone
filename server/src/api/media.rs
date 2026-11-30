@@ -273,7 +273,15 @@ pub async fn upload(State(state): State<AppState>, _user: AuthUser, Query(q): Qu
     out.flush().await.map_err(|e| ApiError::internal(e.to_string()))?;
     let title = q.name.rsplit_once('.').map(|(t, _)| t).unwrap_or(&q.name).trim().to_string();
     let sig = signature(&state.data_key, &file);
-    Ok((StatusCode::CREATED, Json(Uploaded { url: format!("{base}/media/{sig}/{file}"), title })))
+    // Its name at the end of the link: what a speaker shows until it has read the tags of the file.
+    let shown = if title.is_empty() { String::new() } else { format!("/{}.{ext}", encode(&title)) };
+    Ok((StatusCode::CREATED, Json(Uploaded { url: format!("{base}/media/{sig}/{file}{shown}"), title })))
+}
+
+/// The same with the name of the file after it (`/media/{sig}/{file}/Minor%20Swing.mp3`): only
+/// shown by the speakers, the signed file is the one served.
+pub async fn serve_named(state: State<AppState>, Path((sig, file, _name)): Path<(String, String, String)>, request: Request) -> Response {
+    serve(state, Path((sig, file)), request).await
 }
 
 /// A file for a speaker (no session: the link is signed), with the ranges it asks for.
