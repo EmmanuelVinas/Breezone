@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0-beta.5] - 2026-11-30
+
 ### Added
 
 - Audio files (MP3, M4A, AAC, FLAC, WAV, OGG) dropped on a deck of the « Ambience » page, or added
