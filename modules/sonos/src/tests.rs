@@ -90,6 +90,9 @@ fn household() {
             "GetHouseholdID" => Some(ok(envelope("GetHouseholdID", "DeviceProperties", "<CurrentHouseholdID>Sonos_TEST</CurrentHouseholdID>"))),
             "Browse" => Some(ok(favorites())),
             "GetMute" => Some(ok(envelope("GetMute", "RenderingControl", "<CurrentMute>0</CurrentMute>"))),
+            "GetBass" => Some(ok(envelope("GetBass", "RenderingControl", "<CurrentBass>-2</CurrentBass>"))),
+            "GetTreble" => Some(ok(envelope("GetTreble", "RenderingControl", "<CurrentTreble>3</CurrentTreble>"))),
+            "GetLoudness" => Some(ok(envelope("GetLoudness", "RenderingControl", "<CurrentLoudness>1</CurrentLoudness>"))),
             _ => None,
         }
     };
@@ -120,7 +123,7 @@ fn household() {
             "GetTransportInfo" => ok(envelope("GetTransportInfo", "AVTransport", "<CurrentTransportState>PAUSED_PLAYBACK</CurrentTransportState>")),
             "GetPositionInfo" => {
                 let meta = r#"<DIDL-Lite><item id="-1"><dc:title>Blue in Green</dc:title><dc:creator>Miles Davis</dc:creator><upnp:album>Kind of Blue</upnp:album><upnp:class>object.item.audioItem.musicTrack</upnp:class></item></DIDL-Lite>"#;
-                ok(envelope("GetPositionInfo", "AVTransport", &format!("<Track>2</Track><TrackMetaData>{}</TrackMetaData><TrackURI>x-sonos-spotify:track</TrackURI>", escape(meta))))
+                ok(envelope("GetPositionInfo", "AVTransport", &format!("<Track>2</Track><TrackMetaData>{}</TrackMetaData><TrackURI>x-sonos-spotify:track</TrackURI><TrackDuration>0:05:37</TrackDuration><RelTime>0:01:42</RelTime>", escape(meta))))
             }
             "GetMediaInfo" => ok(envelope("GetMediaInfo", "AVTransport", "<CurrentURI>x-rincon-queue:RINCON_BBB01400#0</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>")),
             "GetVolume" => ok(envelope("GetVolume", "RenderingControl", "<CurrentVolume>12</CurrentVolume>")),
@@ -312,4 +315,31 @@ fn addresses_as_typed() {
     assert_eq!(host_of("sonos-salon.local").as_deref(), Some("sonos-salon.local"));
     assert_eq!(host_of("a b"), None);
     assert!(Sonos::open(json!({"host": ""}), None).is_err());
+}
+
+#[test]
+fn a_track_has_its_position_and_the_speakers_their_sound() {
+    assert_eq!((seconds("0:01:42"), seconds("1:00:00"), seconds("NOT_IMPLEMENTED"), seconds("42")), (Some(102), Some(3600), None, None));
+    assert_eq!((hms(102), hms(3725), hms(-3)), ("0:01:42".to_string(), "1:02:05".to_string(), "0:00:00".to_string()));
+    household();
+    testing::answer("GET", "192.168.1.29:1400/xml/device_description.xml", 200, "<root><device><modelName>Sonos One</modelName></device></root>");
+    let sonos: Sonos = testing::open(json!({"host": "192.168.1.27"}), None);
+    let state = testing::check(&sonos, MANIFEST);
+    let bureau = &state["RINCON_BBB01400"];
+    assert_eq!((bureau["track_position"].clone(), bureau["track_duration"].clone()), (json!(102), json!(337)));
+    assert_eq!((bureau["bass"].clone(), bureau["treble"].clone(), bureau["loudness"].clone()), (json!(-2), json!(3), json!(true)));
+    assert_eq!(bureau["model"], "Sonos One");
+    assert!(state["RINCON_AAA01400"].get("track_position").is_none(), "a radio has no position");
+    // Its model is read once.
+    let before = testing::requests().iter().filter(|r| r.contains("192.168.1.29:1400/xml")).count();
+    sonos.read().unwrap();
+    assert_eq!(testing::requests().iter().filter(|r| r.contains("192.168.1.29:1400/xml")).count(), before);
+    // Going to a position asks the group; the sound, the speaker itself.
+    sonos.act("RINCON_CCC01400", "media.player", "seek", &p(json!({"position": 75}))).unwrap();
+    assert!(did("192.168.1.27", "Seek").unwrap().contains("<Unit>REL_TIME</Unit><Target>0:01:15</Target>"));
+    sonos.act("RINCON_CCC01400", "media.player", "tone", &p(json!({"bass": 12, "treble": -1, "loudness": false}))).unwrap();
+    assert!(did("192.168.1.28", "SetBass").unwrap().contains("<DesiredBass>10</DesiredBass>"));
+    assert!(did("192.168.1.28", "SetTreble").unwrap().contains("<DesiredTreble>-1</DesiredTreble>"));
+    assert!(did("192.168.1.28", "SetLoudness").unwrap().contains("<DesiredLoudness>0</DesiredLoudness>"));
+    assert!(sonos.act("RINCON_CCC01400", "media.player", "tone", &Map::new()).is_err());
 }

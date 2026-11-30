@@ -1,0 +1,1475 @@
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Pause, Play, SkipBack, SkipForward } from "lucide-react"
+import { toast } from "sonner"
+import type { DeviceView } from "@/lib/api"
+import { api } from "@/lib/api"
+import { deviceType } from "@/lib/device-icons"
+import { errorText } from "@/lib/format"
+import { t } from "@/lib/i18n"
+import { glow, type LightLook } from "@/lib/light-color"
+import { cn } from "@/lib/utils"
+
+/* The page of the table of ambience: its speakers drawn as speakers, the lights as spots on the
+ * sides of the page, the console (two decks, the table) and the music to load. */
+
+type State = Record<string, unknown>
+const stateOf = (d: DeviceView | undefined): State => (d?.state ?? {}) as State
+const num = (v: unknown) => (typeof v === "number" ? v : null)
+const words = (v: unknown) =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []
+const text = (v: unknown) => (typeof v === "string" && v ? v : null)
+
+/** The colour of each deck, as in the mockups. */
+const DECK_COLOR = ["var(--color-primary)", "var(--color-warning)"] as const
+
+/** Seconds as « 1:42 ». */
+function clock(seconds: number) {
+  const s = Math.max(0, Math.round(seconds))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
+}
+
+/** Drives a device: the devices are read again after, an error is told. */
+export function useAct() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (p: {
+      d: DeviceView
+      trait: string
+      action: string
+      params: Record<string, unknown>
+    }) => api.act(p.d.id, p.trait, p.action, p.params),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["devices"] }),
+    onError: (e) => toast.error(errorText(e)),
+  })
+}
+
+/** The devices of the table: its decks, its table, its pads. */
+export function useTable(module: string) {
+  const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
+  const of = (reference: string) =>
+    devices.data?.find((d) => d.source === module && d.reference === reference)
+  return { devices, of }
+}
+
+/** A dragging gesture on an element: the pointer's moves until it is let go. */
+function drag(
+  e: ReactPointerEvent<HTMLElement>,
+  move: (ev: PointerEvent) => void,
+  end?: () => void
+) {
+  const el = e.currentTarget
+  el.setPointerCapture(e.pointerId)
+  move(e.nativeEvent)
+  const onMove = (ev: PointerEvent) => move(ev)
+  const onUp = () => {
+    el.removeEventListener("pointermove", onMove)
+    el.removeEventListener("pointerup", onUp)
+    el.removeEventListener("pointercancel", onUp)
+    end?.()
+  }
+  el.addEventListener("pointermove", onMove)
+  el.addEventListener("pointerup", onUp)
+  el.addEventListener("pointercancel", onUp)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Speakers
+// ---------------------------------------------------------------------------------------------
+
+/** A soundbar (Beam, Arc, Ray…) is drawn as a bar, any other speaker as a bookshelf one. */
+const isBar = (model: string | null) =>
+  !!model && /beam|arc|ray|playbar|playbase|bar/i.test(model)
+
+function SpeakerDefs({ id }: { id: string }) {
+  return (
+    <defs>
+      <linearGradient id={`${id}-body`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="oklch(0.3 0.012 262)" />
+        <stop offset=".55" stopColor="oklch(0.19 0.012 262)" />
+        <stop offset="1" stopColor="oklch(0.14 0.012 262)" />
+      </linearGradient>
+      <radialGradient id={`${id}-cone`} cx=".42" cy=".38" r=".75">
+        <stop offset="0" stopColor="oklch(0.36 0.01 262)" />
+        <stop offset=".7" stopColor="oklch(0.17 0.01 262)" />
+        <stop offset="1" stopColor="oklch(0.11 0.01 262)" />
+      </radialGradient>
+      <radialGradient id={`${id}-dome`} cx=".35" cy=".3" r=".8">
+        <stop offset="0" stopColor="oklch(0.6 0.01 262)" />
+        <stop offset=".5" stopColor="oklch(0.25 0.01 262)" />
+        <stop offset="1" stopColor="oklch(0.12 0.01 262)" />
+      </radialGradient>
+    </defs>
+  )
+}
+
+/** A speaker drawn as one: a cabinet, a tweeter, a woofer that beats while it plays. */
+export function SpeakerDrawing({
+  model,
+  playing,
+  color,
+}: {
+  model: string | null
+  playing: boolean
+  color: string | null
+}) {
+  const id = useId().replace(/:/g, "")
+  const ring = playing && color ? color : "transparent"
+  const cone = cn(
+    "origin-center [transform-box:fill-box]",
+    playing && "animate-[fz-thump_.46s_ease-in-out_infinite_alternate]"
+  )
+  if (isBar(model))
+    return (
+      <svg
+        viewBox="0 0 268 86"
+        className="w-56 drop-shadow-[0_14px_14px_#000c]"
+        aria-hidden="true"
+      >
+        <SpeakerDefs id={id} />
+        <path d="M8 66 L260 66 L250 80 L18 80 Z" fill="oklch(0.11 0.012 262)" />
+        <rect
+          x="4"
+          y="12"
+          width="260"
+          height="56"
+          rx="26"
+          fill={`url(#${id}-body)`}
+          stroke="oklch(1 0 0 / 8%)"
+        />
+        <rect
+          x="2"
+          y="10"
+          width="264"
+          height="60"
+          rx="28"
+          fill="none"
+          stroke={ring}
+          strokeWidth="2"
+        />
+        {[58, 130, 202].map((x) => (
+          <g key={x} className={cone}>
+            <circle cx={x} cy="40" r="15" fill="oklch(0.09 0.01 262)" />
+            <circle cx={x} cy="40" r="12" fill={`url(#${id}-cone)`} />
+            <circle cx={x} cy="40" r="5" fill={`url(#${id}-dome)`} />
+          </g>
+        ))}
+        <circle cx="134" cy="19" r="2" fill={color ?? "oklch(0.5 0.02 260)"} />
+      </svg>
+    )
+  return (
+    <svg
+      viewBox="0 0 124 176"
+      className="w-24 drop-shadow-[0_14px_14px_#000c]"
+      aria-hidden="true"
+    >
+      <SpeakerDefs id={id} />
+      <path
+        d="M100 10 L120 18 L120 170 L100 166 Z"
+        fill="oklch(0.11 0.012 262)"
+      />
+      <rect
+        x="4"
+        y="8"
+        width="98"
+        height="160"
+        rx="10"
+        fill={`url(#${id}-body)`}
+        stroke="oklch(1 0 0 / 8%)"
+      />
+      <circle cx="53" cy="44" r="19" fill="oklch(0.1 0.01 262)" />
+      <circle cx="53" cy="44" r="13" fill={`url(#${id}-cone)`} />
+      <circle cx="53" cy="44" r="6" fill={`url(#${id}-dome)`} />
+      <circle
+        cx="53"
+        cy="110"
+        r="41"
+        fill="none"
+        stroke={ring}
+        strokeWidth="2"
+      />
+      <circle cx="53" cy="110" r="38" fill="oklch(0.09 0.01 262)" />
+      <g className={cone}>
+        <circle cx="53" cy="110" r="33" fill={`url(#${id}-cone)`} />
+        <circle cx="53" cy="110" r="11" fill={`url(#${id}-dome)`} />
+      </g>
+      <rect
+        x="30"
+        y="156"
+        width="46"
+        height="2.5"
+        rx="1"
+        fill="oklch(1 0 0 / 22%)"
+      />
+    </svg>
+  )
+}
+
+function DeckTag({ deck }: { deck: 0 | 1 | null }) {
+  if (deck === null)
+    return (
+      <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">
+        {t("Libre")}
+      </span>
+    )
+  return (
+    <span
+      className={cn(
+        "rounded-md px-1.5 py-0.5 text-[10px] font-bold",
+        deck === 0 ? "bg-primary/15 text-primary" : "bg-warning/15 text-warning"
+      )}
+    >
+      {deck === 0 ? "A" : "B"}
+    </span>
+  )
+}
+
+/** The speakers of the home on a stage, each with the deck that plays on it. */
+export function SpeakerStage({
+  speakers,
+  module,
+}: {
+  speakers: DeviceView[]
+  module: string
+}) {
+  const { of } = useTable(module)
+  const zones = [of("deck_a"), of("deck_b")].map((d) =>
+    words(stateOf(d).zone_speakers)
+  )
+  const deckOf = (name: string): 0 | 1 | null =>
+    zones[0].includes(name) ? 0 : zones[1].includes(name) ? 1 : null
+  if (!speakers.length)
+    return (
+      <p className="text-sm text-muted-foreground">{t("Aucune enceinte.")}</p>
+    )
+  return (
+    <div className="flex flex-wrap items-end justify-around gap-6 rounded-3xl bg-[radial-gradient(ellipse_at_50%_100%,var(--color-muted),transparent_70%)] px-4 pt-6 pb-4">
+      {speakers.map((d) => {
+        const s = stateOf(d)
+        const deck = deckOf(d.name)
+        const color = deck === null ? null : DECK_COLOR[deck]
+        const volume = num(s.volume) ?? 0
+        return (
+          <div key={d.id} className="flex min-w-28 flex-col items-center gap-1">
+            <div className="flex h-44 items-end">
+              <SpeakerDrawing
+                model={text(s.model)}
+                playing={d.available && s.playing === true}
+                color={color}
+              />
+            </div>
+            <div className="mt-1 flex items-center gap-1.5 text-sm font-medium">
+              {d.name}
+              <DeckTag deck={deck} />
+            </div>
+            <div className="text-xs text-muted-foreground">
+              {d.available ? (text(s.model) ?? "") : t("Indisponible")}
+            </div>
+            <div className="relative mt-1 h-1 w-24 rounded-full bg-muted">
+              <i
+                className="absolute inset-y-0 left-0 rounded-full"
+                style={{
+                  width: `${volume}%`,
+                  background: color ?? "var(--color-muted-foreground)",
+                }}
+              />
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lights as spots
+// ---------------------------------------------------------------------------------------------
+
+function SpotDrawing({ lit, color }: { lit: boolean; color: string }) {
+  return (
+    <svg
+      viewBox="0 0 60 44"
+      className="w-14"
+      aria-hidden="true"
+      style={lit ? { filter: `drop-shadow(0 0 10px ${color})` } : undefined}
+    >
+      <rect
+        x="2"
+        y="16"
+        width="12"
+        height="12"
+        rx="3"
+        fill="oklch(0.22 0.02 262)"
+      />
+      <path
+        d="M14 10 L44 4 Q52 3 52 12 L52 32 Q52 41 44 40 L14 34 Z"
+        fill="oklch(0.25 0.012 262)"
+        stroke="oklch(1 0 0 / 12%)"
+      />
+      <ellipse
+        cx="51"
+        cy="22"
+        rx="4"
+        ry="15"
+        fill={lit ? color : "oklch(0.3 0.01 262)"}
+      />
+    </svg>
+  )
+}
+
+/** A light as a spot: lit, it throws its colour on the page; a click switches it, a drag on its name sets its brightness. */
+function Spot({
+  d,
+  side,
+  top,
+}: {
+  d: DeviceView
+  side: "l" | "r"
+  top?: number
+}) {
+  const act = useAct()
+  const s = stateOf(d)
+  const on = s.on === true && d.available
+  const color = glow(s as LightLook)
+  const [draft, setDraft] = useState<number | null>(null)
+  const brightness = draft ?? num(s.brightness) ?? 100
+  const usable = d.can_control && d.available
+  const setBrightness = (e: ReactPointerEvent<HTMLElement>) => {
+    if (!usable) return
+    const y0 = e.clientY
+    const b0 = brightness
+    let v = b0
+    drag(
+      e,
+      (ev) => {
+        v = Math.round(Math.max(1, Math.min(100, b0 + (y0 - ev.clientY) / 2)))
+        setDraft(v)
+      },
+      () => {
+        act.mutate(
+          { d, trait: "light", action: "set", params: { brightness: v } },
+          { onSettled: () => setDraft(null) }
+        )
+      }
+    )
+  }
+  const placed = top !== undefined
+  return (
+    <div
+      className={cn(
+        "pointer-events-none w-24",
+        placed && "absolute",
+        placed && (side === "l" ? "left-1" : "right-1")
+      )}
+      style={placed ? { top } : undefined}
+    >
+      {placed && (
+        <div
+          aria-hidden="true"
+          className="absolute top-5 h-[560px] w-[820px] mix-blend-screen blur-[26px] transition-opacity duration-500"
+          style={{
+            marginTop: -280,
+            opacity: on ? (brightness / 100) * 0.5 : 0,
+            [side === "l" ? "left" : "right"]: 50,
+            transformOrigin: side === "l" ? "0 50%" : "100% 50%",
+            transform: `rotate(${side === "l" ? 18 : -18}deg)`,
+          }}
+        >
+          <i
+            className="absolute inset-0"
+            style={{
+              background: `linear-gradient(${side === "l" ? 90 : 270}deg, ${color}, color-mix(in oklch, ${color} 45%, transparent) 40%, transparent 95%)`,
+              clipPath:
+                side === "l"
+                  ? "polygon(0 47%,100% 2%,100% 98%,0 53%)"
+                  : "polygon(100% 47%,0 2%,0 98%,100% 53%)",
+            }}
+          />
+        </div>
+      )}
+      <button
+        type="button"
+        disabled={!usable || act.isPending}
+        onClick={() =>
+          act.mutate({ d, trait: "light", action: "set", params: { on: !on } })
+        }
+        className={cn(
+          "pointer-events-auto block disabled:opacity-50",
+          side === "r" && "ml-auto -scale-x-100"
+        )}
+        aria-label={
+          on
+            ? t("Éteindre « {name} »", { name: d.name })
+            : t("Allumer « {name} »", { name: d.name })
+        }
+      >
+        <SpotDrawing lit={on} color={color} />
+      </button>
+      <div
+        onPointerDown={setBrightness}
+        className={cn(
+          "pointer-events-auto mt-1 cursor-ns-resize touch-none text-[11px] leading-tight text-muted-foreground select-none",
+          side === "r" && "text-right"
+        )}
+        title={t("Glisser vers le haut ou le bas pour régler l'intensité")}
+      >
+        <b className="block truncate font-semibold text-foreground">{d.name}</b>
+        {on ? `${brightness} %` : t("éteinte")}
+      </div>
+    </div>
+  )
+}
+
+/** The lights as spots on both sides of a wide page (a row of spots on a narrow one), and the scenes. */
+export function LightSpots({ lights }: { lights: DeviceView[] }) {
+  const scenes = useQuery({
+    queryKey: ["scenes"],
+    queryFn: api.scenes,
+    staleTime: 60_000,
+  })
+  const activate = useMutation({
+    mutationFn: (s: { source_id: number; id: string }) =>
+      api.activateScene(s.source_id, s.id),
+    onError: (e) => toast.error(errorText(e)),
+  })
+  if (!lights.length) return null
+  const sides = lights.map((d, i) => ({
+    d,
+    side: (i % 2 === 0 ? "l" : "r") as "l" | "r",
+    top: 120 + Math.floor(i / 2) * 330,
+  }))
+  return (
+    <>
+      <div className="pointer-events-none absolute inset-0 z-10 hidden overflow-hidden xl:block">
+        {sides.map(({ d, side, top }) => (
+          <Spot key={d.id} d={d} side={side} top={top} />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-3 xl:justify-end">
+        <div className="flex gap-3 overflow-x-auto xl:hidden">
+          {lights.map((d) => (
+            <Spot key={d.id} d={d} side="l" />
+          ))}
+        </div>
+        {!!scenes.data?.length && (
+          <div className="relative z-20 flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+              {t("Lumières")}
+            </span>
+            {scenes.data.slice(0, 8).map((s) => (
+              <button
+                key={`${s.source_id}-${s.id}`}
+                type="button"
+                onClick={() => activate.mutate(s)}
+                className="rounded-full border px-2.5 py-1 text-xs hover:bg-muted"
+              >
+                {s.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Controls of the console
+// ---------------------------------------------------------------------------------------------
+
+/** A rotary knob: drag up or down; its value is sent when let go. */
+function Knob({
+  label,
+  value,
+  min,
+  max,
+  unit = "",
+  signed = false,
+  color,
+  disabled,
+  onCommit,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  unit?: string
+  signed?: boolean
+  color: string
+  disabled?: boolean
+  onCommit: (v: number) => void
+}) {
+  const [draft, setDraft] = useState<number | null>(null)
+  const v = draft ?? value
+  const angle = ((v - min) / (max - min)) * 270 - 135
+  const shown = `${signed && v > 0 ? "+" : ""}${String(v).replace("-", "−")}${unit}`
+  return (
+    <div className="flex flex-col items-center gap-1 text-[10px] tracking-wider text-muted-foreground uppercase">
+      <span>{label}</span>
+      <button
+        type="button"
+        disabled={disabled}
+        aria-label={`${label} : ${shown}`}
+        className="relative size-11 cursor-ns-resize touch-none rounded-full border-2 border-border bg-[radial-gradient(circle_at_40%_35%,oklch(0.32_0.03_262),oklch(0.2_0.02_262))] disabled:opacity-50"
+        onPointerDown={(e) => {
+          if (disabled) return
+          const y0 = e.clientY
+          let next = value
+          drag(
+            e,
+            (ev) => {
+              next = Math.round(
+                Math.max(
+                  min,
+                  Math.min(max, value + ((y0 - ev.clientY) / 120) * (max - min))
+                )
+              )
+              setDraft(next)
+            },
+            () => {
+              setDraft(null)
+              if (next !== value) onCommit(next)
+            }
+          )
+        }}
+      >
+        <i
+          className="absolute top-1 left-[calc(50%-2px)] h-3 w-1 rounded-full"
+          style={{
+            background: color,
+            transformOrigin: "2px 17px",
+            transform: `rotate(${angle}deg)`,
+          }}
+        />
+      </button>
+      <b className="text-[11px] font-semibold text-foreground normal-case">
+        {shown}
+      </b>
+    </div>
+  )
+}
+
+/** A vertical fader, with the bars of the volume it sets beside it. */
+function Fader({
+  value,
+  color,
+  disabled,
+  bars = "left",
+  label,
+  onCommit,
+}: {
+  value: number
+  color: string
+  disabled?: boolean
+  bars?: "left" | "right"
+  label: string
+  onCommit: (v: number) => void
+}) {
+  const [draft, setDraft] = useState<number | null>(null)
+  const v = draft ?? value
+  const lit = Math.round((v / 100) * 16)
+  const meter = (
+    <div className="flex flex-col-reverse gap-[3px]" aria-hidden="true">
+      {Array.from({ length: 16 }, (_, k) => (
+        <i
+          key={k}
+          className="h-[9px] w-[7px] rounded-[2px]"
+          style={{
+            background:
+              k < lit
+                ? k > 12
+                  ? "var(--color-warning)"
+                  : color
+                : "var(--color-muted)",
+          }}
+        />
+      ))}
+    </div>
+  )
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <div className="flex h-48 items-stretch gap-2">
+        {bars === "left" && meter}
+        <div
+          role="slider"
+          aria-label={label}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={v}
+          tabIndex={0}
+          className={cn(
+            "relative w-11 cursor-ns-resize touch-none",
+            disabled && "pointer-events-none opacity-50"
+          )}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowUp") onCommit(Math.min(100, value + 5))
+            if (e.key === "ArrowDown") onCommit(Math.max(0, value - 5))
+          }}
+          onPointerDown={(e) => {
+            const el = e.currentTarget
+            let next = value
+            drag(
+              e,
+              (ev) => {
+                const r = el.getBoundingClientRect()
+                next = Math.round(
+                  Math.max(
+                    0,
+                    Math.min(100, (1 - (ev.clientY - r.top) / r.height) * 100)
+                  )
+                )
+                setDraft(next)
+              },
+              () => {
+                setDraft(null)
+                if (next !== value) onCommit(next)
+              }
+            )
+          }}
+        >
+          <i className="absolute inset-y-0 left-[calc(50%-3px)] w-1.5 rounded-full bg-muted" />
+          <i
+            className="absolute left-0.5 h-6 w-10 rounded-md bg-linear-to-b from-foreground to-foreground/75 shadow-[0_3px_8px_#000a]"
+            style={{ top: `calc(${100 - v}% - ${((100 - v) / 100) * 24}px)` }}
+          >
+            <i
+              className="absolute inset-x-1 top-[11px] h-0.5"
+              style={{ background: color }}
+            />
+          </i>
+        </div>
+        {bars === "right" && meter}
+      </div>
+      <span className="text-[11px] text-muted-foreground tabular-nums">
+        {v} %
+      </span>
+    </div>
+  )
+}
+
+/** The crossfader: A on the left, B on the right. */
+function Crossfader({
+  value,
+  disabled,
+  onCommit,
+}: {
+  value: number
+  disabled?: boolean
+  onCommit: (v: number) => void
+}) {
+  const [draft, setDraft] = useState<number | null>(null)
+  const v = draft ?? value
+  return (
+    <div>
+      <div
+        role="slider"
+        aria-label={t("Crossfader")}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={v}
+        tabIndex={0}
+        className={cn(
+          "relative h-10 cursor-ew-resize touch-none",
+          disabled && "pointer-events-none opacity-50"
+        )}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft") onCommit(Math.max(0, value - 5))
+          if (e.key === "ArrowRight") onCommit(Math.min(100, value + 5))
+        }}
+        onPointerDown={(e) => {
+          const el = e.currentTarget
+          let next = value
+          drag(
+            e,
+            (ev) => {
+              const r = el.getBoundingClientRect()
+              next = Math.round(
+                Math.max(
+                  0,
+                  Math.min(100, ((ev.clientX - r.left) / r.width) * 100)
+                )
+              )
+              setDraft(next)
+            },
+            () => {
+              setDraft(null)
+              if (next !== value) onCommit(next)
+            }
+          )
+        }}
+      >
+        <i className="absolute inset-x-0 top-[calc(50%-4px)] h-2 rounded-full bg-linear-to-r from-primary/60 via-muted to-warning/60" />
+        <i
+          className="absolute top-0.5 h-9 w-7 -translate-x-1/2 rounded-lg bg-linear-to-r from-foreground to-foreground/75 shadow-[0_3px_8px_#000a]"
+          style={{ left: `${v}%` }}
+        >
+          <i className="absolute inset-y-1.5 left-[13px] w-0.5 bg-background" />
+        </i>
+      </div>
+      <div className="flex justify-between text-[11px] font-bold">
+        <span className="text-primary">A</span>
+        <span className="font-medium text-muted-foreground">
+          {t("Crossfader")}
+        </span>
+        <span className="text-warning">B</span>
+      </div>
+    </div>
+  )
+}
+
+/** Where a deck is in its track, moving on between two readings while it plays. */
+function usePosition(position: number | null, playing: boolean) {
+  const [seen, setSeen] = useState(position)
+  const [ticks, setTicks] = useState(0)
+  // A new reading: counted from it again.
+  if (seen !== position) {
+    setSeen(position)
+    setTicks(0)
+  }
+  useEffect(() => {
+    if (!playing) return
+    const id = setInterval(() => setTicks((n) => n + 1), 500)
+    return () => clearInterval(id)
+  }, [playing])
+  return position === null ? null : position + ticks / 2
+}
+
+/** The wheel of a deck: it turns while the deck plays; turned by hand, it moves within the track
+ * (a turn is 20 s), and the speakers go there once it is let go. A favourite dropped on it is loaded. */
+function Jog({
+  letter,
+  color,
+  playing,
+  position,
+  duration,
+  onSeek,
+  onDrop,
+}: {
+  letter: string
+  color: string
+  playing: boolean
+  position: number | null
+  duration: number | null
+  onSeek: (to: number) => void
+  onDrop: (favorite: string) => void
+}) {
+  const [turned, setTurned] = useState(0)
+  const [shift, setShift] = useState<number | null>(null)
+  const [over, setOver] = useState(false)
+  const center = useRef<[number, number]>([0, 0])
+  const canSeek = position !== null && duration !== null
+  const target =
+    shift === null || position === null
+      ? null
+      : Math.max(0, Math.min(duration ?? 0, position + shift))
+  return (
+    <div
+      className={cn(
+        "relative aspect-square w-full max-w-60 shrink-0 cursor-grab touch-none rounded-full border-[3px] border-white/10 shadow-[0_0_0_6px_oklch(0.1_0.015_262),0_10px_30px_#0008] active:cursor-grabbing",
+        over && "ring-4"
+      )}
+      style={{
+        background:
+          "radial-gradient(circle, oklch(0.17 0.02 262) 0 58%, transparent 58.5%), repeating-conic-gradient(oklch(1 0 0 / 14%) 0 1.2deg, transparent 1.2deg 6deg), radial-gradient(circle, oklch(0.24 0.025 262), oklch(0.14 0.018 262))",
+        ...(over ? { ["--tw-ring-color" as string]: color } : {}),
+      }}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("text/x-breezone-favorite")) return
+        e.preventDefault()
+        setOver(true)
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault()
+        setOver(false)
+        const f = e.dataTransfer.getData("text/x-breezone-favorite")
+        if (f) onDrop(f)
+      }}
+      onPointerDown={(e) => {
+        const r = e.currentTarget.getBoundingClientRect()
+        center.current = [r.left + r.width / 2, r.top + r.height / 2]
+        const angle = (ev: PointerEvent) =>
+          (Math.atan2(
+            ev.clientY - center.current[1],
+            ev.clientX - center.current[0]
+          ) *
+            180) /
+          Math.PI
+        let last = angle(e.nativeEvent)
+        let total = 0
+        setShift(0)
+        drag(
+          e,
+          (ev) => {
+            const a = angle(ev)
+            let da = a - last
+            if (da > 180) da -= 360
+            if (da < -180) da += 360
+            last = a
+            total += da
+            setTurned((x) => x + da)
+            setShift((total / 360) * 20)
+          },
+          () => {
+            const to =
+              position === null
+                ? null
+                : Math.max(
+                    0,
+                    Math.min(duration ?? 0, position + (total / 360) * 20)
+                  )
+            setShift(null)
+            if (canSeek && to !== null && Math.abs(total) >= 18)
+              onSeek(Math.round(to))
+          }
+        )
+      }}
+    >
+      {playing && (
+        <i
+          className="absolute -inset-2.5 rounded-full border-[3px] border-transparent"
+          style={{ borderTopColor: color }}
+        />
+      )}
+      <div
+        className="absolute inset-0 rounded-full"
+        style={{ transform: `rotate(${turned}deg)` }}
+      >
+        <div
+          className={cn(
+            "absolute inset-0 rounded-full",
+            playing && shift === null && "animate-[spin_1.8s_linear_infinite]"
+          )}
+        >
+          <i className="absolute inset-[16%] rounded-full bg-[repeating-radial-gradient(circle,oklch(0.16_0.02_262)_0_2px,oklch(0.19_0.022_262)_2px_4px)]" />
+          <i
+            className="absolute inset-[38%] grid place-items-center rounded-full text-lg font-extrabold text-primary-foreground not-italic"
+            style={{ background: color }}
+          >
+            {letter}
+          </i>
+          <i className="absolute top-[9%] left-[calc(50%-2px)] h-[13%] w-1 rounded-full bg-foreground" />
+        </div>
+      </div>
+      {shift !== null && (
+        <span className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-full rounded-lg bg-foreground px-2 py-1 text-xs font-bold whitespace-nowrap text-background tabular-nums">
+          {canSeek && target !== null
+            ? `${shift >= 0 ? "+" : "−"}${Math.abs(Math.round(shift))} s → ${clock(target)}`
+            : t("Pas de position sur ce que joue la platine")}
+        </span>
+      )}
+    </div>
+  )
+}
+
+/** The eight pads of a deck: buttons the automations listen to. */
+function Pads({ d }: { d: DeviceView | undefined }) {
+  const act = useAct()
+  if (!d) return null
+  const s = stateOf(d)
+  const labels = words(s.labels)
+  const colors = words(s.colors)
+  const count = Math.max(1, num(s.buttons) ?? 8)
+  return (
+    <div className="grid grid-cols-4 gap-1.5 @xl:grid-cols-8">
+      {Array.from({ length: count }, (_, i) => {
+        const color = /^#[0-9a-f]{6}$/i.test(colors[i] ?? "") ? colors[i] : null
+        return (
+          <button
+            key={i}
+            type="button"
+            disabled={!d.can_control || !d.available}
+            onClick={() =>
+              act.mutate({
+                d,
+                trait: "button",
+                action: "press",
+                params: { button: i + 1, press: "single" },
+              })
+            }
+            className={cn(
+              "flex h-12 items-end overflow-hidden rounded-xl p-1.5 text-left text-[10.5px] leading-tight font-bold transition active:scale-95 disabled:opacity-50",
+              color
+                ? "text-black/80"
+                : "border-[1.5px] border-dashed bg-muted font-medium text-muted-foreground"
+            )}
+            style={color ? { background: color } : undefined}
+          >
+            {labels[i] || t("Pad {n}", { n: i + 1 })}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function SideButton({
+  on,
+  color,
+  children,
+  onClick,
+}: {
+  on: boolean
+  color: string
+  children: ReactNode
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-12 flex-col items-center justify-center gap-1 rounded-xl border text-[10px] font-semibold"
+      style={on ? { borderColor: color, color } : undefined}
+    >
+      <i
+        className="block h-[3px] w-6 rounded-full"
+        style={{ background: on ? color : "var(--color-muted)" }}
+      />
+      {children}
+    </button>
+  )
+}
+
+/** A deck: what it plays, its wheel, its transport, its sound or its speakers, its pads. */
+function Deck({
+  d,
+  pads,
+  index,
+  speakers,
+  onLibrary,
+}: {
+  d: DeviceView | undefined
+  pads: DeviceView | undefined
+  index: 0 | 1
+  speakers: string[]
+  onLibrary: () => void
+}) {
+  const act = useAct()
+  const [panel, setPanel] = useState<"sound" | "speakers">("sound")
+  const st = stateOf(d)
+  const position = usePosition(num(st.track_position), st.playing === true)
+  if (!d) return null
+  const color = DECK_COLOR[index]
+  const letter = index === 0 ? "A" : "B"
+  const s = stateOf(d)
+  const playing = s.playing === true
+  const duration = num(s.track_duration)
+  const zone = words(s.zone_speakers)
+  const usable = d.can_control && d.available
+  const send = (action: string, params: Record<string, unknown> = {}) =>
+    act.mutate({ d, trait: "audio.deck", action, params })
+  const title =
+    text(s.title) ??
+    text(s.station) ??
+    (zone.length ? t("Rien en lecture") : t("Aucune enceinte"))
+  const subtitle = [text(s.artist), text(s.title) ? text(s.station) : null]
+    .filter(Boolean)
+    .join(" · ")
+  const side = (
+    <div className="flex flex-col gap-2">
+      <SideButton
+        on={panel === "sound"}
+        color={color}
+        onClick={() => setPanel("sound")}
+      >
+        {t("SON")}
+      </SideButton>
+      <SideButton on={false} color={color} onClick={onLibrary}>
+        {t("MUSIQUE")}
+      </SideButton>
+      <SideButton
+        on={panel === "speakers"}
+        color={color}
+        onClick={() => setPanel("speakers")}
+      >
+        {t("ENCEINTES")}
+      </SideButton>
+    </div>
+  )
+  const controls = (
+    <div className="flex min-w-0 flex-1 flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={!usable}
+          onClick={() => send("previous")}
+          aria-label={t("Précédent")}
+          className="grid size-11 place-items-center rounded-xl border disabled:opacity-50"
+        >
+          <SkipBack className="size-4" />
+        </button>
+        <button
+          type="button"
+          disabled={!usable || !zone.length}
+          onClick={() => send("set", { playing: !playing })}
+          aria-label={playing ? t("Pause") : t("Lecture")}
+          className="grid size-15 place-items-center rounded-2xl text-primary-foreground disabled:opacity-50"
+          style={{ background: color }}
+        >
+          {playing ? (
+            <Pause className="size-6 fill-current" />
+          ) : (
+            <Play className="size-6 fill-current" />
+          )}
+        </button>
+        <button
+          type="button"
+          disabled={!usable}
+          onClick={() => send("next")}
+          aria-label={t("Suivant")}
+          className="grid size-11 place-items-center rounded-xl border disabled:opacity-50"
+        >
+          <SkipForward className="size-4" />
+        </button>
+      </div>
+      <div className="rounded-xl bg-background/60 p-2.5">
+        {panel === "sound" ? (
+          <div className="flex flex-wrap items-end justify-around gap-x-1 gap-y-2">
+            <Knob
+              label={t("Graves")}
+              value={num(s.bass) ?? 0}
+              min={-10}
+              max={10}
+              signed
+              color={color}
+              disabled={!usable || !zone.length}
+              onCommit={(v) => send("tone", { bass: v })}
+            />
+            <Knob
+              label={t("Aigus")}
+              value={num(s.treble) ?? 0}
+              min={-10}
+              max={10}
+              signed
+              color={color}
+              disabled={!usable || !zone.length}
+              onCommit={(v) => send("tone", { treble: v })}
+            />
+            <div className="flex flex-col items-center gap-1 text-[10px] tracking-wider text-muted-foreground uppercase">
+              <span>{t("Loudness")}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={s.loudness === true}
+                aria-label={t("Loudness")}
+                disabled={!usable || !zone.length}
+                onClick={() => send("tone", { loudness: s.loudness !== true })}
+                className="relative my-2.5 h-6 w-10 rounded-full border disabled:opacity-50"
+                style={{
+                  background:
+                    s.loudness === true ? color : "var(--color-muted)",
+                }}
+              >
+                <i
+                  className={cn(
+                    "absolute top-0.5 size-4 rounded-full bg-background transition-all",
+                    s.loudness === true ? "left-5" : "left-0.5"
+                  )}
+                />
+              </button>
+              <b className="text-[11px]">&nbsp;</b>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {speakers.length ? (
+              speakers.map((name) => {
+                const mine = zone.includes(name)
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    disabled={!usable}
+                    onClick={() => send("toggle_speaker", { speaker: name })}
+                    className="rounded-full border px-2.5 py-1 text-xs disabled:opacity-50"
+                    style={
+                      mine
+                        ? {
+                            background: color,
+                            borderColor: "transparent",
+                            color: "var(--color-primary-foreground)",
+                            fontWeight: 600,
+                          }
+                        : undefined
+                    }
+                  >
+                    {name}
+                  </button>
+                )
+              })
+            ) : (
+              <span className="text-xs text-muted-foreground">
+                {t("Aucune enceinte.")}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+  const jog = (
+    <Jog
+      letter={letter}
+      color={color}
+      playing={playing && d.available}
+      position={position}
+      duration={duration}
+      onSeek={(to) => send("seek", { position: to })}
+      onDrop={(favorite) => send("play_favorite", { favorite })}
+    />
+  )
+  return (
+    <div
+      className={cn(
+        "@container grid gap-3 rounded-3xl bg-card p-3.5",
+        index === 0
+          ? "grid-cols-[64px_minmax(0,1fr)]"
+          : "grid-cols-[minmax(0,1fr)_64px]"
+      )}
+    >
+      {index === 0 && side}
+      <div className="min-w-0">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-lg font-semibold">{title}</div>
+            <div className="truncate text-xs text-muted-foreground">
+              {subtitle || " "}
+            </div>
+          </div>
+          {!!zone.length && (
+            <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+              {zone.join(" + ")}
+            </span>
+          )}
+        </div>
+        <div className="mt-2 flex justify-between text-[11px] text-muted-foreground tabular-nums">
+          <span>{position !== null ? clock(position) : " "}</span>
+          <span>
+            {position !== null && duration !== null
+              ? `−${clock(duration - position)}`
+              : ""}
+          </span>
+        </div>
+        <button
+          type="button"
+          aria-label={t("Aller à")}
+          disabled={!usable || duration === null}
+          className="relative mt-1 block h-7 w-full overflow-hidden rounded-lg bg-muted disabled:cursor-default"
+          onClick={(e) => {
+            if (duration === null) return
+            const r = e.currentTarget.getBoundingClientRect()
+            send("seek", {
+              position: Math.round(((e.clientX - r.left) / r.width) * duration),
+            })
+          }}
+        >
+          {position !== null && duration !== null && (
+            <>
+              <i
+                className="absolute inset-y-0 left-0"
+                style={{
+                  width: `${(position / duration) * 100}%`,
+                  background: `color-mix(in oklch, ${color} 30%, transparent)`,
+                }}
+              />
+              <i
+                className="absolute inset-y-0 w-0.5 bg-foreground"
+                style={{ left: `${(position / duration) * 100}%` }}
+              />
+            </>
+          )}
+        </button>
+        <div
+          className={cn(
+            "mt-3 flex items-center gap-3",
+            index === 1 && "flex-row-reverse"
+          )}
+        >
+          <div className="w-[44%] min-w-32 shrink-0">{jog}</div>
+          {controls}
+        </div>
+      </div>
+      {index === 1 && side}
+      <div className="col-span-2">
+        <Pads d={pads} />
+      </div>
+    </div>
+  )
+}
+
+/** The table: the volume of each deck, the main volume, the fade, the crossfader. */
+function Mixer({
+  table,
+  decks,
+}: {
+  table: DeviceView | undefined
+  decks: (DeviceView | undefined)[]
+}) {
+  const act = useAct()
+  if (!table) return null
+  const s = stateOf(table)
+  const usable = table.can_control && table.available
+  const set = (params: Record<string, unknown>) =>
+    act.mutate({ d: table, trait: "audio.mixer", action: "set", params })
+  const fade = (to: number) =>
+    act.mutate({
+      d: table,
+      trait: "audio.mixer",
+      action: "fade",
+      params: { crossfader: to },
+    })
+  const volume = (i: 0 | 1, v: number) => {
+    const d = decks[i]
+    if (d)
+      act.mutate({
+        d,
+        trait: "audio.deck",
+        action: "set",
+        params: { volume: v },
+      })
+  }
+  return (
+    <div className="flex flex-col gap-3 rounded-3xl bg-card p-3.5">
+      <div className="flex items-center justify-between font-semibold">
+        {t("Table")}
+        <button
+          type="button"
+          disabled={!usable}
+          onClick={() =>
+            decks.forEach(
+              (d) =>
+                d &&
+                act.mutate({
+                  d,
+                  trait: "audio.deck",
+                  action: "set",
+                  params: { playing: false },
+                })
+            )
+          }
+          className="rounded-full border px-2.5 py-1 text-[11px] font-medium"
+        >
+          {t("Couper tout")}
+        </button>
+      </div>
+      <div className="flex flex-1 items-stretch justify-around gap-2">
+        <div className="flex flex-col items-center gap-1">
+          <span className="text-sm font-extrabold text-primary">A</span>
+          <Fader
+            value={num(stateOf(decks[0]).volume) ?? 0}
+            color={DECK_COLOR[0]}
+            label={t("Volume de la platine A")}
+            disabled={!decks[0]}
+            onCommit={(v) => volume(0, v)}
+          />
+        </div>
+        <div className="flex flex-col items-center justify-center gap-4">
+          <Knob
+            label={t("Général")}
+            value={num(s.master) ?? 100}
+            min={0}
+            max={100}
+            unit=" %"
+            color={DECK_COLOR[0]}
+            disabled={!usable}
+            onCommit={(v) => set({ master: v })}
+          />
+          <Knob
+            label={t("Fondu")}
+            value={num(s.fade_s) ?? 8}
+            min={0}
+            max={30}
+            unit=" s"
+            color={DECK_COLOR[0]}
+            disabled={!usable}
+            onCommit={(v) => set({ fade_s: v })}
+          />
+        </div>
+        <div className="flex flex-col items-center gap-1">
+          <span className="text-sm font-extrabold text-warning">B</span>
+          <Fader
+            value={num(stateOf(decks[1]).volume) ?? 0}
+            color={DECK_COLOR[1]}
+            label={t("Volume de la platine B")}
+            bars="right"
+            disabled={!decks[1]}
+            onCommit={(v) => volume(1, v)}
+          />
+        </div>
+      </div>
+      <Crossfader
+        value={num(s.crossfader) ?? 50}
+        disabled={!usable}
+        onCommit={(v) => set({ crossfader: v })}
+      />
+      <div className="flex justify-center gap-1.5">
+        <button
+          type="button"
+          disabled={!usable || act.isPending}
+          onClick={() => fade(0)}
+          className="rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold disabled:opacity-50"
+        >
+          {t("← Fondu vers A")}
+        </button>
+        <button
+          type="button"
+          disabled={!usable || act.isPending}
+          onClick={() => fade(100)}
+          className="rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold disabled:opacity-50"
+        >
+          {t("Fondu vers B →")}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** The console of the table: deck A, the table, deck B. */
+export function AmbianceConsole({
+  module,
+  parts,
+  onLibrary,
+}: {
+  module: string
+  parts: { block: string; reference?: unknown; pads?: unknown }[]
+  onLibrary: (deck: 0 | 1) => void
+}) {
+  const { of } = useTable(module)
+  const decks = parts.filter((p) => p.block === "deck")
+  const mixer = parts.find((p) => p.block === "mixer")
+  const deckDevices = decks.map((p) => of(String(p.reference)))
+  const speakers = words(stateOf(deckDevices[0] ?? deckDevices[1]).speakers)
+  return (
+    <div className="grid items-start gap-3.5 rounded-[26px] border bg-background/70 p-3.5 xl:grid-cols-[minmax(0,1fr)_250px_minmax(0,1fr)]">
+      {decks[0] && (
+        <Deck
+          d={deckDevices[0]}
+          pads={of(String(decks[0].pads))}
+          index={0}
+          speakers={speakers}
+          onLibrary={() => onLibrary(0)}
+        />
+      )}
+      {mixer && (
+        <Mixer table={of(String(mixer.reference))} decks={deckDevices} />
+      )}
+      {decks[1] && (
+        <Deck
+          d={deckDevices[1]}
+          pads={of(String(decks[1].pads))}
+          index={1}
+          speakers={speakers}
+          onLibrary={() => onLibrary(1)}
+        />
+      )}
+    </div>
+  )
+}
+
+/** The music to load on the decks: the favourites of the speakers (dragged on a wheel, or « A » / « B »). */
+export function MusicLibrary({
+  module,
+  decks,
+  focus,
+}: {
+  module: string
+  decks: string[]
+  focus: 0 | 1 | null
+}) {
+  const { of } = useTable(module)
+  const act = useAct()
+  const [search, setSearch] = useState("")
+  const devices = decks.map((r) => of(r))
+  const favorites = [
+    ...new Set(devices.flatMap((d) => words(stateOf(d).favorites))),
+  ].filter((f) => f.toLowerCase().includes(search.trim().toLowerCase()))
+  const hasSpeaker = devices.map(
+    (d) => words(stateOf(d).zone_speakers).length > 0
+  )
+  return (
+    <div id="ambiance-library" className="rounded-3xl border bg-card p-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="flex-1 font-semibold">
+          {t("Bibliothèque")}
+          <span className="ml-2 text-xs font-normal text-muted-foreground">
+            {focus === null
+              ? t("charger sur la platine A ou B")
+              : t("charger sur la platine {deck}", {
+                  deck: focus === 0 ? "A" : "B",
+                })}
+          </span>
+        </h2>
+        <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
+          {t("Favoris Sonos")}
+        </span>
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t("Chercher un favori…")}
+          className="h-9 w-64 rounded-xl border bg-transparent px-3 text-sm"
+        />
+      </div>
+      {!hasSpeaker.some(Boolean) ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          {t(
+            "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s'affichent ici."
+          )}
+        </p>
+      ) : !favorites.length ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          {t("Aucun favori.")}
+        </p>
+      ) : (
+        <div className="mt-3 grid gap-x-6 md:grid-cols-2">
+          {favorites.map((f) => (
+            <div
+              key={f}
+              draggable
+              onDragStart={(e) =>
+                e.dataTransfer.setData("text/x-breezone-favorite", f)
+              }
+              className="flex cursor-grab items-center gap-3 border-t px-1.5 py-2 text-sm first:border-t-0 hover:bg-muted/50 md:[&:nth-child(2)]:border-t-0"
+            >
+              <span className="min-w-0 flex-1 truncate">{f}</span>
+              {devices.map((d, i) =>
+                d ? (
+                  <button
+                    key={d.id}
+                    type="button"
+                    disabled={!hasSpeaker[i] || !d.can_control}
+                    onClick={() =>
+                      act.mutate({
+                        d,
+                        trait: "audio.deck",
+                        action: "play_favorite",
+                        params: { favorite: f },
+                      })
+                    }
+                    className={cn(
+                      "rounded-lg border px-2.5 py-1 text-[11px] font-bold disabled:opacity-40",
+                      i === 0 ? "text-primary" : "text-warning",
+                      focus === i && "ring-2 ring-current"
+                    )}
+                  >
+                    {i === 0 ? "A" : "B"}
+                  </button>
+                ) : null
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** The speakers of the home for the stage (`devices` of kind speaker, `style: "stage"`). */
+export const speakersOf = (devices: DeviceView[] | undefined) =>
+  (devices ?? []).filter((d) => deviceType(d).id === "speaker")

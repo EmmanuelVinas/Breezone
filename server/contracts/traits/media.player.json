@@ -1,90 +1,39 @@
 {
   "trait": "media.player",
   "version": 1,
-  "revision": 0,
-  "label": { "fr": "Enceinte", "en": "Speaker", "es": "Altavoz" },
+  "revision": 1,
+  "since": {"track_position": 1, "track_duration": 1, "bass": 1, "treble": 1, "loudness": 1, "model": 1, "seek": 1, "tone": 1},
+  "label": {"fr": "Enceinte", "en": "Speaker", "es": "Altavoz"},
   "state": [
-    { "name": "playing", "type": "bool", "label": { "fr": "En lecture", "en": "Playing", "es": "Reproduciendo" } },
-    { "name": "volume", "type": "integer", "unit": "%", "min": 0, "max": 100, "label": { "fr": "Volume", "en": "Volume", "es": "Volumen" } },
-    { "name": "muted", "type": "bool", "history": false, "optional": true, "label": { "fr": "Son coupé", "en": "Muted", "es": "Silenciado" } },
-    { "name": "title", "type": "string", "history": false, "optional": true, "label": { "fr": "Titre", "en": "Title", "es": "Título" } },
-    { "name": "artist", "type": "string", "history": false, "optional": true, "label": { "fr": "Artiste", "en": "Artist", "es": "Artista" } },
-    { "name": "album", "type": "string", "history": false, "optional": true, "label": { "fr": "Album", "en": "Album", "es": "Álbum" } },
-    { "name": "station", "type": "string", "history": false, "optional": true, "label": { "fr": "Station", "en": "Station", "es": "Emisora" } },
-    {
-      "name": "source",
-      "type": "enum",
-      "history": false,
-      "optional": true,
-      "values": ["music", "radio", "tv", "line_in"],
-      "value_labels": {
-        "music": { "fr": "Musique", "en": "Music", "es": "Música" },
-        "radio": { "fr": "Radio", "en": "Radio", "es": "Radio" },
-        "tv": { "fr": "Télévision", "en": "TV", "es": "Televisión" },
-        "line_in": { "fr": "Entrée ligne", "en": "Line-in", "es": "Entrada de línea" }
-      },
-      "label": { "fr": "Source", "en": "Source", "es": "Fuente" }
-    },
-    { "name": "favorite", "type": "string", "history": false, "optional": true, "values_from": "favorites", "label": { "fr": "Favori", "en": "Favourite", "es": "Favorito" } },
-    { "name": "favorites", "type": "list", "history": false, "optional": true, "label": { "fr": "Favoris", "en": "Favourites", "es": "Favoritos" } },
-    { "name": "group", "type": "string", "history": false, "optional": true, "label": { "fr": "Joue avec", "en": "Plays with", "es": "Suena con" } },
-    { "name": "grouped", "type": "bool", "history": false, "optional": true, "label": { "fr": "Groupée", "en": "Grouped", "es": "Agrupado" } },
-    { "name": "speakers", "type": "list", "history": false, "optional": true, "label": { "fr": "Autres enceintes", "en": "Other speakers", "es": "Otros altavoces" } }
+    {"name": "playing", "type": "bool", "label": {"fr": "En lecture", "en": "Playing", "es": "Reproduciendo"}},
+    {"name": "volume", "type": "integer", "unit": "%", "min": 0, "max": 100, "label": {"fr": "Volume", "en": "Volume", "es": "Volumen"}},
+    {"name": "muted", "type": "bool", "history": false, "optional": true, "label": {"fr": "Son coupé", "en": "Muted", "es": "Silenciado"}},
+    {"name": "title", "type": "string", "history": false, "optional": true, "label": {"fr": "Titre", "en": "Title", "es": "Título"}},
+    {"name": "artist", "type": "string", "history": false, "optional": true, "label": {"fr": "Artiste", "en": "Artist", "es": "Artista"}},
+    {"name": "album", "type": "string", "history": false, "optional": true, "label": {"fr": "Album", "en": "Album", "es": "Álbum"}},
+    {"name": "station", "type": "string", "history": false, "optional": true, "label": {"fr": "Station", "en": "Station", "es": "Emisora"}},
+    {"name": "source", "type": "enum", "history": false, "optional": true, "values": ["music", "radio", "tv", "line_in"], "value_labels": {"music": {"fr": "Musique", "en": "Music", "es": "Música"}, "radio": {"fr": "Radio", "en": "Radio", "es": "Radio"}, "tv": {"fr": "Télévision", "en": "TV", "es": "Televisión"}, "line_in": {"fr": "Entrée ligne", "en": "Line-in", "es": "Entrada de línea"}}, "label": {"fr": "Source", "en": "Source", "es": "Fuente"}},
+    {"name": "favorite", "type": "string", "history": false, "optional": true, "values_from": "favorites", "label": {"fr": "Favori", "en": "Favourite", "es": "Favorito"}},
+    {"name": "favorites", "type": "list", "history": false, "optional": true, "label": {"fr": "Favoris", "en": "Favourites", "es": "Favoritos"}},
+    {"name": "group", "type": "string", "history": false, "optional": true, "label": {"fr": "Joue avec", "en": "Plays with", "es": "Suena con"}},
+    {"name": "grouped", "type": "bool", "history": false, "optional": true, "label": {"fr": "Groupée", "en": "Grouped", "es": "Agrupado"}},
+    {"name": "speakers", "type": "list", "history": false, "optional": true, "label": {"fr": "Autres enceintes", "en": "Other speakers", "es": "Otros altavoces"}},
+    {"name": "track_position", "type": "integer", "history": false, "unit": "s", "min": 0, "optional": true, "label": {"fr": "Position dans le morceau", "en": "Position in the track", "es": "Posición en la pista"}},
+    {"name": "track_duration", "type": "integer", "history": false, "unit": "s", "min": 0, "optional": true, "label": {"fr": "Durée du morceau", "en": "Length of the track", "es": "Duración de la pista"}},
+    {"name": "bass", "type": "integer", "history": false, "min": -10, "max": 10, "optional": true, "label": {"fr": "Graves", "en": "Bass", "es": "Graves"}},
+    {"name": "treble", "type": "integer", "history": false, "min": -10, "max": 10, "optional": true, "label": {"fr": "Aigus", "en": "Treble", "es": "Agudos"}},
+    {"name": "loudness", "type": "bool", "history": false, "optional": true, "label": {"fr": "Loudness", "en": "Loudness", "es": "Loudness"}},
+    {"name": "model", "type": "string", "history": false, "optional": true, "label": {"fr": "Modèle", "en": "Model", "es": "Modelo"}}
   ],
   "actions": [
-    {
-      "name": "set",
-      "label": { "fr": "Régler", "en": "Set", "es": "Ajustar" },
-      "params": [
-        { "name": "playing", "type": "bool", "optional": true, "label": { "fr": "En lecture", "en": "Playing", "es": "Reproduciendo" } },
-        { "name": "volume", "type": "integer", "unit": "%", "min": 0, "max": 100, "optional": true, "label": { "fr": "Volume", "en": "Volume", "es": "Volumen" } },
-        { "name": "muted", "type": "bool", "optional": true, "label": { "fr": "Son coupé", "en": "Muted", "es": "Silenciado" } }
-      ]
-    },
-    { "name": "previous", "label": { "fr": "Précédent", "en": "Previous", "es": "Anterior" }, "params": [] },
-    { "name": "next", "label": { "fr": "Suivant", "en": "Next", "es": "Siguiente" }, "params": [] },
-    {
-      "name": "play_favorite",
-      "label": { "fr": "Jouer un favori", "en": "Play a favourite", "es": "Reproducir un favorito" },
-      "params": [
-        { "name": "favorite", "type": "string", "values_from": "favorites", "label": { "fr": "Favori", "en": "Favourite", "es": "Favorito" } }
-      ]
-    },
-    {
-      "name": "join",
-      "label": { "fr": "Jouer avec", "en": "Play with", "es": "Sonar con" },
-      "params": [
-        { "name": "speaker", "type": "string", "values_from": "speakers", "label": { "fr": "Enceinte", "en": "Speaker", "es": "Altavoz" } }
-      ]
-    },
-    { "name": "leave", "label": { "fr": "Jouer seule", "en": "Play alone", "es": "Sonar sola" }, "params": [] }
+    {"name": "set", "label": {"fr": "Régler", "en": "Set", "es": "Ajustar"}, "params": [{"name": "playing", "type": "bool", "optional": true, "label": {"fr": "En lecture", "en": "Playing", "es": "Reproduciendo"}}, {"name": "volume", "type": "integer", "unit": "%", "min": 0, "max": 100, "optional": true, "label": {"fr": "Volume", "en": "Volume", "es": "Volumen"}}, {"name": "muted", "type": "bool", "optional": true, "label": {"fr": "Son coupé", "en": "Muted", "es": "Silenciado"}}]},
+    {"name": "previous", "label": {"fr": "Précédent", "en": "Previous", "es": "Anterior"}, "params": []},
+    {"name": "next", "label": {"fr": "Suivant", "en": "Next", "es": "Siguiente"}, "params": []},
+    {"name": "play_favorite", "label": {"fr": "Jouer un favori", "en": "Play a favourite", "es": "Reproducir un favorito"}, "params": [{"name": "favorite", "type": "string", "values_from": "favorites", "label": {"fr": "Favori", "en": "Favourite", "es": "Favorito"}}]},
+    {"name": "join", "label": {"fr": "Jouer avec", "en": "Play with", "es": "Sonar con"}, "params": [{"name": "speaker", "type": "string", "values_from": "speakers", "label": {"fr": "Enceinte", "en": "Speaker", "es": "Altavoz"}}]},
+    {"name": "leave", "label": {"fr": "Jouer seule", "en": "Play alone", "es": "Sonar sola"}, "params": []},
+    {"name": "seek", "label": {"fr": "Aller à", "en": "Go to", "es": "Ir a"}, "params": [{"name": "position", "type": "integer", "unit": "s", "min": 0, "label": {"fr": "Position (s)", "en": "Position (s)", "es": "Posición (s)"}}]},
+    {"name": "tone", "label": {"fr": "Régler le son", "en": "Set the sound", "es": "Ajustar el sonido"}, "params": [{"name": "bass", "type": "integer", "min": -10, "max": 10, "optional": true, "label": {"fr": "Graves", "en": "Bass", "es": "Graves"}}, {"name": "treble", "type": "integer", "min": -10, "max": 10, "optional": true, "label": {"fr": "Aigus", "en": "Treble", "es": "Agudos"}}, {"name": "loudness", "type": "bool", "optional": true, "label": {"fr": "Loudness", "en": "Loudness", "es": "Loudness"}}]}
   ],
-  "ui": {
-    "kind": "speaker",
-    "primary": "title",
-    "card": [
-      {"widget": "toggle", "field": "playing", "action": "set", "param": "playing"},
-      {"widget": "value", "field": "title"},
-      {"widget": "value", "field": "artist"},
-      {"widget": "value", "field": "station"},
-      {"widget": "slider", "field": "volume", "action": "set", "param": "volume"},
-      {"widget": "button", "action": "previous"},
-      {"widget": "button", "action": "next"}
-    ],
-    "detail": [
-      {"widget": "toggle", "field": "playing", "action": "set", "param": "playing"},
-      {"widget": "value", "field": "title"},
-      {"widget": "value", "field": "artist"},
-      {"widget": "value", "field": "album"},
-      {"widget": "value", "field": "station"},
-      {"widget": "value", "field": "source"},
-      {"widget": "slider", "field": "volume", "action": "set", "param": "volume"},
-      {"widget": "toggle", "field": "muted", "action": "set", "param": "muted"},
-      {"widget": "button", "action": "previous"},
-      {"widget": "button", "action": "next"},
-      {"widget": "enum", "field": "favorite", "action": "play_favorite", "param": "favorite"},
-      {"widget": "value", "field": "group"},
-      {"widget": "button", "action": "leave", "when": "grouped"}
-    ]
-  }
+  "ui": {"kind": "speaker", "primary": "title", "card": [{"widget": "toggle", "field": "playing", "action": "set", "param": "playing"}, {"widget": "value", "field": "title"}, {"widget": "value", "field": "artist"}, {"widget": "value", "field": "station"}, {"widget": "slider", "field": "volume", "action": "set", "param": "volume"}, {"widget": "button", "action": "previous"}, {"widget": "button", "action": "next"}], "detail": [{"widget": "toggle", "field": "playing", "action": "set", "param": "playing"}, {"widget": "value", "field": "title"}, {"widget": "value", "field": "artist"}, {"widget": "value", "field": "album"}, {"widget": "value", "field": "station"}, {"widget": "value", "field": "source"}, {"widget": "slider", "field": "volume", "action": "set", "param": "volume"}, {"widget": "toggle", "field": "muted", "action": "set", "param": "muted"}, {"widget": "button", "action": "previous"}, {"widget": "button", "action": "next"}, {"widget": "enum", "field": "favorite", "action": "play_favorite", "param": "favorite"}, {"widget": "value", "field": "group"}, {"widget": "button", "action": "leave", "when": "grouped"}]}
 }

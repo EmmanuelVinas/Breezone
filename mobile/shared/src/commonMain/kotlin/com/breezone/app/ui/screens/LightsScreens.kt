@@ -87,7 +87,7 @@ import org.koin.compose.koinInject
 /** Colors offered to the lights that have colors (as on the web). */
 private val SWATCHES = listOf("#ffb35c", "#ffd59a", "#fff3e0", "#e7f0ff", "#ff6b6b", "#ffa94d", "#69db7c", "#4dabf7", "#9775fa", "#f783ac")
 
-private fun LightState.glow(fallback: Color): Color = when {
+internal fun LightState.glow(fallback: Color): Color = when {
     mode == LightMode.Color -> hexColor(color) ?: fallback
     colorTemp != null -> kelvinColor(colorTemp)
     else -> fallback

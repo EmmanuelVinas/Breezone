@@ -141,3 +141,18 @@ fn only_its_own_actions() {
     assert!(matches!(table.act("deck_a", "audio.mixer", "set", &Map::new()), Err(Error::Unsupported(_))));
     assert!(matches!(table.act("table", "audio.mixer", "scratch", &Map::new()), Err(Error::Unsupported(_))));
 }
+
+#[test]
+fn a_deck_seeks_and_sets_the_sound_of_its_speakers() {
+    home();
+    let table: Ambiance = testing::open(json!({}), None);
+    table.act("deck_a", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Salon"}))).unwrap();
+    table.act("deck_a", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Cuisine"}))).unwrap();
+    table.act("deck_a", "audio.deck", "seek", &p(json!({"position": 90}))).unwrap();
+    assert_eq!(acted().last(), Some(&(10, "seek".into(), json!({"position": 90}))), "asked of its leader");
+    table.act("deck_a", "audio.deck", "tone", &p(json!({"bass": 3}))).unwrap();
+    let tone: Vec<i64> = acted().into_iter().filter(|(_, a, _)| a == "tone").map(|(id, ..)| id).collect();
+    assert_eq!(tone, vec![10, 11], "every speaker of the deck");
+    assert!(table.act("deck_a", "audio.deck", "tone", &Map::new()).is_err());
+    assert!(table.act("deck_b", "audio.deck", "tone", &p(json!({"bass": 1}))).is_err(), "no speaker on deck B");
+}

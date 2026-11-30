@@ -423,6 +423,7 @@ function useEnable(a: AccountView) {
     onSuccess: (v) => {
       done(v)
       qc.invalidateQueries({ queryKey: ["sources"] })
+      qc.invalidateQueries({ queryKey: ["ui-pages"] })
       qc.invalidateQueries({ queryKey: ["weather"] })
       qc.invalidateQueries({ queryKey: ["cloud"] })
     },

@@ -155,7 +155,7 @@ pub fn deck_state(table: &Table, deck: usize, speakers: &[Speaker]) -> State {
     let told = |k: &str| leader.and_then(|l| l.state.get(k)).filter(|v| !v.is_null()).cloned();
     s.insert("playing".into(), json!(told("playing").and_then(|v| v.as_bool()).unwrap_or(false)));
     s.insert("volume".into(), json!(d.volume));
-    for k in ["title", "artist", "station", "source", "favorite", "favorites"] {
+    for k in ["title", "artist", "station", "source", "favorite", "favorites", "track_position", "track_duration", "bass", "treble", "loudness"] {
         if let Some(v) = told(k) {
             s.insert(k.into(), v);
         }
@@ -265,6 +265,32 @@ impl Ambiance {
                     Ambiance::apply_volumes(&t, t.crossfader, &speakers, &mut HashMap::new())?;
                 } else if !s.group().is_empty() {
                     host::act(s.id, PLAYER, "leave", &json!({}))?;
+                }
+                Ok(())
+            }
+            // Within the track its leader plays (music only: a radio has no position).
+            "seek" => {
+                let at = params.get("position").and_then(Value::as_i64).ok_or_else(|| Error::Invalid("`position` is required".into()))?;
+                let leader = Ambiance::group(&t, deck, &speakers)?;
+                host::act(leader.id, PLAYER, "seek", &json!({"position": at.max(0)}))
+            }
+            // The sound of every speaker of the deck.
+            "tone" => {
+                let mut sound = Map::new();
+                for k in ["bass", "treble", "loudness"] {
+                    if let Some(v) = params.get(k) {
+                        sound.insert(k.into(), v.clone());
+                    }
+                }
+                if sound.is_empty() {
+                    return Err(Error::Invalid("nothing to set".into()));
+                }
+                let zone: Vec<i64> = t.decks[deck].zone.iter().copied().filter(|id| speakers.iter().any(|s| s.id == *id && s.available)).collect();
+                if zone.is_empty() {
+                    return Err(Error::Invalid("this deck has no speaker: add one first".into()));
+                }
+                for id in zone {
+                    host::act(id, PLAYER, "tone", &Value::Object(sound.clone()))?;
                 }
                 Ok(())
             }

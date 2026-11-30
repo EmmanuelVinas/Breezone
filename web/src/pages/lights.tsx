@@ -28,6 +28,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { errorText } from "@/lib/format"
+import { glow, kelvinColor } from "@/lib/light-color"
 
 /** The state of a light, as `light@1` describes it. */
 type LightState = {
@@ -42,31 +43,6 @@ type LightState = {
 }
 
 const stateOf = (d: DeviceView) => (d.state ?? {}) as LightState
-
-/** The color of a white of `kelvin` (approximation of Tanner Helland), for the display only. */
-function kelvinColor(kelvin: number) {
-  const k = kelvin / 100
-  const clamp = (v: number) => Math.round(Math.min(255, Math.max(0, v)))
-  const r = k <= 66 ? 255 : 329.698727446 * Math.pow(k - 60, -0.1332047592)
-  const g =
-    k <= 66
-      ? 99.4708025861 * Math.log(k) - 161.1195681661
-      : 288.1221695283 * Math.pow(k - 60, -0.0755148492)
-  const b =
-    k >= 66
-      ? 255
-      : k <= 19
-        ? 0
-        : 138.5177312231 * Math.log(k - 10) - 305.0447927307
-  return `rgb(${clamp(r)}, ${clamp(g)}, ${clamp(b)})`
-}
-
-/** What a lit light looks like: its color, or its white. */
-function glow(s: LightState) {
-  if (s.mode === "color" && s.color) return s.color
-  if (s.color_temp) return kelvinColor(s.color_temp)
-  return "#ffd59a"
-}
 
 function describe(s: LightState) {
   if (s.reachable === false) return t("Ne répond pas")

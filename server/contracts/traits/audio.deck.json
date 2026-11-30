@@ -1,84 +1,37 @@
 {
   "trait": "audio.deck",
   "version": 1,
-  "revision": 0,
-  "label": { "fr": "Platine", "en": "Deck", "es": "Plato" },
+  "revision": 1,
+  "since": {"track_position": 1, "track_duration": 1, "bass": 1, "treble": 1, "loudness": 1, "seek": 1, "tone": 1},
+  "label": {"fr": "Platine", "en": "Deck", "es": "Plato"},
   "state": [
-    { "name": "playing", "type": "bool", "label": { "fr": "En lecture", "en": "Playing", "es": "Reproduciendo" } },
-    { "name": "volume", "type": "integer", "unit": "%", "min": 0, "max": 100, "label": { "fr": "Volume", "en": "Volume", "es": "Volumen" } },
-    { "name": "title", "type": "string", "history": false, "optional": true, "label": { "fr": "Titre", "en": "Title", "es": "Título" } },
-    { "name": "artist", "type": "string", "history": false, "optional": true, "label": { "fr": "Artiste", "en": "Artist", "es": "Artista" } },
-    { "name": "station", "type": "string", "history": false, "optional": true, "label": { "fr": "Station", "en": "Station", "es": "Emisora" } },
-    {
-      "name": "source",
-      "type": "enum",
-      "history": false,
-      "optional": true,
-      "values": ["music", "radio", "tv", "line_in"],
-      "value_labels": {
-        "music": { "fr": "Musique", "en": "Music", "es": "Música" },
-        "radio": { "fr": "Radio", "en": "Radio", "es": "Radio" },
-        "tv": { "fr": "Télévision", "en": "TV", "es": "Televisión" },
-        "line_in": { "fr": "Entrée ligne", "en": "Line-in", "es": "Entrada de línea" }
-      },
-      "label": { "fr": "Source", "en": "Source", "es": "Fuente" }
-    },
-    { "name": "favorite", "type": "string", "history": false, "optional": true, "values_from": "favorites", "label": { "fr": "Charger un favori", "en": "Load a favourite", "es": "Cargar un favorito" } },
-    { "name": "favorites", "type": "list", "history": false, "optional": true, "label": { "fr": "Favoris", "en": "Favourites", "es": "Favoritos" } },
-    { "name": "zone", "type": "string", "history": false, "optional": true, "label": { "fr": "Joue sur", "en": "Plays on", "es": "Suena en" } },
-    { "name": "zone_speakers", "type": "list", "history": false, "optional": true, "label": { "fr": "Enceintes de la platine", "en": "Speakers of the deck", "es": "Altavoces del plato" } },
-    { "name": "speaker", "type": "string", "history": false, "optional": true, "values_from": "speakers", "label": { "fr": "Ajouter ou retirer une enceinte", "en": "Add or remove a speaker", "es": "Añadir o quitar un altavoz" } },
-    { "name": "speakers", "type": "list", "history": false, "optional": true, "label": { "fr": "Enceintes", "en": "Speakers", "es": "Altavoces" } }
+    {"name": "playing", "type": "bool", "label": {"fr": "En lecture", "en": "Playing", "es": "Reproduciendo"}},
+    {"name": "volume", "type": "integer", "unit": "%", "min": 0, "max": 100, "label": {"fr": "Volume", "en": "Volume", "es": "Volumen"}},
+    {"name": "title", "type": "string", "history": false, "optional": true, "label": {"fr": "Titre", "en": "Title", "es": "Título"}},
+    {"name": "artist", "type": "string", "history": false, "optional": true, "label": {"fr": "Artiste", "en": "Artist", "es": "Artista"}},
+    {"name": "station", "type": "string", "history": false, "optional": true, "label": {"fr": "Station", "en": "Station", "es": "Emisora"}},
+    {"name": "source", "type": "enum", "history": false, "optional": true, "values": ["music", "radio", "tv", "line_in"], "value_labels": {"music": {"fr": "Musique", "en": "Music", "es": "Música"}, "radio": {"fr": "Radio", "en": "Radio", "es": "Radio"}, "tv": {"fr": "Télévision", "en": "TV", "es": "Televisión"}, "line_in": {"fr": "Entrée ligne", "en": "Line-in", "es": "Entrada de línea"}}, "label": {"fr": "Source", "en": "Source", "es": "Fuente"}},
+    {"name": "favorite", "type": "string", "history": false, "optional": true, "values_from": "favorites", "label": {"fr": "Charger un favori", "en": "Load a favourite", "es": "Cargar un favorito"}},
+    {"name": "favorites", "type": "list", "history": false, "optional": true, "label": {"fr": "Favoris", "en": "Favourites", "es": "Favoritos"}},
+    {"name": "zone", "type": "string", "history": false, "optional": true, "label": {"fr": "Joue sur", "en": "Plays on", "es": "Suena en"}},
+    {"name": "zone_speakers", "type": "list", "history": false, "optional": true, "label": {"fr": "Enceintes de la platine", "en": "Speakers of the deck", "es": "Altavoces del plato"}},
+    {"name": "speaker", "type": "string", "history": false, "optional": true, "values_from": "speakers", "label": {"fr": "Ajouter ou retirer une enceinte", "en": "Add or remove a speaker", "es": "Añadir o quitar un altavoz"}},
+    {"name": "speakers", "type": "list", "history": false, "optional": true, "label": {"fr": "Enceintes", "en": "Speakers", "es": "Altavoces"}},
+    {"name": "track_position", "type": "integer", "history": false, "unit": "s", "min": 0, "optional": true, "label": {"fr": "Position dans le morceau", "en": "Position in the track", "es": "Posición en la pista"}},
+    {"name": "track_duration", "type": "integer", "history": false, "unit": "s", "min": 0, "optional": true, "label": {"fr": "Durée du morceau", "en": "Length of the track", "es": "Duración de la pista"}},
+    {"name": "bass", "type": "integer", "history": false, "min": -10, "max": 10, "optional": true, "label": {"fr": "Graves", "en": "Bass", "es": "Graves"}},
+    {"name": "treble", "type": "integer", "history": false, "min": -10, "max": 10, "optional": true, "label": {"fr": "Aigus", "en": "Treble", "es": "Agudos"}},
+    {"name": "loudness", "type": "bool", "history": false, "optional": true, "label": {"fr": "Loudness", "en": "Loudness", "es": "Loudness"}}
   ],
   "actions": [
-    {
-      "name": "set",
-      "label": { "fr": "Régler", "en": "Set", "es": "Ajustar" },
-      "params": [
-        { "name": "playing", "type": "bool", "optional": true, "label": { "fr": "En lecture", "en": "Playing", "es": "Reproduciendo" } },
-        { "name": "volume", "type": "integer", "unit": "%", "min": 0, "max": 100, "optional": true, "label": { "fr": "Volume", "en": "Volume", "es": "Volumen" } }
-      ]
-    },
-    { "name": "previous", "label": { "fr": "Précédent", "en": "Previous", "es": "Anterior" }, "params": [] },
-    { "name": "next", "label": { "fr": "Suivant", "en": "Next", "es": "Siguiente" }, "params": [] },
-    {
-      "name": "play_favorite",
-      "label": { "fr": "Charger un favori", "en": "Load a favourite", "es": "Cargar un favorito" },
-      "params": [
-        { "name": "favorite", "type": "string", "values_from": "favorites", "label": { "fr": "Favori", "en": "Favourite", "es": "Favorito" } }
-      ]
-    },
-    {
-      "name": "toggle_speaker",
-      "label": { "fr": "Ajouter ou retirer une enceinte", "en": "Add or remove a speaker", "es": "Añadir o quitar un altavoz" },
-      "params": [
-        { "name": "speaker", "type": "string", "values_from": "speakers", "label": { "fr": "Enceinte", "en": "Speaker", "es": "Altavoz" } }
-      ]
-    },
-    {
-      "name": "set_pad",
-      "label": { "fr": "Régler un pad", "en": "Set a pad", "es": "Ajustar un pad" },
-      "params": [
-        { "name": "pad", "type": "integer", "min": 1, "max": 8, "label": { "fr": "Pad", "en": "Pad", "es": "Pad" } },
-        { "name": "name", "type": "string", "optional": true, "label": { "fr": "Nom", "en": "Name", "es": "Nombre" } },
-        { "name": "color", "type": "string", "optional": true, "label": { "fr": "Couleur (#rrvvbb)", "en": "Colour (#rrggbb)", "es": "Color (#rrvvaa)" } }
-      ]
-    }
+    {"name": "set", "label": {"fr": "Régler", "en": "Set", "es": "Ajustar"}, "params": [{"name": "playing", "type": "bool", "optional": true, "label": {"fr": "En lecture", "en": "Playing", "es": "Reproduciendo"}}, {"name": "volume", "type": "integer", "unit": "%", "min": 0, "max": 100, "optional": true, "label": {"fr": "Volume", "en": "Volume", "es": "Volumen"}}]},
+    {"name": "previous", "label": {"fr": "Précédent", "en": "Previous", "es": "Anterior"}, "params": []},
+    {"name": "next", "label": {"fr": "Suivant", "en": "Next", "es": "Siguiente"}, "params": []},
+    {"name": "play_favorite", "label": {"fr": "Charger un favori", "en": "Load a favourite", "es": "Cargar un favorito"}, "params": [{"name": "favorite", "type": "string", "values_from": "favorites", "label": {"fr": "Favori", "en": "Favourite", "es": "Favorito"}}]},
+    {"name": "toggle_speaker", "label": {"fr": "Ajouter ou retirer une enceinte", "en": "Add or remove a speaker", "es": "Añadir o quitar un altavoz"}, "params": [{"name": "speaker", "type": "string", "values_from": "speakers", "label": {"fr": "Enceinte", "en": "Speaker", "es": "Altavoz"}}]},
+    {"name": "set_pad", "label": {"fr": "Régler un pad", "en": "Set a pad", "es": "Ajustar un pad"}, "params": [{"name": "pad", "type": "integer", "min": 1, "max": 8, "label": {"fr": "Pad", "en": "Pad", "es": "Pad"}}, {"name": "name", "type": "string", "optional": true, "label": {"fr": "Nom", "en": "Name", "es": "Nombre"}}, {"name": "color", "type": "string", "optional": true, "label": {"fr": "Couleur (#rrvvbb)", "en": "Colour (#rrggbb)", "es": "Color (#rrvvaa)"}}]},
+    {"name": "seek", "label": {"fr": "Aller à", "en": "Go to", "es": "Ir a"}, "params": [{"name": "position", "type": "integer", "unit": "s", "min": 0, "label": {"fr": "Position (s)", "en": "Position (s)", "es": "Posición (s)"}}]},
+    {"name": "tone", "label": {"fr": "Régler le son", "en": "Set the sound", "es": "Ajustar el sonido"}, "params": [{"name": "bass", "type": "integer", "min": -10, "max": 10, "optional": true, "label": {"fr": "Graves", "en": "Bass", "es": "Graves"}}, {"name": "treble", "type": "integer", "min": -10, "max": 10, "optional": true, "label": {"fr": "Aigus", "en": "Treble", "es": "Agudos"}}, {"name": "loudness", "type": "bool", "optional": true, "label": {"fr": "Loudness", "en": "Loudness", "es": "Loudness"}}]}
   ],
-  "ui": {
-    "kind": "other",
-    "primary": "title",
-    "card": [
-      {"widget": "toggle", "field": "playing", "action": "set", "param": "playing"},
-      {"widget": "value", "field": "title"},
-      {"widget": "value", "field": "artist"},
-      {"widget": "value", "field": "station"},
-      {"widget": "value", "field": "zone"},
-      {"widget": "slider", "field": "volume", "action": "set", "param": "volume"},
-      {"widget": "button", "action": "previous"},
-      {"widget": "button", "action": "next"},
-      {"widget": "enum", "field": "favorite", "action": "play_favorite", "param": "favorite"},
-      {"widget": "enum", "field": "speaker", "action": "toggle_speaker", "param": "speaker"}
-    ]
-  }
+  "ui": {"kind": "other", "primary": "title", "card": [{"widget": "toggle", "field": "playing", "action": "set", "param": "playing"}, {"widget": "value", "field": "title"}, {"widget": "value", "field": "artist"}, {"widget": "value", "field": "station"}, {"widget": "value", "field": "zone"}, {"widget": "slider", "field": "volume", "action": "set", "param": "volume"}, {"widget": "button", "action": "previous"}, {"widget": "button", "action": "next"}, {"widget": "enum", "field": "favorite", "action": "play_favorite", "param": "favorite"}, {"widget": "enum", "field": "speaker", "action": "toggle_speaker", "param": "speaker"}]}
 }

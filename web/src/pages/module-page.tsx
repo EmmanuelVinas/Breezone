@@ -1,3 +1,4 @@
+import { createContext, useContext, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useParams } from "react-router"
 import { CircleAlert } from "lucide-react"
@@ -11,11 +12,30 @@ import { lang, t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { PageHeader } from "@/components/app-shell"
 import { GenericControls } from "@/components/generic-controls"
+import {
+  AmbianceConsole,
+  LightSpots,
+  MusicLibrary,
+  SpeakerStage,
+} from "@/components/ambiance"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 
 /** The blocks this version draws; any other says that it needs an update. */
-const KNOWN = new Set(["devices", "console", "deck", "mixer", "pads"])
+const KNOWN = new Set([
+  "devices",
+  "console",
+  "deck",
+  "mixer",
+  "pads",
+  "library",
+])
+
+/** The deck the library loads on, chosen by the MUSIQUE button of a deck. */
+const LibraryFocus = createContext<[0 | 1 | null, (d: 0 | 1 | null) => void]>([
+  null,
+  () => {},
+])
 
 /** A speaker drawn flat, lit while it plays. */
 function SpeakerPicture({ lit }: { lit: boolean }) {
@@ -85,13 +105,17 @@ function VisualCard({ d }: { d: DeviceView }) {
   )
 }
 
-function DevicesBlock({ block }: { block: UiBlock }) {
+function DevicesBlock({ module, block }: { module: string; block: UiBlock }) {
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
   const kind = typeof block.kind === "string" ? block.kind : null
   const shown = (devices.data ?? []).filter(
     (d) => !kind || deviceType(d).id === kind
   )
   if (devices.isLoading) return <Skeleton className="h-48 rounded-3xl" />
+  // The lights as spots on the sides of the page, the speakers on a stage.
+  if (block.style === "spots") return <LightSpots lights={shown} />
+  if (block.style === "stage")
+    return <SpeakerStage speakers={shown} module={module} />
   if (!shown.length)
     return (
       <p className="text-sm text-muted-foreground">{t("Aucun appareil.")}</p>
@@ -209,7 +233,9 @@ function Block({ module, block }: { module: string; block: UiBlock }) {
   if (!KNOWN.has(block.block)) return <UnknownBlock />
   switch (block.block) {
     case "devices":
-      return <DevicesBlock block={block} />
+      return <DevicesBlock module={module} block={block} />
+    case "library":
+      return <Library module={module} block={block} />
     case "deck":
     case "mixer":
       return <ModuleDeviceBlock module={module} block={block} />
@@ -217,6 +243,8 @@ function Block({ module, block }: { module: string; block: UiBlock }) {
       return <Pads module={module} reference={block.reference} />
     case "console": {
       const parts = Array.isArray(block.parts) ? (block.parts as UiBlock[]) : []
+      if (parts.some((p) => p.block === "deck"))
+        return <Console module={module} parts={parts} />
       return (
         <div className="grid items-start gap-4 rounded-3xl border bg-card/60 p-4 md:grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
           {parts.map((p, i) => (
@@ -229,11 +257,36 @@ function Block({ module, block }: { module: string; block: UiBlock }) {
   return null
 }
 
+function Console({ module, parts }: { module: string; parts: UiBlock[] }) {
+  const [, setFocus] = useContext(LibraryFocus)
+  return (
+    <AmbianceConsole
+      module={module}
+      parts={parts}
+      onLibrary={(deck) => {
+        setFocus(deck)
+        document
+          .getElementById("ambiance-library")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" })
+      }}
+    />
+  )
+}
+
+function Library({ module, block }: { module: string; block: UiBlock }) {
+  const [focus] = useContext(LibraryFocus)
+  const decks = Array.isArray(block.decks)
+    ? block.decks.filter((d): d is string => typeof d === "string")
+    : []
+  return <MusicLibrary module={module} decks={decks} focus={focus} />
+}
+
 /** A page a module adds (`pages` of its manifest), drawn from its blocks. */
 export function ModulePage() {
   const { module, page } = useParams()
   const pages = useQuery({ queryKey: ["ui-pages"], queryFn: api.uiPages })
   const found = pages.data?.find((p) => p.module === module && p.id === page)
+  const focus = useState<0 | 1 | null>(null)
   if (pages.isLoading) return <Skeleton className="h-64 rounded-3xl" />
   if (!found)
     return (
@@ -242,13 +295,21 @@ export function ModulePage() {
       </p>
     )
   return (
-    <>
-      <PageHeader title={found.label[lang()]} />
-      <div className="grid gap-6">
-        {found.blocks.map((b, i) => (
-          <Block key={i} module={found.module} block={b} />
-        ))}
+    <LibraryFocus.Provider value={focus}>
+      {/* Spots on its sides: room for them on a wide screen. */}
+      <div
+        className={cn(
+          "relative",
+          found.blocks.some((b) => b.style === "spots") && "xl:px-24"
+        )}
+      >
+        <PageHeader title={found.label[lang()]} />
+        <div className="grid gap-6">
+          {found.blocks.map((b, i) => (
+            <Block key={i} module={found.module} block={b} />
+          ))}
+        </div>
       </div>
-    </>
+    </LibraryFocus.Provider>
   )
 }

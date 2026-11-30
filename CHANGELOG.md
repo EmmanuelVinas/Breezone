@@ -6,6 +6,22 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The « Ambience » page of the table of ambience is a mixing console, on the web and in the app:
+  the speakers drawn as speakers (their woofer beats while they play), the lights as spots on the
+  sides of the page throwing their colour on it, two decks with a wheel to turn (it moves within
+  the track), the sound of their speakers (bass, treble, loudness), their pads, a table with the
+  faders of the decks, the main volume, the fade and the crossfader, and the favourites to load on
+  a deck (table of ambience module 1.1.0).
+- Sonos speakers give where they are in the track and its length, go to a position within it, and
+  have their bass, treble and loudness set; their model is shown (Sonos module 1.1.0).
+
+### Fixed
+
+- A module that reaches no hardware of its own (the table of ambience) can be added from Settings ›
+  Modules › Add a module, without an address; its page shows in the menu at once.
+
 ## [0.14.0-beta.3] - 2026-11-30
 
 ### Added

@@ -27,6 +27,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,7 +70,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 /** The blocks this version of the app draws; any other says that it needs an update. */
-private val KNOWN_BLOCKS = setOf("devices", "console", "deck", "mixer", "pads")
+private val KNOWN_BLOCKS = setOf("devices", "console", "deck", "mixer", "pads", "library")
 
 /** The icon a module's page names (`icons` of `server/contracts/ui.json`). */
 fun uiIcon(name: String): ImageVector = when (name) {
@@ -85,7 +91,7 @@ fun uiIcon(name: String): ImageVector = when (name) {
     else -> FzIcons.Box
 }
 
-private fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
+internal fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 
 /** A page a module adds to the bar (`pages` of its manifest), drawn from its blocks. */
 @Composable
@@ -99,32 +105,49 @@ fun ModulePageScreen(serverId: String, installationId: Long?, module: String, pa
     val inst = installationId?.let { servers.installation(serverId, it) }
     val data = all[serverId] ?: ServerDevices()
     val here = server?.modulesHere(inst) ?: true
-    LaunchedEffect(serverId) { hub.followDevices(serverId) }
+    LaunchedEffect(serverId) { hub.followDevices(serverId, withScenes = true) }
     val page = data.pages.firstOrNull { it.module == module && it.id == pageId }
     val ctx = HomeContext(
         hub = hub, serverId = serverId, installation = inst, devices = if (here) data.modules else emptyList(), rooms = data.rooms,
         server = data, pages = AppPage.of(PageContext(inst, data, here)), live = null, day = null, weather = null,
         routines = null, deviceStatus = deviceStatus, commandStatus = commandStatus, nav = nav,
     )
+    var focus by remember { mutableStateOf<Int?>(null) }
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val onLibrary: (Int) -> Unit = { deck ->
+        focus = deck
+        val at = page?.blocks?.indexOfFirst { it.text("block") == "library" } ?: -1
+        if (at >= 0) scope.launch { list.animateScrollToItem(at) }
+    }
+    // The lights of a page with spots throw their glow on its sides.
+    val spots = page?.blocks?.any { it.text("style") == "spots" } == true
+    val glowing = if (spots) ctx.devices.filter { it.deviceKind == DeviceKind.Light } else emptyList()
     Scaffold(topBar = { FzTopBar(page?.label?.text() ?: "") }) { padding ->
         LazyColumn(
-            Modifier.fillMaxSize(),
+            state = list,
+            modifier = Modifier.fillMaxSize().spotsGlow(glowing),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (page == null) {
                 if (data.loaded) item(key = "gone", contentType = "note") { SectionCard { Muted(stringResource(Res.string.module_page_gone)) } }
             } else {
-                itemsIndexed(page.blocks, key = { i, _ -> "block-$i" }, contentType = { _, b -> b.text("block") ?: "" }) { _, b -> PageBlock(b, ctx, page.module) }
+                itemsIndexed(page.blocks, key = { i, _ -> "block-$i" }, contentType = { _, b -> b.text("block") ?: "" }) { _, b -> PageBlock(b, ctx, page.module, focus, onLibrary) }
             }
         }
     }
 }
 
 @Composable
-private fun PageBlock(block: JsonObject, ctx: HomeContext, module: String) {
+private fun PageBlock(block: JsonObject, ctx: HomeContext, module: String, focus: Int?, onLibrary: (Int) -> Unit) {
     when (block.text("block")?.takeIf { it in KNOWN_BLOCKS }) {
-        "devices" -> DevicesBlock(block, ctx)
+        "devices" -> when (block.text("style")) {
+            "stage" -> SpeakerStage(ctx.devices.filter { it.deviceKind.id == block.text("kind") }, ctx, module)
+            "spots" -> LightSpotsRow(ctx.devices.filter { it.deviceKind.id == block.text("kind") }, ctx)
+            else -> DevicesBlock(block, ctx)
+        }
+        "library" -> MusicLibrary(block.words("decks").map { ctx.moduleDevice(module, it) }, ctx, focus)
         "deck", "mixer" -> ctx.moduleDevice(module, block.text("reference"))?.let { d ->
             SectionCard {
                 GenericEntry(d, ctx)
@@ -132,24 +155,26 @@ private fun PageBlock(block: JsonObject, ctx: HomeContext, module: String) {
             }
         }
         "pads" -> ctx.moduleDevice(module, block.text("reference"))?.let { SectionCard { PadsGrid(it, ctx) } }
-        "console" -> Column(
+        "console" -> if ((block["parts"] as? JsonArray)?.any { (it as? JsonObject)?.text("block") == "deck" } == true) {
+            AmbianceConsole((block["parts"] as JsonArray).mapNotNull { it as? JsonObject }, ctx, module, onLibrary)
+        } else Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Fz.colors.card).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            (block["parts"] as? JsonArray)?.mapNotNull { it as? JsonObject }?.forEach { PageBlock(it, ctx, module) }
+            (block["parts"] as? JsonArray)?.mapNotNull { it as? JsonObject }?.forEach { PageBlock(it, ctx, module, focus, onLibrary) }
         }
         else -> SectionCard { Muted(stringResource(Res.string.module_page_update)) }
     }
 }
 
 /** A device of the page's module, by its reference in its source (`deck_a`). */
-private fun HomeContext.moduleDevice(module: String, reference: String?): DeviceView? =
+internal fun HomeContext.moduleDevice(module: String, reference: String?): DeviceView? =
     devices.firstOrNull { it.source == module && (it.reference as? JsonPrimitive)?.contentOrNull == reference }
 
-private fun JsonObject.words(key: String): List<String> = (this[key] as? JsonArray)?.map { (it as? JsonPrimitive)?.contentOrNull.orEmpty() }.orEmpty()
+internal fun JsonObject.words(key: String): List<String> = (this[key] as? JsonArray)?.map { (it as? JsonPrimitive)?.contentOrNull.orEmpty() }.orEmpty()
 
 /** "#rrggbb" → its colour (the colour a pad was given). */
-private fun padColor(hex: String): Color? =
+internal fun padColor(hex: String): Color? =
     hex.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { Color(0xFF000000 or it) }
 
 /** Its pads: buttons the automations listen to, with the names and colours given them. */

@@ -28,6 +28,11 @@ data class AudioDeckState(
     val zoneSpeakers: List<String>? = null,
     val speaker: String? = null,
     val speakers: List<String>? = null,
+    val trackPosition: Long? = null,
+    val trackDuration: Long? = null,
+    val bass: Long? = null,
+    val treble: Long? = null,
+    val loudness: Boolean? = null,
 )
 
 /** Deck (`audio.deck@1`): action `set`. */
@@ -63,6 +68,20 @@ data class AudioDeckSetPad(
     val pad: Long? = null,
     val name: String? = null,
     val color: String? = null,
+)
+
+/** Deck (`audio.deck@1`): action `seek`. */
+@Serializable
+data class AudioDeckSeek(
+    val position: Long? = null,
+)
+
+/** Deck (`audio.deck@1`): action `tone`. */
+@Serializable
+data class AudioDeckTone(
+    val bass: Long? = null,
+    val treble: Long? = null,
+    val loudness: Boolean? = null,
 )
 
 /** Mixing desk (`audio.mixer@1`): state. */
@@ -353,6 +372,12 @@ data class MediaPlayerState(
     val group: String? = null,
     val grouped: Boolean? = null,
     val speakers: List<String>? = null,
+    val trackPosition: Long? = null,
+    val trackDuration: Long? = null,
+    val bass: Long? = null,
+    val treble: Long? = null,
+    val loudness: Boolean? = null,
+    val model: String? = null,
 )
 
 /** Speaker (`media.player@1`): action `set`. */
@@ -386,6 +411,20 @@ data class MediaPlayerJoin(
 /** Speaker (`media.player@1`): action `leave`, without parameters. */
 @Serializable
 class MediaPlayerLeave
+
+/** Speaker (`media.player@1`): action `seek`. */
+@Serializable
+data class MediaPlayerSeek(
+    val position: Long? = null,
+)
+
+/** Speaker (`media.player@1`): action `tone`. */
+@Serializable
+data class MediaPlayerTone(
+    val bass: Long? = null,
+    val treble: Long? = null,
+    val loudness: Boolean? = null,
+)
 
 /** Solar inverter (`solar.inverter@1`): state. */
 @Serializable
@@ -604,7 +643,7 @@ data class ZigbeeBridgePair(
 val TRAITS = listOf("audio.deck@1", "audio.mixer@1", "button@1", "camera@1", "climate.zone@1", "cover.position@1", "energy.battery@1", "energy.meter@1", "ev.charger@1", "gateway@1", "light@1", "media.player@1", "solar.inverter@1", "solar.panel@1", "energy.power@1", "environment.sensor@1", "generic.button@1", "generic.number@1", "generic.select@1", "generic.sensor@1", "generic.switch@1", "solar.forecast@1", "switch.relay@1", "ventilation.room@1", "ventilation.unit@1", "zigbee.bridge@1")
 
 /** Highest revision of each trait known to this version. */
-val TRAIT_REVISIONS = mapOf("audio.deck@1" to 0, "audio.mixer@1" to 0, "button@1" to 1, "camera@1" to 0, "climate.zone@1" to 0, "cover.position@1" to 0, "energy.battery@1" to 0, "energy.meter@1" to 0, "ev.charger@1" to 2, "gateway@1" to 0, "light@1" to 0, "media.player@1" to 0, "solar.inverter@1" to 0, "solar.panel@1" to 0, "energy.power@1" to 0, "environment.sensor@1" to 0, "generic.button@1" to 0, "generic.number@1" to 0, "generic.select@1" to 0, "generic.sensor@1" to 0, "generic.switch@1" to 0, "solar.forecast@1" to 0, "switch.relay@1" to 0, "ventilation.room@1" to 0, "ventilation.unit@1" to 0, "zigbee.bridge@1" to 0)
+val TRAIT_REVISIONS = mapOf("audio.deck@1" to 1, "audio.mixer@1" to 0, "button@1" to 1, "camera@1" to 0, "climate.zone@1" to 0, "cover.position@1" to 0, "energy.battery@1" to 0, "energy.meter@1" to 0, "ev.charger@1" to 2, "gateway@1" to 0, "light@1" to 0, "media.player@1" to 1, "solar.inverter@1" to 0, "solar.panel@1" to 0, "energy.power@1" to 0, "environment.sensor@1" to 0, "generic.button@1" to 0, "generic.number@1" to 0, "generic.select@1" to 0, "generic.sensor@1" to 0, "generic.switch@1" to 0, "solar.forecast@1" to 0, "switch.relay@1" to 0, "ventilation.room@1" to 0, "ventilation.unit@1" to 0, "zigbee.bridge@1" to 0)
 
 /** Kind of device each trait makes (its `ui.kind`). */
 val TRAIT_KINDS = mapOf("audio.deck" to "other", "audio.mixer" to "other", "button" to "remote", "camera" to "camera", "climate.zone" to "climate", "cover.position" to "shutter", "energy.battery" to "battery", "energy.meter" to "energy", "ev.charger" to "charger", "gateway" to "other", "light" to "light", "media.player" to "speaker", "solar.inverter" to "solar", "solar.panel" to "solar", "energy.power" to "energy", "environment.sensor" to "sensor", "generic.button" to "other", "generic.number" to "other", "generic.select" to "other", "generic.sensor" to "other", "generic.switch" to "other", "solar.forecast" to "solar", "switch.relay" to "switch", "ventilation.room" to "room-air", "ventilation.unit" to "ventilation", "zigbee.bridge" to "other")

@@ -200,6 +200,26 @@ pub struct Playback {
     pub artist: Option<String>,
     pub album: Option<String>,
     pub station: Option<String>,
+    /// Where it is in the track, and how long the track is (seconds): music only.
+    pub position: Option<i64>,
+    pub duration: Option<i64>,
+}
+
+/// "0:01:42" → 102 seconds.
+pub fn seconds(hms: &str) -> Option<i64> {
+    let mut total = 0i64;
+    let mut parts = 0;
+    for p in hms.trim().split(':') {
+        total = total * 60 + p.parse::<i64>().ok()?;
+        parts += 1;
+    }
+    (parts >= 2).then_some(total)
+}
+
+/// 102 seconds → "0:01:42", as `Seek` takes it.
+pub fn hms(seconds: i64) -> String {
+    let s = seconds.max(0);
+    format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }
 
 /// The DIDL-Lite of a metadata field (escaped in the answer), or nothing.
@@ -237,6 +257,8 @@ pub fn playback_of(transport: &str, position: &str, media: &str) -> Playback {
             p.title = text(&track, "dc:title");
             p.artist = text(&track, "dc:creator");
             p.album = text(&track, "upnp:album");
+            p.duration = text(position, "TrackDuration").and_then(|d| seconds(&d)).filter(|d| *d > 0);
+            p.position = p.duration.and(text(position, "RelTime").and_then(|t| seconds(&t)));
         }
         _ => {}
     }
@@ -332,6 +354,8 @@ pub struct Sonos {
     bases: RefCell<Vec<String>>,
     household: Option<String>,
     favorites: RefCell<Option<(i64, Vec<Favorite>)>>,
+    /// The model of each speaker ("Sonos Beam"), read once.
+    models: RefCell<std::collections::HashMap<String, String>>,
 }
 
 impl Sonos {
@@ -398,6 +422,17 @@ impl Sonos {
         Ok((zone, coordinator, zones))
     }
 
+    /// The model of a speaker ("Sonos Beam"), from its description, read once.
+    fn model(&self, z: &Zone) -> Option<String> {
+        if let Some(m) = self.models.borrow().get(&z.uid) {
+            return Some(m.clone());
+        }
+        let a = host::request("GET", &format!("{}/xml/device_description.xml", z.base), &[], None, 3000).ok().filter(|a| a.status == 200)?;
+        let m = text(&String::from_utf8_lossy(&a.body), "modelName")?;
+        self.models.borrow_mut().insert(z.uid.clone(), m.clone());
+        Some(m)
+    }
+
     fn play_favorite(&self, coordinator: &Zone, title: &str) -> Result<()> {
         let find = |list: Vec<Favorite>| list.into_iter().find(|f| f.title == title);
         let favorite = match find(self.favorites(&coordinator.base, false)?) {
@@ -439,6 +474,10 @@ pub fn state_of(zone: &Zone, zones: &[Zone], playback: &Playback, volume: Option
     if let Some(source) = playback.source {
         s.insert("source".into(), json!(source));
     }
+    if let (Some(at), Some(of)) = (playback.position, playback.duration) {
+        s.insert("track_position".into(), json!(at.clamp(0, of)));
+        s.insert("track_duration".into(), json!(of));
+    }
     if !favorites.is_empty() {
         s.insert("favorites".into(), json!(favorites.iter().map(|f| f.title.clone()).collect::<Vec<_>>()));
     }
@@ -459,7 +498,7 @@ impl Driver for Sonos {
     fn open(config: Value, _secret: Option<Value>) -> Result<Self> {
         let host_ = config["host"].as_str().and_then(host_of).ok_or_else(|| Error::Invalid("invalid speaker address".into()))?;
         let household = config["device_id"].as_str().map(str::trim).filter(|d| !d.is_empty()).map(str::to_string);
-        Ok(Self { bases: RefCell::new(vec![format!("http://{host_}:1400")]), household, favorites: RefCell::new(None) })
+        Ok(Self { bases: RefCell::new(vec![format!("http://{host_}:1400")]), household, favorites: RefCell::new(None), models: RefCell::default() })
     }
 
     fn describe(&self) -> Result<Described> {
@@ -502,7 +541,19 @@ impl Driver for Sonos {
                 }
             };
             let muted = soap(&z.base, RENDERING, "GetMute", MASTER).ok().and_then(|a| text(&a, "CurrentMute")).map(|m| m == "1");
-            out.push((z.uid.clone(), state_of(z, &zones, playback, volume, muted, &favorites)));
+            let mut state = state_of(z, &zones, playback, volume, muted, &favorites);
+            for (field, action, answer) in [("bass", "GetBass", "CurrentBass"), ("treble", "GetTreble", "CurrentTreble")] {
+                if let Some(v) = soap(&z.base, RENDERING, action, INSTANCE).ok().and_then(|a| text(&a, answer)).and_then(|v| v.parse::<i64>().ok()) {
+                    state.insert(field.into(), json!(v.clamp(-10, 10)));
+                }
+            }
+            if let Some(l) = soap(&z.base, RENDERING, "GetLoudness", MASTER).ok().and_then(|a| text(&a, "CurrentLoudness")) {
+                state.insert("loudness".into(), json!(l == "1"));
+            }
+            if let Some(m) = self.model(z) {
+                state.insert("model".into(), json!(m));
+            }
+            out.push((z.uid.clone(), state));
         }
         match (out.is_empty(), last) {
             (true, Some(e)) => Err(e),
@@ -552,6 +603,28 @@ impl Driver for Sonos {
                 soap(&zone.base, AV_TRANSPORT, "SetAVTransportURI", &format!("{INSTANCE}<CurrentURI>{uri}</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>")).map(|_| ())
             }
             "leave" => soap(&zone.base, AV_TRANSPORT, "BecomeCoordinatorOfStandaloneGroup", INSTANCE).map(|_| ()),
+            // Asked of the group: only a track of the queue has a position (not a radio, not the TV).
+            "seek" => {
+                let at = params.get("position").and_then(Value::as_i64).ok_or_else(|| Error::Invalid("`position` is required".into()))?;
+                transport("Seek", &format!("{INSTANCE}<Unit>REL_TIME</Unit><Target>{}</Target>", hms(at)))
+            }
+            "tone" => {
+                let mut done = false;
+                for (param, action, arg) in [("bass", "SetBass", "DesiredBass"), ("treble", "SetTreble", "DesiredTreble")] {
+                    if let Some(v) = params.get(param).and_then(Value::as_i64) {
+                        soap(&zone.base, RENDERING, action, &format!("{INSTANCE}<{arg}>{}</{arg}>", v.clamp(-10, 10)))?;
+                        done = true;
+                    }
+                }
+                if let Some(on) = params.get("loudness").and_then(Value::as_bool) {
+                    soap(&zone.base, RENDERING, "SetLoudness", &format!("{MASTER}<DesiredLoudness>{}</DesiredLoudness>", u8::from(on)))?;
+                    done = true;
+                }
+                if !done {
+                    return Err(Error::Invalid("nothing to set".into()));
+                }
+                Ok(())
+            }
             other => Err(Error::Unsupported(format!("media.player.{other}"))),
         }
     }

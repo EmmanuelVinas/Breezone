@@ -211,6 +211,7 @@ export function ModuleSettingsCard({ source }: { source: SourceView }) {
       toast.success(t("Réglages enregistrés"))
       setValues(null)
       qc.invalidateQueries({ queryKey: ["sources"] })
+      qc.invalidateQueries({ queryKey: ["ui-pages"] })
       qc.invalidateQueries({ queryKey: ["devices"] })
     },
     onError: (e) => toast.error(errorText(e)),

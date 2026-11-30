@@ -229,6 +229,7 @@ function DeviceRow({
       qc.setQueryData(["twins", device.source_id], v)
       qc.invalidateQueries({ queryKey: ["devices"] })
       qc.invalidateQueries({ queryKey: ["sources"] })
+      qc.invalidateQueries({ queryKey: ["ui-pages"] })
     },
     onError: (e) => toast.error(errorText(e)),
   })
@@ -1046,6 +1047,7 @@ function SourceDetail({
     mutationFn: () => api.refreshSource(source.id),
     onSuccess: (s) => {
       qc.invalidateQueries({ queryKey: ["sources"] })
+      qc.invalidateQueries({ queryKey: ["ui-pages"] })
       qc.invalidateQueries({ queryKey: ["devices"] })
       if (s.status.state === "online")
         toast.success(t("« {name} » répond", { name: s.name }))
@@ -1058,6 +1060,7 @@ function SourceDetail({
     mutationFn: () => api.locateSource(source.id),
     onSuccess: (s) => {
       qc.invalidateQueries({ queryKey: ["sources"] })
+      qc.invalidateQueries({ queryKey: ["ui-pages"] })
       qc.invalidateQueries({ queryKey: ["devices"] })
       if (s.moved)
         toast.success(
@@ -1094,6 +1097,7 @@ function SourceDetail({
     onSuccess: () => {
       toast.success(t("« {name} » retiré", { name: source.name }))
       qc.invalidateQueries({ queryKey: ["sources"] })
+      qc.invalidateQueries({ queryKey: ["ui-pages"] })
       qc.invalidateQueries({ queryKey: ["devices"] })
     },
     onError: (e) => toast.error(errorText(e)),
@@ -1384,6 +1388,7 @@ function AddModuleDialog({
           })
     )
     qc.invalidateQueries({ queryKey: ["sources"] })
+    qc.invalidateQueries({ queryKey: ["ui-pages"] })
     qc.invalidateQueries({ queryKey: ["devices"] })
     onClose()
   }
@@ -1422,6 +1427,16 @@ function AddModuleDialog({
   } | null>(null)
   const needsMore = (driver: string) =>
     extraFields(drivers.data?.find((d) => d.id === driver)).length > 0
+  // A module that reaches no hardware of its own (a table of ambience): added without an address.
+  const noAddress = !(
+    drivers.data?.find((d) => d.id === driver)?.config ?? []
+  ).some((f) => f.name === "host")
+  const addPlain = useMutation({
+    mutationFn: (p: { driver: string; name: string }) =>
+      api.createSource({ driver: p.driver, name: p.name, config: {} }),
+    onSuccess: (s) => added(s),
+    onError: (e) => toast.error(errorText(e)),
+  })
   const configuringInfo = drivers.data?.find(
     (d) => d.id === configuring?.driver
   )
@@ -1446,6 +1461,7 @@ function AddModuleDialog({
     onSuccess: (s) => {
       toast.success(t("« {name} » ajouté", { name: s.name }))
       qc.invalidateQueries({ queryKey: ["sources"] })
+      qc.invalidateQueries({ queryKey: ["ui-pages"] })
       qc.invalidateQueries({ queryKey: ["devices"] })
       setLinking(null)
       onClose()
@@ -1480,6 +1496,7 @@ function AddModuleDialog({
     onSuccess: (s) => {
       toast.success(t("« {name} » appairé", { name: s.name }))
       qc.invalidateQueries({ queryKey: ["sources"] })
+      qc.invalidateQueries({ queryKey: ["ui-pages"] })
       qc.invalidateQueries({ queryKey: ["devices"] })
       setPairing(null)
       onClose()
@@ -1757,7 +1774,9 @@ function AddModuleDialog({
           )}
         </div>
         <div className="grid gap-2 border-t pt-4">
-          <Label htmlFor="module-host">{t("Ou par son adresse")}</Label>
+          <Label htmlFor="module-host">
+            {noAddress ? t("Ou sans adresse") : t("Ou par son adresse")}
+          </Label>
           {ownPort(manifestOf(driver)) && (
             <p className="text-xs text-muted-foreground">
               {t(
@@ -1778,28 +1797,37 @@ function AddModuleDialog({
                 ))}
               </SelectContent>
             </Select>
-            <Input
-              id="module-host"
-              value={host}
-              placeholder={
-                ownPort(manifestOf(driver))
-                  ? "192.168.1.30:5001"
-                  : "192.168.1.40"
-              }
-              onChange={(e) => setHost(e.target.value)}
-            />
+            {!noAddress && (
+              <Input
+                id="module-host"
+                value={host}
+                placeholder={
+                  ownPort(manifestOf(driver))
+                    ? "192.168.1.30:5001"
+                    : "192.168.1.40"
+                }
+                onChange={(e) => setHost(e.target.value)}
+              />
+            )}
             <Button
               variant="outline"
               disabled={
-                !host.trim() ||
-                add.isPending ||
-                // A HomeKit accessory listens on a port of its own.
-                (ownPort(manifestOf(driver)) && !/:\d+$/.test(host.trim()))
+                noAddress
+                  ? addPlain.isPending
+                  : !host.trim() ||
+                    add.isPending ||
+                    // A HomeKit accessory listens on a port of its own.
+                    (ownPort(manifestOf(driver)) && !/:\d+$/.test(host.trim()))
               }
               onClick={() => {
                 const label =
                   byAddress.find((d) => d.id === driver)?.label ?? driver
                 const pairing = manifestOf(driver)?.pairing
+                if (noAddress) {
+                  if (needsMore(driver)) setConfiguring({ driver, name: label })
+                  else addPlain.mutate({ driver, name: label })
+                  return
+                }
                 // The bridge's button, or the accessory's code, as when found by the search.
                 if (pairing === "button")
                   setLinking(typed(driver, label, host.trim()))
@@ -1860,6 +1888,7 @@ function IgnoredCard({ sourceId }: { sourceId: number }) {
       qc.setQueryData(["twins", sourceId], v)
       qc.invalidateQueries({ queryKey: ["devices"] })
       qc.invalidateQueries({ queryKey: ["sources"] })
+      qc.invalidateQueries({ queryKey: ["ui-pages"] })
     },
     onError: (e) => toast.error(errorText(e)),
   })
@@ -1976,6 +2005,7 @@ function TwinsCard({ sourceId }: { sourceId: number }) {
       qc.setQueryData(["twins", sourceId], v)
       qc.invalidateQueries({ queryKey: ["devices"] })
       qc.invalidateQueries({ queryKey: ["sources"] })
+      qc.invalidateQueries({ queryKey: ["ui-pages"] })
       show(input.reference, true)
     },
     onError: (e, input) => {

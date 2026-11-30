@@ -174,3 +174,5 @@
 .fz-flow[data-idle] { animation: none; opacity: 0.3; }
 @keyframes fz-flow { to { background-position: 12px center; } }
 @media (prefers-reduced-motion: reduce) { .fz-flow { animation: none; } }
+/* A speaker's woofer beating while it plays (the table of ambience). */
+@keyframes fz-thump { from { transform: scale(1); } to { transform: scale(0.94); } }

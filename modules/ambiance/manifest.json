@@ -1,6 +1,6 @@
 {
   "id": "ambiance",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": {
     "en": "Table of ambience",
     "es": "Mesa de ambiente",
@@ -19,7 +19,7 @@
   },
   "provides": {
     "traits": [
-      "audio.deck@1.0",
+      "audio.deck@1.1",
       "audio.mixer@1.0",
       "button@1.1"
     ]
@@ -49,14 +49,41 @@
         "kind": "speaker"
       },
       "blocks": [
-        { "block": "devices", "kind": "speaker", "style": "visual" },
+        {
+          "block": "devices",
+          "kind": "light",
+          "style": "spots"
+        },
+        {
+          "block": "devices",
+          "kind": "speaker",
+          "style": "stage"
+        },
         {
           "block": "console",
           "dock": "bottom",
           "parts": [
-            { "block": "deck", "reference": "deck_a", "pads": "pads_a" },
-            { "block": "mixer", "reference": "table" },
-            { "block": "deck", "reference": "deck_b", "pads": "pads_b" }
+            {
+              "block": "deck",
+              "reference": "deck_a",
+              "pads": "pads_a"
+            },
+            {
+              "block": "mixer",
+              "reference": "table"
+            },
+            {
+              "block": "deck",
+              "reference": "deck_b",
+              "pads": "pads_b"
+            }
+          ]
+        },
+        {
+          "block": "library",
+          "decks": [
+            "deck_a",
+            "deck_b"
           ]
         }
       ]
