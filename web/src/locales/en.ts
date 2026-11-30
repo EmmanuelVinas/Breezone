@@ -1873,13 +1873,6 @@ const en: Record<string, string> = {
     "First give the deck a speaker (SPEAKERS button).",
   "Envoi de « {name} »…": "Sending « {name} »…",
   "Déposez pour jouer sur la platine {deck}": "Drop to play on deck {deck}",
-  "Les enceintes prendront les fichiers à {url}":
-    "The speakers will take the files at {url}",
-  "Pour jouer les fichiers déposés sur une platine, les enceintes doivent joindre Breezone sur le réseau local : son adresse et son port (ceux du conteneur, publiés sur le serveur).":
-    "To play the files dropped on a deck, the speakers must reach Breezone on the local network: its address and its port (those of the container, published on the server).",
-  "Vérifier et enregistrer": "Check and save",
-  "Un administrateur doit l'indiquer ici.":
-    "An administrator must give it here.",
   "{n} titre": "{n} track",
   "{n} titres": "{n} tracks",
   Libre: "Free",
@@ -1927,6 +1920,19 @@ const en: Record<string, string> = {
   "Chercher dans ce dossier…": "Search this folder…",
   "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) pour y jouer les albums.":
     "First give a deck a speaker (SPEAKERS button) to play the albums on it.",
+  "Pour jouer les fichiers et les albums, les enceintes doivent joindre Breezone sur le réseau local.":
+    "To play the files and the albums, the speakers must reach Breezone on the local network.",
+  "Indiquer son adresse dans Réglages › Serveurs":
+    "Give its address in Settings › Servers",
+  "Un administrateur doit indiquer son adresse dans Réglages › Serveurs.":
+    "An administrator must give its address in Settings › Servers.",
+  "Adresse sur le réseau local": "Address on the local network",
+  "Trouvée par Breezone. Les enceintes y prennent les fichiers et les albums qu'elles jouent.":
+    "Found by Breezone. The speakers take the files and albums they play there.",
+  "Les enceintes y prennent les fichiers et les albums qu'elles jouent. Dans un conteneur, Breezone ne peut pas la trouver seul : l'adresse du serveur et le port publié.":
+    "The speakers take the files and albums they play there. Inside a container, Breezone cannot find it itself: the address of the server and the published port.",
+  "Les enceintes y prennent les fichiers et les albums qu'elles jouent. Vide : trouvée par Breezone.":
+    "The speakers take the files and albums they play there. Empty: found by Breezone.",
   "Aucun favori.": "No favourite.",
   "Ou sans adresse": "Or without an address",
   "Aucun matériel : la table pilote les enceintes des autres modules (Sonos…)":

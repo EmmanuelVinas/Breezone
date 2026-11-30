@@ -6,6 +6,18 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Breezone finds by itself its address on the local network, which the speakers play the files
+  and albums from, also in a container: the server's own with `network_mode: host`, else the one
+  the browser opens it at, once checked. It can be given or changed in Settings › Servers (« This
+  server »), no longer on the « Ambience » page, which only points there while it is unknown.
+
+### Fixed
+
+- The « Albums » tab of the « Ambience » page shows why the folder of albums cannot be read
+  (missing in the container, no read access for the container's user) instead of hiding.
+
 ## [0.14.0-beta.6] - 2026-11-30
 
 ### Added

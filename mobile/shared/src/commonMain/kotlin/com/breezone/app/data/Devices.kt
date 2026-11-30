@@ -69,6 +69,8 @@ data class MediaFolder(
     val folders: List<String> = emptyList(),
     val tracks: List<MediaTrack> = emptyList(),
     val truncated: Boolean = false,
+    /** Why the folder set cannot be shown (missing, not readable). */
+    val problem: String? = null,
 )
 
 /** A song of the folder; no [url] while Breezone's address on the local network is unknown. */

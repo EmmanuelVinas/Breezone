@@ -182,11 +182,13 @@ services:
 - Un sous-dossier par album (ou par artiste, puis par album) : la page parcourt les dossiers et
   joue un album entier, ou un morceau et ceux qui le suivent. Formats : MP3, M4A, AAC, FLAC, WAV,
   OGG ; les fichiers cachés et les dossiers internes du NAS (`@eaDir`, `#recycle`) sont ignorés.
-- Le conteneur tourne sous l'utilisateur `10001` : les fichiers doivent être lisibles par lui
-  (droit de lecture pour « tout le monde » sur le dossier partagé, par exemple).
-- Les enceintes prennent les morceaux chez Breezone, sur le réseau local : dans un conteneur, un
-  administrateur indique une fois l'adresse de Breezone sur le réseau local (la page le demande),
-  par exemple `http://192.168.1.20:8427`.
+- Le conteneur tourne sous l'utilisateur `10001` : le dossier et ses fichiers doivent être lisibles
+  par lui. Sur un NAS, donnez la lecture à « Tout le monde » dans les autorisations du dossier
+  partagé ; sinon la page « Ambiance » affiche « Breezone ne peut pas lire… ».
+- Les enceintes prennent les morceaux chez Breezone, sur le réseau local. Breezone trouve seul son
+  adresse : avec `network_mode: host`, c'est celle du serveur ; en réseau bridge, c'est celle à
+  laquelle vous ouvrez Breezone dans le navigateur (`http://192.168.1.20:8427`), une fois vérifiée.
+  Sinon, ou pour la changer : *Réglages › Serveurs › Adresse sur le réseau local*.
 - Le module n'ouvre jamais ce dossier lui-même : Breezone le lit et l'envoie aux enceintes par des
   liens signés ; rien hors de ce dossier n'est accessible, même par un lien symbolique.
 

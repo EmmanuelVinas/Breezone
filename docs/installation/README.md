@@ -177,11 +177,13 @@ services:
 - One folder per album (or per artist, then per album): the page browses the folders and plays a
   whole album, or a song and those after it. Formats: MP3, M4A, AAC, FLAC, WAV, OGG; hidden files
   and the NAS's own folders (`@eaDir`, `#recycle`) are skipped.
-- The container runs as user `10001`: the files must be readable by it (read access for
-  « everyone » on the shared folder, for instance).
-- The speakers fetch the songs from Breezone on the local network: inside a container, an
-  administrator gives once the address of Breezone on the local network (the page asks for it),
-  such as `http://192.168.1.20:8427`.
+- The container runs as user `10001`: the folder and its files must be readable by it. On a NAS,
+  give read access to « Everyone » in the permissions of the shared folder; otherwise the
+  « Ambience » page shows « Breezone cannot read… ».
+- The speakers fetch the songs from Breezone on the local network. Breezone finds its address
+  itself: with `network_mode: host`, the server's; on a bridge network, the one you open Breezone
+  at in the browser (`http://192.168.1.20:8427`), once checked. Otherwise, or to change it:
+  *Settings › Servers › Address on the local network*.
 - The module never opens the folder itself: Breezone reads it and serves it to the speakers through
   signed links; nothing outside the folder can be reached, not even through a symbolic link.
 

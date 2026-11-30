@@ -999,6 +999,8 @@ export type MediaFolder = {
   /** `url`: the link the speakers play, none while Breezone's address on the local network is unknown. */
   tracks: { name: string; title: string; url: string | null }[]
   truncated: boolean
+  /** Why the folder set cannot be shown (missing, not readable). */
+  problem?: string | null
 }
 
 /** A page a module adds to the menu (`GET /api/ui/pages`), drawn from its blocks. */

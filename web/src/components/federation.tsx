@@ -285,16 +285,33 @@ const permissionLabel = (p: string) =>
 function IdentityCard() {
   const qc = useQueryClient()
   const identity = useQuery({ queryKey: ["identity"], queryFn: api.identity })
+  const media = useQuery({
+    queryKey: ["media-settings"],
+    queryFn: api.mediaSettings,
+  })
   const [name, setName] = useState<string | null>(null)
   const [url, setUrl] = useState<string | null>(null)
+  const [lan, setLan] = useState<string | null>(null)
   const nameValue = name ?? identity.data?.name ?? ""
   const urlValue = url ?? identity.data?.public_url ?? ""
+  const lanValue = lan ?? media.data?.lan_url ?? ""
   const save = useMutation({
-    mutationFn: () => api.saveIdentity(nameValue, urlValue.trim() || null),
-    onSuccess: (d) => {
-      qc.setQueryData(["identity"], d)
+    mutationFn: async () => {
+      if (name !== null || url !== null)
+        qc.setQueryData(
+          ["identity"],
+          await api.saveIdentity(nameValue, urlValue.trim() || null)
+        )
+      if (lan !== null)
+        qc.setQueryData(
+          ["media-settings"],
+          await api.saveMediaSettings(lan.trim() || null)
+        )
+    },
+    onSuccess: () => {
       setName(null)
       setUrl(null)
+      setLan(null)
       toast.success(t("Serveur enregistré"))
     },
     onError: (e) => toast.error(errorText(e)),
@@ -328,12 +345,36 @@ function IdentityCard() {
             onChange={(e) => setUrl(e.target.value)}
           />
         </div>
+        <div className="grid gap-2 sm:col-span-2">
+          <Label htmlFor="node-lan">{t("Adresse sur le réseau local")}</Label>
+          <Input
+            id="node-lan"
+            value={lanValue}
+            placeholder="http://192.168.1.10:8427"
+            onChange={(e) => setLan(e.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">
+            {media.data?.guessed && lan === null
+              ? t(
+                  "Trouvée par Breezone. Les enceintes y prennent les fichiers et les albums qu'elles jouent."
+                )
+              : media.data?.in_container
+                ? t(
+                    "Les enceintes y prennent les fichiers et les albums qu'elles jouent. Dans un conteneur, Breezone ne peut pas la trouver seul : l'adresse du serveur et le port publié."
+                  )
+                : t(
+                    "Les enceintes y prennent les fichiers et les albums qu'elles jouent. Vide : trouvée par Breezone."
+                  )}
+          </p>
+        </div>
       </CardContent>
       <CardFooter>
         <Button
           variant="outline"
           onClick={() => save.mutate()}
-          disabled={save.isPending || (name === null && url === null)}
+          disabled={
+            save.isPending || (name === null && url === null && lan === null)
+          }
         >
           {t("Enregistrer")}
         </Button>

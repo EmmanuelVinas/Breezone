@@ -666,6 +666,7 @@ private fun FolderBrowser(root: MediaFolder, module: String, decks: List<DeviceV
     when {
         error != null -> Muted(error.orEmpty())
         f == null -> Unit
+        f.problem != null -> Muted(f.problem)
         f.folders.isEmpty() && f.tracks.isEmpty() -> Muted(stringResource(Res.string.ambiance_folder_empty))
         else -> {
             val songs = f.tracks.filter { it.url != null }
@@ -731,6 +732,7 @@ fun MusicLibrary(module: String, decks: List<DeviceView?>, ctx: HomeContext, foc
         Spacer(Modifier.height(6.dp))
         val r = root
         when {
+            hasFolder && showFolder && r?.problem != null -> Muted(r.problem)
             hasSpeaker.none { it } -> Muted(stringResource(if (hasFolder && showFolder) Res.string.ambiance_library_empty_albums else Res.string.ambiance_library_empty))
             hasFolder && showFolder && r != null -> FolderBrowser(r, module, decks, hasSpeaker, ctx, focus)
             favorites.isEmpty() -> Muted(stringResource(Res.string.ambiance_no_favorite))

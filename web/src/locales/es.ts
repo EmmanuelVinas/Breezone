@@ -1895,13 +1895,6 @@ const es: Record<string, string> = {
   "Envoi de « {name} »…": "Enviando «{name}»…",
   "Déposez pour jouer sur la platine {deck}":
     "Suelte para reproducir en el plato {deck}",
-  "Les enceintes prendront les fichiers à {url}":
-    "Los altavoces tomarán los archivos en {url}",
-  "Pour jouer les fichiers déposés sur une platine, les enceintes doivent joindre Breezone sur le réseau local : son adresse et son port (ceux du conteneur, publiés sur le serveur).":
-    "Para reproducir los archivos soltados en un plato, los altavoces deben alcanzar Breezone en la red local: su dirección y su puerto (los del contenedor, publicados en el servidor).",
-  "Vérifier et enregistrer": "Comprobar y guardar",
-  "Un administrateur doit l'indiquer ici.":
-    "Un administrador debe indicarla aquí.",
   "{n} titre": "{n} pista",
   "{n} titres": "{n} pistas",
   Libre: "Libre",
@@ -1949,6 +1942,19 @@ const es: Record<string, string> = {
   "Chercher dans ce dossier…": "Buscar en esta carpeta…",
   "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) pour y jouer les albums.":
     "Primero dé un altavoz a un plato (botón ALTAVOCES) para reproducir los álbumes en él.",
+  "Pour jouer les fichiers et les albums, les enceintes doivent joindre Breezone sur le réseau local.":
+    "Para reproducir los archivos y los álbumes, los altavoces deben alcanzar Breezone en la red local.",
+  "Indiquer son adresse dans Réglages › Serveurs":
+    "Indicar su dirección en Ajustes › Servidores",
+  "Un administrateur doit indiquer son adresse dans Réglages › Serveurs.":
+    "Un administrador debe indicar su dirección en Ajustes › Servidores.",
+  "Adresse sur le réseau local": "Dirección en la red local",
+  "Trouvée par Breezone. Les enceintes y prennent les fichiers et les albums qu'elles jouent.":
+    "Encontrada por Breezone. Los altavoces toman allí los archivos y álbumes que reproducen.",
+  "Les enceintes y prennent les fichiers et les albums qu'elles jouent. Dans un conteneur, Breezone ne peut pas la trouver seul : l'adresse du serveur et le port publié.":
+    "Los altavoces toman allí los archivos y álbumes que reproducen. En un contenedor, Breezone no puede encontrarla solo: la dirección del servidor y el puerto publicado.",
+  "Les enceintes y prennent les fichiers et les albums qu'elles jouent. Vide : trouvée par Breezone.":
+    "Los altavoces toman allí los archivos y álbumes que reproducen. Vacía: encontrada por Breezone.",
   "Aucun favori.": "Ningún favorito.",
   "Ou sans adresse": "O sin dirección",
   "Aucun matériel : la table pilote les enceintes des autres modules (Sonos…)":

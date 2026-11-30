@@ -62,9 +62,10 @@ cliquer sur **Suivant** (ou plus tard : **Projet › breezone › Modifier**, pu
 ```
 
 `/volume1/music` est le dossier partagé de la musique (celui d'Audio Station) ; `:ro` le monte en
-lecture seule. Les fichiers doivent être lisibles par le conteneur (utilisateur `10001`) : dans
-**Panneau de configuration › Dossier partagé › music › Modifier › Autorisations**, laissez la
-lecture à tout le monde, ou lancez `sudo chmod -R o+rX /volume1/music`. Détails :
+lecture seule. Les fichiers doivent être lisibles par le conteneur (utilisateur `10001`, inconnu de
+DSM) : dans **File Station**, clic droit sur le dossier `music` › **Propriétés › Autorisation ›
+Créer** : **Tout le monde**, autorisation **Lecture**, appliquée à « ce dossier, sous-dossiers et
+fichiers ». Sans cela, la page « Ambiance » affiche « Breezone ne peut pas lire… ». Détails :
 [Table d'ambiance](README.fr.md#table-dambiance--jouer-vos-albums).
 
 ## 2 bis. Avec l'ancien paquet « Docker »

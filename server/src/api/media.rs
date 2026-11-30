@@ -9,7 +9,7 @@ use crate::error::{ApiError, ApiResult};
 use crate::AppState;
 use axum::body::Body;
 use axum::extract::{Path, Query, Request, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use futures_util::StreamExt;
@@ -59,16 +59,87 @@ fn valid_lan_url(url: &str) -> Option<String> {
     ok.then(|| format!("http://{rest}"))
 }
 
-/// Where the speakers reach Breezone: the address given, else its own (outside a container only:
-/// inside one, its address is the container network's, that no speaker reaches).
+/// Where the speakers reach Breezone, found by itself inside a container (from the address the
+/// browser opened it at, checked).
+const FOUND_SETTING: &str = "media.lan_url_found";
+
+/// What this process answers at `/media/instance`: tells Breezone it reached itself, not another
+/// server of the network.
+static INSTANCE: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+    let mut id = [0u8; 16];
+    rand::fill(&mut id[..]);
+    hex::encode(id)
+});
+
+pub async fn instance() -> String {
+    INSTANCE.clone()
+}
+
+/// Breezone answers at `url` itself.
+async fn answers_as_itself(url: &str) -> bool {
+    let Ok(http) = reqwest::Client::builder().timeout(Duration::from_secs(3)).build() else { return false };
+    match http.get(format!("{url}/media/instance")).send().await {
+        Ok(r) if r.status().is_success() => r.text().await.is_ok_and(|t| t == *INSTANCE),
+        _ => false,
+    }
+}
+
+/// Where the speakers reach Breezone, by order: the address given; its own outside a container;
+/// inside one, its own when the container is on the network of the server (`network_mode: host`:
+/// its address is then on the network of the hardware already added), else the address the
+/// browser opened it at, found earlier. The second value: found by itself.
 async fn lan_url(state: &AppState) -> (Option<String>, bool) {
     if let Ok(Some(set)) = crate::db::get_setting(&state.db, LAN_SETTING).await {
         return (Some(set), false);
     }
-    if crate::discovery::in_container() {
-        return (None, false);
+    let own = crate::discovery::local_ipv4();
+    if !crate::discovery::in_container() {
+        return (own.map(|ip| format!("http://{ip}:{}", state.cfg.port)), true);
     }
-    (crate::discovery::local_ipv4().map(|ip| format!("http://{ip}:{}", state.cfg.port)), true)
+    if let (Some(ip), Some(subnet)) = (own, crate::discovery::known_subnet(&state.db).await) {
+        if in_subnet(ip, &subnet) {
+            return (Some(format!("http://{ip}:{}", state.cfg.port)), true);
+        }
+    }
+    (crate::db::get_setting(&state.db, FOUND_SETTING).await.ok().flatten(), true)
+}
+
+/// "192.168.1.20" in "192.168.1.0/24".
+fn in_subnet(ip: std::net::Ipv4Addr, subnet: &str) -> bool {
+    crate::discovery::hosts_in(subnet).is_ok_and(|hosts| hosts.contains(&ip))
+}
+
+/// The address the browser opened Breezone at, when it is one of the local network
+/// (`192.168.1.20:8427`): the one the speakers reach too, the port published included.
+fn browser_lan_url(headers: &HeaderMap) -> Option<String> {
+    let host = headers.get(axum::http::header::HOST)?.to_str().ok()?.trim();
+    let ip: std::net::Ipv4Addr = host.split(':').next()?.parse().ok()?;
+    (ip.is_private() && !ip.is_loopback()).then(|| format!("http://{host}")).and_then(|u| valid_lan_url(&u))
+}
+
+/// Inside a container, keeps the address the browser opened Breezone at once Breezone answers
+/// there itself, while none is given nor found otherwise (or the one found changed).
+async fn learn(state: &AppState, headers: &HeaderMap) {
+    if !crate::discovery::in_container() || crate::db::get_setting(&state.db, LAN_SETTING).await.ok().flatten().is_some() {
+        return;
+    }
+    let Some(seen) = browser_lan_url(headers) else { return };
+    let (known, _) = lan_url(state).await;
+    if known.as_deref() == Some(seen.as_str()) {
+        return;
+    }
+    // An address where Breezone did not answer is tried again ten minutes later only: a container
+    // may not reach the address published on its server.
+    static FAILED: std::sync::Mutex<Option<(String, std::time::Instant)>> = std::sync::Mutex::new(None);
+    let recent = |f: &Option<(String, std::time::Instant)>| f.as_ref().is_some_and(|(u, at)| *u == seen && at.elapsed() < Duration::from_secs(600));
+    if recent(&FAILED.lock().unwrap_or_else(|e| e.into_inner())) {
+        return;
+    }
+    if answers_as_itself(&seen).await {
+        let _ = crate::db::set_setting(&state.db, FOUND_SETTING, &seen).await;
+    } else {
+        *FAILED.lock().unwrap_or_else(|e| e.into_inner()) = Some((seen, std::time::Instant::now()));
+    }
 }
 
 /// Forgets the files older than a day.
@@ -91,9 +162,14 @@ pub struct MediaSettings {
     pub in_container: bool,
 }
 
-pub async fn settings(State(state): State<AppState>, _user: AuthUser) -> Json<MediaSettings> {
-    let (lan_url, guessed) = lan_url(&state).await;
-    Json(MediaSettings { lan_url, guessed, in_container: crate::discovery::in_container() })
+async fn current(state: &AppState) -> MediaSettings {
+    let (lan_url, guessed) = lan_url(state).await;
+    MediaSettings { lan_url, guessed, in_container: crate::discovery::in_container() }
+}
+
+pub async fn settings(State(state): State<AppState>, _user: AuthUser, headers: HeaderMap) -> Json<MediaSettings> {
+    learn(&state, &headers).await;
+    Json(current(&state).await)
 }
 
 #[derive(Deserialize)]
@@ -105,7 +181,10 @@ pub struct MediaSettingsInput {
 /// Keeps where the speakers reach Breezone, once Breezone answers there itself.
 pub async fn save_settings(State(state): State<AppState>, _admin: AdminUser, Json(input): Json<MediaSettingsInput>) -> ApiResult<Json<MediaSettings>> {
     match input.lan_url.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
-        None => crate::db::delete_setting(&state.db, LAN_SETTING).await?,
+        None => {
+            crate::db::delete_setting(&state.db, LAN_SETTING).await?;
+            crate::db::delete_setting(&state.db, FOUND_SETTING).await?;
+        }
         Some(typed) => {
             let url = valid_lan_url(typed).ok_or_else(|| {
                 ApiError::bad_request(crate::text!(
@@ -127,7 +206,7 @@ pub async fn save_settings(State(state): State<AppState>, _admin: AdminUser, Jso
             crate::db::set_setting(&state.db, LAN_SETTING, &url).await?;
         }
     }
-    Ok(settings(State(state), _admin.0).await)
+    Ok(Json(current(&state).await))
 }
 
 #[derive(Deserialize)]
@@ -146,6 +225,7 @@ pub struct Uploaded {
 
 /// Keeps a file dropped on a deck for a day (written as it comes: never whole in memory).
 pub async fn upload(State(state): State<AppState>, _user: AuthUser, Query(q): Query<UploadQuery>, request: Request) -> ApiResult<(StatusCode, Json<Uploaded>)> {
+    learn(&state, request.headers()).await;
     let (Some(base), _) = lan_url(&state).await else {
         return Err(ApiError::new(
             StatusCode::CONFLICT,
@@ -243,15 +323,44 @@ fn audio_ext(name: &str) -> Option<&'static str> {
     KINDS.iter().find(|(k, _)| *k == ext).map(|(_, mime)| *mime)
 }
 
-/// The folder a module offers, as the server sees it: the module installed, its manifest naming a
-/// variable of its own, the variable set and the folder there.
-async fn folder_root(module: &str) -> Option<std::path::PathBuf> {
+/// The folder a module offers, as the server sees it: none when the module is not installed, its
+/// manifest names no variable of its own or the variable is not set; else the folder, or what is
+/// set when no folder is there.
+async fn folder_root(module: &str) -> Option<Result<std::path::PathBuf, std::path::PathBuf>> {
     let permissions = &crate::modules::manifest(module)?.permissions;
     if !permissions.folder_ok(module) {
         return None;
     }
-    let root = crate::config::module_folder(permissions.folder.as_deref()?)?;
-    tokio::fs::canonicalize(root).await.ok().filter(|p| p.is_dir())
+    let set = crate::config::module_folder(permissions.folder.as_deref()?)?;
+    Some(tokio::fs::canonicalize(&set).await.ok().filter(|p| p.is_dir()).ok_or(set))
+}
+
+/// Why a folder set is not shown, for the person who set it.
+fn folder_problem(set: &std::path::Path, error: Option<&std::io::Error>) -> String {
+    let at = set.display().to_string();
+    let text = match error {
+        Some(e) if e.kind() == std::io::ErrorKind::PermissionDenied && crate::discovery::in_container() => crate::text!(
+            "Breezone ne peut pas lire {0} : le conteneur tourne sous l'utilisateur 10001, qui doit avoir le droit de lecture sur le dossier (sur un NAS, la lecture pour « Tout le monde » dans les autorisations du dossier partagé)",
+            "Breezone cannot read {0}: the container runs as user 10001, which needs read access to the folder (on a NAS, read access for « Everyone » in the permissions of the shared folder)",
+            "Breezone no puede leer {0}: el contenedor funciona con el usuario 10001, que necesita permiso de lectura en la carpeta (en un NAS, la lectura para « Todos » en los permisos de la carpeta compartida)",
+            at
+        ),
+        Some(e) if e.kind() == std::io::ErrorKind::PermissionDenied => crate::text!(
+            "Breezone ne peut pas lire {0} : le compte qui le lance doit avoir le droit de lecture sur le dossier",
+            "Breezone cannot read {0}: the account running it needs read access to the folder",
+            "Breezone no puede leer {0}: la cuenta que lo ejecuta necesita permiso de lectura en la carpeta",
+            at
+        ),
+        Some(e) => crate::text!("Breezone ne peut pas lire {0} : {1}", "Breezone cannot read {0}: {1}", "Breezone no puede leer {0}: {1}", at, e.to_string()),
+        None if crate::discovery::in_container() => crate::text!(
+            "Aucun dossier {0} dans le conteneur : montez le dossier de musique (volumes) et donnez son chemin dans le conteneur",
+            "No folder {0} in the container: mount the music folder (volumes) and give its path inside the container",
+            "Ninguna carpeta {0} en el contenedor: monte la carpeta de música (volumes) e indique su ruta dentro del contenedor",
+            at
+        ),
+        None => crate::text!("Aucun dossier {0} sur le serveur", "No folder {0} on the server", "Ninguna carpeta {0} en el servidor", at),
+    };
+    text.current()
 }
 
 /// A file or a folder under the root, never out of it (a link going elsewhere neither).
@@ -289,18 +398,28 @@ pub struct Folder {
     pub tracks: Vec<Track>,
     /// More entries than shown.
     pub truncated: bool,
+    /// Why the folder set cannot be shown (missing, not readable), for the person who set it.
+    pub problem: Option<String>,
 }
 
 /// The folders and the songs of a folder the module offers.
-pub async fn folder(State(state): State<AppState>, _user: AuthUser, Query(q): Query<FolderQuery>) -> ApiResult<Json<Folder>> {
-    let empty = |configured| Json(Folder { configured, path: String::new(), folders: vec![], tracks: vec![], truncated: false });
-    let Some(root) = folder_root(&q.module).await else { return Ok(empty(false)) };
+pub async fn folder(State(state): State<AppState>, _user: AuthUser, headers: HeaderMap, Query(q): Query<FolderQuery>) -> ApiResult<Json<Folder>> {
+    let empty = |configured, problem| Json(Folder { configured, path: String::new(), folders: vec![], tracks: vec![], truncated: false, problem });
+    let root = match folder_root(&q.module).await {
+        None => return Ok(empty(false, None)),
+        Some(Err(set)) => return Ok(empty(true, Some(folder_problem(&set, None)))),
+        Some(Ok(root)) => root,
+    };
     let not_found = || ApiError::not_found(crate::text!("Ce dossier n'existe pas", "This folder does not exist", "Esta carpeta no existe"));
     let parts = segments(&q.path).ok_or_else(not_found)?;
     let here = inside(&root, &parts).await.filter(|p| p.is_dir()).ok_or_else(not_found)?;
     let path = parts.join("/");
+    learn(&state, &headers).await;
     let (base, _) = lan_url(&state).await;
-    let mut entries = tokio::fs::read_dir(&here).await.map_err(|e| ApiError::internal(e.to_string()))?;
+    let mut entries = match tokio::fs::read_dir(&here).await {
+        Ok(entries) => entries,
+        Err(e) => return Ok(Json(Folder { path, ..empty(true, Some(folder_problem(&here, Some(&e)))).0 })),
+    };
     let (mut folders, mut files, mut truncated) = (vec![], vec![], false);
     while let Ok(Some(e)) = entries.next_entry().await {
         let Some(name) = e.file_name().to_str().filter(|n| shown(n)).map(str::to_string) else { continue };
@@ -331,7 +450,7 @@ pub async fn folder(State(state): State<AppState>, _user: AuthUser, Query(q): Qu
             Track { title: title_of(&name), name, url }
         })
         .collect();
-    Ok(Json(Folder { configured: true, path, folders, tracks, truncated }))
+    Ok(Json(Folder { configured: true, path, folders, tracks, truncated, problem: None }))
 }
 
 /// A song of the folder of a module for a speaker (signed link), with the ranges it asks for.
@@ -342,7 +461,7 @@ pub async fn serve_folder(State(state): State<AppState>, Path((sig, module, path
         return StatusCode::NOT_FOUND.into_response();
     }
     let Some(mime) = audio_ext(&path) else { return StatusCode::NOT_FOUND.into_response() };
-    let Some(root) = folder_root(&module).await else { return StatusCode::NOT_FOUND.into_response() };
+    let Some(Ok(root)) = folder_root(&module).await else { return StatusCode::NOT_FOUND.into_response() };
     let Some(file) = inside(&root, &parts).await.filter(|p| p.is_file()) else { return StatusCode::NOT_FOUND.into_response() };
     let served = tower_http::services::ServeFile::new_with_mime(file, &mime.parse().expect("a media type")).oneshot(request).await;
     match served {
@@ -367,6 +486,22 @@ mod tests {
         for bad in ["https://192.168.1.10", "192.168.1.10:8427", "http://", "http://a/b", "http://a b"] {
             assert_eq!(valid_lan_url(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn the_address_the_browser_opened_is_kept_on_the_local_network_only() {
+        let host = |h: &str| {
+            let mut m = HeaderMap::new();
+            m.insert(axum::http::header::HOST, h.parse().unwrap());
+            browser_lan_url(&m)
+        };
+        assert_eq!(host("192.168.1.20:8427").as_deref(), Some("http://192.168.1.20:8427"));
+        assert_eq!(host("10.0.0.5").as_deref(), Some("http://10.0.0.5"));
+        for other in ["breezone.example.com", "127.0.0.1:8427", "82.64.1.2:8427", "nas.local:8427"] {
+            assert_eq!(host(other), None, "{other}");
+        }
+        assert!(in_subnet("192.168.1.20".parse().unwrap(), "192.168.1.0/24"));
+        assert!(!in_subnet("172.17.0.2".parse().unwrap(), "192.168.1.0/24"));
     }
 
     #[test]

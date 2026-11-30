@@ -16,6 +16,7 @@ import {
   SkipBack,
   SkipForward,
 } from "lucide-react"
+import { Link } from "react-router"
 import { toast } from "sonner"
 import type { DeviceView } from "@/lib/api"
 import { api, ApiError, currentUser } from "@/lib/api"
@@ -1639,64 +1640,35 @@ export function AmbianceConsole({
   )
 }
 
-/** Where the speakers reach Breezone to play the songs dropped on a deck: asked of an
- * administrator while Breezone cannot tell it itself (inside a container). */
+/** Where the speakers reach Breezone is set with the server (Settings › Servers): told here
+ * while it is unknown (inside a container). */
 function LanAddress() {
-  const qc = useQueryClient()
   const settings = useQuery({
     queryKey: ["media-settings"],
     queryFn: api.mediaSettings,
   })
-  const [typed, setTyped] = useState("")
-  const save = useMutation({
-    mutationFn: () => api.saveMediaSettings(typed.trim() || null),
-    onSuccess: (s) => {
-      qc.setQueryData(["media-settings"], s)
-      toast.success(
-        t("Les enceintes prendront les fichiers à {url}", {
-          url: s.lan_url ?? "",
-        })
-      )
-    },
-    onError: (e) => toast.error(errorText(e)),
-  })
   if (!settings.data || settings.data.lan_url) return null
   const admin = currentUser()?.role === "admin"
   return (
-    <div className="mt-3 grid gap-2 rounded-2xl border border-warning/40 bg-warning/5 p-3 text-sm">
-      <div>
-        {t(
-          "Pour jouer les fichiers déposés sur une platine, les enceintes doivent joindre Breezone sur le réseau local : son adresse et son port (ceux du conteneur, publiés sur le serveur)."
-        )}
-      </div>
+    <p className="mt-3 rounded-xl border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
+      {t(
+        "Pour jouer les fichiers et les albums, les enceintes doivent joindre Breezone sur le réseau local."
+      )}{" "}
       {admin ? (
-        <form
-          className="flex flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            save.mutate()
-          }}
+        <Link
+          to="/settings?tab=servers"
+          className="font-semibold text-primary hover:underline"
         >
-          <input
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            placeholder="http://192.168.1.10:8427"
-            className="h-9 min-w-64 flex-1 rounded-xl border bg-transparent px-3"
-          />
-          <button
-            type="submit"
-            disabled={!typed.trim() || save.isPending}
-            className="rounded-xl bg-primary px-3 font-semibold text-primary-foreground disabled:opacity-50"
-          >
-            {t("Vérifier et enregistrer")}
-          </button>
-        </form>
+          {t("Indiquer son adresse dans Réglages › Serveurs")}
+        </Link>
       ) : (
-        <div className="text-muted-foreground">
-          {t("Un administrateur doit l'indiquer ici.")}
-        </div>
+        <span className="text-muted-foreground">
+          {t(
+            "Un administrateur doit indiquer son adresse dans Réglages › Serveurs."
+          )}
+        </span>
       )}
-    </div>
+    </p>
   )
 }
 
@@ -1819,9 +1791,9 @@ function FolderBrowser({
           </span>
         )}
       </div>
-      {folder.isError ? (
-        <p className="mt-3 text-sm text-muted-foreground">
-          {errorText(folder.error)}
+      {folder.isError || folder.data?.problem ? (
+        <p className="mt-3 rounded-xl border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
+          {folder.data?.problem ?? errorText(folder.error)}
         </p>
       ) : folder.data && !folders.length && !tracks.length ? (
         <p className="mt-3 text-sm text-muted-foreground">
@@ -1964,7 +1936,11 @@ export function MusicLibrary({
         />
       </div>
       <LanAddress />
-      {!hasSpeaker.some(Boolean) ? (
+      {tab === "folder" && root.data?.problem ? (
+        <p className="mt-3 rounded-xl border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
+          {root.data.problem}
+        </p>
+      ) : !hasSpeaker.some(Boolean) ? (
         <p className="mt-3 text-sm text-muted-foreground">
           {tab === "folder"
             ? t(
