@@ -209,6 +209,16 @@ fn a_deck_in_sync_lights_its_lights_in_the_colour_of_its_track() {
     assert_eq!(lit(20).len(), 1, "set again only when it changes");
     assert!(lit(21).is_empty(), "deck B does not play");
 
+    // The TV through the Salon: no music of the deck, the lights are left as they are.
+    let mut tv = speaker(10, "Salon", 40, true, None);
+    tv["state"]["source"] = json!("tv");
+    testing::devices(vec![tv, light(20, "Hue Play droit"), light(21, "Hue Play gauche")]);
+    table.act("deck_a", "audio.deck", "set_lights", &p(json!({"color": "#00ff00"}))).unwrap();
+    testing::check(&table, MANIFEST);
+    assert_eq!(lit(20).len(), 1, "the TV plays: nothing sent");
+    testing::devices(vec![speaker(10, "Salon", 40, true, None), light(20, "Hue Play droit"), light(21, "Hue Play gauche")]);
+    table.act("deck_a", "audio.deck", "set_lights", &p(json!({"color": "#3366ff"}))).unwrap();
+
     // The colour of the track playing wins over the deck's.
     table.act("deck_a", "audio.deck", "set_track_color", &p(json!({"title": "So What", "color": "#ff0000"}))).unwrap();
     assert_eq!(lit(20).last(), Some(&json!({"on": true, "color": "#ff0000", "brightness": 40, "transition_ms": 1000})));

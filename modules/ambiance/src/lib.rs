@@ -432,6 +432,9 @@ impl Ambiance {
         let d = &t.decks[deck];
         let leader = d.zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id));
         let playing = leader.and_then(|l| l.state.get("playing")?.as_bool()) == Some(true);
+        // The sound of a TV or of a line-in going through the speakers is no music of the deck.
+        let music = leader.and_then(|l| l.state.get("source")?.as_str()).is_none_or(|s| !matches!(s, "tv" | "line_in"));
+        let playing = playing && music;
         let (Some(leader), true, true) = (leader, d.sync, playing) else {
             self.applied.borrow_mut()[deck] = None;
             self.heard.borrow_mut()[deck] = None;
