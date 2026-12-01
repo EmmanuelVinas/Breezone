@@ -6,6 +6,24 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0-beta.8] - 2026-12-01
+
+### Added
+
+- The playlist of a deck of the « Ambience » page is edited title by title: a cross removes a
+  title, its handle moves it, and a bin empties the playlist (after a confirmation) (web).
+- A title of the library is dragged into an open playlist, where a line shows its place. « A » and
+  « B » add a title (or « Add all » the album) at the end of the playlist without stopping what
+  plays; they start it only when the deck plays nothing. Its « ⋯ » menu plays it now, or right
+  after the title playing (web).
+- A pad nothing listens to opens its sheet when touched: its name, its colour and the routine it
+  runs (an automation « when this pad is pressed » made for it), or « Something else », which opens
+  the editor of automations with the pad as trigger. The pencil above the pads opens the sheet of
+  any pad, which tells what else listens to it and can empty it (web, administrators).
+- Speakers and decks: insert a file at a place of the queue, remove a track, move a track, empty
+  the queue (`media.player` and `audio.deck`, revision 3). Sonos module 1.3.0, Table of ambience
+  1.4.0, which need this version.
+
 ## [0.14.0-beta.7] - 2026-12-01
 
 ### Added
