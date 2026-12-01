@@ -2518,7 +2518,6 @@ const es: Record<string, string> = {
   "Un pad est un bouton : ce qu'il fait se règle ici, ou dans une automatisation qui l'écoute.":
     "Un pad es un botón: lo que hace se ajusta aquí, o en una automatización que lo escucha.",
   "Couleur de la platine": "Color del plato",
-  "Quand on l'appuie : lancer une routine": "Al pulsarlo: ejecutar una rutina",
   Aucune: "Ninguna",
   "+ Nouvelle routine": "+ Nueva rutina",
   "Aussi déclenché par ce pad :": "También iniciado por este pad:",
@@ -2556,6 +2555,54 @@ const es: Record<string, string> = {
   Vitesse: "Velocidad",
   "Au rythme : seulement la musique que Breezone sert (albums, fichiers déposés) ; une radio ou un favori respire.":
     "Al ritmo: solo la música que sirve Breezone (álbumes, archivos soltados); una radio o un favorito respira.",
+  "suite après {time}": "siguiente tras {time}",
+  "suite à la fin du titre": "siguiente al final de la pista",
+  "suite à la main": "siguiente a mano",
+  Scénarios: "Escenarios",
+  "Scénario · étape {n}/{total}": "Escenario · paso {n}/{total}",
+  "suite dans {time}": "siguiente en {time}",
+  "Étape précédente": "Paso anterior",
+  "Étape suivante": "Paso siguiente",
+  "Arrêter le scénario": "Detener el escenario",
+  "Lancer « {name} »": "Iniciar «{name}»",
+  "Modifier « {name} »": "Modificar «{name}»",
+  "Enchaînez musiques, platines et lumières, et lancez le tout d'un geste ou d'un pad.":
+    "Encadene música, platos y luces, e inícielo todo con un gesto o un pad.",
+  "Nouveau scénario": "Nuevo escenario",
+  "Scénario enregistré": "Escenario guardado",
+  "Modifier le scénario": "Modificar el escenario",
+  "Chaque étape dit où et quoi jouer, avec quelles lumières, le fondu depuis l'étape d'avant et quand passer à la suite. Breezone le joue tout seul, page fermée.":
+    "Cada paso dice dónde y qué reproducir, con qué luces, el fundido desde el paso anterior y cuándo pasar al siguiente. Breezone lo reproduce solo, con la página cerrada.",
+  "Soirée basque": "Velada vasca",
+  "Un autre scénario porte déjà ce nom.":
+    "Otro escenario ya tiene este nombre.",
+  "Rien à jouer": "Nada que reproducir",
+  "Retirer l'étape": "Quitar el paso",
+  "Ajouter une étape": "Añadir un paso",
+  "Les pads et automatisations qui le lancent ne feront plus rien.":
+    "Los pads y automatizaciones que lo inician ya no harán nada.",
+  Platine: "Plato",
+  "Platine A": "Plato A",
+  "Platine B": "Plato B",
+  "A + B · même musique": "A + B · misma música",
+  "Favori Sonos": "Favorito de Sonos",
+  "Choisir un favori": "Elegir un favorito",
+  "Lumières de la platine": "Luces del plato",
+  "Fondu au départ": "Fundido al inicio",
+  "Fondu depuis l'étape d'avant": "Fundido desde el paso anterior",
+  Puis: "Luego",
+  "Passer à la suite": "Pasar al siguiente",
+  "À la fin du titre": "Al final de la pista",
+  "Après une durée": "Tras un tiempo",
+  "À la main": "A mano",
+  Minutes: "Minutos",
+  Secondes: "Segundos",
+  "Retirer « {title} »": "Quitar «{title}»",
+  "Tout l'album": "Todo el álbum",
+  "{n} étape": "{n} paso",
+  "{n} étapes": "{n} pasos",
+  "Quand on l'appuie : lancer une routine ou un scénario":
+    "Al pulsarlo: ejecutar una rutina o un escenario",
 }
 
 export default es

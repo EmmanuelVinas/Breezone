@@ -17,9 +17,16 @@ All notable changes are documented here. The format follows
   track) or with the music (their brightness follows how loud the song is where it plays). Breezone
   works out once how loud each song it serves is along its length; a radio or a favourite breathes
   (web).
+- Scenarios on the « Ambience » page: steps played one after the other, each saying where (deck
+  A, B, or both with the same music), what (a Sonos favourite, an album or titles of the folder),
+  the colour and the effect of the lights, the crossfade to it and when the next step comes (by
+  hand, after a time, at the end of the track). Breezone plays them by itself, page closed; the bar
+  above the console starts them, shows the step playing (previous, next, stop) and edits them. A pad
+  runs a scenario as it runs a routine (web).
 - Modules: `host::media_profile` (interface 1.6), the address of the track playing on a speaker
-  (`media.player`, revision 4) and a fade for a light (`light`, revision 1). Table of ambience
-  1.5.0, Sonos 1.4.0 and Hue 1.2.0 need this version.
+  (`media.player`, revision 4), a fade for a light (`light`, revision 1) and the scenarios of a
+  table (`audio.mixer`, revision 1). Table of ambience 1.5.0, Sonos 1.4.0 and Hue 1.2.0 need this
+  version.
 
 ### Fixed
 

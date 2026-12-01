@@ -20,7 +20,7 @@
   "provides": {
     "traits": [
       "audio.deck@1.4",
-      "audio.mixer@1.0",
+      "audio.mixer@1.1",
       "button@1.1"
     ]
   },

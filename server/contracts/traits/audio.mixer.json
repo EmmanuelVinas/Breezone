@@ -1,12 +1,19 @@
 {
   "trait": "audio.mixer",
   "version": 1,
-  "revision": 0,
+  "revision": 1,
+  "since": {"scenarios": 1, "scenario_book": 1, "scenario": 1, "scenario_step": 1, "scenario_steps": 1, "scenario_next_in": 1, "save_scenario": 1, "delete_scenario": 1, "run_scenario": 1, "scenario_next": 1, "scenario_previous": 1, "stop_scenario": 1},
   "label": { "fr": "Table de mixage", "en": "Mixing desk", "es": "Mesa de mezclas" },
   "state": [
     { "name": "crossfader", "type": "integer", "unit": "%", "min": 0, "max": 100, "label": { "fr": "Crossfader (A → B)", "en": "Crossfader (A → B)", "es": "Crossfader (A → B)" } },
     { "name": "master", "type": "integer", "unit": "%", "min": 0, "max": 100, "label": { "fr": "Volume général", "en": "Main volume", "es": "Volumen general" } },
-    { "name": "fade_s", "type": "integer", "history": false, "unit": "s", "min": 0, "max": 30, "label": { "fr": "Durée du fondu", "en": "Fade time", "es": "Duración del fundido" } }
+    { "name": "fade_s", "type": "integer", "history": false, "unit": "s", "min": 0, "max": 30, "label": { "fr": "Durée du fondu", "en": "Fade time", "es": "Duración del fundido" } },
+    {"name": "scenarios", "type": "list", "history": false, "optional": true, "label": {"fr": "Scénarios", "en": "Scenarios", "es": "Escenarios"}},
+    {"name": "scenario_book", "type": "string", "history": false, "optional": true, "label": {"fr": "Scénarios (JSON)", "en": "Scenarios (JSON)", "es": "Escenarios (JSON)"}},
+    {"name": "scenario", "type": "string", "history": false, "optional": true, "label": {"fr": "Scénario en cours", "en": "Scenario playing", "es": "Escenario en curso"}},
+    {"name": "scenario_step", "type": "integer", "history": false, "min": 1, "optional": true, "label": {"fr": "Étape en cours", "en": "Step playing", "es": "Paso en curso"}},
+    {"name": "scenario_steps", "type": "integer", "history": false, "min": 1, "optional": true, "label": {"fr": "Étapes", "en": "Steps", "es": "Pasos"}},
+    {"name": "scenario_next_in", "type": "integer", "history": false, "unit": "s", "min": 0, "optional": true, "label": {"fr": "Étape suivante dans", "en": "Next step in", "es": "Paso siguiente en"}}
   ],
   "actions": [
     {
@@ -24,7 +31,13 @@
       "params": [
         { "name": "crossfader", "type": "integer", "unit": "%", "min": 0, "max": 100, "label": { "fr": "Vers (0 : A, 100 : B)", "en": "To (0: A, 100: B)", "es": "Hacia (0: A, 100: B)" } }
       ]
-    }
+    },
+    {"name": "save_scenario", "label": {"fr": "Enregistrer un scénario", "en": "Save a scenario", "es": "Guardar un escenario"}, "params": [{"name": "definition", "type": "string", "label": {"fr": "Scénario (JSON)", "en": "Scenario (JSON)", "es": "Escenario (JSON)"}}, {"name": "previous", "type": "string", "optional": true, "label": {"fr": "Ancien nom", "en": "Former name", "es": "Nombre anterior"}}]},
+    {"name": "delete_scenario", "label": {"fr": "Supprimer un scénario", "en": "Delete a scenario", "es": "Eliminar un escenario"}, "params": [{"name": "scenario", "type": "string", "values_from": "scenarios", "label": {"fr": "Scénario", "en": "Scenario", "es": "Escenario"}}]},
+    {"name": "run_scenario", "label": {"fr": "Lancer un scénario", "en": "Run a scenario", "es": "Iniciar un escenario"}, "params": [{"name": "scenario", "type": "string", "values_from": "scenarios", "label": {"fr": "Scénario", "en": "Scenario", "es": "Escenario"}}, {"name": "step", "type": "integer", "min": 1, "optional": true, "label": {"fr": "À partir de l'étape", "en": "From step", "es": "Desde el paso"}}]},
+    {"name": "scenario_next", "label": {"fr": "Étape suivante", "en": "Next step", "es": "Paso siguiente"}, "params": []},
+    {"name": "scenario_previous", "label": {"fr": "Étape précédente", "en": "Previous step", "es": "Paso anterior"}, "params": []},
+    {"name": "stop_scenario", "label": {"fr": "Arrêter le scénario", "en": "Stop the scenario", "es": "Detener el escenario"}, "params": []}
   ],
   "ui": {
     "kind": "other",

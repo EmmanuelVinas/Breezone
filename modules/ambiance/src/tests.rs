@@ -75,7 +75,7 @@ fn the_table_reads_what_its_speakers_play() {
     assert_eq!((state["deck_b"]["playing"].clone(), state["deck_b"].get("zone")), (json!(false), None));
     assert_eq!(state["pads_a"]["labels"][0], "Tamiser");
     assert_eq!((state["pads_a"]["colors"][0].clone(), state["pads_a"]["buttons"].clone()), (json!("#ffaa00"), json!(8)));
-    assert_eq!(Value::Object(state["table"].clone()), json!({"crossfader": 50, "master": 100, "fade_s": 8}));
+    assert_eq!(Value::Object(state["table"].clone()), json!({"crossfader": 50, "master": 100, "fade_s": 8, "scenarios": [], "scenario_book": "[]"}));
     // Emptied: no name, the colour of its deck again.
     table.act("deck_a", "audio.deck", "set_pad", &p(json!({"pad": 1, "name": "", "color": ""}))).unwrap();
     let state = testing::check(&table, MANIFEST);
@@ -265,4 +265,82 @@ fn the_effects_bring_the_colour_to_life() {
     assert!(table.act("deck_a", "audio.deck", "set_lights", &p(json!({"effect": "strobe"}))).is_err());
     assert_eq!(level_at(&[0, 255], 0.0), Some(1.0));
     assert_eq!(level_at(&[0, 255], 5.0), None, "past its end");
+}
+
+fn basque() -> Value {
+    json!({"name": "Soirée basque", "steps": [
+        {"deck": "a", "songs": [{"url": "http://192.168.1.10:8427/media/s1/a.mp3", "title": "Lapitxuri"}], "color": "#3366ff", "effect": "fixed", "fade_s": 10, "next": "after", "after_s": 60},
+        {"deck": "b", "favorite": "Calme", "color": "#ff0000", "effect": "beat", "fade_s": 0, "next": "end"},
+        {"deck": "both", "favorite": "Radio Jazz", "color": "#00ff00", "effect": "cycle", "next": "manual"}
+    ]})
+}
+
+#[test]
+fn a_scenario_plays_its_steps_one_after_the_other() {
+    testing::reset();
+    testing::devices(vec![speaker(10, "Salon", 40, false, None), speaker(12, "Terrasse", 30, false, None), light(20, "Hue Play droit")]);
+    testing::set_now(2_000_000);
+    let table: Ambiance = testing::open(json!({}), None);
+    table.act("deck_a", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Salon"}))).unwrap();
+    table.act("deck_b", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Terrasse"}))).unwrap();
+    let save = |v: Value| table.act("table", "audio.mixer", "save_scenario", &p(json!({"definition": v.to_string()})));
+    save(basque()).unwrap();
+    assert!(save(json!({"name": "Vide", "steps": []})).is_err(), "a step at least");
+    assert!(save(json!({"name": "x", "steps": [{"deck": "c", "favorite": "Calme", "color": "#ffffff"}]})).is_err());
+    assert!(save(json!({"name": "x", "steps": [{"deck": "a", "color": "#ffffff"}]})).is_err(), "something to play");
+    let state = testing::check(&table, MANIFEST);
+    assert_eq!(state["table"]["scenarios"], json!(["Soirée basque"]));
+    assert!(state["table"].get("scenario").is_none());
+
+    // Step 1 on deck A: its song plays, its lights take the step's look, the crossfader goes to A.
+    table.act("table", "audio.mixer", "run_scenario", &p(json!({"scenario": "Soirée basque"}))).unwrap();
+    assert!(acted().iter().any(|(id, a, p)| *id == 10 && a == "play_url" && p["title"] == "Lapitxuri"));
+    testing::set_now(2_000_005);
+    let state = testing::check(&table, MANIFEST);
+    assert_eq!(
+        (state["table"]["scenario"].clone(), state["table"]["scenario_step"].clone(), state["table"]["scenario_steps"].clone()),
+        (json!("Soirée basque"), json!(1), json!(3))
+    );
+    assert_eq!(state["table"]["crossfader"], 25, "halfway of a 10 s fade from the middle to A");
+    assert_eq!(state["table"]["scenario_next_in"], 55);
+    assert_eq!((state["deck_a"]["sync"].clone(), state["deck_a"]["light_color"].clone()), (json!(true), json!("#3366ff")));
+
+    // After 60 s: step 2, on deck B, its favourite, at once on B.
+    testing::set_now(2_000_060);
+    let state = testing::check(&table, MANIFEST);
+    assert_eq!(state["table"]["scenario_step"], 2);
+    assert!(acted().iter().any(|(id, a, p)| *id == 12 && a == "play_favorite" && p["favorite"] == "Calme"));
+    assert_eq!(testing::check(&table, MANIFEST)["table"]["crossfader"], 100);
+    assert_eq!(state["deck_b"]["light_effect"], "beat");
+
+    // It ends with its track: the title heard once settled, then another one.
+    testing::devices(vec![speaker(10, "Salon", 40, false, None), speaker(12, "Terrasse", 30, true, None), light(20, "Hue Play droit")]);
+    testing::set_now(2_000_070);
+    assert_eq!(testing::check(&table, MANIFEST)["table"]["scenario_step"], 2, "« So What » heard");
+    let mut other = speaker(12, "Terrasse", 30, true, None);
+    other["state"]["title"] = json!("Blue in Green");
+    testing::devices(vec![speaker(10, "Salon", 40, false, None), other, light(20, "Hue Play droit")]);
+    testing::set_now(2_000_090);
+    let state = testing::check(&table, MANIFEST);
+    assert_eq!(state["table"]["scenario_step"], 3, "the track changed");
+    assert!(state["table"].get("scenario_next_in").is_none(), "by hand");
+
+    // By hand: back, on, and past the last step it ends; the music goes on.
+    table.act("table", "audio.mixer", "scenario_previous", &p(json!({}))).unwrap();
+    assert_eq!(testing::check(&table, MANIFEST)["table"]["scenario_step"], 2);
+    table.act("table", "audio.mixer", "scenario_next", &p(json!({}))).unwrap();
+    table.act("table", "audio.mixer", "scenario_next", &p(json!({}))).unwrap();
+    assert!(testing::check(&table, MANIFEST)["table"].get("scenario").is_none());
+    table.act("table", "audio.mixer", "run_scenario", &p(json!({"scenario": "Soirée basque", "step": 3}))).unwrap();
+    table.act("table", "audio.mixer", "stop_scenario", &p(json!({}))).unwrap();
+    assert!(testing::check(&table, MANIFEST)["table"].get("scenario").is_none());
+    assert!(table.act("table", "audio.mixer", "scenario_next", &p(json!({}))).is_err(), "none plays");
+
+    // Renamed, then deleted.
+    let mut renamed = basque();
+    renamed["name"] = json!("Fêtes");
+    table.act("table", "audio.mixer", "save_scenario", &p(json!({"definition": renamed.to_string(), "previous": "Soirée basque"}))).unwrap();
+    assert_eq!(testing::check(&table, MANIFEST)["table"]["scenarios"], json!(["Fêtes"]));
+    table.act("table", "audio.mixer", "delete_scenario", &p(json!({"scenario": "Fêtes"}))).unwrap();
+    assert!(table.act("table", "audio.mixer", "run_scenario", &p(json!({"scenario": "Fêtes"}))).is_err());
 }

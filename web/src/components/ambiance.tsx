@@ -10,15 +10,12 @@ import {
 } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
-  Activity,
   ChevronRight,
-  Circle,
   Folder,
   GripVertical,
   Lightbulb,
   ListMusic,
   MoreHorizontal,
-  Palette,
   Pencil,
   Music,
   Pause,
@@ -27,10 +24,10 @@ import {
   SkipForward,
   Speaker,
   Sun,
+  Timer,
   Trash2,
   Upload,
   Volume2,
-  Wind,
   X,
 } from "lucide-react"
 import { Link } from "react-router"
@@ -42,7 +39,9 @@ import { errorText } from "@/lib/format"
 import { t, tn } from "@/lib/i18n"
 import { glow, type LightLook } from "@/lib/light-color"
 import { cn } from "@/lib/utils"
+import { LIGHT_COLORS, LIGHT_EFFECTS, LIGHT_SPEEDS } from "@/lib/ambiance-looks"
 import { Confirm } from "@/components/confirm"
+import { ScenarioBar, scenariosOf } from "@/components/ambiance-scenarios"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -1102,13 +1101,16 @@ function listenersOf(
   )
 }
 
-/** The routine a pad runs, when the automation is the one this page makes: that pad alone, one
- * routine, nothing else. */
-function padRoutine(
+/** What a pad starts, when the automation is one this page makes: that pad alone, one routine or
+ * one scenario of the table, nothing else. */
+type PadTarget =
+  { kind: "routine"; id: number } | { kind: "scenario"; name: string }
+
+function padTarget(
   a: Automation,
   pads: DeviceView,
   pad: number
-): number | null {
+): PadTarget | null {
   const [tr] = a.triggers
   const [step] = a.actions
   const plain =
@@ -1120,8 +1122,20 @@ function padRoutine(
     a.conditions.length === 0 &&
     a.else.length === 0 &&
     a.over.length === 0
-  return plain && step.kind === "scene" ? step.routine_id : null
+  if (!plain) return null
+  if (step.kind === "scene") return { kind: "routine", id: step.routine_id }
+  if (
+    step.kind === "device" &&
+    step.trait === "audio.mixer" &&
+    step.action === "run_scenario" &&
+    typeof step.params.scenario === "string"
+  )
+    return { kind: "scenario", name: step.params.scenario }
+  return null
 }
+
+const sameTarget = (a: PadTarget | null, b: PadTarget | null) =>
+  JSON.stringify(a) === JSON.stringify(b)
 
 /* The pads of a deck: a pad nothing listens to opens its sheet (name, colour, what it does); the
  * others are pressed, and the pencil turns them all into sheets. */
@@ -1260,13 +1274,19 @@ function PadSheet({
 }) {
   const qc = useQueryClient()
   const routines = useQuery({ queryKey: ["routines"], queryFn: api.routines })
+  const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
+  // The table of the same module: its scenarios.
+  const table = devices.data?.find(
+    (x) => x.source === pads.source && x.reference === "table"
+  )
+  const scenarios = scenariosOf(table) ?? []
   const listeners = listenersOf(automations, pads, pad)
-  const mine = listeners.find((a) => padRoutine(a, pads, pad) !== null)
+  const mine = listeners.find((a) => padTarget(a, pads, pad) !== null)
   const others = listeners.filter((a) => a !== mine)
   const [name, setName] = useState(label)
   const [hue, setHue] = useState(color)
-  const [routine, setRoutine] = useState<number | null>(
-    mine ? padRoutine(mine, pads, pad) : null
+  const [target, setTarget] = useState<PadTarget | null>(
+    mine ? padTarget(mine, pads, pad) : null
   )
   const save = useMutation({
     mutationFn: async (clear: boolean) => {
@@ -1275,18 +1295,20 @@ function PadSheet({
         name: clear ? "" : name.trim(),
         color: clear ? "" : hue,
       })
-      const chosen = clear ? null : routine
-      const routineName =
-        routines.data?.find((r) => r.id === chosen)?.name ?? ""
-      if (chosen === null) {
+      const chosen = clear ? null : target
+      if (chosen === null || (chosen.kind === "scenario" && !table)) {
         if (mine) await api.deleteAutomation(mine.id)
         return
       }
+      const what =
+        chosen.kind === "routine"
+          ? (routines.data?.find((r) => r.id === chosen.id)?.name ?? "")
+          : chosen.name
       const input: AutomationInput = {
         name: t("Pad {n} de la platine {letter} : {routine}", {
           n: pad,
           letter,
-          routine: routineName,
+          routine: what,
         }),
         enabled: true,
         triggers: [
@@ -1294,7 +1316,17 @@ function PadSheet({
         ],
         match: "all",
         conditions: [],
-        actions: [{ kind: "scene", routine_id: chosen }],
+        actions: [
+          chosen.kind === "routine"
+            ? { kind: "scene", routine_id: chosen.id }
+            : {
+                kind: "device",
+                device_id: table!.id,
+                trait: "audio.mixer",
+                action: "run_scenario",
+                params: { scenario: chosen.name },
+              },
+        ],
         else: [],
         mode: "single",
         over: [],
@@ -1363,36 +1395,55 @@ function PadSheet({
             </div>
           </div>
           <div className="grid gap-2">
-            <Label>{t("Quand on l'appuie : lancer une routine")}</Label>
+            <Label>
+              {t("Quand on l'appuie : lancer une routine ou un scénario")}
+            </Label>
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
-                onClick={() => setRoutine(null)}
-                aria-pressed={routine === null}
+                onClick={() => setTarget(null)}
+                aria-pressed={target === null}
                 className={cn(
                   "rounded-full border px-3 py-1 text-sm",
-                  routine === null
+                  target === null
                     ? "border-transparent bg-muted font-semibold"
                     : "text-muted-foreground"
                 )}
               >
                 {t("Aucune")}
               </button>
-              {(routines.data ?? []).map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => setRoutine(r.id)}
-                  aria-pressed={routine === r.id}
-                  className={cn(
-                    "rounded-full border px-3 py-1 text-sm",
-                    routine === r.id &&
-                      "border-transparent bg-primary font-semibold text-primary-foreground"
-                  )}
-                >
-                  {r.name}
-                </button>
-              ))}
+              {[
+                ...(routines.data ?? []).map((r) => ({
+                  key: `r${r.id}`,
+                  label: r.name,
+                  value: { kind: "routine", id: r.id } as PadTarget,
+                  Icon: Timer,
+                })),
+                ...scenarios.map((x) => ({
+                  key: `s${x.name}`,
+                  label: x.name,
+                  value: { kind: "scenario", name: x.name } as PadTarget,
+                  Icon: ListMusic,
+                })),
+              ].map(({ key, label: l, value, Icon }) => {
+                const on = sameTarget(target, value)
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setTarget(value)}
+                    aria-pressed={on}
+                    className={cn(
+                      "flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm",
+                      on &&
+                        "border-transparent bg-primary font-semibold text-primary-foreground"
+                    )}
+                  >
+                    <Icon className="size-3.5" aria-hidden />
+                    {l}
+                  </button>
+                )
+              })}
               <Link
                 to="/routines"
                 className="rounded-full border border-dashed px-3 py-1 text-sm text-muted-foreground hover:text-foreground"
@@ -1457,33 +1508,6 @@ function PadSheet({
     </Dialog>
   )
 }
-
-/** What brings the colour of a deck's lights to life. */
-const LIGHT_EFFECTS = [
-  { id: "fixed", label: t("Fixe"), Icon: Circle },
-  { id: "breathe", label: t("Respiration"), Icon: Wind },
-  { id: "cycle", label: t("Nuances"), Icon: Palette },
-  { id: "beat", label: t("Au rythme"), Icon: Activity },
-] as const
-
-const LIGHT_SPEEDS = [
-  { id: "slow", label: t("Lent") },
-  { id: "medium", label: t("Moyen") },
-  { id: "fast", label: t("Rapide") },
-] as const
-
-/** The colours a deck's lights or a track may take. */
-const LIGHT_COLORS = [
-  "#ffb46b",
-  "#ff3b3b",
-  "#ff8a1f",
-  "#ffd21f",
-  "#35d96b",
-  "#22d3ee",
-  "#3b82f6",
-  "#a855f7",
-  "#ec4899",
-]
 
 /* The lights of a deck: in sync, those it takes follow what it plays, in its colour (or that of the
  * track playing), at its brightness. A light follows one deck at most. */
@@ -2568,6 +2592,11 @@ export function AmbianceConsole({
     .join(" ")
   return (
     <div ref={ref}>
+      <ScenarioBar
+        module={module}
+        table={mixer ? of(String(mixer.reference)) : undefined}
+        decks={deckDevices}
+      />
       <div
         className="grid items-stretch gap-3.5 rounded-[26px] border bg-background/70 p-3.5"
         style={row ? { gridTemplateColumns: columns } : undefined}

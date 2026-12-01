@@ -17,6 +17,8 @@
 //! others breathe). A command is sent only when what the lights should show changed, with a fade.
 
 use breezone_module_sdk::{device, host, json, module, Described, Driver, Error, Map, Result, State, Value};
+pub mod scenario;
+
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 
@@ -357,7 +359,7 @@ impl Ambiance {
         host::store_get("table").and_then(|b| breezone_module_sdk::serde_json::from_slice(&b).ok()).map(|v: Value| Table::from_json(&v)).unwrap_or_default()
     }
 
-    fn save(t: &Table) {
+    pub(crate) fn save(t: &Table) {
         host::store_set("table", Some(t.to_json().to_string().as_bytes()));
     }
 
@@ -449,7 +451,7 @@ impl Ambiance {
     }
 
     /// Sets the volume of each speaker of the decks, those that differ only.
-    fn apply_volumes(t: &Table, crossfader: i64, speakers: &[Speaker], last: &mut HashMap<i64, i64>) -> Result<()> {
+    pub(crate) fn apply_volumes(t: &Table, crossfader: i64, speakers: &[Speaker], last: &mut HashMap<i64, i64>) -> Result<()> {
         for (id, v) in t.volumes(crossfader) {
             let now = last.get(&id).copied().or_else(|| speakers.iter().find(|s| s.id == id).and_then(Speaker::volume));
             if now == Some(v) || !speakers.iter().any(|s| s.id == id && s.available) {
@@ -462,7 +464,7 @@ impl Ambiance {
     }
 
     /// Groups the speakers of a deck behind its leader; gives the leader.
-    fn group(t: &Table, deck: usize, speakers: &[Speaker]) -> Result<Speaker> {
+    pub(crate) fn group(t: &Table, deck: usize, speakers: &[Speaker]) -> Result<Speaker> {
         let zone: Vec<&Speaker> = t.decks[deck].zone.iter().filter_map(|id| speakers.iter().find(|s| s.id == *id && s.available)).collect();
         let leader = zone.first().copied().cloned().ok_or_else(|| Error::Invalid("this deck has no speaker: add one first".into()))?;
         for s in zone.iter().skip(1) {
@@ -658,6 +660,23 @@ impl Ambiance {
                 Ambiance::save(&t);
                 Ok(())
             }
+            "save_scenario" => {
+                let definition = params.get("definition").and_then(Value::as_str).ok_or_else(|| Error::Invalid("`definition` is required".into()))?;
+                scenario::save(definition, params.get("previous").and_then(Value::as_str))
+            }
+            "delete_scenario" => scenario::delete(params.get("scenario").and_then(Value::as_str).unwrap_or_default()),
+            "run_scenario" => {
+                let name = params.get("scenario").and_then(Value::as_str).unwrap_or_default();
+                let step = params.get("step").and_then(Value::as_i64).unwrap_or(1).max(1) as usize - 1;
+                scenario::run(&mut t, name, step, &speakers)
+            }
+            "scenario_next" => scenario::go(&mut t, 1, &speakers),
+            "scenario_previous" => scenario::go(&mut t, -1, &speakers),
+            // The music goes on: only the steps stop.
+            "stop_scenario" => {
+                scenario::set_running(None);
+                Ok(())
+            }
             other => Err(Error::Unsupported(format!("audio.mixer.{other}"))),
         }
     }
@@ -684,8 +703,10 @@ impl Driver for Ambiance {
     }
 
     fn read(&self) -> Result<Vec<(String, State)>> {
-        let t = Ambiance::table();
+        let mut t = Ambiance::table();
         let (speakers, lights) = Ambiance::home()?;
+        let now = host::now();
+        scenario::tick(&mut t, &speakers, now);
         let mut out = vec![];
         for (i, r) in DECKS.iter().enumerate() {
             self.apply_lights(&t, i, &speakers, &lights);
@@ -696,6 +717,7 @@ impl Driver for Ambiance {
         table.insert("crossfader".into(), json!(t.crossfader));
         table.insert("master".into(), json!(t.master));
         table.insert("fade_s".into(), json!(t.fade_s));
+        scenario::state(&mut table, now);
         out.push(("table".into(), table));
         Ok(out)
     }

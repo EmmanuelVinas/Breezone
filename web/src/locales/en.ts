@@ -2491,7 +2491,6 @@ const en: Record<string, string> = {
   "Un pad est un bouton : ce qu'il fait se règle ici, ou dans une automatisation qui l'écoute.":
     "A pad is a button: what it does is set here, or in an automation that listens to it.",
   "Couleur de la platine": "Colour of the deck",
-  "Quand on l'appuie : lancer une routine": "When pressed: run a routine",
   Aucune: "None",
   "+ Nouvelle routine": "+ New routine",
   "Aussi déclenché par ce pad :": "Also started by this pad:",
@@ -2529,6 +2528,54 @@ const en: Record<string, string> = {
   Vitesse: "Speed",
   "Au rythme : seulement la musique que Breezone sert (albums, fichiers déposés) ; une radio ou un favori respire.":
     "With the music: only the music Breezone serves (albums, dropped files); a radio or a favourite breathes.",
+  "suite après {time}": "next after {time}",
+  "suite à la fin du titre": "next at the end of the track",
+  "suite à la main": "next by hand",
+  Scénarios: "Scenarios",
+  "Scénario · étape {n}/{total}": "Scenario · step {n}/{total}",
+  "suite dans {time}": "next in {time}",
+  "Étape précédente": "Previous step",
+  "Étape suivante": "Next step",
+  "Arrêter le scénario": "Stop the scenario",
+  "Lancer « {name} »": "Run “{name}”",
+  "Modifier « {name} »": "Edit “{name}”",
+  "Enchaînez musiques, platines et lumières, et lancez le tout d'un geste ou d'un pad.":
+    "Chain music, decks and lights, and start it all in one gesture or from a pad.",
+  "Nouveau scénario": "New scenario",
+  "Scénario enregistré": "Scenario saved",
+  "Modifier le scénario": "Edit the scenario",
+  "Chaque étape dit où et quoi jouer, avec quelles lumières, le fondu depuis l'étape d'avant et quand passer à la suite. Breezone le joue tout seul, page fermée.":
+    "Each step tells where and what to play, with which lights, the fade from the step before and when to move on. Breezone plays it by itself, page closed.",
+  "Soirée basque": "Basque evening",
+  "Un autre scénario porte déjà ce nom.":
+    "Another scenario already has this name.",
+  "Rien à jouer": "Nothing to play",
+  "Retirer l'étape": "Remove the step",
+  "Ajouter une étape": "Add a step",
+  "Les pads et automatisations qui le lancent ne feront plus rien.":
+    "The pads and automations that run it will do nothing any more.",
+  Platine: "Deck",
+  "Platine A": "Deck A",
+  "Platine B": "Deck B",
+  "A + B · même musique": "A + B · same music",
+  "Favori Sonos": "Sonos favourite",
+  "Choisir un favori": "Choose a favourite",
+  "Lumières de la platine": "Lights of the deck",
+  "Fondu au départ": "Fade at the start",
+  "Fondu depuis l'étape d'avant": "Fade from the step before",
+  Puis: "Then",
+  "Passer à la suite": "Move on",
+  "À la fin du titre": "At the end of the track",
+  "Après une durée": "After a time",
+  "À la main": "By hand",
+  Minutes: "Minutes",
+  Secondes: "Seconds",
+  "Retirer « {title} »": "Remove “{title}”",
+  "Tout l'album": "The whole album",
+  "{n} étape": "{n} step",
+  "{n} étapes": "{n} steps",
+  "Quand on l'appuie : lancer une routine ou un scénario":
+    "When pressed: run a routine or a scenario",
 }
 
 export default en
