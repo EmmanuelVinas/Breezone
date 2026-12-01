@@ -2576,6 +2576,7 @@ const en: Record<string, string> = {
   "{n} étapes": "{n} steps",
   "Quand on l'appuie : lancer une routine ou un scénario":
     "When pressed: run a routine or a scenario",
+  "Chercher un scénario…": "Search a scenario…",
 }
 
 export default en

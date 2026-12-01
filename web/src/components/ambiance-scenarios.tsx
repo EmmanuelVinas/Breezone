@@ -118,21 +118,9 @@ function nextOf(s: ScenarioStep) {
       : t("suite à la main")
 }
 
-/** The scenarios above the console: those kept, or the one playing with its steps. */
-export function ScenarioBar({
-  module,
-  table,
-  decks,
-}: {
-  module: string
-  table: DeviceView | undefined
-  decks: (DeviceView | undefined)[]
-}) {
+/** Above the console, while a scenario plays: its steps, what plays, previous, next, stop. */
+export function ScenarioBar({ table }: { table: DeviceView | undefined }) {
   const qc = useQueryClient()
-  const [editing, setEditing] = useState<{
-    scenario?: Scenario
-    nonce: number
-  } | null>(null)
   const act = useMutation({
     mutationFn: (p: { action: string; params?: Record<string, unknown> }) =>
       api.act(table!.id, "audio.mixer", p.action, p.params ?? {}),
@@ -148,152 +136,175 @@ export function ScenarioBar({
   const nextIn =
     typeof s.scenario_next_in === "number" ? s.scenario_next_in : null
   const current = playing?.steps[at]
-
+  if (!playing || !current) return null
   return (
     <section
-      className={cn(
-        "mb-3.5 flex flex-wrap items-center gap-3 rounded-[22px] border bg-card p-3",
-        playing && "border-warning/45"
-      )}
+      className="mb-3.5 flex flex-wrap items-center gap-3 rounded-[22px] border border-warning/45 bg-card p-3"
       aria-label={t("Scénarios")}
     >
-      {playing && current ? (
-        <>
-          <div className="min-w-0">
-            <div className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
-              {t("Scénario · étape {n}/{total}", {
-                n: at + 1,
-                total: playing.steps.length,
-              })}
-            </div>
-            <div className="truncate font-semibold">{playing.name}</div>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {playing.steps.map((st, i) => (
-              <button
-                key={i}
-                type="button"
-                disabled={!usable}
-                onClick={() =>
-                  act.mutate({
-                    action: "run_scenario",
-                    params: { scenario: playing.name, step: i + 1 },
-                  })
-                }
-                title={`${i + 1} · ${playsOf(st)}`}
-                className={cn(
-                  "flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs",
-                  i < at && "opacity-50",
-                  i === at && "border-foreground/50 bg-muted font-semibold"
-                )}
-              >
-                {i + 1} <DeckBadge deck={st.deck} />
-              </button>
-            ))}
-          </div>
-          <div className="min-w-0 flex-1 text-sm">
-            <span
-              className="mr-1.5 inline-block size-2.5 rounded-full align-middle"
-              style={{ background: current.color }}
-            />
-            <span className="truncate">{playsOf(current)}</span>
-            <span className="text-muted-foreground">
-              {" · "}
-              {nextIn !== null
-                ? t("suite dans {time}", { time: clock(nextIn) })
-                : nextOf(current)}
-            </span>
-          </div>
-          <div className="flex gap-1.5">
-            <Button
-              size="icon"
-              variant="outline"
-              disabled={!usable}
-              aria-label={t("Étape précédente")}
-              onClick={() => act.mutate({ action: "scenario_previous" })}
-            >
-              <SkipBack />
-            </Button>
-            <Button
-              size="icon"
-              variant="outline"
-              disabled={!usable}
-              aria-label={t("Étape suivante")}
-              onClick={() => act.mutate({ action: "scenario_next" })}
-            >
-              <SkipForward />
-            </Button>
-            <Button
-              size="icon"
-              variant="outline"
-              disabled={!usable}
-              aria-label={t("Arrêter le scénario")}
-              onClick={() => act.mutate({ action: "stop_scenario" })}
-            >
-              <Square />
-            </Button>
-          </div>
-        </>
-      ) : (
-        <>
-          <span className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
-            {t("Scénarios")}
-          </span>
-          {list.map((x) => (
-            <div
-              key={x.name}
-              className="flex items-center gap-2 rounded-2xl border bg-muted/40 py-1.5 pr-1.5 pl-1.5"
-            >
-              <Button
-                size="icon"
-                className="size-8 rounded-xl"
-                disabled={!usable || act.isPending}
-                aria-label={t("Lancer « {name} »", { name: x.name })}
-                onClick={() =>
-                  act.mutate({
-                    action: "run_scenario",
-                    params: { scenario: x.name },
-                  })
-                }
-              >
-                <Play />
-              </Button>
-              <span className="min-w-0">
-                <b className="block truncate text-sm">{x.name}</b>
-                <span className="text-xs text-muted-foreground">
-                  {tn(x.steps.length, "{n} étape", "{n} étapes")}
-                </span>
-              </span>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-8"
-                disabled={!usable}
-                aria-label={t("Modifier « {name} »", { name: x.name })}
-                onClick={() => setEditing({ scenario: x, nonce: Date.now() })}
-              >
-                <Pencil />
-              </Button>
-            </div>
-          ))}
-          {!list.length && (
-            <span className="text-sm text-muted-foreground">
-              {t(
-                "Enchaînez musiques, platines et lumières, et lancez le tout d'un geste ou d'un pad."
-              )}
-            </span>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
+      <div className="min-w-0">
+        <div className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
+          {t("Scénario · étape {n}/{total}", {
+            n: at + 1,
+            total: playing.steps.length,
+          })}
+        </div>
+        <div className="truncate font-semibold">{playing.name}</div>
+      </div>
+      <div className="flex items-center gap-1.5">
+        {playing.steps.map((st, i) => (
+          <button
+            key={i}
+            type="button"
             disabled={!usable}
-            className="ml-auto"
-            onClick={() => setEditing({ nonce: Date.now() })}
+            onClick={() =>
+              act.mutate({
+                action: "run_scenario",
+                params: { scenario: playing.name, step: i + 1 },
+              })
+            }
+            title={`${i + 1} · ${playsOf(st)}`}
+            className={cn(
+              "flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs",
+              i < at && "opacity-50",
+              i === at && "border-foreground/50 bg-muted font-semibold"
+            )}
           >
-            <Plus /> {t("Nouveau scénario")}
+            {i + 1} <DeckBadge deck={st.deck} />
+          </button>
+        ))}
+      </div>
+      <div className="min-w-0 flex-1 text-sm">
+        <span
+          className="mr-1.5 inline-block size-2.5 rounded-full align-middle"
+          style={{ background: current.color }}
+        />
+        <span className="truncate">{playsOf(current)}</span>
+        <span className="text-muted-foreground">
+          {" · "}
+          {nextIn !== null
+            ? t("suite dans {time}", { time: clock(nextIn) })
+            : nextOf(current)}
+        </span>
+      </div>
+      <div className="flex gap-1.5">
+        <Button
+          size="icon"
+          variant="outline"
+          disabled={!usable}
+          aria-label={t("Étape précédente")}
+          onClick={() => act.mutate({ action: "scenario_previous" })}
+        >
+          <SkipBack />
+        </Button>
+        <Button
+          size="icon"
+          variant="outline"
+          disabled={!usable}
+          aria-label={t("Étape suivante")}
+          onClick={() => act.mutate({ action: "scenario_next" })}
+        >
+          <SkipForward />
+        </Button>
+        <Button
+          size="icon"
+          variant="outline"
+          disabled={!usable}
+          aria-label={t("Arrêter le scénario")}
+          onClick={() => act.mutate({ action: "stop_scenario" })}
+        >
+          <Square />
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+/** The scenarios kept (a tab of the library): run one, change one, make one. */
+export function ScenarioList({
+  module,
+  table,
+  decks,
+  search,
+}: {
+  module: string
+  table: DeviceView | undefined
+  decks: (DeviceView | undefined)[]
+  search: string
+}) {
+  const [editing, setEditing] = useState<{
+    scenario?: Scenario
+    nonce: number
+  } | null>(null)
+  const qc = useQueryClient()
+  const act = useMutation({
+    mutationFn: (p: { action: string; params?: Record<string, unknown> }) =>
+      api.act(table!.id, "audio.mixer", p.action, p.params ?? {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["devices"] }),
+    onError: (e) => toast.error(errorText(e)),
+  })
+  const list = scenariosOf(table)
+  if (!table || list === null) return null
+  const usable = table.can_control && table.available
+  const all = list
+  const shown = all.filter((x) =>
+    x.name.toLowerCase().includes(search.trim().toLowerCase())
+  )
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3">
+      {shown.map((x) => (
+        <div
+          key={x.name}
+          className="flex items-center gap-2 rounded-2xl border bg-muted/40 py-1.5 pr-1.5 pl-1.5"
+        >
+          <Button
+            size="icon"
+            className="size-8 rounded-xl"
+            disabled={!usable || act.isPending}
+            aria-label={t("Lancer « {name} »", { name: x.name })}
+            onClick={() =>
+              act.mutate({
+                action: "run_scenario",
+                params: { scenario: x.name },
+              })
+            }
+          >
+            <Play />
           </Button>
-        </>
+          <span className="min-w-0">
+            <b className="block truncate text-sm">{x.name}</b>
+            <span className="text-xs text-muted-foreground">
+              {tn(x.steps.length, "{n} étape", "{n} étapes")}
+            </span>
+          </span>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-8"
+            disabled={!usable}
+            aria-label={t("Modifier « {name} »", { name: x.name })}
+            onClick={() => setEditing({ scenario: x, nonce: Date.now() })}
+          >
+            <Pencil />
+          </Button>
+        </div>
+      ))}
+      {!all.length && (
+        <span className="text-sm text-muted-foreground">
+          {t(
+            "Enchaînez musiques, platines et lumières, et lancez le tout d'un geste ou d'un pad."
+          )}
+        </span>
       )}
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={!usable}
+        className="ml-auto"
+        onClick={() => setEditing({ nonce: Date.now() })}
+      >
+        <Plus /> {t("Nouveau scénario")}
+      </Button>
       {editing && (
         <ScenarioEditor
           key={editing.nonce}
@@ -301,11 +312,11 @@ export function ScenarioBar({
           table={table}
           decks={decks}
           scenario={editing.scenario}
-          taken={list.map((x) => x.name)}
+          taken={all.map((x) => x.name)}
           onClose={() => setEditing(null)}
         />
       )}
-    </section>
+    </div>
   )
 }
 

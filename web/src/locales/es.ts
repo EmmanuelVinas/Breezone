@@ -2603,6 +2603,7 @@ const es: Record<string, string> = {
   "{n} étapes": "{n} pasos",
   "Quand on l'appuie : lancer une routine ou un scénario":
     "Al pulsarlo: ejecutar una rutina o un escenario",
+  "Chercher un scénario…": "Buscar un escenario…",
 }
 
 export default es

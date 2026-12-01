@@ -6,6 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The scenarios of the « Ambience » page are a tab of the library (beside the albums and the Sonos
+  favourites) instead of a band above the console; the band shows only while a scenario plays,
+  with its steps, previous, next and stop (web).
+
 ## [0.14.0-beta.9] - 2026-12-01
 
 ### Added

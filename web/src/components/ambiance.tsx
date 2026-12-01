@@ -41,7 +41,11 @@ import { glow, type LightLook } from "@/lib/light-color"
 import { cn } from "@/lib/utils"
 import { LIGHT_COLORS, LIGHT_EFFECTS, LIGHT_SPEEDS } from "@/lib/ambiance-looks"
 import { Confirm } from "@/components/confirm"
-import { ScenarioBar, scenariosOf } from "@/components/ambiance-scenarios"
+import {
+  ScenarioBar,
+  ScenarioList,
+  scenariosOf,
+} from "@/components/ambiance-scenarios"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -2592,11 +2596,7 @@ export function AmbianceConsole({
     .join(" ")
   return (
     <div ref={ref}>
-      <ScenarioBar
-        module={module}
-        table={mixer ? of(String(mixer.reference)) : undefined}
-        decks={deckDevices}
-      />
+      <ScenarioBar table={mixer ? of(String(mixer.reference)) : undefined} />
       <div
         className="grid items-stretch gap-3.5 rounded-[26px] border bg-background/70 p-3.5"
         style={row ? { gridTemplateColumns: columns } : undefined}
@@ -2940,7 +2940,9 @@ export function MusicLibrary({
   const { of } = useTable(module)
   const act = useAct()
   const [search, setSearch] = useState("")
-  const [chosen, setChosen] = useState<"favorites" | "folder" | null>(null)
+  const [chosen, setChosen] = useState<
+    "favorites" | "folder" | "scenarios" | null
+  >(null)
   const [path, setPath] = useState("")
   const root = useQuery({
     queryKey: ["media-folder", module, ""],
@@ -2949,13 +2951,19 @@ export function MusicLibrary({
   const hasFolder = root.data?.configured === true
   const tab = chosen ?? (hasFolder ? "folder" : "favorites")
   const devices = decks.map((r) => of(r))
+  // The table of the same module keeps the scenarios (a tab of its own when it has them).
+  const table = of("table")
+  const scenarios = scenariosOf(table) !== null
   const favorites = [
     ...new Set(devices.flatMap((d) => words(stateOf(d).favorites))),
   ].filter((f) => f.toLowerCase().includes(search.trim().toLowerCase()))
   const hasSpeaker = devices.map(
     (d) => words(stateOf(d).zone_speakers).length > 0
   )
-  const tabButton = (id: "favorites" | "folder", label: string) => (
+  const tabButton = (
+    id: "favorites" | "folder" | "scenarios",
+    label: string
+  ) => (
     <button
       type="button"
       onClick={() => {
@@ -2985,10 +2993,11 @@ export function MusicLibrary({
                 })}
           </span>
         </h2>
-        {hasFolder ? (
+        {hasFolder || scenarios ? (
           <>
-            {tabButton("folder", t("Albums"))}
+            {hasFolder && tabButton("folder", t("Albums"))}
             {tabButton("favorites", t("Favoris Sonos"))}
+            {scenarios && tabButton("scenarios", t("Scénarios"))}
           </>
         ) : (
           <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
@@ -3001,13 +3010,22 @@ export function MusicLibrary({
           placeholder={
             tab === "folder"
               ? t("Chercher dans ce dossier…")
-              : t("Chercher un favori…")
+              : tab === "scenarios"
+                ? t("Chercher un scénario…")
+                : t("Chercher un favori…")
           }
           className="h-9 w-64 max-w-full rounded-xl border bg-transparent px-3 text-sm"
         />
       </div>
       <LanAddress />
-      {tab === "folder" && root.data?.problem ? (
+      {tab === "scenarios" ? (
+        <ScenarioList
+          module={module}
+          table={table}
+          decks={devices}
+          search={search}
+        />
+      ) : tab === "folder" && root.data?.problem ? (
         <p className="mt-3 rounded-xl border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
           {root.data.problem}
         </p>
