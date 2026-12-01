@@ -65,6 +65,7 @@ kotlin {
             implementation(libs.koin.android)
             // Widgets of the home screen of the phone.
             implementation(libs.glance.appwidget)
+            implementation(libs.work.runtime)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
