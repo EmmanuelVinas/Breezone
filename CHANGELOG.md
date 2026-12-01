@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0-beta.7] - 2026-12-01
+
 ### Added
 
 - The playlist of a deck of the « Ambience » page opens beside its deck, as high as the console,
@@ -29,6 +31,10 @@ All notable changes are documented here. The format follows
 
 - The « Albums » tab of the « Ambience » page shows why the folder of albums cannot be read
   (missing in the container, no read access for the container's user) instead of hiding.
+- The playlist of a deck shows the name of a dropped file, not a random identifier, until the
+  speaker has read its tags.
+- In the app, a tap on a light of the « Ambience » page switches it off when it is on and on when
+  it is off (it kept sending the same command).
 
 ## [0.14.0-beta.6] - 2026-11-30
 
