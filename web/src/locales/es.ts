@@ -1885,8 +1885,6 @@ const es: Record<string, string> = {
   Caméras: "Cámaras",
   "Fichiers audio seulement : MP3, M4A, AAC, FLAC, WAV ou OGG":
     "Solo archivos de audio: MP3, M4A, AAC, FLAC, WAV u OGG",
-  "Déposez des fichiers audio sur la platine, ou ajoutez-les.":
-    "Suelte archivos de audio en el plato, o añádalos.",
   "Ajouter des fichiers": "Añadir archivos",
   "Sans titre": "Sin título",
   "Donnez d'abord une enceinte à la platine (bouton ENCEINTES).":
@@ -1930,7 +1928,6 @@ const es: Record<string, string> = {
   "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s'affichent ici.":
     "Primero dé un altavoz a un plato (botón ALTAVOCES): sus favoritos aparecen aquí.",
   Albums: "Álbumes",
-  "Tout jouer": "Reproducir todo",
   "Rien ne correspond.": "Nada coincide.",
   "Ni dossier ni fichier audio ici.": "Ni carpeta ni archivo de audio aquí.",
   "Dossier trop grand : seules les 2 000 premières entrées sont affichées.":
@@ -2514,6 +2511,35 @@ const es: Record<string, string> = {
   "Ne pas afficher": "No mostrar",
   "Ce que « {name} » ne partage pas n'apparaît pas ici ; ce serveur ne le partage pas non plus à d'autres.":
     "Lo que «{name}» no comparte no aparece aquí; este servidor tampoco lo comparte con otros.",
+  PADS: "PADS",
+  "Régler les pads": "Ajustar los pads",
+  "Pad {n} de la platine {letter} : {routine}":
+    "Pad {n} del plato {letter}: {routine}",
+  "Un pad est un bouton : ce qu'il fait se règle ici, ou dans une automatisation qui l'écoute.":
+    "Un pad es un botón: lo que hace se ajusta aquí, o en una automatización que lo escucha.",
+  "Couleur de la platine": "Color del plato",
+  "Quand on l'appuie : lancer une routine": "Al pulsarlo: ejecutar una rutina",
+  Aucune: "Ninguna",
+  "+ Nouvelle routine": "+ Nueva rutina",
+  "Aussi déclenché par ce pad :": "También iniciado por este pad:",
+  "Autre chose : une automatisation « quand ce pad est appuyé »":
+    "Otra cosa: una automatización «cuando se pulsa este pad»",
+  "Vider le pad": "Vaciar el pad",
+  "Vider la playlist de la platine {letter} ?":
+    "¿Vaciar la lista del plato {letter}?",
+  "Tous ses titres sont retirés, celui qui joue aussi. Les fichiers restent dans la bibliothèque.":
+    "Se quitan todos sus títulos, también el que suena. Los archivos se quedan en la biblioteca.",
+  "Vider la playlist": "Vaciar la lista",
+  "Glissez des titres de la bibliothèque ici, ou déposez des fichiers audio sur la platine.":
+    "Arrastre títulos de la biblioteca aquí, o suelte archivos de audio en el plato.",
+  "Retirer de la playlist": "Quitar de la lista",
+  "Retirer « {title} » de la playlist": "Quitar «{title}» de la lista",
+  "Ajouter à la playlist de {letter}": "Añadir a la lista de {letter}",
+  "Plus de choix": "Más opciones",
+  "Jouer maintenant sur {letter}": "Reproducir ahora en {letter}",
+  "Jouer après le titre en cours sur {letter}":
+    "Reproducir después del título actual en {letter}",
+  "Tout ajouter": "Añadir todo",
 }
 
 export default es

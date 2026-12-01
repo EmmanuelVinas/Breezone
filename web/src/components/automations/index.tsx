@@ -190,9 +190,11 @@ export function AutomationsSection() {
   const canCreate = ready && (drivable.size > 0 || home.scenes.length > 0)
   const open = (initial: AutomationInput, id?: number) =>
     setEditing((e) => ({ id, initial, nonce: (e?.nonce ?? 0) + 1 }))
-  // Opened from another page: an automation (`?automation=12`) or a recipe (`?recette=…`).
+  // Opened from another page: an automation (`?automation=12`), a recipe (`?recette=…`), or a new
+  // one started by a button (`?pad=<device>-<button>`, a pad of the ambience page).
   const [params, setParams] = useSearchParams()
-  const asked = params.get("automation") ?? params.get("recette")
+  const asked =
+    params.get("automation") ?? params.get("recette") ?? params.get("pad")
   const [handled, setHandled] = useState<string | null>(null)
   if (
     asked &&
@@ -205,8 +207,23 @@ export function AutomationsSection() {
     const id = Number(params.get("automation"))
     const rule = id ? list.find((a) => a.id === id) : undefined
     const recipe = recipes(home).find((r) => r.id === params.get("recette"))
+    const [padDevice, padButton] = (params.get("pad") ?? "")
+      .split("-")
+      .map(Number)
     if (rule && canEdit(rule)) open(inputOf(rule), rule.id)
     else if (recipe) open(recipe.rule)
+    else if (padDevice && padButton)
+      open({
+        ...blank(home),
+        triggers: [
+          {
+            kind: "button",
+            device_id: padDevice,
+            button: padButton,
+            press: "single",
+          },
+        ],
+      })
   }
   useEffect(() => {
     if (asked && asked === handled) setParams({}, { replace: true })

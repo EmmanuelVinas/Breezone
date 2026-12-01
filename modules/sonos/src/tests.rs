@@ -380,3 +380,30 @@ fn files_go_through_the_queue() {
         assert!(sonos.act("RINCON_BBB01400", "media.player", "play_url", &p(bad.clone())).is_err(), "{bad}");
     }
 }
+
+#[test]
+fn the_queue_is_edited_title_by_title() {
+    household();
+    let sonos: Sonos = testing::open(json!({"host": "192.168.1.27"}), None);
+    let url = "http://192.168.1.10:8427/media/abc/f00.mp3";
+    // Inserted second: the Bureau is paused, so it plays from there.
+    sonos.act("RINCON_BBB01400", "media.player", "insert_url", &p(json!({"url": url, "position": 2}))).unwrap();
+    assert!(did("192.168.1.29", "AddURIToQueue").unwrap().contains("<DesiredFirstTrackNumberEnqueued>2</DesiredFirstTrackNumberEnqueued>"));
+    assert!(sonos.act("RINCON_BBB01400", "media.player", "insert_url", &p(json!({"url": url}))).is_err(), "a place is needed");
+    household();
+    sonos.act("RINCON_BBB01400", "media.player", "remove_track", &p(json!({"track": 3}))).unwrap();
+    assert!(did("192.168.1.29", "RemoveTrackFromQueue").unwrap().contains("<ObjectID>Q:0/3</ObjectID>"));
+    // Down: Sonos counts the place before the move; up: the place itself.
+    household();
+    sonos.act("RINCON_BBB01400", "media.player", "move_track", &p(json!({"track": 1, "to": 3}))).unwrap();
+    let r = did("192.168.1.29", "ReorderTracksInQueue").unwrap();
+    assert!(r.contains("<StartingIndex>1</StartingIndex>") && r.contains("<InsertBefore>4</InsertBefore>"), "{r}");
+    household();
+    sonos.act("RINCON_BBB01400", "media.player", "move_track", &p(json!({"track": 3, "to": 1}))).unwrap();
+    assert!(did("192.168.1.29", "ReorderTracksInQueue").unwrap().contains("<InsertBefore>1</InsertBefore>"));
+    household();
+    sonos.act("RINCON_BBB01400", "media.player", "move_track", &p(json!({"track": 2, "to": 2}))).unwrap();
+    assert!(did("192.168.1.29", "ReorderTracksInQueue").is_none(), "nothing to move");
+    sonos.act("RINCON_BBB01400", "media.player", "clear_queue", &p(json!({}))).unwrap();
+    assert!(did("192.168.1.29", "RemoveAllTracksFromQueue").is_some());
+}

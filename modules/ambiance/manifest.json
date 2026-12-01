@@ -1,6 +1,6 @@
 {
   "id": "ambiance",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "name": {
     "en": "Table of ambience",
     "es": "Mesa de ambiente",
@@ -19,7 +19,7 @@
   },
   "provides": {
     "traits": [
-      "audio.deck@1.2",
+      "audio.deck@1.3",
       "audio.mixer@1.0",
       "button@1.1"
     ]

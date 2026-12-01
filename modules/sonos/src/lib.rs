@@ -476,8 +476,13 @@ impl Sonos {
 
     /// Adds a file to the queue of a group: the number of its track.
     fn enqueue(coordinator: &Zone, url: &str, title: &str) -> Result<i64> {
+        Self::enqueue_at(coordinator, url, title, 0)
+    }
+
+    /// Adds a file to the queue of a group at a place (1, 2…; 0: at the end): the number of its track.
+    fn enqueue_at(coordinator: &Zone, url: &str, title: &str, at: i64) -> Result<i64> {
         let add = format!(
-            "{INSTANCE}<EnqueuedURI>{}</EnqueuedURI><EnqueuedURIMetaData>{}</EnqueuedURIMetaData><DesiredFirstTrackNumberEnqueued>0</DesiredFirstTrackNumberEnqueued><EnqueueAsNext>0</EnqueueAsNext>",
+            "{INSTANCE}<EnqueuedURI>{}</EnqueuedURI><EnqueuedURIMetaData>{}</EnqueuedURIMetaData><DesiredFirstTrackNumberEnqueued>{at}</DesiredFirstTrackNumberEnqueued><EnqueueAsNext>0</EnqueueAsNext>",
             escape(url),
             escape(&file_meta(url, title))
         );
@@ -707,6 +712,37 @@ impl Driver for Sonos {
                 let n = params.get("track").and_then(Value::as_i64).filter(|n| *n >= 1).ok_or_else(|| Error::Invalid("`track`: 1, 2…".into()))?;
                 Self::play_queue(&coordinator, n)
             }
+            // At a place of the queue; played at once when nothing played, like `queue_url`.
+            "insert_url" => {
+                let (url, title) = file_of(params)?;
+                let at = params.get("position").and_then(Value::as_i64).filter(|n| *n >= 1).ok_or_else(|| Error::Invalid("`position`: 1, 2…".into()))?;
+                let n = Self::enqueue_at(&coordinator, &url, &title, at)?;
+                let playing = Self::playback(&coordinator.base).map(|p| p.playing && p.uri.starts_with("x-rincon-queue:")).unwrap_or(false);
+                if playing {
+                    Ok(())
+                } else {
+                    Self::play_queue(&coordinator, n)
+                }
+            }
+            "remove_track" => {
+                let n = params.get("track").and_then(Value::as_i64).filter(|n| *n >= 1).ok_or_else(|| Error::Invalid("`track`: 1, 2…".into()))?;
+                transport("RemoveTrackFromQueue", &format!("{INSTANCE}<ObjectID>Q:0/{n}</ObjectID><UpdateID>0</UpdateID>"))
+            }
+            // `to` is the place the track takes; Sonos wants the track it goes before, counted
+            // before the move.
+            "move_track" => {
+                let n = params.get("track").and_then(Value::as_i64).filter(|n| *n >= 1).ok_or_else(|| Error::Invalid("`track`: 1, 2…".into()))?;
+                let to = params.get("to").and_then(Value::as_i64).filter(|n| *n >= 1).ok_or_else(|| Error::Invalid("`to`: 1, 2…".into()))?;
+                if to == n {
+                    return Ok(());
+                }
+                let before = if to > n { to + 1 } else { to };
+                transport(
+                    "ReorderTracksInQueue",
+                    &format!("{INSTANCE}<StartingIndex>{n}</StartingIndex><NumberOfTracks>1</NumberOfTracks><InsertBefore>{before}</InsertBefore><UpdateID>0</UpdateID>"),
+                )
+            }
+            "clear_queue" => transport("RemoveAllTracksFromQueue", INSTANCE),
             "tone" => {
                 let mut done = false;
                 for (param, action, arg) in [("bass", "SetBass", "DesiredBass"), ("treble", "SetTreble", "DesiredTreble")] {

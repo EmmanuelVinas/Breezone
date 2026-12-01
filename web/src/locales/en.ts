@@ -1864,8 +1864,6 @@ const en: Record<string, string> = {
   Caméras: "Cameras",
   "Fichiers audio seulement : MP3, M4A, AAC, FLAC, WAV ou OGG":
     "Audio files only: MP3, M4A, AAC, FLAC, WAV or OGG",
-  "Déposez des fichiers audio sur la platine, ou ajoutez-les.":
-    "Drop audio files on the deck, or add them.",
   "Ajouter des fichiers": "Add files",
   "Sans titre": "Untitled",
   "Donnez d'abord une enceinte à la platine (bouton ENCEINTES).":
@@ -1908,7 +1906,6 @@ const en: Record<string, string> = {
   "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s'affichent ici.":
     "First give a deck a speaker (SPEAKERS button): its favourites show here.",
   Albums: "Albums",
-  "Tout jouer": "Play all",
   "Rien ne correspond.": "Nothing matches.",
   "Ni dossier ni fichier audio ici.": "No folder nor audio file here.",
   "Dossier trop grand : seules les 2 000 premières entrées sont affichées.":
@@ -2487,6 +2484,35 @@ const en: Record<string, string> = {
   "Ne pas afficher": "Do not show",
   "Ce que « {name} » ne partage pas n'apparaît pas ici ; ce serveur ne le partage pas non plus à d'autres.":
     "What “{name}” does not share does not show here; this server does not share it with others either.",
+  PADS: "PADS",
+  "Régler les pads": "Set the pads",
+  "Pad {n} de la platine {letter} : {routine}":
+    "Pad {n} of deck {letter}: {routine}",
+  "Un pad est un bouton : ce qu'il fait se règle ici, ou dans une automatisation qui l'écoute.":
+    "A pad is a button: what it does is set here, or in an automation that listens to it.",
+  "Couleur de la platine": "Colour of the deck",
+  "Quand on l'appuie : lancer une routine": "When pressed: run a routine",
+  Aucune: "None",
+  "+ Nouvelle routine": "+ New routine",
+  "Aussi déclenché par ce pad :": "Also started by this pad:",
+  "Autre chose : une automatisation « quand ce pad est appuyé »":
+    "Something else: an automation “when this pad is pressed”",
+  "Vider le pad": "Empty the pad",
+  "Vider la playlist de la platine {letter} ?":
+    "Empty the playlist of deck {letter}?",
+  "Tous ses titres sont retirés, celui qui joue aussi. Les fichiers restent dans la bibliothèque.":
+    "All its titles are removed, the one playing too. The files stay in the library.",
+  "Vider la playlist": "Empty the playlist",
+  "Glissez des titres de la bibliothèque ici, ou déposez des fichiers audio sur la platine.":
+    "Drag titles of the library here, or drop audio files on the deck.",
+  "Retirer de la playlist": "Remove from the playlist",
+  "Retirer « {title} » de la playlist": "Remove “{title}” from the playlist",
+  "Ajouter à la playlist de {letter}": "Add to the playlist of {letter}",
+  "Plus de choix": "More choices",
+  "Jouer maintenant sur {letter}": "Play now on {letter}",
+  "Jouer après le titre en cours sur {letter}":
+    "Play after the current title on {letter}",
+  "Tout ajouter": "Add all",
 }
 
 export default en

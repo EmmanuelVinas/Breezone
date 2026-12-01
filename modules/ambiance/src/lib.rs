@@ -274,8 +274,9 @@ impl Ambiance {
                 let leader = Ambiance::group(&t, deck, &speakers)?;
                 host::act(leader.id, PLAYER, "seek", &json!({"position": at.max(0)}))
             }
-            // A file Breezone serves (dropped on the deck), and the queue of its leader.
-            "play_url" | "queue_url" | "play_track" => {
+            // A file Breezone serves (dropped on the deck), and the queue of its leader, edited title
+            // by title.
+            "play_url" | "queue_url" | "play_track" | "insert_url" | "remove_track" | "move_track" | "clear_queue" => {
                 let leader = Ambiance::group(&t, deck, &speakers)?;
                 if action == "play_url" {
                     Ambiance::apply_volumes(&t, t.crossfader, &speakers, &mut HashMap::new())?;
@@ -307,11 +308,14 @@ impl Ambiance {
                 if let Some(name) = params.get("name").and_then(Value::as_str) {
                     t.decks[deck].pads[pad] = name.trim().chars().take(40).collect();
                 }
-                if let Some(color) = params.get("color").and_then(Value::as_str) {
+                // An empty colour gives the pad back the colour of its deck.
+                if let Some(color) = params.get("color").and_then(Value::as_str).filter(|c| !c.is_empty()) {
                     if !hex_color(color) {
                         return Err(Error::Invalid("`color`: #rrggbb".into()));
                     }
                     t.decks[deck].colors[pad] = color.to_lowercase();
+                } else if params.get("color").and_then(Value::as_str) == Some("") {
+                    t.decks[deck].colors[pad] = String::new();
                 }
                 Ambiance::save(&t);
                 Ok(())

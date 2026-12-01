@@ -1,8 +1,10 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useRef,
   useState,
+  type DragEvent as ReactDragEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react"
@@ -10,26 +12,48 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ChevronRight,
   Folder,
+  GripVertical,
   ListMusic,
+  MoreHorizontal,
+  Pencil,
   Music,
   Pause,
   Play,
   SkipBack,
   SkipForward,
   Speaker,
+  Trash2,
   Upload,
   Volume2,
   X,
 } from "lucide-react"
 import { Link } from "react-router"
 import { toast } from "sonner"
-import type { DeviceView } from "@/lib/api"
+import type { Automation, AutomationInput, DeviceView } from "@/lib/api"
 import { api, ApiError, currentUser } from "@/lib/api"
 import { deviceType } from "@/lib/device-icons"
 import { errorText } from "@/lib/format"
 import { t, tn } from "@/lib/i18n"
 import { glow, type LightLook } from "@/lib/light-color"
 import { cn } from "@/lib/utils"
+import { Confirm } from "@/components/confirm"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 /* The page of the table of ambience: its speakers drawn as speakers, the lights as spots on the
  * sides of the page, the console (two decks, the table) and the music to load. */
@@ -49,12 +73,39 @@ const isAudio = (f: File) => AUDIO_EXT.test(f.name)
 /** What a line of the library carries when dragged on a wheel: a favourite, or songs of the folder. */
 const FAVORITE_TYPE = "text/x-breezone-favorite"
 const SONGS_TYPE = "text/x-breezone-songs"
+/** A title of a playlist dragged to another place of it: its deck and its number. */
+const TRACK_TYPE = "text/x-breezone-track"
 type Song = { url: string; title: string }
 
-/** Songs on a deck: the first played at once (its queue emptied), the others after it. */
-async function loadSongs(d: DeviceView, songs: Song[]) {
+/** Songs at the end of a deck's playlist: played at once when the deck plays nothing. */
+async function addSongs(d: DeviceView, songs: Song[]) {
+  for (const song of songs) await api.act(d.id, "audio.deck", "queue_url", song)
+}
+
+/** Songs played now: the playlist of the deck becomes them. */
+async function playSongs(d: DeviceView, songs: Song[]) {
   for (const [i, song] of songs.entries())
     await api.act(d.id, "audio.deck", i === 0 ? "play_url" : "queue_url", song)
+}
+
+/** Songs put in a deck's playlist from a place (1, 2…). */
+async function insertSongs(d: DeviceView, songs: Song[], at: number) {
+  for (const [i, song] of songs.entries())
+    await api.act(d.id, "audio.deck", "insert_url", {
+      ...song,
+      position: at + i,
+    })
+}
+
+const songsOf = (e: ReactDragEvent): Song[] => {
+  try {
+    const songs: unknown = JSON.parse(
+      e.dataTransfer.getData(SONGS_TYPE) || "[]"
+    )
+    return Array.isArray(songs) ? (songs as Song[]) : []
+  } catch {
+    return []
+  }
 }
 
 /** The colour of each deck, as in the mockups. */
@@ -917,14 +968,8 @@ function Jog({
         setOver(false)
         const f = e.dataTransfer.getData(FAVORITE_TYPE)
         if (f) return onDrop(f)
-        try {
-          const songs: unknown = JSON.parse(
-            e.dataTransfer.getData(SONGS_TYPE) || "[]"
-          )
-          if (Array.isArray(songs) && songs.length) onSongs(songs as Song[])
-        } catch {
-          // Not songs of the library.
-        }
+        const songs = songsOf(e)
+        if (songs.length) onSongs(songs)
       }}
       onPointerDown={(e) => {
         const r = e.currentTarget.getBoundingClientRect()
@@ -1006,45 +1051,387 @@ function Jog({
 /** The eight pads of a deck: buttons the automations listen to. */
 /** The pads of a deck, lit from behind: in their colour once set, a night light of the deck's
  * colour while empty. */
-function Pads({ d, color }: { d: DeviceView | undefined; color: string }) {
+/** The colours a pad may take (a pad without one takes that of its deck). */
+const PAD_COLORS = [
+  "#ff3b3b",
+  "#ff8a1f",
+  "#ffd21f",
+  "#35d96b",
+  "#22d3ee",
+  "#3b82f6",
+  "#a855f7",
+  "#ec4899",
+]
+
+/** The automations that listen to a pad: a button trigger of its device, for it or any button. */
+function listenersOf(
+  list: Automation[] | undefined,
+  pads: DeviceView,
+  pad: number
+) {
+  return (list ?? []).filter((a) =>
+    a.triggers.some(
+      (tr) =>
+        tr.kind === "button" &&
+        tr.device_id === pads.id &&
+        (tr.button == null || tr.button === pad)
+    )
+  )
+}
+
+/** The routine a pad runs, when the automation is the one this page makes: that pad alone, one
+ * routine, nothing else. */
+function padRoutine(
+  a: Automation,
+  pads: DeviceView,
+  pad: number
+): number | null {
+  const [tr] = a.triggers
+  const [step] = a.actions
+  const plain =
+    a.triggers.length === 1 &&
+    tr.kind === "button" &&
+    tr.device_id === pads.id &&
+    tr.button === pad &&
+    a.actions.length === 1 &&
+    a.conditions.length === 0 &&
+    a.else.length === 0 &&
+    a.over.length === 0
+  return plain && step.kind === "scene" ? step.routine_id : null
+}
+
+/* The pads of a deck: a pad nothing listens to opens its sheet (name, colour, what it does); the
+ * others are pressed, and the pencil turns them all into sheets. */
+function Pads({
+  d,
+  deck,
+  letter,
+  color,
+}: {
+  d: DeviceView | undefined
+  deck: DeviceView
+  letter: string
+  color: string
+}) {
   const act = useAct()
+  const admin = currentUser()?.role === "admin"
+  const automations = useQuery({
+    queryKey: ["automations"],
+    queryFn: api.automations,
+    enabled: admin,
+  })
+  const [editing, setEditing] = useState(false)
+  const [sheet, setSheet] = useState<number | null>(null)
   if (!d) return null
   const s = stateOf(d)
   const labels = words(s.labels)
   const colors = words(s.colors)
   const count = Math.max(1, num(s.buttons) ?? 8)
+  const settable = admin && deck.can_control && automations.isSuccess
   return (
-    <div className="grid grid-cols-4 gap-2 rounded-2xl bg-black/30 p-2 shadow-[inset_0_2px_6px_#000a] @xl:grid-cols-8">
-      {Array.from({ length: count }, (_, i) => {
-        const own = /^#[0-9a-f]{6}$/i.test(colors[i] ?? "") ? colors[i] : null
-        const empty = !own && !labels[i]
-        return (
+    <div className="grid gap-1.5">
+      {settable && (
+        <div className="flex items-center justify-between px-1 text-[10px] font-bold tracking-widest text-muted-foreground">
+          <span>{t("PADS")}</span>
           <button
-            key={i}
             type="button"
-            disabled={!d.can_control || !d.available}
-            onClick={() =>
-              act.mutate({
-                d,
-                trait: "button",
-                action: "press",
-                params: { button: i + 1, press: "single" },
-              })
-            }
-            data-empty={empty || undefined}
-            className="fz-pad flex h-12 flex-col justify-between overflow-hidden rounded-xl p-1.5 text-left text-[10.5px] leading-tight font-bold disabled:opacity-50"
-            style={{ ["--c" as string]: own ?? color }}
+            onClick={() => setEditing((e) => !e)}
+            aria-pressed={editing}
+            title={t("Régler les pads")}
+            className={cn(
+              "flex items-center gap-1 rounded-md px-1.5 py-0.5 hover:text-foreground",
+              editing && "text-foreground"
+            )}
+            style={editing ? { color } : undefined}
           >
-            <span className="text-[11px] leading-none opacity-70">
-              {empty ? "+" : ""}
-            </span>
-            <span className="truncate">
-              {labels[i] || t("Pad {n}", { n: i + 1 })}
-            </span>
+            {editing ? (
+              t("Terminé")
+            ) : (
+              <Pencil className="size-3" aria-label={t("Régler les pads")} />
+            )}
           </button>
-        )
-      })}
+        </div>
+      )}
+      <div className="grid grid-cols-4 gap-2 rounded-2xl bg-black/30 p-2 shadow-[inset_0_2px_6px_#000a] @xl:grid-cols-8">
+        {Array.from({ length: count }, (_, i) => {
+          const own = /^#[0-9a-f]{6}$/i.test(colors[i] ?? "") ? colors[i] : null
+          const empty = !own && !labels[i]
+          const unwired =
+            settable && listenersOf(automations.data, d, i + 1).length === 0
+          return (
+            <button
+              key={i}
+              type="button"
+              disabled={!d.can_control || !d.available}
+              onClick={() =>
+                settable && (editing || unwired)
+                  ? setSheet(i + 1)
+                  : act.mutate({
+                      d,
+                      trait: "button",
+                      action: "press",
+                      params: { button: i + 1, press: "single" },
+                    })
+              }
+              data-empty={empty || undefined}
+              className={cn(
+                "fz-pad flex h-12 flex-col justify-between overflow-hidden rounded-xl p-1.5 text-left text-[10.5px] leading-tight font-bold disabled:opacity-50",
+                editing &&
+                  "outline-1 outline-offset-2 outline-white/35 outline-dashed"
+              )}
+              style={{ ["--c" as string]: own ?? color }}
+            >
+              <span className="text-[11px] leading-none opacity-70">
+                {editing ? <Pencil className="size-3" /> : unwired ? "+" : ""}
+              </span>
+              <span className="truncate">
+                {labels[i] || t("Pad {n}", { n: i + 1 })}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      {sheet !== null && (
+        <PadSheet
+          pads={d}
+          deck={deck}
+          pad={sheet}
+          letter={letter}
+          deckColor={color}
+          label={labels[sheet - 1] ?? ""}
+          color={
+            /^#[0-9a-f]{6}$/i.test(colors[sheet - 1] ?? "")
+              ? colors[sheet - 1]
+              : ""
+          }
+          automations={automations.data ?? []}
+          onClose={() => setSheet(null)}
+        />
+      )}
     </div>
+  )
+}
+
+/** A pad's sheet: its name, its colour and what it does (a routine, or anything through an
+ * automation that listens to it). */
+function PadSheet({
+  pads,
+  deck,
+  pad,
+  letter,
+  deckColor,
+  label,
+  color,
+  automations,
+  onClose,
+}: {
+  pads: DeviceView
+  deck: DeviceView
+  pad: number
+  letter: string
+  deckColor: string
+  label: string
+  color: string
+  automations: Automation[]
+  onClose: () => void
+}) {
+  const qc = useQueryClient()
+  const routines = useQuery({ queryKey: ["routines"], queryFn: api.routines })
+  const listeners = listenersOf(automations, pads, pad)
+  const mine = listeners.find((a) => padRoutine(a, pads, pad) !== null)
+  const others = listeners.filter((a) => a !== mine)
+  const [name, setName] = useState(label)
+  const [hue, setHue] = useState(color)
+  const [routine, setRoutine] = useState<number | null>(
+    mine ? padRoutine(mine, pads, pad) : null
+  )
+  const save = useMutation({
+    mutationFn: async (clear: boolean) => {
+      await api.act(deck.id, "audio.deck", "set_pad", {
+        pad,
+        name: clear ? "" : name.trim(),
+        color: clear ? "" : hue,
+      })
+      const chosen = clear ? null : routine
+      const routineName =
+        routines.data?.find((r) => r.id === chosen)?.name ?? ""
+      if (chosen === null) {
+        if (mine) await api.deleteAutomation(mine.id)
+        return
+      }
+      const input: AutomationInput = {
+        name: t("Pad {n} de la platine {letter} : {routine}", {
+          n: pad,
+          letter,
+          routine: routineName,
+        }),
+        enabled: true,
+        triggers: [
+          { kind: "button", device_id: pads.id, button: pad, press: "single" },
+        ],
+        match: "all",
+        conditions: [],
+        actions: [{ kind: "scene", routine_id: chosen }],
+        else: [],
+        mode: "single",
+        over: [],
+      }
+      if (mine) await api.updateAutomation(mine.id, input)
+      else await api.createAutomation(input)
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["automations"] })
+      qc.invalidateQueries({ queryKey: ["devices"] })
+      onClose()
+    },
+    onError: (e) => toast.error(errorText(e)),
+  })
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <span
+              className="rounded-md px-1.5 py-0.5 text-[11px] font-extrabold text-background"
+              style={{ background: deckColor }}
+            >
+              {letter}
+            </span>
+            {label
+              ? `${t("Pad {n}", { n: pad })} · ${label}`
+              : t("Pad {n}", { n: pad })}
+          </DialogTitle>
+          <DialogDescription>
+            {t(
+              "Un pad est un bouton : ce qu'il fait se règle ici, ou dans une automatisation qui l'écoute."
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4">
+          <div className="grid gap-2">
+            <Label htmlFor="pad-name">{t("Nom")}</Label>
+            <Input
+              id="pad-name"
+              value={name}
+              maxLength={40}
+              placeholder={t("Pad {n}", { n: pad })}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label>{t("Couleur")}</Label>
+            <div className="flex flex-wrap gap-2">
+              {["", ...PAD_COLORS].map((c) => (
+                <button
+                  key={c || "deck"}
+                  type="button"
+                  onClick={() => setHue(c)}
+                  aria-pressed={hue === c}
+                  aria-label={c ? c : t("Couleur de la platine")}
+                  title={c ? undefined : t("Couleur de la platine")}
+                  className={cn(
+                    "size-7 rounded-full border border-white/15",
+                    hue === c &&
+                      "ring-2 ring-foreground ring-offset-2 ring-offset-background"
+                  )}
+                  style={{ background: c || deckColor, opacity: c ? 1 : 0.45 }}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="grid gap-2">
+            <Label>{t("Quand on l'appuie : lancer une routine")}</Label>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setRoutine(null)}
+                aria-pressed={routine === null}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-sm",
+                  routine === null
+                    ? "border-transparent bg-muted font-semibold"
+                    : "text-muted-foreground"
+                )}
+              >
+                {t("Aucune")}
+              </button>
+              {(routines.data ?? []).map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => setRoutine(r.id)}
+                  aria-pressed={routine === r.id}
+                  className={cn(
+                    "rounded-full border px-3 py-1 text-sm",
+                    routine === r.id &&
+                      "border-transparent bg-primary font-semibold text-primary-foreground"
+                  )}
+                >
+                  {r.name}
+                </button>
+              ))}
+              <Link
+                to="/routines"
+                className="rounded-full border border-dashed px-3 py-1 text-sm text-muted-foreground hover:text-foreground"
+              >
+                {t("+ Nouvelle routine")}
+              </Link>
+            </div>
+          </div>
+          <div className="grid gap-1 text-sm">
+            {others.length > 0 && (
+              <p className="text-muted-foreground">
+                {t("Aussi déclenché par ce pad :")}{" "}
+                {others.map((a, i) => (
+                  <span key={a.id}>
+                    {i > 0 && ", "}
+                    <Link
+                      className="underline"
+                      to={`/programmations?automation=${a.id}`}
+                    >
+                      {a.name}
+                    </Link>
+                  </span>
+                ))}
+              </p>
+            )}
+            <Link
+              className="w-fit text-muted-foreground underline hover:text-foreground"
+              to={`/programmations?pad=${pads.id}-${pad}`}
+            >
+              {t(
+                "Autre chose : une automatisation « quand ce pad est appuyé »"
+              )}
+            </Link>
+          </div>
+        </div>
+        <DialogFooter className="sm:justify-between">
+          {label || color || mine ? (
+            <Button
+              variant="ghost"
+              className="text-destructive"
+              disabled={save.isPending}
+              onClick={() => save.mutate(true)}
+            >
+              {t("Vider le pad")}
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={onClose}>
+              {t("Annuler")}
+            </Button>
+            <Button
+              disabled={save.isPending}
+              onClick={() => save.mutate(false)}
+            >
+              {t("Enregistrer")}
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -1110,6 +1497,9 @@ function Deck({
   const showQueue = place !== "closed"
   const [dropping, setDropping] = useState(false)
   const [sending, setSending] = useState<string | null>(null)
+  /* Where a title dragged over the playlist goes: before the title of this index (the number of
+   * titles: at the end). */
+  const [dropAt, setDropAt] = useState<number | null>(null)
   const picker = useRef<HTMLInputElement>(null)
   const st = stateOf(d)
   const position = usePosition(num(st.track_position), st.playing === true)
@@ -1207,6 +1597,25 @@ function Deck({
       <span className="flex-1 truncate">
         {tn(queue.length, "{n} titre", "{n} titres")}
       </span>
+      {queue.length > 0 && (
+        <Confirm
+          title={t("Vider la playlist de la platine {letter} ?", { letter })}
+          description={t(
+            "Tous ses titres sont retirés, celui qui joue aussi. Les fichiers restent dans la bibliothèque."
+          )}
+          onConfirm={() => send("clear_queue")}
+        >
+          <button
+            type="button"
+            disabled={!usable}
+            title={t("Vider la playlist")}
+            aria-label={t("Vider la playlist")}
+            className="grid size-8 shrink-0 place-items-center rounded-lg border text-foreground disabled:opacity-50"
+          >
+            <Trash2 className="size-4" />
+          </button>
+        </Confirm>
+      )}
       <button
         type="button"
         disabled={!usable || !zone.length || sending !== null}
@@ -1239,34 +1648,135 @@ function Deck({
       />
     </div>
   )
+  /* A title of the playlist moved, or songs of the library dropped, at `slot` (before the title of
+   * this index; the number of titles: at the end). */
+  const dropOn = (e: ReactDragEvent, slot: number) => {
+    e.preventDefault()
+    setDropAt(null)
+    const moved = e.dataTransfer.getData(TRACK_TYPE)
+    if (moved) {
+      const [deck, from] = moved.split(":").map(Number)
+      if (deck !== d.id) return
+      // Counted once the title is out of its place.
+      const to = from - 1 < slot ? slot : slot + 1
+      if (to !== from) send("move_track", { track: from, to })
+      return
+    }
+    const songs = songsOf(e)
+    if (!songs.length) return
+    insertSongs(d, songs, slot + 1)
+      .catch((err) => toast.error(errorText(err)))
+      .finally(() => qc.invalidateQueries({ queryKey: ["devices"] }))
+  }
+  const accepts = (e: ReactDragEvent) =>
+    usable &&
+    (e.dataTransfer.types.includes(TRACK_TYPE) ||
+      e.dataTransfer.types.includes(SONGS_TYPE))
+  const line = (
+    <li aria-hidden className="relative mx-2 h-0">
+      <span
+        className="absolute inset-x-0 -top-px h-0.5 rounded-full"
+        style={{ background: color }}
+      />
+      <span
+        className="absolute -top-[3px] -left-1 size-2 rounded-full"
+        style={{ background: color }}
+      />
+    </li>
+  )
   const queueList = (className: string) =>
     !queue.length ? (
-      <p className="px-2 py-1.5 text-sm text-muted-foreground">
-        {t("Déposez des fichiers audio sur la platine, ou ajoutez-les.")}
+      <p
+        className={cn(
+          "rounded-lg px-2 py-1.5 text-sm text-muted-foreground",
+          dropAt !== null && "ring-2"
+        )}
+        style={
+          dropAt !== null ? { ["--tw-ring-color" as string]: color } : undefined
+        }
+        onDragOver={(e) => {
+          if (!accepts(e)) return
+          e.preventDefault()
+          setDropAt(0)
+        }}
+        onDragLeave={() => setDropAt(null)}
+        onDrop={(e) => dropOn(e, 0)}
+      >
+        {t(
+          "Glissez des titres de la bibliothèque ici, ou déposez des fichiers audio sur la platine."
+        )}
       </p>
     ) : (
-      <ol className={className}>
+      <ol
+        className={className}
+        onDragOver={(e) => {
+          if (!accepts(e)) return
+          e.preventDefault()
+          // Below the last title: at the end.
+          if (e.target === e.currentTarget) setDropAt(queue.length)
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+            setDropAt(null)
+        }}
+        onDrop={(e) => dropOn(e, dropAt ?? queue.length)}
+      >
         {queue.map((title, i) => {
           const current = track === i + 1
           return (
-            <li key={`${i}-${title}`}>
-              <button
-                type="button"
-                disabled={!usable}
-                onClick={() => send("play_track", { track: i + 1 })}
-                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-muted disabled:opacity-60"
-                style={current ? { color } : undefined}
+            <Fragment key={`${i}-${title}`}>
+              {dropAt === i && line}
+              <li
+                draggable={usable}
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(TRACK_TYPE, `${d.id}:${i + 1}`)
+                  e.dataTransfer.effectAllowed = "move"
+                }}
+                onDragEnd={() => setDropAt(null)}
+                onDragOver={(e) => {
+                  if (!accepts(e)) return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  const r = e.currentTarget.getBoundingClientRect()
+                  setDropAt(e.clientY < r.top + r.height / 2 ? i : i + 1)
+                }}
+                className="group flex items-center gap-1 rounded-lg hover:bg-muted"
               >
-                <span className="w-6 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-                  {current && playing ? "▶" : i + 1}
-                </span>
-                <span className={cn("truncate", current && "font-semibold")}>
-                  {title.replace(AUDIO_EXT, "") || t("Sans titre")}
-                </span>
-              </button>
-            </li>
+                <GripVertical
+                  aria-hidden
+                  className="size-3.5 shrink-0 cursor-grab text-muted-foreground opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
+                />
+                <button
+                  type="button"
+                  disabled={!usable}
+                  onClick={() => send("play_track", { track: i + 1 })}
+                  className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left text-sm disabled:opacity-60"
+                  style={current ? { color } : undefined}
+                >
+                  <span className="w-6 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+                    {current && playing ? "▶" : i + 1}
+                  </span>
+                  <span className={cn("truncate", current && "font-semibold")}>
+                    {title.replace(AUDIO_EXT, "") || t("Sans titre")}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!usable}
+                  onClick={() => send("remove_track", { track: i + 1 })}
+                  title={t("Retirer de la playlist")}
+                  aria-label={t("Retirer « {title} » de la playlist", {
+                    title: title.replace(AUDIO_EXT, ""),
+                  })}
+                  className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 group-hover:opacity-100 hover:bg-background hover:text-foreground focus-visible:opacity-100 disabled:hidden [@media(hover:none)]:opacity-100"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </li>
+            </Fragment>
           )
         })}
+        {dropAt === queue.length && line}
       </ol>
     )
   const border = `color-mix(in oklch, ${color} 45%, transparent)`
@@ -1432,7 +1942,7 @@ function Deck({
       onSeek={(to) => send("seek", { position: to })}
       onDrop={(favorite) => send("play_favorite", { favorite })}
       onSongs={(songs) => {
-        loadSongs(d, songs)
+        addSongs(d, songs)
           .then(() => onQueue(true))
           .catch((e) => toast.error(errorText(e)))
           .finally(() => qc.invalidateQueries({ queryKey: ["devices"] }))
@@ -1547,7 +2057,7 @@ function Deck({
         </div>
         {index === 1 && side}
         <div className="col-span-2">
-          <Pads d={pads} color={color} />
+          <Pads d={pads} deck={d} letter={letter} color={color} />
         </div>
         {queueOver}
       </div>
@@ -1826,12 +2336,15 @@ function DeckButtons({
   hasSpeaker,
   focus,
   disabled,
+  add,
   onLoad,
 }: {
   devices: (DeviceView | undefined)[]
   hasSpeaker: boolean[]
   focus: 0 | 1 | null
   disabled?: boolean
+  /** They add to the end of the playlist (else they load). */
+  add?: boolean
   onLoad: (d: DeviceView) => void
 }) {
   return devices.map((d, i) =>
@@ -1841,6 +2354,13 @@ function DeckButtons({
         type="button"
         disabled={disabled || !hasSpeaker[i] || !d.can_control}
         onClick={() => onLoad(d)}
+        title={
+          add
+            ? t("Ajouter à la playlist de {letter}", {
+                letter: i === 0 ? "A" : "B",
+              })
+            : undefined
+        }
         className={cn(
           "rounded-lg border px-2.5 py-1 text-[11px] font-bold disabled:opacity-40",
           i === 0 ? "text-primary" : "text-warning",
@@ -1850,6 +2370,55 @@ function DeckButtons({
         {i === 0 ? "A" : "B"}
       </button>
     ) : null
+  )
+}
+
+/** What else a title of the library can do: play now on a deck, or right after its title playing. */
+function SongMenu({
+  devices,
+  hasSpeaker,
+  disabled,
+  onPlay,
+  onNext,
+}: {
+  devices: (DeviceView | undefined)[]
+  hasSpeaker: boolean[]
+  disabled?: boolean
+  onPlay: (d: DeviceView) => void
+  onNext: (d: DeviceView) => void
+}) {
+  const usable = devices.flatMap((d, i) =>
+    d && hasSpeaker[i] && d.can_control
+      ? [{ d, letter: i === 0 ? "A" : "B" }]
+      : []
+  )
+  if (!usable.length) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={t("Plus de choix")}
+          className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
+        >
+          <MoreHorizontal className="size-4" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {usable.map(({ d, letter }) => (
+          <DropdownMenuItem key={`p${d.id}`} onSelect={() => onPlay(d)}>
+            <Play /> {t("Jouer maintenant sur {letter}", { letter })}
+          </DropdownMenuItem>
+        ))}
+        {usable.map(({ d, letter }) => (
+          <DropdownMenuItem key={`n${d.id}`} onSelect={() => onNext(d)}>
+            <ListMusic />{" "}
+            {t("Jouer après le titre en cours sur {letter}", { letter })}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -1880,10 +2449,12 @@ function FolderBrowser({
   const songs = (folder.data?.tracks ?? []).flatMap((s) =>
     s.url ? [{ url: s.url, title: s.title }] : []
   )
-  const load = async (d: DeviceView, from: number) => {
+  /* « A » / « B » add to the end of the playlist; replacing what plays is asked in the menu of a
+   * title (play now, or after the title playing). */
+  const load = async (task: () => Promise<void>) => {
     setLoading(true)
     try {
-      await loadSongs(d, songs.slice(from))
+      await task()
     } catch (e) {
       toast.error(errorText(e))
     } finally {
@@ -1928,13 +2499,14 @@ function FolderBrowser({
         {!!folder.data?.tracks.length && (
           <span className="flex flex-1 items-center justify-end gap-2 text-xs text-muted-foreground">
             {tn(folder.data.tracks.length, "{n} titre", "{n} titres")}
-            <span>{t("Tout jouer")}</span>
+            <span>{t("Tout ajouter")}</span>
             <DeckButtons
               devices={devices}
               hasSpeaker={hasSpeaker}
               focus={focus}
               disabled={loading || !songs.length}
-              onLoad={(d) => void load(d, 0)}
+              add
+              onLoad={(d) => void load(() => addSongs(d, songs))}
             />
           </span>
         )}
@@ -1972,7 +2544,7 @@ function FolderBrowser({
                 onDragStart={(e) =>
                   e.dataTransfer.setData(
                     SONGS_TYPE,
-                    JSON.stringify(songs.slice(from))
+                    JSON.stringify([songs[from]])
                   )
                 }
                 title={s.name}
@@ -1980,12 +2552,30 @@ function FolderBrowser({
               >
                 <Music className="size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate">{s.title}</span>
+                <SongMenu
+                  devices={devices}
+                  hasSpeaker={hasSpeaker}
+                  disabled={loading || from < 0}
+                  onPlay={(d) =>
+                    void load(() => playSongs(d, songs.slice(from)))
+                  }
+                  onNext={(d) =>
+                    void load(() =>
+                      insertSongs(
+                        d,
+                        [songs[from]],
+                        (num(stateOf(d).track) ?? 0) + 1
+                      )
+                    )
+                  }
+                />
                 <DeckButtons
                   devices={devices}
                   hasSpeaker={hasSpeaker}
                   focus={focus}
                   disabled={loading || from < 0}
-                  onLoad={(d) => void load(d, from)}
+                  add
+                  onLoad={(d) => void load(() => addSongs(d, [songs[from]]))}
                 />
               </div>
             )

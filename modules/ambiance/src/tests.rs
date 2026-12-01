@@ -76,6 +76,10 @@ fn the_table_reads_what_its_speakers_play() {
     assert_eq!(state["pads_a"]["labels"][0], "Tamiser");
     assert_eq!((state["pads_a"]["colors"][0].clone(), state["pads_a"]["buttons"].clone()), (json!("#ffaa00"), json!(8)));
     assert_eq!(Value::Object(state["table"].clone()), json!({"crossfader": 50, "master": 100, "fade_s": 8}));
+    // Emptied: no name, the colour of its deck again.
+    table.act("deck_a", "audio.deck", "set_pad", &p(json!({"pad": 1, "name": "", "color": ""}))).unwrap();
+    let state = testing::check(&table, MANIFEST);
+    assert_eq!((state["pads_a"]["labels"][0].clone(), state["pads_a"]["colors"][0].clone()), (json!(""), json!("")));
 }
 
 #[test]
@@ -168,5 +172,9 @@ fn files_and_the_queue_go_to_the_leader() {
     table.act("deck_a", "audio.deck", "queue_url", &p(file.clone())).unwrap();
     table.act("deck_a", "audio.deck", "play_track", &p(json!({"track": 2}))).unwrap();
     assert_eq!(acted().last(), Some(&(10, "play_track".into(), json!({"track": 2}))));
+    for (action, params) in [("remove_track", json!({"track": 2})), ("move_track", json!({"track": 1, "to": 3})), ("clear_queue", json!({}))] {
+        table.act("deck_a", "audio.deck", action, &p(params.clone())).unwrap();
+        assert_eq!(acted().last(), Some(&(10, action.into(), params)), "{action} goes to the leader");
+    }
     assert!(table.act("deck_b", "audio.deck", "play_url", &p(file)).is_err(), "no speaker on deck B");
 }
