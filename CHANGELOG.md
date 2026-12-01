@@ -12,6 +12,12 @@ All notable changes are documented here. The format follows
   favourites) instead of a band above the console; the band shows only while a scenario plays,
   with its steps, previous, next and stop (web).
 
+### Fixed
+
+- Scenes and automations offer the lights, shutters, decks and other devices of the modules (those
+  another Breezone server shares among them) whatever installation is chosen: with an installation
+  reached through another server chosen, only its zones were offered (web).
+
 ## [0.14.0-beta.9] - 2026-12-01
 
 ### Added
