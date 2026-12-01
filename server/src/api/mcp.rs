@@ -341,12 +341,13 @@ fn tools() -> Vec<Tool> {
         // The ambience page (module « ambiance »): its music library and its scenarios.
         Tool {
             name: "media_folder",
-            description: "The sub-folders and songs of a folder of the music library a module offers (the ambience table: `ambiance`), each \
-song with the `url` the speakers play. `path` is relative to the library (\"Jazz/Kind of Blue\"), empty for its root.",
+            description: "The sub-folders and songs of a folder of the music library a module offers (`module`: its id, see list_modules; \
+the ambience table is the module `ambiance`), each song with the `url` the speakers play. `path` is relative to the library \
+(\"Jazz/Kind of Blue\"), empty for its root.",
             effect: Read,
-            params: || (json!({"module": {"type": "string", "description": "Default `ambiance`"}, "path": {"type": "string"}}), &[]),
+            params: || (json!({"module": {"type": "string"}, "path": {"type": "string"}}), &["module"]),
             build: |a| {
-                let module = if a.get("module").is_some_and(|m| !m.is_null()) { word(a, "module")? } else { "ambiance".into() };
+                let module = word(a, "module")?;
                 let path = a.get("path").and_then(Value::as_str).unwrap_or_default();
                 Call::get(format!("/api/media/folder?module={module}&path={}", query_value(path)))
             },

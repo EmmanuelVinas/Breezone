@@ -103,7 +103,7 @@ async fn an_assistant_drives_breezone_with_an_access_token() {
     assert!(err && text.contains("not reachable"), "{text}");
     let (text, err) = tool(&http, &base, &token, "api_request", json!({"method": "GET", "path": "/api/energy/live"})).await;
     assert!(!err, "{text}");
-    let (text, err) = tool(&http, &base, &token, "media_folder", json!({"path": "Jazz & Blues/été"})).await;
+    let (text, err) = tool(&http, &base, &token, "media_folder", json!({"module": "ambiance", "path": "Jazz & Blues/été"})).await;
     assert!(!err && text.contains("\"configured\": false"), "no folder set: {text}");
     let (text, err) = tool(&http, &base, &token, "save_ambience_scenario", json!({"device_id": 999999, "scenario": {"name": "Soirée", "steps": []}})).await;
     assert!(err && text.starts_with("HTTP 4"), "no such table: {text}");
