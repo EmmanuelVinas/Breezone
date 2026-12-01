@@ -932,4 +932,14 @@
     <string name="surplus_none">Aucun automatisme ne met d’appareil sur le surplus.</string>
     <string name="linky_none">Liez un compte Linky dans les réglages du serveur.</string>
     <string name="linky_note">Relevé d’Enedis, la veille</string>
+    <string name="privacy_title">Confidentialité</string>
+    <string name="privacy_crashes">Rapports de plantage</string>
+    <string name="privacy_crashes_text">Envoie à l’auteur le détail technique d’un plantage de l’application, pour le corriger.</string>
+    <string name="privacy_usage">Statistiques d’utilisation</string>
+    <string name="privacy_usage_text">Envoie, de façon anonyme, les écrans ouverts et la version de l’application, pour savoir ce qui sert.</string>
+    <string name="privacy_note">Rien ne vous identifie : ni compte, ni adresse de serveur, ni nom d’appareil ou de pièce. Données hébergées en Europe (PostHog).</string>
+    <string name="privacy_ask_title">Aider à améliorer Breezone ?</string>
+    <string name="privacy_ask_text">Breezone peut envoyer des statistiques d’utilisation anonymes : les écrans ouverts et la version de l’application, sans rien qui vous identifie. Les rapports de plantage sont envoyés pour corriger l’application. Vous pourrez changer d’avis dans les réglages.</string>
+    <string name="privacy_ask_accept">Accepter</string>
+    <string name="privacy_ask_refuse">Refuser</string>
 </resources>

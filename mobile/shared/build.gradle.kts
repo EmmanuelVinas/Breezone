@@ -8,17 +8,30 @@ plugins {
     alias(libs.plugins.kotlinxSerialization)
 }
 
-// App version shown in Settings, generated from breezone.versionName (mobile/gradle.properties).
+// App version shown in Settings and the PostHog project, generated from mobile/gradle.properties.
 val generatedVersionDir = layout.buildDirectory.dir("generated/breezone/commonMain/kotlin")
 val generateAppVersion by tasks.registering {
     val version = providers.gradleProperty("breezone.versionName")
+    val posthogToken = providers.gradleProperty("breezone.posthogToken").orElse("")
+    val posthogHost = providers.gradleProperty("breezone.posthogHost").orElse("")
     val out = generatedVersionDir
     inputs.property("version", version)
+    inputs.property("posthogToken", posthogToken)
+    inputs.property("posthogHost", posthogHost)
     outputs.dir(out)
     doLast {
         val file = out.get().file("com/breezone/app/AppVersion.kt").asFile
         file.parentFile.mkdirs()
-        file.writeText("package com.breezone.app\n\n/** Generated from mobile/gradle.properties. */\nconst val APP_VERSION = \"${version.get()}\"\n")
+        file.writeText(
+            """
+            |package com.breezone.app
+            |
+            |// Generated from mobile/gradle.properties.
+            |const val APP_VERSION = "${version.get()}"
+            |const val POSTHOG_TOKEN = "${posthogToken.get()}"
+            |const val POSTHOG_HOST = "${posthogHost.get()}"
+            |""".trimMargin(),
+        )
     }
 }
 
@@ -96,6 +109,8 @@ kotlin {
 
             implementation(libs.koin.core)
             implementation(libs.koin.compose.viewmodel)
+            // Crash reports and usage statistics (data/Telemetry.kt).
+            implementation(libs.posthog.kmp)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

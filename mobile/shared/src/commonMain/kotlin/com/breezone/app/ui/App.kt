@@ -18,6 +18,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -25,6 +26,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,10 +54,15 @@ import com.breezone.app.data.CurrentInstallation
 import com.breezone.app.data.DeviceView
 import com.breezone.app.data.Hub
 import com.breezone.app.data.ServerDevices
+import com.breezone.app.data.Telemetry
 import com.breezone.app.data.installation
 import com.breezone.app.data.modulesHere
 import com.breezone.app.data.zoneRef
 import com.breezone.app.resources.Res
+import com.breezone.app.resources.privacy_ask_accept
+import com.breezone.app.resources.privacy_ask_refuse
+import com.breezone.app.resources.privacy_ask_text
+import com.breezone.app.resources.privacy_ask_title
 import com.breezone.app.resources.tab_installations
 import com.breezone.app.ui.home.AppPage
 import com.breezone.app.ui.home.ModulePageScreen
@@ -129,6 +136,22 @@ private fun AppPage.route(c: CurrentInstallation): Any = when (this) {
     AppPage.Settings -> SettingsRoute
 }
 
+/** `com.breezone.app.ui.HouseRoute/{serverId}/…` → `House`: the route without its arguments. */
+private fun screenName(destination: NavDestination): String? =
+    destination.route?.substringBefore('/')?.substringBefore('?')?.substringAfterLast('.')?.removeSuffix("Route")
+
+/** Asked once: usage statistics are only sent once accepted (crash reports are on by default). */
+@Composable
+private fun UsageQuestion(telemetry: Telemetry) {
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(Res.string.privacy_ask_title)) },
+        text = { Text(stringResource(Res.string.privacy_ask_text)) },
+        confirmButton = { TextButton(onClick = { telemetry.setUsage(true) }) { Text(stringResource(Res.string.privacy_ask_accept)) } },
+        dismissButton = { TextButton(onClick = { telemetry.setUsage(false) }) { Text(stringResource(Res.string.privacy_ask_refuse)) } },
+    )
+}
+
 /** An entry of the bottom bar: its words from the app's resources, or those of a module's page. */
 private data class BarItem(val route: Any, val label: StringResource?, val icon: ImageVector, val text: String? = null)
 
@@ -175,6 +198,16 @@ fun App() {
             }
         }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hub.refresh() }
+        val telemetry = koinInject<Telemetry>()
+        val usage by telemetry.usage.collectAsState()
+        LaunchedEffect(nav) {
+            nav.currentBackStackEntryFlow.collect { entry ->
+                val name = screenName(entry.destination) ?: return@collect
+                val page = if (entry.destination.hasRoute<ModulePageRoute>()) entry.toRoute<ModulePageRoute>() else null
+                telemetry.screen(name, page?.let { mapOf("module" to it.module, "page" to it.page) })
+            }
+        }
+        if (telemetry.active && usage == null) UsageQuestion(telemetry)
 
         val choose: (String, Long) -> Unit = { serverId, id ->
             hub.select(serverId, id)

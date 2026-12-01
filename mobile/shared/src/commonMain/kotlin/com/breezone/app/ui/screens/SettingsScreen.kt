@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ import com.breezone.app.data.UpdateNeeded
 import com.breezone.app.data.Live
 import com.breezone.app.data.ServerState
 import com.breezone.app.data.SyncReport
+import com.breezone.app.data.Telemetry
 import com.breezone.app.resources.*
 import com.breezone.app.ui.components.StatusDot
 import com.breezone.app.ui.icons.FzIcons
@@ -60,6 +62,7 @@ import org.koin.compose.koinInject
 @Composable
 fun SettingsScreen(onAddServer: () -> Unit, onReauth: (String) -> Unit, onLicenses: () -> Unit) {
     val hub = koinInject<Hub>()
+    val telemetry = koinInject<Telemetry>()
     val servers by hub.servers.collectAsState()
     var removing by remember { mutableStateOf<ServerState?>(null) }
 
@@ -114,6 +117,7 @@ fun SettingsScreen(onAddServer: () -> Unit, onReauth: (String) -> Unit, onLicens
             SectionTitle(stringResource(Res.string.settings_security_title), FzIcons.CircleCheck)
             Muted(stringResource(Res.string.settings_security_text))
         }
+        if (telemetry.active) PrivacyCard(telemetry)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Muted(stringResource(Res.string.settings_version, APP_VERSION), Modifier.padding(start = 4.dp).weight(1f))
             TextButton(onClick = onLicenses) { Text(stringResource(Res.string.settings_licenses)) }
@@ -132,6 +136,30 @@ fun SettingsScreen(onAddServer: () -> Unit, onReauth: (String) -> Unit, onLicens
             },
             onDismiss = { removing = null },
         )
+    }
+}
+
+@Composable
+private fun PrivacyCard(telemetry: Telemetry) {
+    val crashes by telemetry.crashReports.collectAsState()
+    val usage by telemetry.usage.collectAsState()
+    SectionCard {
+        SectionTitle(stringResource(Res.string.privacy_title), FzIcons.ShieldCheck)
+        PrivacySwitch(stringResource(Res.string.privacy_crashes), stringResource(Res.string.privacy_crashes_text), crashes, telemetry::setCrashReports)
+        PrivacySwitch(stringResource(Res.string.privacy_usage), stringResource(Res.string.privacy_usage_text), usage == true, telemetry::setUsage)
+        Caption(stringResource(Res.string.privacy_note))
+    }
+}
+
+@Composable
+private fun PrivacySwitch(title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Caption(text)
+        }
+        Spacer(Modifier.size(12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 

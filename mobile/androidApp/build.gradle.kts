@@ -44,6 +44,10 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = (findProperty("breezone.versionCode") as String).toInt()
         versionName = findProperty("breezone.versionName") as String
+        buildConfigField("boolean", "TELEMETRY", "false")
+    }
+    buildFeatures {
+        buildConfig = true
     }
     signingConfigs {
         if (keystoreProperties.isNotEmpty()) {
@@ -78,6 +82,8 @@ android {
                 signingConfig = signingConfigs.getByName("debug")
             } else {
                 signingConfig = signingConfigs.findByName("release")
+                // Crash reports and usage statistics: store builds only (data/Telemetry.kt).
+                buildConfigField("boolean", "TELEMETRY", "true")
             }
         }
     }

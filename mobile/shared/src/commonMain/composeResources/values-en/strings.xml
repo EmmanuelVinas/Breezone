@@ -917,4 +917,14 @@
     <string name="surplus_none">No automation puts a device on the surplus.</string>
     <string name="linky_none">Link a Linky account in the server settings.</string>
     <string name="linky_note">Enedis reading, the day before</string>
+    <string name="privacy_title">Privacy</string>
+    <string name="privacy_crashes">Crash reports</string>
+    <string name="privacy_crashes_text">Sends the technical details of an app crash to the author, to fix it.</string>
+    <string name="privacy_usage">Usage statistics</string>
+    <string name="privacy_usage_text">Sends, anonymously, the screens opened and the app version, to learn what is useful.</string>
+    <string name="privacy_note">Nothing identifies you: no account, no server address, no device or room name. Data hosted in Europe (PostHog).</string>
+    <string name="privacy_ask_title">Help improve Breezone?</string>
+    <string name="privacy_ask_text">Breezone can send anonymous usage statistics: the screens opened and the app version, with nothing that identifies you. Crash reports are sent to fix the app. You can change your mind in the settings.</string>
+    <string name="privacy_ask_accept">Accept</string>
+    <string name="privacy_ask_refuse">Refuse</string>
 </resources>
