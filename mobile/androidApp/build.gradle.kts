@@ -25,6 +25,11 @@ val keystoreProperties = Properties().apply {
     keystoreFile?.inputStream()?.use { load(it) }
 }
 
+// -Pbreezone.smokeTest=true: the release build (minified by R8) signed with the debug key and with
+// its own package, to launch it on a device or emulator next to the store version
+// (scripts/android-release-smoke.sh). R8 breaks only what the debug build never shows.
+val smokeTest = findProperty("breezone.smokeTest") == "true"
+
 android {
     namespace = "com.breezone.app"
     compileSdk {
@@ -67,7 +72,13 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release")
+            if (smokeTest) {
+                applicationIdSuffix = ".smoke"
+                versionNameSuffix = "-smoke"
+                signingConfig = signingConfigs.getByName("debug")
+            } else {
+                signingConfig = signingConfigs.findByName("release")
+            }
         }
     }
     compileOptions {
