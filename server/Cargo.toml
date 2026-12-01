@@ -34,7 +34,7 @@ x509-parser = "0.18"
 # Already brought by rustls and jsonwebtoken: the signatures of old devices, whatever their RSA
 # key (see `tls`).
 ring = "0.17"
-rsa = "0.9"
+rsa = "0.10"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tower-http = { version = "0.7", features = ["fs", "cors", "trace", "set-header"] }
