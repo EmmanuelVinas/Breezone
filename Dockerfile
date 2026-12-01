@@ -20,7 +20,7 @@ COPY server/contracts/wit server/contracts/wit
 COPY modules/ modules/
 # The modules shipped with Breezone (each replaces the driver compiled in with the same id).
 ARG SHIPPED_MODULES="tasmota shelly trydan forecast_solar reolink hoymiles anker deye tplink tydom deltadore hue renson rte weather linky netatmo ezviz anker_cloud esphome homekit airzone_local overkiz sonos ambiance"
-# The registry and the build folder are caches kept by BuildKit (and by the CI, see the workflows):
+# The registry and the build folder are caches kept by BuildKit (locally; the CI starts afresh):
 # only what changed is compiled again. The crates are downloaded by one build at a time (`locked`:
 # the images of both architectures are built at once, and share the registry), then unpacked by
 # each build in a folder of its own (`registry/src`: the modules and the server are compiled at
@@ -39,27 +39,30 @@ RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry \
     done
 
 # --- Server (Rust, static musl binary) -----------------------------------------------------
-FROM rust:1-alpine AS server
-ARG TARGETARCH
-RUN apk add --no-cache musl-dev gcc make
+# cargo-chef: the dependencies are compiled in a layer of their own, kept (in the CI: in the
+# registry, see the workflows) until Cargo.lock changes. The version of Breezone is masked in the
+# recipe: a new version compiles only the server.
+FROM rust:1-alpine AS chef
+RUN apk add --no-cache musl-dev gcc make \
+ && cargo install cargo-chef --locked --version 0.1.78
 WORKDIR /src
+
+FROM chef AS recipe
+COPY server/ ./
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM chef AS server
+COPY --from=recipe /src/recipe.json recipe.json
+RUN cargo chef cook --release --locked --bins --recipe-path recipe.json
 COPY server/ ./
 # The reference of the API, embedded for the MCP server (`include_str!("../../../docs/API.md")`).
 COPY docs/API.md /docs/API.md
-# The registry and the build folder are caches kept by BuildKit (and by the CI): a new version, or
-# a change of the server, compiles only what changed; the dependencies stay compiled. The binaries
-# are copied out of the cache, which is not part of the image. The crates are downloaded by one
-# build at a time and unpacked in a folder of its own (see the modules).
-RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
-    --mount=type=cache,id=cargo-git,target=/usr/local/cargo/git,sharing=locked \
-    cargo fetch --locked
-RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry \
-    --mount=type=cache,id=cargo-src-server-${TARGETARCH},target=/usr/local/cargo/registry/src,sharing=locked \
-    --mount=type=cache,id=cargo-git,target=/usr/local/cargo/git \
-    --mount=type=cache,id=server-target-${TARGETARCH},target=/src/target \
-    cargo build --release --locked --bins \
+# The binaries are copied out and the build folder removed in the same step: the layer keeps the
+# binaries only, not the gigabytes of the build.
+RUN cargo build --release --locked --bins \
  && mkdir -p /src/out \
  && cp target/release/breezone-server target/release/mock-airzone target/release/module-publish /src/out/ \
+ && rm -rf target \
  && /src/out/module-publish host > /src/host.json
 COPY --from=modules /out/ /src/modules-in/
 RUN mkdir -p /src/modules-out \

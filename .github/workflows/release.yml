@@ -74,27 +74,10 @@ jobs:
       - run: |
           echo "IMAGE=ghcr.io/${OWNER,,}/breezone" >> "$GITHUB_ENV"
           echo "ARCH=${PLATFORM#linux/}" >> "$GITHUB_ENV"
+          echo "CACHE=ghcr.io/${OWNER,,}/breezone-buildcache:${PLATFORM#linux/}" >> "$GITHUB_ENV"
         env:
           OWNER: ${{ github.repository_owner }}
           PLATFORM: ${{ matrix.platform }}
-      # The compilation caches of the Dockerfile (Cargo registry, build folders), kept from one run to
-      # the next: only what changed is compiled again. BuildKit does not keep them in the layer cache.
-      - uses: actions/cache@v4
-        id: cargo-cache
-        with:
-          path: cargo-cache
-          key: docker-cargo-${{ env.ARCH }}-${{ github.sha }}
-          restore-keys: docker-cargo-${{ env.ARCH }}-
-      - uses: reproducible-containers/buildkit-cache-dance@v3
-        with:
-          cache-map: |
-            {
-              "cargo-cache/registry": {"target": "/usr/local/cargo/registry", "id": "cargo-registry"},
-              "cargo-cache/git": {"target": "/usr/local/cargo/git", "id": "cargo-git"},
-              "cargo-cache/modules-target": {"target": "/src/modules/target", "id": "modules-target"},
-              "cargo-cache/server-target": {"target": "/src/target", "id": "server-target-${{ env.ARCH }}"}
-            }
-          skip-extraction: ${{ steps.cargo-cache.outputs.cache-hit }}
       - id: meta
         uses: docker/metadata-action@v6
         with:
@@ -108,8 +91,10 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: VERSION=${{ github.ref_name }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=${{ env.ARCH }}
-          cache-to: type=gha,scope=${{ env.ARCH }},mode=max
+          # The layers of the build (the dependencies compiled by cargo-chef above all) are kept in the
+          # registry: unlike the cache of Actions, a tag reads what the previous release left.
+          cache-from: type=registry,ref=${{ env.CACHE }}
+          cache-to: type=registry,ref=${{ env.CACHE }},mode=max,image-manifest=true,oci-mediatypes=true
       # Self-update (issue #40): the same server and web UI as the image, from its build cache,
       # packed for installations that update themselves. Signed in the github-release job.
       - uses: docker/build-push-action@v7
@@ -119,7 +104,7 @@ jobs:
           target: release-files
           build-args: VERSION=${{ github.ref_name }}
           outputs: type=local,dest=/tmp/release-files
-          cache-from: type=gha,scope=${{ env.ARCH }}
+          cache-from: type=registry,ref=${{ env.CACHE }}
       - run: |
           mkdir -p /tmp/archives
           tar -czf "/tmp/archives/breezone-${GITHUB_REF_NAME#v}-linux-${ARCH}.tar.gz" -C /tmp/release-files breezone-server web modules

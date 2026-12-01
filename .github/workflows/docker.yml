@@ -1,0 +1,54 @@
+# Builds the Docker image (without publishing it) when what makes it changes: the Dockerfile, the
+# dependencies, the workflows. A change of the code is checked by the CI (the server job compiles
+# it), and every release builds the image anyway.
+name: Docker
+
+on:
+  push:
+    branches: [main, beta, "feat/**"]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - server/Cargo.toml
+      - server/Cargo.lock
+      - modules/Cargo.lock
+      - web/package-lock.json
+      - .github/workflows/docker.yml
+      - .github/workflows/release.yml
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - server/Cargo.toml
+      - server/Cargo.lock
+      - modules/Cargo.lock
+      - web/package-lock.json
+      - .github/workflows/docker.yml
+      - .github/workflows/release.yml
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  docker:
+    name: Docker image (build only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: echo "CACHE=ghcr.io/${OWNER,,}/breezone-buildcache:amd64" >> "$GITHUB_ENV"
+        env:
+          OWNER: ${{ github.repository_owner }}
+      # Reads the layers the last amd64 release left in the registry (the dependencies compiled by
+      # cargo-chef); writes nothing.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          cache-from: type=registry,ref=${{ env.CACHE }}
