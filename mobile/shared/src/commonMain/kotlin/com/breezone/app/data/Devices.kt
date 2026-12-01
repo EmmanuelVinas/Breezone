@@ -16,6 +16,8 @@ data class DeviceView(
     val source: String = "",
     val sourceId: Long? = null,
     val installationId: Long? = null,
+    /** The other Breezone server that shares it (`node.id` of its installations). */
+    val nodeId: Long? = null,
     val reference: JsonElement = JsonNull,
     val name: String = "",
     val roomId: Long? = null,
@@ -89,7 +91,30 @@ data class ServerDevices(
     /** The devices of modules (not the Airzone zones, shown by the climate screens). */
     val modules: List<DeviceView> get() = devices.filter { it.sourceId != null }
     fun withTrait(traitId: String) = modules.filter { it.has(traitId) }
+
+    /** What goes with an installation (see [goesWith]): the pages of the modules with this server's. */
+    fun of(installation: Installation?, all: List<Installation>) = copy(
+        devices = devices.filter { it.goesWith(installation, all) },
+        pages = if (ownModulesGoWith(installation, all)) pages else emptyList(),
+    )
 }
+
+/**
+ * Whether a device goes with an installation: a zone with its own; a device another Breezone server
+ * shares with that server's installations; a device of this server's modules with its own
+ * installations (with every one when it has none). A device of a server none of whose
+ * installations is here goes with this server's.
+ */
+fun DeviceView.goesWith(installation: Installation?, all: List<Installation>): Boolean = when {
+    installation == null -> true
+    installationId != null -> installationId == installation.id
+    nodeId != null && all.any { it.node?.id == nodeId } -> installation.node?.id == nodeId
+    else -> ownModulesGoWith(installation, all)
+}
+
+/** This server's modules (and its energy) go with its own installations, with every one when it has none. */
+fun ownModulesGoWith(installation: Installation?, all: List<Installation>) =
+    installation == null || installation.access != "node" || all.none { it.access == "local" }
 
 object TraitIds {
     const val LIGHT = "light@1"
@@ -103,13 +128,6 @@ object TraitIds {
     const val POWER = "energy.power@1"
     const val FORECAST = "solar.forecast@1"
 }
-
-/**
- * The modules are a server's own: they go with its installations, not with one reached through
- * another Breezone server (unless the server has no installation of its own).
- */
-fun ServerState.modulesHere(installation: Installation?): Boolean =
-    installation?.access != "node" || installations.none { it.access == "local" }
 
 enum class ChargerShown { Available, Plugged, Charging, Paused, Fault }
 

@@ -28,14 +28,18 @@ class DevicesTest {
     }
 
     @Test
-    fun theModulesGoWithThisServersInstallations() {
-        val local = Installation(id = 1, name = "Maison", access = "local")
-        val node = Installation(id = 2, name = "Atelier", access = "node")
-        val server = ServerState(ServerAccount(id = "a", url = "https://x", label = "x", username = "u"), installations = listOf(local, node))
-        assertTrue(server.modulesHere(local))
-        assertFalse(server.modulesHere(node), "another server's installation")
-        // A server reaching only other servers' installations still shows its own modules.
-        assertTrue(server.copy(installations = listOf(node)).modulesHere(node))
+    fun eachDeviceGoesWithItsInstallation() {
+        val home = Installation(id = 1, name = "Maison", access = "local")
+        val office = Installation(id = 2, name = "Bureau", access = "node", node = NodeRef(id = 7, name = "Bureau"))
+        val all = listOf(home, office)
+        val zone = DeviceView(id = 1, installationId = 2)
+        val lamp = DeviceView(id = 2, sourceId = 3)
+        val shared = DeviceView(id = 3, sourceId = 4, nodeId = 7)
+        val orphan = DeviceView(id = 4, sourceId = 5, nodeId = 9)
+        assertEquals(listOf(2L, 4L), listOf(zone, lamp, shared, orphan).filter { it.goesWith(home, all) }.map { it.id })
+        assertEquals(listOf(1L, 3L), listOf(zone, lamp, shared, orphan).filter { it.goesWith(office, all) }.map { it.id })
+        // A server reaching only other servers' installations shows its own modules with them.
+        assertTrue(lamp.goesWith(office, listOf(office)))
     }
 
     @Test

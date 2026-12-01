@@ -34,7 +34,6 @@ import com.breezone.app.data.Hub
 import com.breezone.app.data.Routine
 import com.breezone.app.data.ServerDevices
 import com.breezone.app.data.installation
-import com.breezone.app.data.modulesHere
 import com.breezone.app.resources.*
 import com.breezone.app.ui.icons.FzIcons
 import com.breezone.app.ui.screens.ConfirmDialog
@@ -78,10 +77,9 @@ fun PageBoard(
     val deviceStatus by hub.deviceStatus.collectAsState()
     val commandStatus by hub.commandStatus.collectAsState()
     val scope = rememberCoroutineScope()
-    val server = servers.firstOrNull { it.account.id == serverId }
     val inst = installationId?.let { servers.installation(serverId, it) }
-    val serverDevices = all[serverId] ?: ServerDevices()
-    val here = server?.modulesHere(inst) ?: true
+    val server = servers.firstOrNull { it.account.id == serverId }
+    val serverDevices = (all[serverId] ?: ServerDevices()).of(inst, server?.installations.orEmpty())
 
     var saved by remember(serverId, installationId, page) { mutableStateOf<DashboardLayout?>(null) }
     var loaded by remember(serverId, installationId, page) { mutableStateOf(installationId == null) }
@@ -95,9 +93,9 @@ fun PageBoard(
     var settingsOf by remember { mutableStateOf<String?>(null) }
     var resetting by remember { mutableStateOf(false) }
 
-    val devices = serverDevices.devices.filter { d -> if (d.sourceId == null) d.installationId == installationId else here }
+    val devices = serverDevices.devices.filter { d -> d.sourceId != null || d.installationId == installationId }
     var routines by remember(serverId) { mutableStateOf<List<Routine>?>(null) }
-    val pages = AppPage.of(PageContext(inst, serverDevices, here))
+    val pages = AppPage.of(PageContext(inst, serverDevices))
     val shownBlocks = draft ?: saved?.blocks
     val needsScenes = shownBlocks?.any { it.type in SCENE_BLOCKS } ?: true
     LaunchedEffect(serverId, everyMs, needsScenes) { hub.followDevices(serverId, everyMs = everyMs, withScenes = needsScenes) }
@@ -114,7 +112,7 @@ fun PageBoard(
     )
     // The energy is read only while a card of the page shows it.
     val reads = { list: List<DashboardBlock> -> list.any { it.type in ENERGY_BLOCKS || it.type.startsWith("energy_") || it.type.startsWith("solar_") } }
-    val needsEnergy = here && (draft != null || (shownBlocks?.let(reads) ?: (readsEnergy || reads(generated(bare)))))
+    val needsEnergy = (draft != null || (shownBlocks?.let(reads) ?: (readsEnergy || reads(generated(bare)))))
     val (live, day) = if (needsEnergy) rememberEnergy(hub, serverId) else null to null
     val ctx = bare.copy(live = live, day = day)
     val blocks = shownBlocks ?: generated(ctx)

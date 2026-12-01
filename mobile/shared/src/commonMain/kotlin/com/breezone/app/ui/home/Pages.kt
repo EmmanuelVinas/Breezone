@@ -26,8 +26,6 @@ import org.jetbrains.compose.resources.StringResource
 data class PageContext(
     val installation: Installation?,
     val devices: ServerDevices,
-    /** The modules of the server go with this installation (not one reached through another server). */
-    val modulesHere: Boolean,
 )
 
 /**
@@ -42,7 +40,7 @@ enum class AppPage(
 ) {
     Home(Res.string.house_title, FzIcons.House, { true }),
     Climate(Res.string.house_climate, FzIcons.Thermometer, { it.installation?.airzone == true }),
-    Energy(Res.string.house_energy, FzIcons.Zap, { it.modulesHere && it.devices.modules.any { d -> d.role != null } }),
+    Energy(Res.string.house_energy, FzIcons.Zap, { it.devices.modules.any { d -> d.role != null } }),
     Solar(Res.string.house_solar, FzIcons.SolarPanel, { it.has(TraitIds.INVERTER) || it.has(TraitIds.FORECAST) }),
     Charging(Res.string.house_charging, FzIcons.PlugZap, { it.has(TraitIds.CHARGER) }),
     Lights(Res.string.house_lights, FzIcons.Lightbulb, { it.has(TraitIds.LIGHT) }),
@@ -58,7 +56,7 @@ enum class AppPage(
     }
 }
 
-private fun PageContext.has(trait: String) = modulesHere && devices.withTrait(trait).isNotEmpty()
+private fun PageContext.has(trait: String) = devices.withTrait(trait).isNotEmpty()
 
 /** The accent of a page, as its tile on the home shows it. */
 @Composable

@@ -55,10 +55,6 @@ import { lang, t } from "@/lib/i18n"
 import { traitOf } from "@/lib/generic-device"
 import { deviceType } from "@/lib/device-icons"
 import { GenericControls } from "@/components/generic-controls"
-import {
-  useChosenInstallation,
-  useModulesHere,
-} from "@/lib/selected-installation"
 import { Confirm } from "@/components/confirm"
 import {
   AddWithConfig,
@@ -2173,16 +2169,13 @@ export function ModulesTab({
   })
   const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
   const status = useQuery({ queryKey: ["status"], queryFn: api.status })
-  const here = useModulesHere()
-  const chosen = useChosenInstallation()
 
   if (sources.isLoading) return <Skeleton className="h-48 rounded-3xl" />
   const all = devices.data ?? []
-  // The modules are this server's: not those of an installation reached through another one.
-  const list = here ? (sources.data ?? []) : []
+  const list = sources.data ?? []
   const wanted = params.get("module") ?? initial ?? "airzone"
   const selected = list.find((s) => String(s.id) === wanted)
-  const browsing = here && wanted === "library"
+  const browsing = wanted === "library"
   const choose = (id: string) =>
     setParams((p) => {
       const next = new URLSearchParams(p)
@@ -2231,14 +2224,13 @@ export function ModulesTab({
         aria-label={t("Modules")}
         className="flex gap-1 overflow-x-auto rounded-3xl border bg-card p-2 md:flex-col md:overflow-visible"
       >
-        {here &&
-          item(
-            "library",
-            browsing,
-            <Library className="size-4 text-primary" />,
-            t("Bibliothèque"),
-            null
-          )}
+        {item(
+          "library",
+          browsing,
+          <Library className="size-4 text-primary" />,
+          t("Bibliothèque"),
+          null
+        )}
         {item(
           "airzone",
           !selected,
@@ -2260,22 +2252,13 @@ export function ModulesTab({
             dotOf(s)
           )
         })}
-        {here ? (
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-primary hover:bg-primary/10 md:w-full"
-          >
-            <Plus className="size-4" /> {t("Ajouter un module")}
-          </button>
-        ) : (
-          <p className="min-w-48 px-3 py-2.5 text-xs text-muted-foreground">
-            {t(
-              "Les autres modules de « {name} » se gèrent sur son propre serveur Breezone.",
-              { name: chosen?.name ?? "" }
-            )}
-          </p>
-        )}
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          className="flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-primary hover:bg-primary/10 md:w-full"
+        >
+          <Plus className="size-4" /> {t("Ajouter un module")}
+        </button>
       </nav>
       <div className="grid min-w-0 gap-5">
         {browsing ? (

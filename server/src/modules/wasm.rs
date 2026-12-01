@@ -1713,6 +1713,7 @@ mod tests {
             source: source.into(),
             source_id,
             installation_id: None,
+            node_id: None,
             reference: serde_json::json!("x"),
             name: "x".into(),
             room_id: None,

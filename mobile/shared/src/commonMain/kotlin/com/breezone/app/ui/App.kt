@@ -56,7 +56,6 @@ import com.breezone.app.data.Hub
 import com.breezone.app.data.ServerDevices
 import com.breezone.app.data.Telemetry
 import com.breezone.app.data.installation
-import com.breezone.app.data.modulesHere
 import com.breezone.app.data.zoneRef
 import com.breezone.app.resources.Res
 import com.breezone.app.resources.privacy_ask_accept
@@ -66,7 +65,6 @@ import com.breezone.app.resources.privacy_ask_title
 import com.breezone.app.resources.tab_installations
 import com.breezone.app.ui.home.AppPage
 import com.breezone.app.ui.home.ModulePageScreen
-import com.breezone.app.ui.home.modulePages
 import com.breezone.app.ui.home.uiIcon
 import com.breezone.app.ui.home.DeviceKind
 import com.breezone.app.ui.home.HomeBoard
@@ -180,10 +178,10 @@ fun App() {
         val items = current?.let { c ->
             val server = servers.firstOrNull { it.account.id == c.serverId }
             val inst = servers.installation(c.serverId, c.installationId)
-            val ctx = PageContext(inst, devices[c.serverId] ?: ServerDevices(), server?.modulesHere(inst) ?: false)
+            val ctx = PageContext(inst, (devices[c.serverId] ?: ServerDevices()).of(inst, server?.installations.orEmpty()))
             val pages = AppPage.of(ctx).map { BarItem(it.route(c), it.label, it.icon) }
             // The pages of the modules go before the settings, the last entry.
-            val fromModules = modulePages(ctx.devices, ctx.modulesHere).map { p ->
+            val fromModules = ctx.devices.pages.map { p ->
                 BarItem(ModulePageRoute(c.serverId, c.installationId, p.module, p.id), null, uiIcon(p.icon), p.label.text())
             }
             pages.dropLast(1) + fromModules + pages.takeLast(1)

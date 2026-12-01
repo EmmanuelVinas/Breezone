@@ -115,6 +115,7 @@
         { "name": "source", "type": "string", "doc": "Driver that provides it (\"airzone\", \"shelly\")." },
         { "name": "source_id", "type": "number | null" },
         { "name": "installation_id", "type": "number | null" },
+        { "name": "node_id", "type": "number", "optional": true, "doc": "The other Breezone server that shares it (`node.id` of its installations); none for a device of this server." },
         { "name": "reference", "type": "unknown", "doc": "Where to find it in its source (Airzone: `{system_id, zone_id}`)." },
         { "name": "name", "type": "string" },
         { "name": "room_id", "type": "number | null" },

@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useGoesWithChosen } from "@/lib/selected-installation"
 
 const isCamera = (d: DeviceView) => d.traits.includes("camera@1")
 const num = (v: unknown) => (typeof v === "number" ? v : null)
@@ -123,8 +124,9 @@ export function CamerasPage() {
     queryFn: api.devices,
     refetchInterval: 5_000,
   })
+  const goes = useGoesWithChosen()
   const all = (devices.data ?? [])
-    .filter(isCamera)
+    .filter((d) => isCamera(d) && goes(d))
     .sort(
       (a, b) =>
         Number(b.kind === "doorbell") - Number(a.kind === "doorbell") ||

@@ -55,7 +55,6 @@ import com.breezone.app.data.ServerDevices
 import com.breezone.app.data.WeatherView
 import com.breezone.app.data.generateMobileLayout
 import com.breezone.app.data.installation
-import com.breezone.app.data.modulesHere
 import com.breezone.app.resources.*
 import com.breezone.app.ui.icons.FzIcons
 import com.breezone.app.ui.screens.ConfirmDialog
@@ -63,7 +62,6 @@ import com.breezone.app.ui.screens.FzPullRefresh
 import com.breezone.app.ui.screens.LocalCardFillsHeight
 import com.breezone.app.ui.screens.LoadingWave
 import com.breezone.app.ui.screens.Muted
-import com.breezone.app.ui.screens.SectionCard
 import com.breezone.app.ui.screens.rememberEnergy
 import com.breezone.app.ui.theme.Fz
 import kotlinx.coroutines.delay
@@ -88,8 +86,8 @@ fun HomeBoard(serverId: String, installationId: Long, nav: HomeNav, onInstallati
     val scope = rememberCoroutineScope()
     val server = servers.firstOrNull { it.account.id == serverId }
     val inst = servers.installation(serverId, installationId)
-    val serverDevices = all[serverId] ?: ServerDevices()
-    val here = server?.modulesHere(inst) ?: false
+    val installations = server?.installations.orEmpty()
+    val serverDevices = (all[serverId] ?: ServerDevices()).of(inst, installations)
     LaunchedEffect(serverId) { hub.followDevices(serverId, everyMs = 10_000) }
 
     // The layout: null while it is read, `generated` when nobody arranged one.
@@ -105,10 +103,8 @@ fun HomeBoard(serverId: String, installationId: Long, nav: HomeNav, onInstallati
     var settingsOf by remember { mutableStateOf<String?>(null) }
     var resetting by remember { mutableStateOf(false) }
 
-    // The devices of this installation: its own zones, and the modules' when they go with it.
-    val devices = serverDevices.devices.filter { d ->
-        if (d.sourceId == null) d.installationId == installationId else here
-    }
+    // The devices of this installation: its own zones, and those of the modules of its server.
+    val devices = serverDevices.devices.filter { d -> d.sourceId != null || d.installationId == installationId }
     var routines by remember(serverId) { mutableStateOf<List<Routine>?>(null) }
     var weather by remember { mutableStateOf<WeatherView?>(null) }
     LaunchedEffect(serverId, installationId) {
@@ -124,19 +120,19 @@ fun HomeBoard(serverId: String, installationId: Long, nav: HomeNav, onInstallati
             delay(5 * 60_000L)
         }
     }
-    val pages = AppPage.of(PageContext(inst, serverDevices, here))
+    val pages = AppPage.of(PageContext(inst, serverDevices))
     val measured = serverDevices.modules.mapNotNull { it.role }.toSet()
     val roles = EnergyRoles(grid = "grid" in measured, solar = "solar" in measured, battery = "battery" in measured, consumption = "consumption" in measured)
     val generated = generateMobileLayout(
-        HomeFacts(devices, serverDevices.rooms, roles.takeIf { here }, hasZones = inst?.zones?.isNotEmpty() == true, hasRoutines = routines?.isNotEmpty() == true),
+        HomeFacts(devices, serverDevices.rooms, roles, hasZones = inst?.zones?.isNotEmpty() == true, hasRoutines = routines?.isNotEmpty() == true),
     ).blocks
     val blocks = draft ?: saved?.blocks ?: generated
-    val needsEnergy = here && (draft != null || blocks.any { it.type in ENERGY_BLOCKS })
+    val needsEnergy = draft != null || blocks.any { it.type in ENERGY_BLOCKS }
     val (live, day) = if (needsEnergy) rememberEnergy(hub, serverId) else null to null
 
     val ctx = HomeContext(
         hub = hub, serverId = serverId, installation = inst, devices = devices, rooms = serverDevices.rooms,
-        server = serverDevices, pages = pages, live = live, day = day, weather = if (here) weather else null,
+        server = serverDevices, pages = pages, live = live, day = day, weather = weather,
         routines = routines, deviceStatus = deviceStatus, commandStatus = commandStatus, nav = nav,
     )
     val editing = draft != null
@@ -239,9 +235,6 @@ fun HomeBoard(serverId: String, installationId: Long, nav: HomeNav, onInstallati
                         }
                     }
                 } else {
-                    if (!here && server?.installations?.any { it.access == "local" } == true) {
-                        item(key = "elsewhere", contentType = "note") { SectionCard { Muted(stringResource(Res.string.house_other_server, inst.name)) } }
-                    }
                     // Two half cards side by side; a full card, or a half one alone, takes the row.
                     items(rows(blocks), key = { row -> row.first().id }, contentType = { row -> if (row.size == 2) "pair" else row.first().type }) { row ->
                         if (row.size == 1) {

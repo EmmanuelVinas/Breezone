@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { api } from "@/lib/api"
+import { api, type DeviceView, type Installation } from "@/lib/api"
 
 /** The installation chosen in « Mes installations », kept in this browser. */
 const KEY = "breezone.last_installation"
@@ -53,18 +53,31 @@ export function useChosenInstallation() {
 }
 
 /**
- * The modules (lights, shutters, energy…) are this server's: they go with its own installations.
- * False when the installation chosen is reached through another Breezone server, while this one
- * has installations of its own.
+ * Whether a device goes with an installation: a zone with its own; a device another Breezone
+ * server shares with that server's installations; a device of this server's modules with its own
+ * installations (with every one when it has none). A device of a server none of whose
+ * installations is here goes with this server's.
  */
-export function useModulesHere() {
-  const list = useQuery({
-    queryKey: ["status"],
-    queryFn: api.status,
-    staleTime: 60_000,
-  }).data
+export function goesWith(
+  d: Pick<DeviceView, "installation_id" | "node_id">,
+  inst: Installation | null | undefined,
+  all: Installation[]
+): boolean {
+  if (!inst) return true
+  if (d.installation_id != null) return d.installation_id === inst.id
+  if (d.node_id != null && all.some((i) => i.node?.id === d.node_id))
+    return inst.node?.id === d.node_id
+  return inst.access !== "node" || !all.some((i) => i.access === "local")
+}
+
+/** Whether a device goes with the installation chosen (see [goesWith]). */
+export function useGoesWithChosen() {
+  const all =
+    useQuery({ queryKey: ["status"], queryFn: api.status, staleTime: 60_000 })
+      .data ?? []
   const chosen = useChosenInstallation()
-  return !(chosen?.access === "node" && list?.some((x) => x.access === "local"))
+  return (d: Pick<DeviceView, "installation_id" | "node_id">) =>
+    goesWith(d, chosen, all)
 }
 
 /**

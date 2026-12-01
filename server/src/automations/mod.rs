@@ -1139,6 +1139,7 @@ mod tests {
             source: "airzone".into(),
             source_id: None,
             installation_id: Some(1),
+            node_id: None,
             can_control: true,
             reference: json!({"system_id": 1, "zone_id": id}),
             name: name.into(),
@@ -1158,6 +1159,7 @@ mod tests {
             source: "trydan".into(),
             source_id: Some(3),
             installation_id: None,
+            node_id: None,
             reference: json!("charger"),
             state: json!({"status": status, "boost": false}),
             ..zone(id, "Borne", 0.0)
@@ -1569,6 +1571,7 @@ mod tests {
             source: "homekit".into(),
             source_id: Some(4),
             installation_id: None,
+            node_id: None,
             reference: json!("remote"),
             state: json!({"buttons": 4, "last_button": button, "last_press": press, "last_at": at}),
             ..zone(3, "Télécommande", 0.0)

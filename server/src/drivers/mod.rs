@@ -1184,6 +1184,11 @@ impl Runtime {
         self.sources.read().await.get(&id).map(|r| r.status.clone())
     }
 
+    /// The node of each source holding devices a node shares: source id → node id.
+    pub async fn node_sources(&self) -> HashMap<i64, i64> {
+        self.nodes.sources().await
+    }
+
     pub async fn devices(&self) -> Vec<SourceDevice> {
         let sources = self.sources.read().await;
         let goals = self.goals.read().await;

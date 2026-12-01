@@ -27,6 +27,10 @@ pub struct DeviceView {
     /// Configured source (drivers other than Airzone).
     pub source_id: Option<i64>,
     pub installation_id: Option<i64>,
+    /// The other Breezone server that shares it (`node.id` of its installations), none for a
+    /// device of this server.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub node_id: Option<i64>,
     /// Where to find it in its source (Airzone: `{system_id, zone_id}`).
     pub reference: Value,
     /// Custom name, else the one given by the source.
@@ -99,6 +103,7 @@ fn view(d: db::Device, zone: Option<&ZoneView>, from_source: Option<&SourceDevic
         id: d.id,
         source_id: d.source_id,
         installation_id: None,
+        node_id: None,
         room_id: d.room_id,
         role: d.role.clone(),
         measures: Measures { device_id: d.measures_device_id, room_id: d.measures_room_id },
@@ -141,13 +146,16 @@ pub async fn list(state: &AppState) -> ApiResult<Vec<DeviceView>> {
     let zones: HashMap<String, ZoneView> =
         state.hub.snapshot().await.into_iter().flat_map(|i| i.zones.into_iter().map(move |z| (zone_ref(i.id, z.system_id, z.zone_id), z))).collect();
     let sources: HashMap<String, SourceDevice> = state.drivers.devices().await.into_iter().map(|d| (source_key(d.source_id, &d.info.reference), d)).collect();
+    let nodes = state.drivers.node_sources().await;
     Ok(db::list_devices(&state.db)
         .await?
         .into_iter()
         .map(|d| {
             let (zone, from_source) = (zones.get(&d.source_ref), d.source_id.and(sources.get(&d.source_ref)));
             let zone = zone.filter(|_| d.source == "airzone");
-            view(d, zone, from_source)
+            let mut v = view(d, zone, from_source);
+            v.node_id = v.source_id.and_then(|s| nodes.get(&s).copied());
+            v
         })
         .collect())
 }
@@ -167,7 +175,11 @@ pub async fn get(state: &AppState, id: i64) -> ApiResult<Option<DeviceView>> {
         },
         _ => None,
     };
-    Ok(Some(view(d, zone.as_ref(), from_source.as_ref())))
+    let mut v = view(d, zone.as_ref(), from_source.as_ref());
+    if let Some(s) = v.source_id {
+        v.node_id = state.drivers.node_sources().await.get(&s).copied();
+    }
+    Ok(Some(v))
 }
 
 /// The type of a device, as the clients group them (`deviceType` of the web, keep them alike): one

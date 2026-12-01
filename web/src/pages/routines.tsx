@@ -16,7 +16,10 @@ import type {
 import { api, currentUser, isDeviceAction } from "@/lib/api"
 import { MODE_LABEL, relativeTime } from "@/lib/format"
 import { PageHeader } from "@/components/app-shell"
-import { useChosenInstallations } from "@/lib/selected-installation"
+import {
+  useChosenInstallations,
+  useGoesWithChosen,
+} from "@/lib/selected-installation"
 import { AirzoneSchedulesSection } from "@/components/airzone-schedules"
 import { AirzoneRoutinesSection, TimersSection } from "@/components/timers"
 import {
@@ -80,18 +83,24 @@ function zoneOptions(installations: Installation[]): ZoneOption[] {
 }
 
 /** The devices of the home and the catalog of their traits, to show and edit device actions. */
-type Home = { devices: DeviceView[]; traits: TraitInfo[] }
+type Home = {
+  devices: DeviceView[]
+  traits: TraitInfo[]
+  /** The device goes with the installation chosen. */
+  goes: (d: DeviceView) => boolean
+}
 
 /** The devices a scene may drive: the zones, and the devices of the modules of this server (those
  * another server shares with it among them), whatever installation is chosen. */
 function useHome(): Home {
+  const goes = useGoesWithChosen()
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
   const traits = useQuery({
     queryKey: ["traits"],
     queryFn: api.traits,
     staleTime: Infinity,
   })
-  return { devices: devices.data ?? [], traits: traits.data ?? [] }
+  return { devices: devices.data ?? [], traits: traits.data ?? [], goes }
 }
 
 function describeAction(a: RoutineAction, options: ZoneOption[], home: Home) {
@@ -125,11 +134,13 @@ function editableBy(
   })
 }
 
-/** The devices of the modules a scene can drive (administrators). */
+/** The devices of the modules a scene of the installation chosen can drive (administrators). */
 function moduleDevices(home: Home) {
   if (currentUser()?.role !== "admin") return []
   return drivableDevices({
-    devices: home.devices.filter((d) => d.installation_id === null),
+    devices: home.devices.filter(
+      (d) => d.installation_id === null && home.goes(d)
+    ),
     traits: home.traits,
   })
 }
@@ -648,11 +659,15 @@ function BreezoneRoutines({
     routine?: Routine
     nonce: number
   } | null>(null)
-  // The scenes of the installation chosen (those that act on it), and those of the modules.
+  // The scenes of the installation chosen: those that act on its zones or its devices.
   const list = (routines.data ?? []).filter(
     (r) =>
       r.actions.length === 0 ||
-      r.actions.some((a) => isDeviceAction(a) || ids.has(a.installation_id))
+      r.actions.some((a) =>
+        isDeviceAction(a)
+          ? home.devices.some((d) => d.id === a.device_id && home.goes(d))
+          : ids.has(a.installation_id)
+      )
   )
   const canCreate = options.length > 0 || moduleDevices(home).length > 0
   return (

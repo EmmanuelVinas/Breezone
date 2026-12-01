@@ -226,6 +226,8 @@ export type DeviceView = {
   source: string
   source_id: number | null
   installation_id: number | null
+  /** The other Breezone server that shares it (`node.id` of its installations); none for a device of this server. */
+  node_id?: number
   /** Where to find it in its source (Airzone: `{system_id, zone_id}`). */
   reference: unknown
   name: string

@@ -11,7 +11,6 @@ import { api, isSignedIn, onAuthChange } from "@/lib/api"
 import { basePath } from "@/lib/base"
 import { useLive } from "@/hooks/use-live"
 import { AppShell } from "@/components/app-shell"
-import { ThisServerOnly } from "@/components/this-server-only"
 import { LoginPage, SetupPage } from "@/pages/auth"
 import { DashboardPage } from "@/pages/dashboard"
 import { OverviewPage } from "@/pages/overview"
@@ -89,78 +88,15 @@ function Protected() {
             element={<DashboardPage view="climate" />}
           />
           <Route path="/zones/:inst/:sys/:zone" element={<ZonePage />} />
-          <Route
-            path="/energie"
-            element={
-              <ThisServerOnly>
-                <EnergyPage />
-              </ThisServerOnly>
-            }
-          />
-          <Route
-            path="/recharge"
-            element={
-              <ThisServerOnly>
-                <ChargingPage />
-              </ThisServerOnly>
-            }
-          />
-          <Route
-            path="/recharge/profils"
-            element={
-              <ThisServerOnly>
-                <ChargeProfilesPage />
-              </ThisServerOnly>
-            }
-          />
-          <Route
-            path="/solaire"
-            element={
-              <ThisServerOnly>
-                <SolarPage />
-              </ThisServerOnly>
-            }
-          />
-          <Route
-            path="/lumieres"
-            element={
-              <ThisServerOnly>
-                <LightsPage />
-              </ThisServerOnly>
-            }
-          />
-          <Route
-            path="/volets"
-            element={
-              <ThisServerOnly>
-                <ShuttersPage />
-              </ThisServerOnly>
-            }
-          />
-          <Route
-            path="/cameras"
-            element={
-              <ThisServerOnly>
-                <CamerasPage />
-              </ThisServerOnly>
-            }
-          />
-          <Route
-            path="/ventilation"
-            element={
-              <ThisServerOnly>
-                <VentilationPage />
-              </ThisServerOnly>
-            }
-          />
-          <Route
-            path="/m/:module/:page"
-            element={
-              <ThisServerOnly>
-                <ModulePage />
-              </ThisServerOnly>
-            }
-          />
+          <Route path="/energie" element={<EnergyPage />} />
+          <Route path="/recharge" element={<ChargingPage />} />
+          <Route path="/recharge/profils" element={<ChargeProfilesPage />} />
+          <Route path="/solaire" element={<SolarPage />} />
+          <Route path="/lumieres" element={<LightsPage />} />
+          <Route path="/volets" element={<ShuttersPage />} />
+          <Route path="/cameras" element={<CamerasPage />} />
+          <Route path="/ventilation" element={<VentilationPage />} />
+          <Route path="/m/:module/:page" element={<ModulePage />} />
           <Route path="/programmations" element={<SchedulesPage />} />
           <Route path="/routines" element={<RoutinesPage />} />
           <Route path="/activity" element={<ActivityPage />} />

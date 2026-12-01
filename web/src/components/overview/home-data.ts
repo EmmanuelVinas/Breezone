@@ -2,22 +2,23 @@ import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@/lib/api"
 import { usePrice } from "@/components/electricity/hooks"
-import {
-  useChosenInstallation,
-  useModulesHere,
-} from "@/lib/selected-installation"
+import { goesWith, useChosenInstallation } from "@/lib/selected-installation"
 import type { OverviewData } from "./context"
 
 const NO_ROLES = {}
 
 /**
- * What the blocks of a page read about the installation chosen: its devices and those of the
- * modules of this server, the energy measured here, the surplus steered here, the price.
+ * What the blocks of a page read about the installation chosen: its devices (its zones, those of
+ * the modules of this server or those another server shares, see [goesWith]), the energy measured
+ * here, the surplus steered here, the price.
  */
 export function useHomeData() {
   const installation = useChosenInstallation()
-  const modulesHere = useModulesHere()
-  const id = installation?.id
+  const installations = useQuery({
+    queryKey: ["status"],
+    queryFn: api.status,
+    staleTime: 60_000,
+  }).data
   const devices = useQuery({
     queryKey: ["devices"],
     queryFn: api.devices,
@@ -59,13 +60,18 @@ export function useHomeData() {
     retry: false,
   })
 
-  // The devices of this installation, and those of the modules of this server.
   const mine = useMemo(
     () =>
       (devices.data ?? []).filter((d) =>
-        d.installation_id === null ? modulesHere : d.installation_id === id
+        goesWith(d, installation, installations ?? [])
       ),
-    [devices.data, id, modulesHere]
+    [devices.data, installation, installations]
+  )
+  // The energy is measured by this server's modules: it goes with its installations.
+  const ours = goesWith(
+    { installation_id: null },
+    installation,
+    installations ?? []
   )
   // The energy of the home is measured by modules: an installation without them has none.
   const energyHere = mine.some((d) => d.role !== null)
@@ -86,8 +92,8 @@ export function useHomeData() {
     traits: traits.data ?? [],
     charted: charted.data ?? [],
     priced,
-    energy: modulesHere && Object.values(live.data?.roles ?? {}).some(Boolean),
-    linky: modulesHere && !!linky.data?.prm,
+    energy: ours && Object.values(live.data?.roles ?? {}).some(Boolean),
+    linky: ours && !!linky.data?.prm,
   }
   const data: OverviewData | null = installation ? page : null
   return {

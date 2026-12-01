@@ -278,6 +278,11 @@ impl NodeDevices {
         self.nodes.read().await.get(&node_id).cloned()
     }
 
+    /// The node of each source holding devices a node shares: source id → node id.
+    pub async fn sources(&self) -> HashMap<i64, i64> {
+        self.nodes.read().await.iter().filter_map(|(id, n)| Some((n.source_id?, *id))).collect()
+    }
+
     pub async fn all(&self) -> Vec<(i64, Inbound)> {
         let mut out: Vec<(i64, Inbound)> = self.nodes.read().await.iter().map(|(id, n)| (*id, n.clone())).collect();
         out.sort_by_key(|(id, _)| *id);

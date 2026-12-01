@@ -190,6 +190,9 @@ async fn the_receiving_node_chooses_what_it_shows_and_where() {
     let sites = Sites::new("choices", json!([{"part":"other","permission":"control"},{"part":"energy","permission":"read"}])).await;
     let count = async || sites.home.devices().await.iter().filter(|d| d["source"] == "breezone.node").count();
     assert_eq!(count().await, 2);
+    // Each says the server it comes from, as the installations of that server do.
+    assert!(sites.home.devices().await.iter().filter(|d| d["source"] == "breezone.node").all(|d| d["node_id"] == sites.node_id));
+    assert!(sites.home.devices().await.iter().filter(|d| d["source"] != "breezone.node").all(|d| d.get("node_id").is_none()));
 
     // Energy hidden: the meter goes.
     let path = format!("/api/nodes/{}/received", sites.node_id);

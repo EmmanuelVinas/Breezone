@@ -29,7 +29,7 @@ import { ANDROID_APP_URL, api, currentUser } from "@/lib/api"
 import { appUrl } from "@/lib/base"
 import { cn } from "@/lib/utils"
 import {
-  useModulesHere,
+  useGoesWithChosen,
   useSelectedInstallationId,
 } from "@/lib/selected-installation"
 import { useTheme } from "@/components/theme-provider"
@@ -193,13 +193,17 @@ function useEnergy() {
   return !!live && Object.values(live.roles).some(Boolean)
 }
 
+/** The kinds of devices the installation chosen has (see [goesWith]), and whether this server's
+ * modules go with it. */
 function useModules() {
+  const goes = useGoesWithChosen()
   const devices = useQuery({
     queryKey: ["devices"],
     queryFn: api.devices,
     staleTime: 60_000,
-  }).data
+  }).data?.filter(goes)
   return {
+    ours: goes({ installation_id: null }),
     charger: !!devices?.some((d) => d.traits.includes("ev.charger@1")),
     solar: !!devices?.some(
       (d) =>
@@ -335,7 +339,6 @@ export function AppShell({
   const energy = useEnergy()
   const modules = useModules()
   const presentation = usePresentation()
-  const here = useModulesHere()
   const pages = useQuery({
     queryKey: ["ui-pages"],
     queryFn: api.uiPages,
@@ -351,18 +354,16 @@ export function AppShell({
   const shown = (n: NavItem) =>
     n.when === undefined ||
     (n.when === "climate" && climate) ||
-    // The modules' pages go with this server's installations, not one of another server.
-    (n.when === "energy" && here && energy) ||
-    (n.when === "solar" && here && modules.solar) ||
-    (n.when === "light" && here && modules.light) ||
-    (n.when === "cover" && here && modules.cover) ||
-    (n.when === "ventilation" && here && modules.ventilation) ||
-    (n.when === "camera" && here && modules.camera) ||
-    (n.when === "charger" && here && modules.charger) ||
+    (n.when === "energy" && modules.ours && energy) ||
+    (n.when === "solar" && modules.solar) ||
+    (n.when === "light" && modules.light) ||
+    (n.when === "cover" && modules.cover) ||
+    (n.when === "ventilation" && modules.ventilation) ||
+    (n.when === "camera" && modules.camera) ||
+    (n.when === "charger" && modules.charger) ||
     (n.when === "admin" && user?.role === "admin")
-  // The pages of the modules (an « Ambiance » page…), with those of the home, for this server's
-  // installations only.
-  const modulePages: NavItem[] = here
+  // The pages of this server's modules (an « Ambiance » page…), with its installations.
+  const modulePages: NavItem[] = modules.ours
     ? (pages ?? []).map((p) => ({
         to: `/m/${p.module}/${p.id}`,
         label: p.label[lang()],

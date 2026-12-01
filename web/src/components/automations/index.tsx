@@ -10,7 +10,10 @@ import type {
 } from "@/lib/api"
 import { api, currentUser, isDeviceAction } from "@/lib/api"
 import { t } from "@/lib/i18n"
-import { useChosenInstallations } from "@/lib/selected-installation"
+import {
+  useChosenInstallations,
+  useGoesWithChosen,
+} from "@/lib/selected-installation"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { AutomationEditor, inputOf } from "./editor"
@@ -52,7 +55,8 @@ export function AutomationsSection() {
     queryKey: ["charge-profiles"],
     queryFn: api.chargeProfiles,
   })
-  const { installations, ids } = useChosenInstallations()
+  const { installations } = useChosenInstallations()
+  const goes = useGoesWithChosen()
   const admin = currentUser()?.role === "admin"
   const [editing, setEditing] = useState<{
     id?: number
@@ -67,11 +71,10 @@ export function AutomationsSection() {
       .filter((i) => i.controllable && i.rights.routines)
       .map((i) => i.id)
   )
-  // The zones of the installation chosen, and the devices of the modules of this server (those
-  // another server shares with it among them), whatever installation is chosen.
-  const shown = (devices.data ?? []).filter(
-    (d) => d.installation_id === null || ids.has(d.installation_id)
-  )
+  // The devices of the installation chosen: its zones, and the devices of the modules that go
+  // with it (this server's, or those its server shares).
+  const shown = (devices.data ?? []).filter(goes)
+  const shownIds = new Set(shown.map((d) => d.id))
   const drivable = new Set(
     shown
       .filter((d) =>
@@ -139,9 +142,6 @@ export function AutomationsSection() {
       name: p.name,
     })),
   }
-  const installationOf = new Map(
-    (devices.data ?? []).map((d) => [d.id, d.installation_id])
-  )
   const deviceIds = (c: AutomationCondition): number[] =>
     c.kind === "group"
       ? c.conditions.flatMap(deviceIds)
@@ -166,10 +166,10 @@ export function AutomationsSection() {
           : []
     ),
   ]
-  // The rules of the installation chosen: those that touch it, and those of the modules alone.
+  // The rules of the installation chosen: those that touch its devices, and those of none.
   const list = (automations.data ?? []).filter((a) => {
-    const zones = used(a).flatMap((id) => installationOf.get(id) ?? [])
-    return zones.length === 0 || zones.some((i) => ids.has(i))
+    const ids = used(a)
+    return ids.length === 0 || ids.some((id) => shownIds.has(id))
   })
   const canEdit = (a: Automation) =>
     steps(a).every((s) =>

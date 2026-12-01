@@ -47,9 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.breezone.app.data.DeviceView
 import com.breezone.app.data.Hub
 import com.breezone.app.data.ServerDevices
-import com.breezone.app.data.UiPage
 import com.breezone.app.data.installation
-import com.breezone.app.data.modulesHere
 import com.breezone.app.resources.Res
 import com.breezone.app.resources.module_pad
 import com.breezone.app.resources.module_page_gone
@@ -104,15 +102,14 @@ fun ModulePageScreen(serverId: String, installationId: Long?, module: String, pa
     val all by hub.devices.collectAsState()
     val deviceStatus by hub.deviceStatus.collectAsState()
     val commandStatus by hub.commandStatus.collectAsState()
-    val server = servers.firstOrNull { it.account.id == serverId }
     val inst = installationId?.let { servers.installation(serverId, it) }
-    val data = all[serverId] ?: ServerDevices()
-    val here = server?.modulesHere(inst) ?: true
+    val server = servers.firstOrNull { it.account.id == serverId }
+    val data = (all[serverId] ?: ServerDevices()).of(inst, server?.installations.orEmpty())
     LaunchedEffect(serverId) { hub.followDevices(serverId, withScenes = true) }
     val page = data.pages.firstOrNull { it.module == module && it.id == pageId }
     val ctx = HomeContext(
-        hub = hub, serverId = serverId, installation = inst, devices = if (here) data.modules else emptyList(), rooms = data.rooms,
-        server = data, pages = AppPage.of(PageContext(inst, data, here)), live = null, day = null, weather = null,
+        hub = hub, serverId = serverId, installation = inst, devices = data.modules, rooms = data.rooms,
+        server = data, pages = AppPage.of(PageContext(inst, data)), live = null, day = null, weather = null,
         routines = null, deviceStatus = deviceStatus, commandStatus = commandStatus, nav = nav,
     )
     var focus by remember { mutableStateOf<Int?>(null) }
@@ -271,5 +268,3 @@ private fun SpeakerPicture(lit: Boolean) {
     }
 }
 
-/** The pages of the modules, as entries of the bar after those of the app. */
-fun modulePages(data: ServerDevices, here: Boolean): List<UiPage> = if (here) data.pages else emptyList()
