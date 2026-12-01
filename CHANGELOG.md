@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0-beta.11] - 2026-12-01
+
 ### Added
 
 - The app changes the password of the signed-in user (« My account » in the settings, the other
