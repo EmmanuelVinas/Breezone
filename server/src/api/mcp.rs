@@ -338,7 +338,51 @@ fn tools() -> Vec<Tool> {
             params: none,
             build: |_| Call::with(Method::POST, "/api/discovery/products", json!({})),
         },
+        // The ambience page (module « ambiance »): its music library and its scenarios.
+        Tool {
+            name: "media_folder",
+            description: "The sub-folders and songs of a folder of the music library a module offers (the ambience table: `ambiance`), each \
+song with the `url` the speakers play. `path` is relative to the library (\"Jazz/Kind of Blue\"), empty for its root.",
+            effect: Read,
+            params: || (json!({"module": {"type": "string", "description": "Default `ambiance`"}, "path": {"type": "string"}}), &[]),
+            build: |a| {
+                let module = if a.get("module").is_some_and(|m| !m.is_null()) { word(a, "module")? } else { "ambiance".into() };
+                let path = a.get("path").and_then(Value::as_str).unwrap_or_default();
+                Call::get(format!("/api/media/folder?module={module}&path={}", query_value(path)))
+            },
+        },
+        Tool {
+            name: "save_ambience_scenario",
+            description: "Adds a scenario to the table of the ambience page, or replaces the one of the same name (or named `previous`). \
+`device_id`: the table (trait audio.mixer, see list_devices; its state lists the scenarios). `scenario`: {name (≤ 60 characters), \
+steps: [1 … 20 steps]}; a step: {deck: \"a\" | \"b\" | \"both\" (both decks play the same music), favorite?: the name of a Sonos \
+favourite (see the `favorites` of a deck, trait audio.deck), songs?: [{url, title}] (from media_folder, up to 200) — a favourite or \
+songs —, color: \"#rrggbb\" (the lights of the deck), effect?: \"fixed\" | \"breathe\" | \"cycle\" | \"beat\" (default fixed), \
+speed?: \"slow\" | \"medium\" | \"fast\" (default medium), fade_s?: the crossfade to the step, 0 … 30 s (default 8), next?: \
+\"manual\" | \"after\" | \"end\" (by hand, after `after_s`, at the end of the track; default manual), after_s?: 5 … 10800 \
+(default 180)}. Run it with device_action {trait: \"audio.mixer\", action: \"run_scenario\", params: {scenario: name}} (administrators).",
+            effect: Write,
+            params: || {
+                (
+                    json!({"device_id": {"type": "integer"}, "scenario": object("Scenario: {name, steps}"), "previous": {"type": "string", "description": "Its former name, to rename it"}}),
+                    &["device_id", "scenario"],
+                )
+            },
+            build: |a| {
+                let definition = obj(a, "scenario")?.to_string();
+                let mut params = json!({"definition": definition});
+                if let Some(p) = a.get("previous").and_then(Value::as_str).filter(|p| !p.is_empty()) {
+                    params["previous"] = json!(p);
+                }
+                Call::with(Method::POST, format!("/api/devices/{}/actions", int(a, "device_id")?), json!({"trait": "audio.mixer", "action": "save_scenario", "params": params}))
+            },
+        },
     ]
+}
+
+/// A value of a query string, `%XX` for all but the unreserved characters.
+fn query_value(v: &str) -> String {
+    v.bytes().map(|b| if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
 /// The tools that do not go to a single route.

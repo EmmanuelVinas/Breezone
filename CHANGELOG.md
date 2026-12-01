@@ -6,6 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- An assistant connected over MCP reads the music library (`media_folder`, with the link of each
+  song) and writes the scenarios of the « Ambience » page (`save_ambience_scenario`, whose
+  description gives their format).
+
 ### Changed
 
 - The scenarios of the « Ambience » page are a tab of the library (beside the albums and the Sonos

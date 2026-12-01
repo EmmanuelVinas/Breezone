@@ -84,7 +84,8 @@ réponses JSON, sans flux SSE ni session ; versions 2025-06-18, 2025-03-26 et 20
 par un jeton d'accès (sans jeton : `401` avec `WWW-Authenticate: Bearer`). Chaque outil est un appel de
 cette API, fait avec les droits de l'utilisateur : état des installations et des appareils, pilotage
 des zones et des appareils, routines, automatismes, programmations Airzone, minuteries, modules et
-sources (administrateurs). `api_reference` donne ce document section par section ; `api_request`
+sources (administrateurs), bibliothèque musicale (`media_folder`) et scénarios de la page Ambiance
+(`save_ambience_scenario`, qui décrit leur format). `api_reference` donne ce document section par section ; `api_request`
 appelle une autre route, sauf l'authentification, les utilisateurs, les jetons, les sessions, les
 comptes liés, le compte Airzone, la fédération, l'export de configuration et la mise à jour. Exemple
 avec Claude Code :

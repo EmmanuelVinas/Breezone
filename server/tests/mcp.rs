@@ -81,7 +81,7 @@ async fn an_assistant_drives_breezone_with_an_access_token() {
     assert_eq!(resp.status(), StatusCode::ACCEPTED);
     let v = rpc(&http, &base, &token, "tools/list", json!({})).await;
     let names: Vec<&str> = v["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
-    for n in ["get_status", "create_automation", "install_module", "api_reference", "api_request"] {
+    for n in ["get_status", "create_automation", "install_module", "media_folder", "save_ambience_scenario", "api_reference", "api_request"] {
         assert!(names.contains(&n), "{n} in {names:?}");
     }
     let v = rpc(&http, &base, &token, "nope", json!({})).await;
@@ -103,6 +103,12 @@ async fn an_assistant_drives_breezone_with_an_access_token() {
     assert!(err && text.contains("not reachable"), "{text}");
     let (text, err) = tool(&http, &base, &token, "api_request", json!({"method": "GET", "path": "/api/energy/live"})).await;
     assert!(!err, "{text}");
+    let (text, err) = tool(&http, &base, &token, "media_folder", json!({"path": "Jazz & Blues/été"})).await;
+    assert!(!err && text.contains("\"configured\": false"), "no folder set: {text}");
+    let (text, err) = tool(&http, &base, &token, "save_ambience_scenario", json!({"device_id": 999999, "scenario": {"name": "Soirée", "steps": []}})).await;
+    assert!(err && text.starts_with("HTTP 4"), "no such table: {text}");
+    let (text, err) = tool(&http, &base, &token, "save_ambience_scenario", json!({"device_id": 1, "scenario": "x"})).await;
+    assert!(err && text.contains("scenario"), "{text}");
     let (text, err) = tool(&http, &base, &token, "api_reference", json!({"section": "automatismes"})).await;
     assert!(!err && text.contains("AutomationInput"), "{text}");
 
