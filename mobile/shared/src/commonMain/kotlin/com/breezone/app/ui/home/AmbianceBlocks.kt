@@ -244,7 +244,8 @@ fun LightSpotsRow(lights: List<DeviceView>, ctx: HomeContext) {
                 Column(
                     Modifier.width(92.dp).clip(RoundedCornerShape(16.dp))
                         .background(Brush.radialGradient(listOf((lit ?: Color.Transparent).copy(alpha = if (lit != null) brightness / 260f else 0f), Color.Transparent)))
-                        .pointerInput(d.id) { detectTapGestures { if (d.usable) ctx.hub.act(ctx.serverId, d, "light", "set", buildJsonObject { put("on", lit == null) }) } }
+                        // Keyed on its state: a tap sends the opposite of what the light is now, not of what it was.
+                        .pointerInput(d.id, lit != null, d.usable) { detectTapGestures { if (d.usable) ctx.hub.act(ctx.serverId, d, "light", "set", buildJsonObject { put("on", lit == null) }) } }
                         .pointerInput(d.id, brightness) {
                             var v = brightness.toFloat()
                             detectVerticalDragGestures(
@@ -452,7 +453,7 @@ private fun Deck(d: DeviceView, pads: DeviceView?, index: Int, ctx: HomeContext,
             Row { Text(clock(at), fontSize = 11.sp, color = Fz.colors.muted); Spacer(Modifier.weight(1f)); Text("−" + clock(duration - at), fontSize = 11.sp, color = Fz.colors.muted) }
             BoxWithConstraints(
                 Modifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-                    .pointerInput(duration) { detectTapGestures { p -> if (usable) ctx.act(d, "audio.deck", "seek", buildJsonObject { put("position", (p.x / size.width * duration).roundToInt()) }) } },
+                    .pointerInput(duration, usable) { detectTapGestures { p -> if (usable) ctx.act(d, "audio.deck", "seek", buildJsonObject { put("position", (p.x / size.width * duration).roundToInt()) }) } },
             ) {
                 val f = (at.toFloat() / duration).coerceIn(0f, 1f)
                 Box(Modifier.fillMaxWidth(f).fillMaxHeight().background(color.copy(alpha = .3f)))
