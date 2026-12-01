@@ -39,6 +39,7 @@ import { deviceType } from "@/lib/device-icons"
 import { errorText } from "@/lib/format"
 import { t, tn } from "@/lib/i18n"
 import { glow, type LightLook } from "@/lib/light-color"
+import { deckLook, useLiveLight } from "@/lib/live-light"
 import { cn } from "@/lib/utils"
 import { LIGHT_COLORS, LIGHT_EFFECTS, LIGHT_SPEEDS } from "@/lib/ambiance-looks"
 import { Confirm } from "@/components/confirm"
@@ -513,20 +514,22 @@ function Spot({
   side,
   top,
   deck,
-  live = false,
+  stream,
 }: {
   d: DeviceView
   side: "l" | "r"
   top?: number
   /** The deck it follows (0: A, 1: B). */
   deck?: 0 | 1
-  /** Its entertainment area streams: it beats with the music. */
-  live?: boolean
+  /** The deck streaming to its entertainment area: the spot moves as the lamp does. */
+  stream?: DeviceView
 }) {
   const act = useAct()
   const s = stateOf(d)
+  const live = stream !== undefined
   const on = s.on === true && d.available
-  const color = glow(s as LightLook)
+  const color = live ? deckLook(stream) : glow(s as LightLook)
+  const beam = useLiveLight<HTMLElement>(stream, live)
   const [draft, setDraft] = useState<number | null>(null)
   const brightness = draft ?? num(s.brightness) ?? 100
   const usable = d.can_control && d.available
@@ -563,18 +566,19 @@ function Spot({
         <div
           aria-hidden="true"
           className={cn(
-            "absolute top-5 h-[560px] w-[820px] mix-blend-screen blur-[26px] transition-opacity duration-500",
-            live && "animate-pulse [animation-duration:500ms]"
+            "absolute top-5 h-[560px] w-[820px] mix-blend-screen blur-[26px]",
+            !live && "transition-opacity duration-500"
           )}
           style={{
             marginTop: -280,
-            opacity: live ? 0.5 : on ? (brightness / 100) * 0.5 : 0,
+            opacity: live ? 1 : on ? (brightness / 100) * 0.5 : 0,
             [side === "l" ? "left" : "right"]: 50,
             transformOrigin: side === "l" ? "0 50%" : "100% 50%",
             transform: `rotate(${side === "l" ? 18 : -18}deg)`,
           }}
         >
           <i
+            ref={beam}
             className="absolute inset-0"
             style={{
               background: `linear-gradient(${side === "l" ? 90 : 270}deg, ${color}, color-mix(in oklch, ${color} 45%, transparent) 40%, transparent 95%)`,
@@ -602,7 +606,7 @@ function Spot({
             : t("Allumer « {name} »", { name: d.name })
         }
       >
-        <SpotDrawing lit={on} color={color} />
+        <SpotDrawing lit={on || live} color={color} />
       </button>
       <div
         onPointerDown={setBrightness}
@@ -647,7 +651,16 @@ export function LightSpots({ lights: all }: { lights: DeviceView[] }) {
     }
     return undefined
   }
-  const live = (d: DeviceView) => stateOf(areaOf(d))?.streaming === true
+  // The deck streaming to a lamp's area, while it does.
+  const streamOf = (d: DeviceView) => {
+    const area = areaOf(d)
+    if (stateOf(area).streaming !== true) return undefined
+    return (devices.data ?? []).find(
+      (x) =>
+        x.traits.some((tr) => tr.startsWith("audio.deck@")) &&
+        words(stateOf(x).deck_lights).includes(area!.name)
+    )
+  }
   const scenes = useQuery({
     queryKey: ["scenes"],
     queryFn: api.scenes,
@@ -674,14 +687,20 @@ export function LightSpots({ lights: all }: { lights: DeviceView[] }) {
             side={side}
             top={top}
             deck={deckOf(d)}
-            live={live(d)}
+            stream={streamOf(d)}
           />
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-3 xl:justify-end">
         <div className="flex gap-3 overflow-x-auto xl:hidden">
           {lights.map((d) => (
-            <Spot key={d.id} d={d} side="l" deck={deckOf(d)} live={live(d)} />
+            <Spot
+              key={d.id}
+              d={d}
+              side="l"
+              deck={deckOf(d)}
+              stream={streamOf(d)}
+            />
           ))}
         </div>
         {!!scenes.data?.length && (

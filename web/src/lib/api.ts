@@ -782,6 +782,21 @@ export async function devicePicture(id: number): Promise<Blob> {
   return res.blob()
 }
 
+/**
+ * How loud a song this server serves is along its length (`track_url` of a speaker): ten values a
+ * second, 0 to 255. `null` while the server works it out (ask again a little later).
+ */
+export async function mediaProfile(url: string): Promise<Uint8Array | null> {
+  const token = await getAccessToken()
+  const res = await fetch(
+    appUrl(`/api/media/profile?url=${encodeURIComponent(url)}`),
+    { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+  )
+  if (res.status === 202) return null
+  if (!res.ok) throw new ApiError(res.status, res.statusText, {})
+  return new Uint8Array(await res.arrayBuffer())
+}
+
 function deviceName() {
   const ua = navigator.userAgent
   const browser = /Firefox/.test(ua)

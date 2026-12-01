@@ -516,3 +516,15 @@ async fn zones_are_devices_in_rooms() {
     let (s, _) = env.call("PUT", &format!("/api/devices/{id}"), Some(&bob), Some(json!({"name":"x"}))).await;
     assert_eq!(s, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn the_profile_of_a_song_is_only_of_one_this_server_serves() {
+    let env = start().await;
+    let (_, v) = env.call("POST", "/api/setup", None, Some(json!({"username":"admin","password":"motdepasse1"}))).await;
+    let token = v["access_token"].as_str().unwrap().to_string();
+    let path = "/api/media/profile?url=http%3A%2F%2Fexample.org%2Fsong.mp3";
+    let (s, _) = env.call("GET", path, None, None).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let (s, _) = env.call("GET", path, Some(&token), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "a song of somewhere else");
+}

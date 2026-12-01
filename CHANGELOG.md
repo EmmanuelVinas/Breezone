@@ -6,6 +6,14 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0-beta.13] - 2026-12-01
+
+### Added
+
+- The spots of the « Ambience » page move as the lamps of a real-time area do: the browser works
+  out each frame as the bridge's stream does (the song's profile where it plays, the effect, the
+  offset), from the profile of the song now served to it (`GET /api/media/profile`) (web).
+
 ## [0.14.0-beta.12] - 2026-12-01
 
 ### Added

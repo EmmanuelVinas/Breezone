@@ -620,33 +620,7 @@ impl breezone::module::host::Host for HostState {
 
     async fn media_profile(&mut self, url: String) -> Result<Vec<u8>, String> {
         let app = app().ok_or("no media here")?;
-        let file = crate::api::media::local_file(&app, &url).await.ok_or("not a song this server serves")?;
-        let dir = app.cfg.data_dir.join("media-profiles");
-        if let Some(bytes) = crate::media_profile::cache_path(&dir, &file).and_then(|c| std::fs::read(c).ok()) {
-            return Ok(bytes);
-        }
-        // Worked out once, out of the module's call (a few seconds).
-        static WORKING: std::sync::Mutex<Vec<std::path::PathBuf>> = std::sync::Mutex::new(Vec::new());
-        let start = WORKING
-            .lock()
-            .map(|mut w| {
-                !w.contains(&file) && {
-                    w.push(file.clone());
-                    true
-                }
-            })
-            .unwrap_or(false);
-        if start {
-            tokio::task::spawn_blocking(move || {
-                if let Err(e) = crate::media_profile::profile(&dir, &file) {
-                    tracing::warn!("cannot work out how loud {} is: {e:#}", file.display());
-                }
-                if let Ok(mut w) = WORKING.lock() {
-                    w.retain(|f| f != &file);
-                }
-            });
-        }
-        Err("pending".into())
+        crate::media_profile::of_song(&app, &url).await?.ok_or_else(|| "pending".into())
     }
 }
 

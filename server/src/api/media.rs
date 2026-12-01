@@ -461,6 +461,23 @@ pub async fn folder(State(state): State<AppState>, _user: AuthUser, headers: Hea
     Ok(Json(Folder { configured: true, path, folders, tracks, truncated, problem: None }))
 }
 
+#[derive(Deserialize)]
+pub struct ProfileQuery {
+    /// The link of a song, as a speaker plays it (`track_url` of a `media.player`).
+    pub url: String,
+}
+
+/// How loud a song this server serves is along its length: ten values a second, 0 to 255 (what the
+/// web draws the lights of the « Ambience » page from). `202` while it is worked out, the first
+/// time; `404` for a link of anything else.
+pub async fn profile(State(state): State<AppState>, _user: AuthUser, Query(q): Query<ProfileQuery>) -> Response {
+    match crate::media_profile::of_song(&state, &q.url).await {
+        Ok(Some(bytes)) => ([(axum::http::header::CONTENT_TYPE, "application/octet-stream"), (axum::http::header::CACHE_CONTROL, "private, max-age=86400")], bytes).into_response(),
+        Ok(None) => StatusCode::ACCEPTED.into_response(),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 /// `%XX` back to bytes (a segment of a link written by [`encode`]).
 fn decode(segment: &str) -> Option<String> {
     let b = segment.as_bytes();

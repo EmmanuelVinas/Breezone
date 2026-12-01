@@ -106,6 +106,39 @@ pub fn profile(dir: &Path, file: &Path) -> anyhow::Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// The profile of a song this server serves to the speakers (its link, as a speaker plays it):
+/// `None` while it is worked out, the first time (in the background, a few seconds); an error for a
+/// link of anything else.
+pub async fn of_song(app: &crate::AppState, url: &str) -> Result<Option<Vec<u8>>, String> {
+    let file = crate::api::media::local_file(app, url).await.ok_or("not a song this server serves")?;
+    let dir = app.cfg.data_dir.join("media-profiles");
+    if let Some(bytes) = cache_path(&dir, &file).and_then(|c| std::fs::read(c).ok()) {
+        return Ok(Some(bytes));
+    }
+    // Worked out once at a time per song.
+    static WORKING: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+    let start = WORKING
+        .lock()
+        .map(|mut w| {
+            !w.contains(&file) && {
+                w.push(file.clone());
+                true
+            }
+        })
+        .unwrap_or(false);
+    if start {
+        tokio::task::spawn_blocking(move || {
+            if let Err(e) = profile(&dir, &file) {
+                tracing::warn!("cannot work out how loud {} is: {e:#}", file.display());
+            }
+            if let Ok(mut w) = WORKING.lock() {
+                w.retain(|f| f != &file);
+            }
+        });
+    }
+    Ok(None)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
