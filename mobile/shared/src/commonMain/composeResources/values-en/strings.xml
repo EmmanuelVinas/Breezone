@@ -377,7 +377,6 @@
     <string name="house_lights">Lights</string>
     <string name="house_shutters">Shutters</string>
     <string name="house_ventilation">Ventilation</string>
-    <string name="house_other_server">“%1$s” is reached through another Breezone server: its lights, shutters and other modules are managed on that server.</string>
     <string name="room_none">No room</string>
     <string name="light_on">On</string>
     <string name="light_off">Off</string>
@@ -927,4 +926,23 @@
     <string name="privacy_ask_text">Breezone can send anonymous usage statistics: the screens opened and the app version, with nothing that identifies you. Crash reports are sent to fix the app. You can change your mind in the settings.</string>
     <string name="privacy_ask_accept">Accept</string>
     <string name="privacy_ask_refuse">Refuse</string>
+    <string name="account_title">My account</string>
+    <string name="account_title_server">My account · %1$s</string>
+    <string name="account_signed_in_as">Signed in as %1$s.</string>
+    <string name="account_change_password">Change my password</string>
+    <string name="account_change_password_text">Your other devices will be signed out; this one stays signed in.</string>
+    <string name="account_current_password">Current password</string>
+    <string name="account_new_password">New password</string>
+    <string name="account_confirm_password">Confirm the new password</string>
+    <string name="account_password_too_short">At least %1$d characters</string>
+    <string name="account_password_mismatch">The two passwords do not match</string>
+    <string name="account_password_changed">Password changed — your other devices were signed out</string>
+    <string name="account_users_title">Users</string>
+    <string name="account_users_hint">Set a user’s password, for instance if they forgot it.</string>
+    <string name="account_role_admin">Administrator</string>
+    <string name="account_role_user">User</string>
+    <string name="account_set_password">Password</string>
+    <string name="account_set_password_title">New password for %1$s</string>
+    <string name="account_set_password_text">All their devices will be signed out.</string>
+    <string name="account_password_set">Password of %1$s set</string>
 </resources>

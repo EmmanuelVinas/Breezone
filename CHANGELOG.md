@@ -6,6 +6,21 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The app changes the password of the signed-in user (« My account » in the settings, the other
+  devices are signed out), and an administrator sets the password of the other users of the
+  server, as the web UI already did.
+
+### Fixed
+
+- The lights, shutters and other devices another Breezone server shares go with that server's
+  installation, as its climate zones do: shown with it (its pages, its home page, its scenes and
+  automations), no longer mixed with this server's own devices; with it chosen, the pages of the
+  lights and shutters show instead of being hidden (web and app).
+- The lights of a deck of the « Ambience » page in sync no longer follow the sound of a TV or of a
+  line-in going through its speakers: only the music or the radio it plays (Ambience table 1.5.1).
+
 ## [0.14.0-beta.10] - 2026-12-01
 
 ### Added

@@ -387,7 +387,6 @@
     <string name="house_lights">Lumières</string>
     <string name="house_shutters">Volets</string>
     <string name="house_ventilation">Ventilation</string>
-    <string name="house_other_server">« %1$s » est reliée par un autre serveur Breezone : ses lumières, volets et autres modules se gèrent sur ce serveur-là.</string>
     <string name="room_none">Sans pièce</string>
     <string name="light_on">Allumée</string>
     <string name="light_off">Éteinte</string>
@@ -942,4 +941,23 @@
     <string name="privacy_ask_text">Breezone peut envoyer des statistiques d’utilisation anonymes : les écrans ouverts et la version de l’application, sans rien qui vous identifie. Les rapports de plantage sont envoyés pour corriger l’application. Vous pourrez changer d’avis dans les réglages.</string>
     <string name="privacy_ask_accept">Accepter</string>
     <string name="privacy_ask_refuse">Refuser</string>
+    <string name="account_title">Mon compte</string>
+    <string name="account_title_server">Mon compte · %1$s</string>
+    <string name="account_signed_in_as">Connecté en tant que %1$s.</string>
+    <string name="account_change_password">Changer mon mot de passe</string>
+    <string name="account_change_password_text">Vos autres appareils seront déconnectés ; celui-ci reste connecté.</string>
+    <string name="account_current_password">Mot de passe actuel</string>
+    <string name="account_new_password">Nouveau mot de passe</string>
+    <string name="account_confirm_password">Confirmer le nouveau mot de passe</string>
+    <string name="account_password_too_short">%1$d caractères minimum</string>
+    <string name="account_password_mismatch">Les deux mots de passe ne sont pas identiques</string>
+    <string name="account_password_changed">Mot de passe modifié — vos autres appareils ont été déconnectés</string>
+    <string name="account_users_title">Utilisateurs</string>
+    <string name="account_users_hint">Définissez le mot de passe d’un utilisateur, par exemple s’il l’a oublié.</string>
+    <string name="account_role_admin">Administrateur</string>
+    <string name="account_role_user">Utilisateur</string>
+    <string name="account_set_password">Mot de passe</string>
+    <string name="account_set_password_title">Nouveau mot de passe pour %1$s</string>
+    <string name="account_set_password_text">Tous ses appareils seront déconnectés.</string>
+    <string name="account_password_set">Mot de passe de %1$s défini</string>
 </resources>

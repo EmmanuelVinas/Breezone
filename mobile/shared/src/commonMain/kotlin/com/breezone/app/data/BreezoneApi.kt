@@ -323,6 +323,24 @@ class BreezoneApi(
 
     suspend fun cloudSync(): CloudResult = call(HttpMethod.Post, "/api/cloud/sync")
 
+    /** Signs out the other devices of the user, not this one. */
+    suspend fun changePassword(current: String, new: String) =
+        callUnit(
+            HttpMethod.Put,
+            "/api/me/password",
+            buildJsonObject {
+                put("current_password", current)
+                put("new_password", new)
+            }.toString(),
+        )
+
+    /** The users of the server (administrators). */
+    suspend fun users(): List<User> = call(HttpMethod.Get, "/api/users")
+
+    /** Sets the password of a user (administrators): signs them out everywhere. */
+    suspend fun setUserPassword(id: Long, password: String) =
+        callUnit(HttpMethod.Put, "/api/users/$id", buildJsonObject { put("password", password) }.toString())
+
     suspend fun logout() {
         val refresh = refreshToken ?: return
         runCatching {
