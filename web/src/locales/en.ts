@@ -171,8 +171,8 @@ const en: Record<string, string> = {
   "Ces réglages sont propres à Breezone. Nom Airzone d'origine : « {name} ».":
     "These settings belong to Breezone. Original Airzone name: “{name}”.",
   "Cet appareil": "This device",
-  "Cette installation figure dans votre compte Airzone, mais ce serveur Breezone ne joint pas son WebServer. S'il est sur le même réseau, indiquez son adresse locale ; s'il est sur un autre site, ajoutez le serveur Breezone installé là-bas (Réglages › Serveurs).":
-    "This installation is in your Airzone account, but this Breezone server does not reach its WebServer. If it is on the same network, enter its local address; if it is on another site, add the Breezone server installed there (Settings › Servers).",
+  "Ce serveur Breezone ne joint pas le WebServer de cette installation à l'adresse indiquée ({address}). Vérifiez qu'il est allumé et sur le même réseau, ou corrigez son adresse.":
+    "This Breezone server does not reach the WebServer of this installation at the address entered ({address}). Check that it is on and on the same network, or correct its address.",
   "Cette scène ne pourra plus être lancée.": "This scene can no longer be run.",
   "Changer de compte": "Change account",
   "Changer de thème": "Change theme",

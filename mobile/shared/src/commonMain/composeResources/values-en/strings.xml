@@ -120,7 +120,7 @@
     <string name="home_empty_no_server">Connect the app to your Breezone server.</string>
     <string name="home_empty_text">Add your installations from Settings › Airzone account (automatic import) or from the Breezone web interface.</string>
     <string name="home_add_server">Add a server</string>
-    <string name="home_remote_text">This installation is in your Airzone account, but none of your Breezone servers reaches its WebServer. If it is on a server’s network, set its local address in the web interface (Settings › Installations). If it is on another site, install Breezone there and add that server here.</string>
+    <string name="home_remote_text">Your Breezone server does not reach the WebServer of this installation at the address entered. Check that it is on and on the same network, or correct its address in the web interface (Settings › Installations).</string>
     <string name="installation_not_reached">Not reached</string>
     <plurals name="installation_remote_zones">
         <item quantity="one">%1$s · %2$d zone</item>

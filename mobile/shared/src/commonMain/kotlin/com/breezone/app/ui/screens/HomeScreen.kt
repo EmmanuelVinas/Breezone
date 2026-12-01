@@ -17,7 +17,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -174,10 +173,7 @@ fun HomeScreen(onOpenInstallation: (serverId: String, installationId: Long) -> U
             onDismissRequest = { remoteInfo = null },
             title = { Text(r.name) },
             text = { Text(stringResource(Res.string.home_remote_text)) },
-            confirmButton = {
-                TextButton(onClick = { remoteInfo = null; onAddServer() }) { Text(stringResource(Res.string.home_add_server)) }
-            },
-            dismissButton = { OutlinedButton(onClick = { remoteInfo = null }) { Text(stringResource(Res.string.common_close)) } },
+            confirmButton = { TextButton(onClick = { remoteInfo = null }) { Text(stringResource(Res.string.common_close)) } },
         )
     }
 }

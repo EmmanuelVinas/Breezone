@@ -173,7 +173,12 @@ function RemoteTile({ inst }: { inst: CloudInstallation }) {
           <DialogTitle>{inst.name}</DialogTitle>
           <DialogDescription>
             {t(
-              "Cette installation figure dans votre compte Airzone, mais ce serveur Breezone ne joint pas son WebServer. S'il est sur le même réseau, indiquez son adresse locale ; s'il est sur un autre site, ajoutez le serveur Breezone installé là-bas (Réglages › Serveurs)."
+              "Ce serveur Breezone ne joint pas le WebServer de cette installation à l'adresse indiquée ({address}). Vérifiez qu'il est allumé et sur le même réseau, ou corrigez son adresse.",
+              {
+                address: inst.access
+                  ? `${inst.access.host}${inst.access.port ? `:${inst.access.port}` : ""}`
+                  : "—",
+              }
             )}
           </DialogDescription>
         </DialogHeader>
@@ -505,7 +510,11 @@ export function DashboardPage({
   // The last home of this server stays: deleting it only removes its WebServer.
   const lastHome = (i: Installation) =>
     i.access === "local" && all.filter((x) => x.access === "local").length === 1
-  const remote = (cloud.data?.installations ?? []).filter((c) => !c.reachable)
+  // An Airzone account may hold other sites: only those given a local address here are meant
+  // to be driven by this server, so only they show up when their WebServer is not reached.
+  const remote = (cloud.data?.installations ?? []).filter(
+    (c) => !c.reachable && c.access !== null
+  )
   const selectedId = Number(
     params.id ?? lastInstallationId() ?? installations[0]?.id
   )

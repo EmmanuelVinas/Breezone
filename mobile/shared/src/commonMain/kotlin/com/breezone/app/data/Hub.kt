@@ -208,7 +208,7 @@ class Hub(
                 checkCompatible(health)
                 val user = api.me()
                 val installations = api.status()
-                val remote = runCatching { api.cloud().installations.filter { !it.reachable } }.getOrDefault(emptyList())
+                val remote = runCatching { api.cloud().installations.filter { !it.reachable && it.access != null } }.getOrDefault(emptyList())
                 updateServer(id) { it.copy(user = user, installations = installations, remote = remote, loaded = true, error = null, authRequired = false, update = null) }
                 // What the server's modules provide: the screens of an installation depend on it.
                 scope.launch { refreshDevices(id) }

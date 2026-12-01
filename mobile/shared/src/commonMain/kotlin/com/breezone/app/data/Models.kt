@@ -232,7 +232,11 @@ data class CloudInstallation(
     val zones: Long = 0,
     val installationId: Long? = null,
     val reachable: Boolean = false,
+    val access: CloudAccess? = null,
 )
+
+@Serializable
+data class CloudAccess(val host: String, val port: Long = 0)
 
 @Serializable
 data class CloudStatus(
