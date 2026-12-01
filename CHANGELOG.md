@@ -12,6 +12,8 @@ All notable changes are documented here. The format follows
   instead of lengthening it (over the deck when the width is short, under it on a phone); the
   buttons of the decks are icons, their name in a tooltip, and the pages of the modules take the
   width of the screen (web).
+- The pads of the decks are lit from behind like those of a DJ controller: in their colour once
+  set, a night light of the colour of their deck while empty, a flash when pressed (web).
 - A « Full screen » button at the top of every page of the web UI shows the page alone, like a
   presentation: the browser goes full screen and the top bar and the side menu are hidden. Escape,
   or the button that shows when the mouse moves, brings them back.

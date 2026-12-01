@@ -1004,7 +1004,9 @@ function Jog({
 }
 
 /** The eight pads of a deck: buttons the automations listen to. */
-function Pads({ d }: { d: DeviceView | undefined }) {
+/** The pads of a deck, lit from behind: in their colour once set, a night light of the deck's
+ * colour while empty. */
+function Pads({ d, color }: { d: DeviceView | undefined; color: string }) {
   const act = useAct()
   if (!d) return null
   const s = stateOf(d)
@@ -1012,9 +1014,10 @@ function Pads({ d }: { d: DeviceView | undefined }) {
   const colors = words(s.colors)
   const count = Math.max(1, num(s.buttons) ?? 8)
   return (
-    <div className="grid grid-cols-4 gap-1.5 @xl:grid-cols-8">
+    <div className="grid grid-cols-4 gap-2 rounded-2xl bg-black/30 p-2 shadow-[inset_0_2px_6px_#000a] @xl:grid-cols-8">
       {Array.from({ length: count }, (_, i) => {
-        const color = /^#[0-9a-f]{6}$/i.test(colors[i] ?? "") ? colors[i] : null
+        const own = /^#[0-9a-f]{6}$/i.test(colors[i] ?? "") ? colors[i] : null
+        const empty = !own && !labels[i]
         return (
           <button
             key={i}
@@ -1028,15 +1031,16 @@ function Pads({ d }: { d: DeviceView | undefined }) {
                 params: { button: i + 1, press: "single" },
               })
             }
-            className={cn(
-              "flex h-12 items-end overflow-hidden rounded-xl p-1.5 text-left text-[10.5px] leading-tight font-bold transition active:scale-95 disabled:opacity-50",
-              color
-                ? "text-black/80"
-                : "border-[1.5px] border-dashed bg-muted font-medium text-muted-foreground"
-            )}
-            style={color ? { background: color } : undefined}
+            data-empty={empty || undefined}
+            className="fz-pad flex h-12 flex-col justify-between overflow-hidden rounded-xl p-1.5 text-left text-[10.5px] leading-tight font-bold disabled:opacity-50"
+            style={{ ["--c" as string]: own ?? color }}
           >
-            {labels[i] || t("Pad {n}", { n: i + 1 })}
+            <span className="text-[11px] leading-none opacity-70">
+              {empty ? "+" : ""}
+            </span>
+            <span className="truncate">
+              {labels[i] || t("Pad {n}", { n: i + 1 })}
+            </span>
           </button>
         )
       })}
@@ -1543,7 +1547,7 @@ function Deck({
         </div>
         {index === 1 && side}
         <div className="col-span-2">
-          <Pads d={pads} />
+          <Pads d={pads} color={color} />
         </div>
         {queueOver}
       </div>

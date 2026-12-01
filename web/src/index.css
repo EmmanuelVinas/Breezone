@@ -176,3 +176,24 @@
 @media (prefers-reduced-motion: reduce) { .fz-flow { animation: none; } }
 /* A speaker's woofer beating while it plays (the table of ambience). */
 @keyframes fz-thump { from { transform: scale(1); } to { transform: scale(0.94); } }
+/* A pad of the table of ambience, lit from behind like those of a DJ controller: in its colour
+ * when it is set, a night light of the colour of its deck while empty, a flash when pressed.
+ * Mixed with black, not with the bluish background: an amber stays amber. */
+.fz-pad {
+  background: radial-gradient(circle at 50% 35%, var(--c) 0%, color-mix(in oklch, var(--c) 70%, black) 75%);
+  box-shadow: 0 0 14px color-mix(in oklch, var(--c) 50%, transparent), inset 0 1px 0 rgb(255 255 255 / 30%), inset 0 -3px 0 rgb(0 0 0 / 35%);
+  color: white;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 55%);
+  transition: transform 80ms, box-shadow 120ms, background 120ms;
+}
+.fz-pad[data-empty] {
+  background: radial-gradient(circle at 50% 35%, color-mix(in oklch, var(--c) 30%, #0b0d12) 0%, color-mix(in oklch, var(--c) 13%, #0b0d12) 80%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), inset 0 -3px 0 rgb(0 0 0 / 35%);
+  color: color-mix(in oklch, var(--c) 70%, white);
+  text-shadow: none;
+}
+.fz-pad:not(:disabled):active {
+  transform: scale(0.95);
+  background: radial-gradient(circle at 50% 35%, white 0%, var(--c) 45%, color-mix(in oklch, var(--c) 75%, black) 90%);
+  box-shadow: 0 0 26px var(--c), 0 0 6px white, inset 0 -2px 0 rgb(0 0 0 / 30%);
+}
