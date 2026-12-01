@@ -381,8 +381,10 @@ pub async fn list(state: &AppState) -> ApiResult<SchedulesState> {
         .filter_map(|r| {
             let raw: Value = serde_json::from_str(&r.data).ok()?;
             let zones: Vec<ZoneRef> = serde_json::from_str(&r.zones).unwrap_or_default();
+            // The Airzone account may hold sites this server does not drive: their schedules stay out.
+            let installation_id = *links.get(&r.cloud_id)?;
             let installation = names.get(&r.cloud_id).cloned().unwrap_or_else(|| r.cloud_id.clone());
-            Some(view(&r.cloud_id, &installation, links.get(&r.cloud_id).copied(), &raw, zones))
+            Some(view(&r.cloud_id, &installation, Some(installation_id), &raw, zones))
         })
         .collect();
     schedules.sort_by(|a, b| (&a.installation, &a.time, &a.name).cmp(&(&b.installation, &b.time, &b.name)));

@@ -500,8 +500,10 @@ export function AirzoneSchedulesSection() {
   const { chosen } = useChosenInstallations()
   const st = data.data
   // The installation chosen only: its schedules, and new ones for it.
+  // Only the sites this server drives: the Airzone account may hold others.
   const cloudInstallations = (cloud.data?.installations ?? []).filter(
-    (c) => !chosen || c.installation_id === chosen.id
+    (c) =>
+      c.installation_id !== null && (!chosen || c.installation_id === chosen.id)
   )
   if (!st || (!st.account && st.schedules.length === 0)) return null
   const schedules = st.schedules.filter(

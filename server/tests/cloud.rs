@@ -164,7 +164,7 @@ async fn airzone_schedules_are_mirrored_and_edited_on_airzone_cloud() {
     assert_eq!(s, StatusCode::OK, "{r}");
     assert_eq!(r["account"], true);
     let list = r["schedules"].as_array().unwrap();
-    assert_eq!(list.len(), 4);
+    assert_eq!(list.len(), 3, "the other site of the account is left out");
     let find = |r: &Value, name: &str| r["schedules"].as_array().unwrap().iter().find(|s| s["name"] == name).cloned();
     let wake = find(&r, "Réveil").unwrap();
     assert_eq!(wake["days"], json!([1, 2, 3, 4, 5]));
@@ -175,7 +175,7 @@ async fn airzone_schedules_are_mirrored_and_edited_on_airzone_cloud() {
     assert_eq!(wake["editable"], true);
     assert!(wake["installation_id"].is_i64(), "linked to the local installation");
     assert_eq!(find(&r, "Vacances").unwrap()["editable"], false);
-    assert_eq!(find(&r, "Ouverture").unwrap()["installation_id"], Value::Null, "other site, still listed");
+    assert!(find(&r, "Ouverture").is_none(), "other site, not driven by this server");
     // Breezone does not run them: no Breezone routine.
     let (_, routines) = c.call(reqwest::Method::GET, "/api/routines", None).await;
     assert_eq!(routines, json!([]));
