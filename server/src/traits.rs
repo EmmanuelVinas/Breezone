@@ -20,6 +20,7 @@ const FILES: &[(&str, &str)] = &[
     ("ev.charger.json", include_str!("../contracts/traits/ev.charger.json")),
     ("gateway.json", include_str!("../contracts/traits/gateway.json")),
     ("light.json", include_str!("../contracts/traits/light.json")),
+    ("light.show.json", include_str!("../contracts/traits/light.show.json")),
     ("media.player.json", include_str!("../contracts/traits/media.player.json")),
     ("solar.inverter.json", include_str!("../contracts/traits/solar.inverter.json")),
     ("solar.panel.json", include_str!("../contracts/traits/solar.panel.json")),

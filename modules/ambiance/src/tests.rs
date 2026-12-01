@@ -354,3 +354,46 @@ fn a_scenario_plays_its_steps_one_after_the_other() {
     table.act("table", "audio.mixer", "delete_scenario", &p(json!({"scenario": "Fêtes"}))).unwrap();
     assert!(table.act("table", "audio.mixer", "run_scenario", &p(json!({"scenario": "Fêtes"}))).is_err());
 }
+
+fn area(id: i64, name: &str, lamps: &[&str]) -> Value {
+    json!({"id": id, "kind": "light.show", "type": "light", "traits": ["light.show@1"], "name": name, "room_id": null, "available": true, "state": {"lights": lamps, "linked": true, "streaming": false}})
+}
+
+#[test]
+fn a_deck_streams_to_a_real_time_area_and_leaves_its_lamps_alone() {
+    testing::reset();
+    testing::devices(vec![playing_file(10, 30), light(20, "Hue Play droit"), light(21, "Lampe"), area(30, "Coin télé", &["Hue Play droit"])]);
+    testing::set_now(2_000_000);
+    let table: Ambiance = testing::open(json!({}), None);
+    table.act("deck_a", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Salon"}))).unwrap();
+    for light in ["Coin télé", "Hue Play droit", "Lampe"] {
+        table.act("deck_a", "audio.deck", "toggle_light", &p(json!({"light": light}))).unwrap();
+    }
+    table.act("deck_a", "audio.deck", "set_lights", &p(json!({"sync": true, "color": "#ff0000", "brightness": 80, "effect": "beat", "speed": "fast", "offset_ms": 120}))).unwrap();
+    let to = |id: i64| testing::acted().into_iter().filter(|(d, _, _, _)| *d == id).map(|(_, t, a, p)| (t, a, p)).collect::<Vec<_>>();
+    let shows = to(30);
+    assert_eq!(shows.len(), 1, "{shows:?}");
+    let (t, a, params) = &shows[0];
+    assert_eq!((t.as_str(), a.as_str()), ("light.show", "show"));
+    assert_eq!(
+        (params["color"].clone(), params["effect"].clone(), params["speed"].clone(), params["offset_ms"].clone()),
+        (json!("#ff0000"), json!("beat"), json!("fast"), json!(120))
+    );
+    assert_eq!((params["url"].clone(), params["position_ms"].clone()), (json!("http://192.168.1.10:8427/media/abc/f00.mp3"), json!(30_500)));
+    assert!(to(20).is_empty(), "the lamp of the area streams: no other command");
+    assert_eq!(to(21).len(), 1, "a lamp of no area is driven once a second");
+    assert_eq!(testing::check(&table, MANIFEST)["deck_a"]["light_offset"], 120);
+
+    // The song goes on as the area expects: nothing told again; a seek tells it again.
+    testing::set_now(2_000_005);
+    testing::devices(vec![playing_file(10, 35), light(20, "Hue Play droit"), light(21, "Lampe"), area(30, "Coin télé", &["Hue Play droit"])]);
+    testing::check(&table, MANIFEST);
+    assert_eq!(to(30).len(), 1, "where the area thinks the song is");
+    testing::devices(vec![playing_file(10, 120), light(20, "Hue Play droit"), light(21, "Lampe"), area(30, "Coin télé", &["Hue Play droit"])]);
+    testing::check(&table, MANIFEST);
+    assert_eq!(to(30).last().unwrap().2["position_ms"], 120_500, "after a seek");
+
+    // Out of sync: the area stops.
+    table.act("deck_a", "audio.deck", "set_lights", &p(json!({"sync": false}))).unwrap();
+    assert_eq!(to(30).last().map(|(_, a, _)| a.clone()), Some("stop".to_string()));
+}

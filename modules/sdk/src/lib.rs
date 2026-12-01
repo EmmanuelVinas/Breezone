@@ -475,6 +475,24 @@ pub mod host {
         imp::subscribe_with(url, headers, binary).map_err(Error::Unreachable)
     }
 
+    /// A beat: [`super::Driver::on_message`] every `ms` milliseconds (20 to 60 000), its data the
+    /// time of the beat in milliseconds since 1970 (see [`tick_ms`]). Interface 1.7.
+    pub fn ticks(ms: u32) -> Result<u32> {
+        subscribe(&format!("tick://{ms}"))
+    }
+
+    /// The time a beat of [`ticks`] carries, in milliseconds since 1970.
+    pub fn tick_ms(data: &[u8]) -> Option<i64> {
+        Some(i64::from_be_bytes(data.try_into().ok()?))
+    }
+
+    /// A DTLS link keyed by a shared secret (`url`: `dtls://host:port`), what a bridge of lights
+    /// takes a stream of frames on: each [`send`] is one datagram. Interface 1.7.
+    pub fn dtls(url: &str, identity: &str, psk: &[u8]) -> Result<u32> {
+        let key: String = psk.iter().map(|b| format!("{b:02x}")).collect();
+        subscribe_with(url, &[("psk-identity", identity), ("psk", &key)], true)
+    }
+
     pub fn send(subscription: u32, data: &[u8]) -> Result<()> {
         imp::send(subscription, data).map_err(Error::Unreachable)
     }

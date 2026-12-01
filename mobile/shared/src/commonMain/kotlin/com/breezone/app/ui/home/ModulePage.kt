@@ -91,8 +91,9 @@ fun uiIcon(name: String): ImageVector = when (name) {
 
 internal fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 
-// The spots and the stage show this home's lights and speakers, not those another server shares.
-private fun DeviceView.isHere() = source != "breezone.node"
+// The spots and the stage show this home's lights and speakers, not those another server shares;
+// an entertainment area is no lamp (its lamps are the spots).
+private fun DeviceView.isHere() = source != "breezone.node" && !has("light.show@1")
 
 /** A page a module adds to the bar (`pages` of its manifest), drawn from its blocks. */
 @Composable

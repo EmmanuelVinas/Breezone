@@ -58,6 +58,8 @@ export type AudioDeckState = {
   light_effect: "fixed" | "breathe" | "cycle" | "beat" | null
   /** Speed of the effect */
   light_speed: "slow" | "medium" | "fast" | null
+  /** Offset of the real-time lights (ms) */
+  light_offset: number | null
 }
 
 /** Deck (`audio.deck@1`): action `set`. */
@@ -151,6 +153,7 @@ export type AudioDeckSetLights = {
   brightness?: number
   effect?: "fixed" | "breathe" | "cycle" | "beat"
   speed?: "slow" | "medium" | "fast"
+  offset_ms?: number
 }
 
 /** Deck (`audio.deck@1`): action `set_track_color`. */
@@ -438,6 +441,36 @@ export type LightSet = {
   color?: string
   transition_ms?: number
 }
+
+/** Entertainment area (`light.show@1`): state. */
+export type LightShowState = {
+  /** Lights of the area */
+  lights: string[]
+  /** Linked for real time */
+  linked: boolean
+  /** Streaming */
+  streaming: boolean
+  /** Effect playing */
+  effect: "fixed" | "breathe" | "cycle" | "beat" | null
+}
+
+/** Entertainment area (`light.show@1`): action `link`, without parameters. */
+export type LightShowLink = Record<string, never>
+
+/** Entertainment area (`light.show@1`): action `show`. */
+export type LightShowShow = {
+  color: string
+  brightness: number
+  effect: "fixed" | "breathe" | "cycle" | "beat"
+  speed?: "slow" | "medium" | "fast"
+  url?: string
+  position_ms?: number
+  at_ms?: number
+  offset_ms?: number
+}
+
+/** Entertainment area (`light.show@1`): action `stop`, without parameters. */
+export type LightShowStop = Record<string, never>
 
 /** Speaker (`media.player@1`): state. */
 export type MediaPlayerState = {
@@ -790,13 +823,13 @@ export type ZigbeeBridgePair = {
 }
 
 /** Traits described by this version (`trait@version`). */
-export const TRAITS = ["audio.deck@1", "audio.mixer@1", "button@1", "camera@1", "climate.zone@1", "cover.position@1", "energy.battery@1", "energy.meter@1", "ev.charger@1", "gateway@1", "light@1", "media.player@1", "solar.inverter@1", "solar.panel@1", "energy.power@1", "environment.sensor@1", "generic.button@1", "generic.number@1", "generic.select@1", "generic.sensor@1", "generic.switch@1", "solar.forecast@1", "switch.relay@1", "ventilation.room@1", "ventilation.unit@1", "zigbee.bridge@1"] as const
+export const TRAITS = ["audio.deck@1", "audio.mixer@1", "button@1", "camera@1", "climate.zone@1", "cover.position@1", "energy.battery@1", "energy.meter@1", "ev.charger@1", "gateway@1", "light@1", "light.show@1", "media.player@1", "solar.inverter@1", "solar.panel@1", "energy.power@1", "environment.sensor@1", "generic.button@1", "generic.number@1", "generic.select@1", "generic.sensor@1", "generic.switch@1", "solar.forecast@1", "switch.relay@1", "ventilation.room@1", "ventilation.unit@1", "zigbee.bridge@1"] as const
 
 /** Highest revision of each trait known to this version. */
-export const TRAIT_REVISIONS: Record<string, number> = { "audio.deck@1": 4, "audio.mixer@1": 1, "button@1": 1, "camera@1": 0, "climate.zone@1": 0, "cover.position@1": 0, "energy.battery@1": 0, "energy.meter@1": 0, "ev.charger@1": 2, "gateway@1": 0, "light@1": 1, "media.player@1": 4, "solar.inverter@1": 0, "solar.panel@1": 0, "energy.power@1": 0, "environment.sensor@1": 0, "generic.button@1": 0, "generic.number@1": 0, "generic.select@1": 0, "generic.sensor@1": 0, "generic.switch@1": 0, "solar.forecast@1": 0, "switch.relay@1": 0, "ventilation.room@1": 0, "ventilation.unit@1": 0, "zigbee.bridge@1": 0 }
+export const TRAIT_REVISIONS: Record<string, number> = { "audio.deck@1": 5, "audio.mixer@1": 1, "button@1": 1, "camera@1": 0, "climate.zone@1": 0, "cover.position@1": 0, "energy.battery@1": 0, "energy.meter@1": 0, "ev.charger@1": 2, "gateway@1": 0, "light@1": 1, "light.show@1": 0, "media.player@1": 4, "solar.inverter@1": 0, "solar.panel@1": 0, "energy.power@1": 0, "environment.sensor@1": 0, "generic.button@1": 0, "generic.number@1": 0, "generic.select@1": 0, "generic.sensor@1": 0, "generic.switch@1": 0, "solar.forecast@1": 0, "switch.relay@1": 0, "ventilation.room@1": 0, "ventilation.unit@1": 0, "zigbee.bridge@1": 0 }
 
 /** Kind of device each trait makes (its `ui.kind`). */
-export const TRAIT_KINDS: Record<string, string> = { "audio.deck": "other", "audio.mixer": "other", "button": "remote", "camera": "camera", "climate.zone": "climate", "cover.position": "shutter", "energy.battery": "battery", "energy.meter": "energy", "ev.charger": "charger", "gateway": "other", "light": "light", "media.player": "speaker", "solar.inverter": "solar", "solar.panel": "solar", "energy.power": "energy", "environment.sensor": "sensor", "generic.button": "other", "generic.number": "other", "generic.select": "other", "generic.sensor": "other", "generic.switch": "other", "solar.forecast": "solar", "switch.relay": "switch", "ventilation.room": "room-air", "ventilation.unit": "ventilation", "zigbee.bridge": "other" }
+export const TRAIT_KINDS: Record<string, string> = { "audio.deck": "other", "audio.mixer": "other", "button": "remote", "camera": "camera", "climate.zone": "climate", "cover.position": "shutter", "energy.battery": "battery", "energy.meter": "energy", "ev.charger": "charger", "gateway": "other", "light": "light", "light.show": "light", "media.player": "speaker", "solar.inverter": "solar", "solar.panel": "solar", "energy.power": "energy", "environment.sensor": "sensor", "generic.button": "other", "generic.number": "other", "generic.select": "other", "generic.sensor": "other", "generic.switch": "other", "solar.forecast": "solar", "switch.relay": "switch", "ventilation.room": "room-air", "ventilation.unit": "ventilation", "zigbee.bridge": "other" }
 
 /** Kinds of devices, in the order of lists (`contracts/ui.json`). */
 export const KINDS = ["climate", "charger", "light", "shutter", "window", "door", "ventilation", "room-air", "switch", "solar", "battery", "energy", "sensor", "camera", "speaker", "remote", "other"] as const

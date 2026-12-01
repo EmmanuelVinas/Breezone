@@ -63,6 +63,7 @@ import {
   useDrivers,
 } from "@/components/module-config"
 import { HardwareSchedulesCard } from "@/components/hardware-schedules"
+import { RealtimeCard } from "@/components/realtime-areas"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -1247,6 +1248,7 @@ function SourceDetail({
           )}
         </CardContent>
       </Card>
+      <RealtimeCard devices={devices} />
       {charger && <CurrentOwner charger={charger} />}
       {manifest?.cloud && <TwinsCard sourceId={source.id} />}
       {!manifest?.cloud && <IgnoredCard sourceId={source.id} />}

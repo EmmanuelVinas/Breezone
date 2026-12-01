@@ -18,7 +18,10 @@
 // `host.subscribe-with` (headers when a WebSocket opens, frames sent as binary). Version 1.4:
 // `extras.rename`. Version 1.5: `host.devices` and `host.act` (the devices of other modules, of the
 // kinds its manifest's `permissions.devices` names). Version 1.6: `host.media-profile` (how loud a
-// song Breezone serves is along its length).
+// song Breezone serves is along its length). Version 1.7: two kinds of subscriptions, `tick://<ms>`
+// (a beat: `on-message` every `ms`, its data the time in milliseconds) and `dtls://host:port` (DTLS
+// keyed by a shared secret, the headers `psk-identity` and `psk` in hexadecimal: a stream of
+// frames to a bridge of lights).
 package breezone:module@1.0.0;
 
 interface types {

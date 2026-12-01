@@ -6,6 +6,20 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0-beta.12] - 2026-12-01
+
+### Added
+
+- The lights of a deck of the « Ambience » page come to life in real time, like a sync box: a Hue
+  entertainment area (made in the Hue app) taken by a deck streams 25 frames a second on the local
+  network, its brightness following each moment of the song Breezone serves, or its colour
+  breathing and swaying smoothly. The bridge is linked once for it in Settings › Modules › Hue (its
+  button pressed); the lights panel of the deck lists the areas, groups their lamps, shows « REAL
+  TIME » while it streams and has an offset to catch up with the delay of the speaker; the spots
+  of the page beat with it (web; Hue 1.3.0, Ambience table 1.6.0).
+- Modules (interface 1.7) open a DTLS link keyed by a shared secret (`dtls://`) and get a beat in
+  milliseconds (`tick://`), to stream frames to a bridge of lights.
+
 ## [0.14.0-beta.11] - 2026-12-01
 
 ### Added

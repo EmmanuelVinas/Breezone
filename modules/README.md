@@ -132,6 +132,11 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
   `"api": "^1.6"`): `host::media_profile(url)` gives ten values a second, 0 to 255, for the link a
   speaker plays (`track_url` of a `media.player`); `None` while Breezone works it out, the first
   time. The bench gives one with `testing::profile`, and `testing::set_now` sets its clock.
+- A stream of frames to a bridge of lights (interface 1.7: `"api": "^1.7"`): `host::dtls(url,
+  identity, psk)` opens `dtls://host:port`, DTLS 1.2 keyed by a shared secret, each
+  `host::send` one datagram; `host::ticks(ms)` gives a beat, `on_message` every `ms` (20 ms at
+  least) with the time in milliseconds (`host::tick_ms(data)`), from which each frame is worked out.
+  The Hue module streams its entertainment areas so (`light.show@1`, 25 frames a second).
 - A folder of the server to offer, read only (the albums of a table of ambience):
   `permissions.folder` names the environment variable an administrator sets to it, always one of
   the module's own (`BREEZONE_<ID>_…`: `"BREEZONE_AMBIANCE_MUSIC"`). The module never opens it:

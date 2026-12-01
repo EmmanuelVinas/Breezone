@@ -15,6 +15,11 @@
 //! rises and falls), shades (the hue sways around the colour) or with the music (the brightness
 //! follows how loud the song is where it plays, from its profile: songs Breezone serves only, the
 //! others breathe). A command is sent only when what the lights should show changed, with a fade.
+//!
+//! An entertainment area (`light.show@1`, a Hue one) taken by a deck streams in real time instead:
+//! the deck tells it what to show (colour, brightness, effect, the song and where it is), the
+//! module of the area works out 25 frames a second, and the lamps of the area take no other
+//! command meanwhile.
 
 use breezone_module_sdk::{device, host, json, module, Described, Driver, Error, Map, Result, State, Value};
 pub mod scenario;
@@ -49,6 +54,9 @@ pub struct Deck {
     pub light_effect: String,
     /// "slow" | "medium" | "fast"
     pub light_speed: String,
+    /// The lights of a real-time area wait that long after the sound (the speaker plays a little
+    /// late), in milliseconds: -1000 to 1000.
+    pub light_offset_ms: i64,
 }
 
 pub const EFFECTS: [&str; 4] = ["fixed", "breathe", "cycle", "beat"];
@@ -77,6 +85,7 @@ impl Default for Deck {
             track_colors: BTreeMap::new(),
             light_effect: "fixed".to_string(),
             light_speed: "medium".to_string(),
+            light_offset_ms: 0,
         }
     }
 }
@@ -126,6 +135,7 @@ impl Table {
                     .unwrap_or_default(),
                 light_effect: d["light_effect"].as_str().filter(|e| EFFECTS.contains(e)).unwrap_or("fixed").to_string(),
                 light_speed: d["light_speed"].as_str().filter(|e| SPEEDS.contains(e)).unwrap_or("medium").to_string(),
+                light_offset_ms: d["light_offset_ms"].as_i64().unwrap_or(0).clamp(-1000, 1000),
             };
         }
         t.crossfader = v["crossfader"].as_i64().unwrap_or(50).clamp(0, 100);
@@ -141,7 +151,7 @@ impl Table {
             .map(|d| {
                 json!({"zone": d.zone, "volume": d.volume, "pads": d.pads, "colors": d.colors, "lights": d.lights, "sync": d.sync,
                     "light_color": d.light_color, "light_brightness": d.light_brightness, "track_colors": d.track_colors,
-                    "light_effect": d.light_effect, "light_speed": d.light_speed})
+                    "light_effect": d.light_effect, "light_speed": d.light_speed, "light_offset_ms": d.light_offset_ms})
             })
             .collect();
         json!({"decks": decks, "crossfader": self.crossfader, "master": self.master, "fade_s": self.fade_s})
@@ -227,20 +237,37 @@ impl Speaker {
     }
 }
 
-/// A light of the home, as Breezone gives it.
+/// A light of the home, as Breezone gives it: a lamp, or an entertainment area that streams.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Light {
     pub id: i64,
     pub name: String,
     pub available: bool,
+    /// An entertainment area (`light.show@1`): the names of its lamps.
+    pub area: Option<Vec<String>>,
 }
 
 impl Light {
     pub fn from_json(v: &Value) -> Option<Light> {
         (v["type"].as_str() == Some("light")).then_some(())?;
-        Some(Light { id: v["id"].as_i64()?, name: v["name"].as_str().unwrap_or_default().to_string(), available: v["available"].as_bool().unwrap_or(false) })
+        let area = v["traits"].as_array().is_some_and(|t| t.iter().any(|x| x == "light.show@1")).then(|| strings(&v["state"]["lights"]));
+        Some(Light { id: v["id"].as_i64()?, name: v["name"].as_str().unwrap_or_default().to_string(), available: v["available"].as_bool().unwrap_or(false), area })
     }
 }
+
+/// What a deck last told its real-time areas: which, what (all but where the song is), and where
+/// the song was then (ms, at that second).
+#[derive(Debug, Clone, PartialEq)]
+struct Shown {
+    areas: Vec<i64>,
+    what: Value,
+    position_ms: Option<i64>,
+    at: i64,
+}
+
+/// The song may be that far from where the areas think it is before they are told again (a seek,
+/// the speaker's clock).
+const DRIFT_MS: i64 = 1500;
 
 const DECKS: [&str; 2] = ["deck_a", "deck_b"];
 const PADS_OF: [&str; 2] = ["pads_a", "pads_b"];
@@ -277,6 +304,7 @@ pub fn deck_state(table: &Table, deck: usize, speakers: &[Speaker], lights: &[Li
     s.insert("light_brightness".into(), json!(d.light_brightness));
     s.insert("light_effect".into(), json!(d.light_effect));
     s.insert("light_speed".into(), json!(d.light_speed));
+    s.insert("light_offset".into(), json!(d.light_offset_ms));
     // The colour of each track of the queue ("": the deck's).
     if let Some(queue) = s.get("queue").and_then(Value::as_array) {
         let colors: Vec<&str> = queue.iter().map(|q| q.as_str().and_then(|t| d.track_colors.get(t)).map(String::as_str).unwrap_or("")).collect();
@@ -352,6 +380,8 @@ pub struct Ambiance {
     /// readings), and the profile of the song it plays.
     heard: RefCell<[Option<(i64, i64)>; 2]>,
     profiles: RefCell<HashMap<String, Vec<u8>>>,
+    /// Per deck, what its real-time areas were last told.
+    shown: RefCell<[Option<Shown>; 2]>,
 }
 
 impl Ambiance {
@@ -395,15 +425,7 @@ impl Ambiance {
                 let position = leader.state.get("track_position").and_then(Value::as_i64);
                 let (Some(url), Some(position)) = (url, position) else { return breathe };
                 // Where the song is now: the position last told, and the time since.
-                let mut heard = self.heard.borrow_mut();
-                let at = match heard[deck] {
-                    Some((p0, t0)) if p0 == position => t0,
-                    _ => {
-                        heard[deck] = Some((position, now));
-                        now
-                    }
-                };
-                let second = (position + now - at) as f64;
+                let second = self.song_second(deck, position, now) as f64;
                 let mut profiles = self.profiles.borrow_mut();
                 if !profiles.contains_key(url) {
                     let Some(p) = host::media_profile(url) else { return breathe };
@@ -427,7 +449,8 @@ impl Ambiance {
         }
     }
 
-    /// Sets a deck's lights to what they should show, when that changed since they were last set.
+    /// Sets a deck's lights to what they should show, when that changed since they were last set;
+    /// its real-time areas are told what to stream.
     fn apply_lights(&self, t: &Table, deck: usize, speakers: &[Speaker], lights: &[Light]) {
         let d = &t.decks[deck];
         let leader = d.zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id));
@@ -435,13 +458,28 @@ impl Ambiance {
         // The sound of a TV or of a line-in going through the speakers is no music of the deck.
         let music = leader.and_then(|l| l.state.get("source")?.as_str()).is_none_or(|s| !matches!(s, "tv" | "line_in"));
         let playing = playing && music;
+        let mine: Vec<&Light> = d.lights.iter().filter_map(|id| lights.iter().find(|l| l.id == *id && l.available)).collect();
+        let areas: Vec<i64> = if d.sync && playing { mine.iter().filter(|l| l.area.is_some()).map(|l| l.id).collect() } else { vec![] };
         let (Some(leader), true, true) = (leader, d.sync, playing) else {
             self.applied.borrow_mut()[deck] = None;
             self.heard.borrow_mut()[deck] = None;
+            self.show_areas(deck, &[], Value::Null, None);
             return;
         };
-        let ids: Vec<i64> = d.lights.iter().copied().filter(|id| lights.iter().any(|l| l.id == *id && l.available)).collect();
-        let (color, brightness, fade) = self.wanted(t, deck, leader, host::now());
+        let now = host::now();
+        // The lamps of an area the deck streams to take no other command.
+        let streamed: Vec<&str> = mine.iter().filter_map(|l| l.area.as_ref()).flatten().map(String::as_str).collect();
+        let ids: Vec<i64> = mine.iter().filter(|l| l.area.is_none() && !streamed.contains(&l.name.as_str())).map(|l| l.id).collect();
+        if !areas.is_empty() {
+            let title = leader.state.get("title").and_then(Value::as_str);
+            let url = leader.state.get("track_url").and_then(Value::as_str);
+            let position = leader.state.get("track_position").and_then(Value::as_i64).map(|p| self.song_second(deck, p, now) * 1000 + 500);
+            let what = json!({"color": t.look(deck, title), "brightness": d.light_brightness, "effect": d.light_effect, "speed": d.light_speed, "url": url, "offset_ms": d.light_offset_ms});
+            self.show_areas(deck, &areas, what, position.filter(|_| url.is_some()));
+        } else {
+            self.show_areas(deck, &[], Value::Null, None);
+        }
+        let (color, brightness, fade) = self.wanted(t, deck, leader, now);
         let want: Applied = (ids, color, brightness);
         if self.applied.borrow()[deck].as_ref() == Some(&want) {
             return;
@@ -451,6 +489,60 @@ impl Ambiance {
             let _ = host::act(*id, "light", "set", &json!({"on": true, "color": want.1, "brightness": want.2, "transition_ms": fade}));
         }
         self.applied.borrow_mut()[deck] = Some(want);
+    }
+
+    /// Where the song a deck plays is now, in seconds: the position its leader last told, and the
+    /// time since it told it.
+    fn song_second(&self, deck: usize, position: i64, now: i64) -> i64 {
+        let mut heard = self.heard.borrow_mut();
+        let at = match heard[deck] {
+            Some((p0, t0)) if p0 == position => t0,
+            _ => {
+                heard[deck] = Some((position, now));
+                now
+            }
+        };
+        position + now - at
+    }
+
+    /// Tells a deck's real-time areas what to stream (`what`, and where the song is), when that
+    /// changed or the song is no longer where they think; the areas it no longer streams to stop.
+    fn show_areas(&self, deck: usize, areas: &[i64], what: Value, position_ms: Option<i64>) {
+        let now = host::now();
+        let mut shown = self.shown.borrow_mut();
+        let before = shown[deck].take();
+        if let Some(b) = &before {
+            for id in b.areas.iter().filter(|id| !areas.contains(id)) {
+                let _ = host::act(*id, "light.show", "stop", &json!({}));
+            }
+        }
+        if areas.is_empty() {
+            return;
+        }
+        let drifted = |b: &Shown| match (b.position_ms, position_ms) {
+            (Some(p0), Some(p)) => (p - (p0 + (now - b.at) * 1000)).abs() > DRIFT_MS,
+            (None, None) => false,
+            _ => true,
+        };
+        let same = before.as_ref().is_some_and(|b| b.areas == areas && b.what == what && !drifted(b));
+        if same {
+            shown[deck] = before;
+            return;
+        }
+        let mut params = what.clone();
+        if let Some(p) = position_ms {
+            params["position_ms"] = json!(p);
+        }
+        if params["url"].is_null() {
+            params.as_object_mut().map(|o| o.remove("url"));
+        }
+        for id in areas {
+            // An area that refuses (its bridge not linked) is not worth stopping the others.
+            if let Err(e) = host::act(*id, "light.show", "show", &params) {
+                host::log("warn", &format!("real-time area {id}: {e}"));
+            }
+        }
+        shown[deck] = Some(Shown { areas: areas.to_vec(), what, position_ms, at: now });
     }
 
     /// Sets the volume of each speaker of the decks, those that differ only.
@@ -606,6 +698,9 @@ impl Ambiance {
                     }
                     t.decks[deck].light_speed = v.to_string();
                 }
+                if let Some(ms) = params.get("offset_ms").and_then(Value::as_i64) {
+                    t.decks[deck].light_offset_ms = ms.clamp(-1000, 1000);
+                }
                 Ambiance::save(&t);
                 Ok(())
             }
@@ -687,7 +782,7 @@ impl Ambiance {
 
 impl Driver for Ambiance {
     fn open(_config: Value, _secret: Option<Value>) -> Result<Self> {
-        Ok(Ambiance { applied: RefCell::new([None, None]), heard: RefCell::new([None, None]), profiles: RefCell::new(HashMap::new()) })
+        Ok(Ambiance { applied: RefCell::new([None, None]), heard: RefCell::new([None, None]), profiles: RefCell::new(HashMap::new()), shown: RefCell::new([None, None]) })
     }
 
     fn describe(&self) -> Result<Described> {

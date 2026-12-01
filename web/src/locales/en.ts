@@ -2571,6 +2571,32 @@ const en: Record<string, string> = {
   "Quand on l'appuie : lancer une routine ou un scénario":
     "When pressed: run a routine or a scenario",
   "Chercher un scénario…": "Search a scenario…",
+  Décalage: "Offset",
+  "Décalage : si les lumières arrivent avant le son, poussez vers la droite.":
+    "Offset: if the lights come before the sound, push to the right.",
+  "Relier le pont pour le temps réel ›": "Link the bridge for real time ›",
+  "Temps réel sur « {name} »": "Real time on « {name} »",
+  "TEMPS RÉEL": "REAL TIME",
+  "{n} lampe · temps réel": "{n} lamp · real time",
+  "{n} lampes · temps réel": "{n} lamps · real time",
+  "Zones de divertissement du pont (créées dans l'app Hue) :":
+    "Entertainment areas of the bridge (made in the Hue app):",
+  "Le temps réel (effet « Au rythme » de la page Ambiance) passe par le flux de divertissement : 25 changements par seconde. Il demande une clé que le pont ne donne qu'avec un appui sur son bouton.":
+    "Real time (the « With the music » effect of the Ambience page) goes through the entertainment stream: 25 changes a second. It needs a key the bridge gives only when its button is pressed.",
+  RELIÉ: "LINKED",
+  "pas relié": "not linked",
+  "PLATINE B": "DECK B",
+  "PLATINE A": "DECK A",
+  libre: "free",
+  "Pendant le flux, les lampes d'une zone ne répondent plus aux autres ordres : elles reprennent quand la platine s'arrête.":
+    "While streaming, the lamps of an area take no other command: they come back when the deck stops.",
+  "Relier pour le temps réel": "Link for real time",
+  "Le bouton du pont n'a pas été pressé à temps.":
+    "The button of the bridge was not pressed in time.",
+  "Pont relié pour le temps réel": "Bridge linked for real time",
+  "Relier le pont pour le temps réel": "Link the bridge for real time",
+  "Appuyez sur le gros bouton rond du pont Hue. Breezone attend {n} secondes.":
+    "Press the big round button of the Hue bridge. Breezone waits {n} seconds.",
 }
 
 export default en

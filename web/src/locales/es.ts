@@ -2598,6 +2598,33 @@ const es: Record<string, string> = {
   "Quand on l'appuie : lancer une routine ou un scénario":
     "Al pulsarlo: ejecutar una rutina o un escenario",
   "Chercher un scénario…": "Buscar un escenario…",
+  Décalage: "Desfase",
+  "Décalage : si les lumières arrivent avant le son, poussez vers la droite.":
+    "Desfase: si las luces llegan antes que el sonido, empuje a la derecha.",
+  "Relier le pont pour le temps réel ›":
+    "Vincular el puente para el tiempo real ›",
+  "Temps réel sur « {name} »": "Tiempo real en «{name}»",
+  "TEMPS RÉEL": "TIEMPO REAL",
+  "{n} lampe · temps réel": "{n} lámpara · tiempo real",
+  "{n} lampes · temps réel": "{n} lámparas · tiempo real",
+  "Zones de divertissement du pont (créées dans l'app Hue) :":
+    "Zonas de entretenimiento del puente (creadas en la app Hue):",
+  "Le temps réel (effet « Au rythme » de la page Ambiance) passe par le flux de divertissement : 25 changements par seconde. Il demande une clé que le pont ne donne qu'avec un appui sur son bouton.":
+    "El tiempo real (efecto «Al ritmo» de la página Ambiente) pasa por el flujo de entretenimiento: 25 cambios por segundo. Necesita una clave que el puente solo da al pulsar su botón.",
+  RELIÉ: "VINCULADO",
+  "pas relié": "sin vincular",
+  "PLATINE B": "PLATO B",
+  "PLATINE A": "PLATO A",
+  libre: "libre",
+  "Pendant le flux, les lampes d'une zone ne répondent plus aux autres ordres : elles reprennent quand la platine s'arrête.":
+    "Durante el flujo, las lámparas de una zona no responden a otras órdenes: vuelven cuando el plato se detiene.",
+  "Relier pour le temps réel": "Vincular para el tiempo real",
+  "Le bouton du pont n'a pas été pressé à temps.":
+    "El botón del puente no se pulsó a tiempo.",
+  "Pont relié pour le temps réel": "Puente vinculado para el tiempo real",
+  "Relier le pont pour le temps réel": "Vincular el puente para el tiempo real",
+  "Appuyez sur le gros bouton rond du pont Hue. Breezone attend {n} secondes.":
+    "Pulse el botón redondo grande del puente Hue. Breezone espera {n} segundos.",
 }
 
 export default es

@@ -4,8 +4,13 @@
 //!
 //! Breezone gets its access key the way the Hue app does: the bridge's button is pressed, then
 //! `POST /api` gives a key (the source's secret, stored encrypted): the step `link` of `pair`.
+//!
+//! The entertainment areas of the Hue app (`light.show@1`) take a real-time stream (`stream`).
 
 use breezone_module_sdk::{device, host, json, module, Described, DeviceInfo, Driver, Error, Found, HardwareRoom, Map, Paired, PairedSource, Result, Scene, State, Value};
+use std::cell::RefCell;
+
+mod stream;
 
 /// What answers `/api/config` without a key: a Hue bridge.
 #[derive(Debug, Clone, PartialEq)]
@@ -220,9 +225,15 @@ fn serde_json_from(body: &[u8]) -> Result<Value> {
 }
 
 pub struct Hue {
+    host_: String,
     base: String,
     device_id: Option<String>,
+    /// The area streaming, if one is.
+    live: RefCell<Option<stream::Live>>,
 }
+
+/// The reference of an entertainment area: `area:<number of its group>`.
+const AREA: &str = "area:";
 
 impl Hue {
     fn get(&self, path: &str) -> Result<Value> {
@@ -259,7 +270,7 @@ impl Driver for Hue {
             .filter(|k| !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
             .ok_or_else(|| Error::Invalid("a Hue bridge is added by pressing its button".into()))?;
         let device_id = config["device_id"].as_str().map(str::trim).filter(|d| !d.is_empty()).map(str::to_string);
-        Ok(Self { base: format!("http://{host_}/api/{key}"), device_id })
+        Ok(Self { host_: host_.to_string(), base: format!("http://{host_}/api/{key}"), device_id, live: RefCell::new(None) })
     }
 
     fn describe(&self) -> Result<Described> {
@@ -275,6 +286,8 @@ impl Driver for Hue {
             .unwrap_or_default();
         devices.sort_by_key(|(n, _)| *n);
         let n = devices.len();
+        let areas = stream::areas_of(&self.get("/groups")?);
+        devices.extend(areas.into_iter().map(|(id, name, _)| (u64::MAX, device(format!("{AREA}{id}"), "light.show", &["light.show@1"], &name))));
         Ok(Described {
             model: format!("Philips Hue {} ({} lumière{})", if found.model.is_empty() { "Bridge".into() } else { found.model.clone() }, n, if n > 1 { "s" } else { "" }),
             firmware: found.firmware,
@@ -285,14 +298,54 @@ impl Driver for Hue {
 
     fn read(&self) -> Result<Vec<(String, State)>> {
         let lights = self.get("/lights")?;
-        Ok(lights.as_object().map(|o| o.iter().map(|(id, l)| (format!("light:{id}"), state_of(l))).collect()).unwrap_or_default())
+        let mut out: Vec<(String, State)> = lights.as_object().map(|o| o.iter().map(|(id, l)| (format!("light:{id}"), state_of(l))).collect()).unwrap_or_default();
+        let linked = stream::StreamKey::load().is_some();
+        let live = self.live.borrow();
+        for (id, _, members) in stream::areas_of(&self.get("/groups")?) {
+            let names: Vec<&str> = members.iter().filter_map(|m| lights[m.to_string()]["name"].as_str()).collect();
+            let mut s = Map::new();
+            s.insert("lights".into(), json!(names));
+            s.insert("linked".into(), json!(linked));
+            let playing = live.as_ref().filter(|l| l.area == id);
+            s.insert("streaming".into(), json!(playing.is_some()));
+            if let Some(l) = playing {
+                s.insert("effect".into(), json!(l.show.effect));
+            }
+            out.push((format!("{AREA}{id}"), s));
+        }
+        Ok(out)
     }
 
     fn act(&self, reference: &str, trait_name: &str, action: &str, params: &State) -> Result<()> {
+        if let (Some(area), "light.show") = (reference.strip_prefix(AREA), trait_name) {
+            return self.act_area(area, action, params);
+        }
         let (Some(id), "light", "set") = (reference.strip_prefix("light:"), trait_name, action) else {
             return Err(Error::Unsupported(format!("{reference}: {trait_name}.{action}")));
         };
         self.put(&format!("/lights/{id}/state"), &command(params)?)
+    }
+
+    /// A beat of the stream: its frame, sent to the bridge. A link that broke ends the stream.
+    fn on_message(&self, subscription: u32, data: &[u8]) -> Result<()> {
+        let mut live = self.live.borrow_mut();
+        let Some(l) = live.as_mut().filter(|l| l.ticks == subscription) else { return Ok(()) };
+        let Some(now) = host::tick_ms(data) else { return Ok(()) };
+        let frame = l.frame(now);
+        if let Err(e) = host::send(l.dtls, &frame) {
+            host::log("warn", &format!("the stream of the area stopped: {e}"));
+            if let Some(l) = live.take() {
+                l.stop(&self.host_, stream::StreamKey::load().as_ref());
+            }
+            host::changed();
+        }
+        Ok(())
+    }
+
+    fn close(&self) {
+        if let Some(l) = self.live.borrow_mut().take() {
+            l.stop(&self.host_, stream::StreamKey::load().as_ref());
+        }
     }
 
     fn rooms(&self) -> Result<Vec<HardwareRoom>> {
@@ -356,6 +409,52 @@ impl Driver for Hue {
                 .into(),
             )),
             _ => Err(Error::Unreachable(answer[0]["error"]["description"].as_str().unwrap_or("unexpected answer").to_string())),
+        }
+    }
+}
+
+impl Hue {
+    /// An action of an entertainment area: `link` the bridge for the stream, `show`, `stop`.
+    fn act_area(&self, area: &str, action: &str, params: &State) -> Result<()> {
+        if area.is_empty() || !area.chars().all(|c| c.is_ascii_digit()) {
+            return Err(Error::Invalid("unknown area".into()));
+        }
+        match action {
+            "link" => stream::link(&self.host_),
+            "stop" => {
+                let mut live = self.live.borrow_mut();
+                if live.as_ref().is_some_and(|l| l.area == area) {
+                    if let Some(l) = live.take() {
+                        l.stop(&self.host_, stream::StreamKey::load().as_ref());
+                    }
+                }
+                Ok(())
+            }
+            "show" => {
+                let mut show = stream::Show::from_params(params)?;
+                let mut live = self.live.borrow_mut();
+                // Where the song is, at the time it is asked: the clock of the frames.
+                if show.at_ms == 0 {
+                    show.at_ms = live.as_ref().map(stream::Live::clock_ms).filter(|ms| *ms > 0).unwrap_or_else(|| host::now() * 1000);
+                }
+                if let Some(l) = live.as_mut().filter(|l| l.area == area) {
+                    l.change(show);
+                    return Ok(());
+                }
+                let key = stream::StreamKey::load().ok_or_else(|| Error::Invalid("link the bridge for real time first (Settings › Modules › Hue)".into()))?;
+                // One area streams at a time.
+                if let Some(l) = live.take() {
+                    l.stop(&self.host_, Some(&key));
+                }
+                let lights = stream::areas_of(&self.get("/groups")?)
+                    .into_iter()
+                    .find(|(id, _, _)| id == area)
+                    .map(|(_, _, lights)| lights)
+                    .ok_or_else(|| Error::Invalid("this entertainment area is no longer on the bridge".into()))?;
+                *live = Some(stream::Live::start(&self.host_, &key, area, lights, show)?);
+                Ok(())
+            }
+            other => Err(Error::Unsupported(format!("light.show.{other}"))),
         }
     }
 }
@@ -429,7 +528,7 @@ mod tests {
         testing::answer_json(
             "GET",
             "/api/key-1/groups",
-            &json!({"1": {"name": "Salon", "type": "Room", "lights": ["1", "2"]}, "2": {"name": "Tout", "type": "LightGroup", "lights": ["1"]}}),
+            &json!({"1": {"name": "Salon", "type": "Room", "lights": ["1", "2"]}, "2": {"name": "Tout", "type": "LightGroup", "lights": ["1"]}, "200": {"name": "Coin télé", "type": "Entertainment", "lights": ["1", "2"]}}),
         );
         testing::answer_json("GET", "/api/key-1/scenes", &json!({"abc": {"name": "Lecture", "group": "1", "lights": ["1"]}, "tmp": {"name": "x", "recycle": true, "lights": []}}));
         testing::answer_json("GET", "/api/key-1/scenes/abc", &json!({"name": "Lecture", "group": "1", "lights": ["1"]}));
@@ -443,7 +542,7 @@ mod tests {
         // The key the native driver stored: a plain string, not JSON.
         let hue: Hue = testing::open(json!({"host": "192.168.1.20", "device_id": "001788fffe6dbd26"}), Some(json!("key-1")));
         let d = hue.describe().unwrap();
-        assert_eq!((d.model.as_str(), d.identity.as_deref(), d.devices.len()), ("Philips Hue BSB002 (2 lumières)", Some("001788FFFE6DBD26"), 2));
+        assert_eq!((d.model.as_str(), d.identity.as_deref(), d.devices.len()), ("Philips Hue BSB002 (2 lumières)", Some("001788FFFE6DBD26"), 3), "2 lights and an area");
         let state = testing::check(&hue, MANIFEST);
         assert_eq!((state["light:1"]["brightness"].clone(), state["light:2"]["on"].clone()), (json!(100), json!(false)));
         hue.act("light:2", "light", "set", &json!({"on": true}).as_object().unwrap().clone()).unwrap();
@@ -475,5 +574,84 @@ mod tests {
             other => panic!("{other:?}"),
         }
         assert!(Hue::pair("finish", json!({})).is_err());
+    }
+
+    fn frame_of(sent: &[(u32, Vec<u8>)]) -> Vec<u8> {
+        sent.iter().rev().find(|(s, _)| *s == 1).map(|(_, f)| f.clone()).expect("a frame sent on the DTLS link")
+    }
+
+    /// The red of the first light of a frame (16 bits).
+    fn red(frame: &[u8]) -> u16 {
+        u16::from_be_bytes([frame[19], frame[20]])
+    }
+
+    #[test]
+    fn an_entertainment_area_streams_its_light_in_real_time() {
+        testing::reset();
+        bridge();
+        let hue: Hue = testing::open(json!({"host": "192.168.1.20"}), Some(json!("key-1")));
+        let state = testing::check(&hue, MANIFEST);
+        assert_eq!(state["area:200"]["lights"], json!(["Plafonnier", "Lampe"]));
+        assert_eq!((state["area:200"]["linked"].clone(), state["area:200"]["streaming"].clone()), (json!(false), json!(false)));
+        let p = |v: Value| v.as_object().unwrap().clone();
+        let red_show = p(json!({"color": "#ff0000", "brightness": 100, "effect": "fixed"}));
+        assert!(hue.act("area:200", "light.show", "show", &red_show).unwrap_err().to_string().contains("link"), "the stream needs its key");
+
+        // Linking: the bridge gives the key once its button is pressed.
+        testing::answer_json("POST", "192.168.1.20/api", &json!([{"error": {"type": 101, "description": "link button not pressed"}}]));
+        assert!(hue.act("area:200", "light.show", "link", &Map::new()).unwrap_err().to_string().contains("button"));
+        testing::answer_json("POST", "192.168.1.20/api", &json!([{"success": {"username": "stream-1", "clientkey": "00112233445566778899AABBCCDDEEFF"}}]));
+        hue.act("area:200", "light.show", "link", &Map::new()).unwrap();
+        assert_eq!(testing::check(&hue, MANIFEST)["area:200"]["linked"], true);
+
+        // Started: the bridge opens the area's stream for that key, then the DTLS link and the beat.
+        testing::answer_json("PUT", "/api/stream-1/groups/200", &json!([{"success": {"/groups/200/stream/active": true}}]));
+        hue.act("area:200", "light.show", "show", &red_show).unwrap();
+        let asked = testing::requests();
+        assert!(asked.contains(&"PUT http://192.168.1.20/api/stream-1/groups/200".to_string()), "{asked:?}");
+        assert!(asked.contains(&"SUBSCRIBE dtls://192.168.1.20:2100 psk-identity,psk".to_string()), "{asked:?}");
+        let state = testing::check(&hue, MANIFEST);
+        assert_eq!((state["area:200"]["streaming"].clone(), state["area:200"]["effect"].clone()), (json!(true), json!("fixed")));
+        // Each beat sends a frame: HueStream 1.0, each light by its number, 16-bit RGB.
+        hue.on_message(2, &1_000_000_000i64.to_be_bytes()).unwrap();
+        let frame = frame_of(&testing::sent());
+        assert_eq!((&frame[..9], frame[9], frame.len()), (&b"HueStream"[..], 1, 16 + 2 * 9));
+        assert_eq!((u16::from_be_bytes([frame[17], frame[18]]), red(&frame), frame[22]), (1, 65535, 0), "light 1 in full red");
+
+        // With the music: the brightness follows how loud the song is where it plays.
+        let url = "http://192.168.1.10:8427/media/folder/abc/x.mp3";
+        let mut profile = vec![20u8; 30];
+        profile.extend(vec![240u8; 30]);
+        testing::profile(url, profile);
+        let at = 1_000_000_000i64;
+        hue.act("area:200", "light.show", "show", &p(json!({"color": "#ff0000", "brightness": 100, "effect": "beat", "speed": "fast", "url": url, "position_ms": 0, "at_ms": at})))
+            .unwrap();
+        hue.on_message(2, &(at + 1000).to_be_bytes()).unwrap();
+        let quiet = red(&frame_of(&testing::sent()));
+        hue.on_message(2, &(at + 4000).to_be_bytes()).unwrap();
+        let loud = red(&frame_of(&testing::sent()));
+        assert!(quiet < 10_000 && loud > 60_000, "quiet {quiet}, loud {loud}");
+        // A beat of another subscription is not a frame.
+        let before = testing::sent().len();
+        hue.on_message(9, &at.to_be_bytes()).unwrap();
+        assert_eq!(testing::sent().len(), before);
+
+        // Stopped: the beat and the link end, the bridge closes the stream.
+        hue.act("area:200", "light.show", "stop", &Map::new()).unwrap();
+        assert_eq!(testing::check(&hue, MANIFEST)["area:200"]["streaming"], false);
+        assert!(hue.act("area:7", "light.show", "show", &red_show).is_err(), "no such area");
+    }
+
+    #[test]
+    fn the_loudness_is_read_against_the_seconds_around() {
+        let mut profile = vec![100u8; 50];
+        profile.extend(vec![140u8; 50]);
+        assert_eq!(stream::loudness_at(&profile, 1000).map(|v| (v * 255.0).round()), Some(100.0), "nothing changes around: as loud as it is");
+        assert_eq!(stream::loudness_at(&profile, 4000), Some(0.0), "the quietest of what is around");
+        assert_eq!(stream::loudness_at(&profile, 6000), Some(1.0), "the loudest");
+        assert!(stream::loudness_at(&profile, 4950).is_some_and(|v| v > 0.0 && v < 1.0), "between two values");
+        assert_eq!(stream::loudness_at(&profile, 20_000), None, "past the end");
+        assert_eq!(stream::loudness_at(&[], 0), None);
+        assert_eq!(stream::turn([1.0, 0.0, 0.0], 120.0).map(|c| (c * 100.0).round()), [0.0, 100.0, 0.0]);
     }
 }

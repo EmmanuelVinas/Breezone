@@ -686,6 +686,9 @@ async fn subscribe(
     messages: tokio::sync::mpsc::UnboundedSender<(u32, Vec<u8>)>,
 ) -> Result<Subscription, String> {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    if let Some(every) = url.strip_prefix("tick://") {
+        return ticks(every, id, messages);
+    }
     let parsed = reqwest::Url::parse(url).map_err(|e| e.to_string())?;
     if parsed.scheme() == "tcp" && (!opening.headers.is_empty() || opening.binary) {
         return Err("headers and binary frames: WebSocket only".into());
@@ -737,9 +740,86 @@ async fn subscribe(
                 }
             })
         }
-        other => return Err(format!("{other}: only ws://, wss:// and tcp://")),
+        "dtls" => dtls(addrs[0], opening.headers, id, messages, outgoing).await?,
+        other => return Err(format!("{other}: only ws://, wss://, tcp://, dtls:// and tick://")),
     };
     Ok(Subscription { out, task: task.abort_handle() })
+}
+
+/// Shortest beat of a `tick://` subscription.
+const MIN_TICK_MS: u64 = 20;
+
+/// A `tick://<ms>` subscription: `on-message` every `ms` milliseconds (20 to 60 000), its data the
+/// time it was sent, in milliseconds since 1970 (8 bytes, big-endian): what a module that streams
+/// frames computes each frame from. A beat the host could not keep is skipped.
+fn ticks(every: &str, id: u32, messages: tokio::sync::mpsc::UnboundedSender<(u32, Vec<u8>)>) -> Result<Subscription, String> {
+    let ms = every.parse::<u64>().ok().filter(|ms| (MIN_TICK_MS..=60_000).contains(ms)).ok_or(format!("tick://<ms>: {MIN_TICK_MS} ms to 60 s"))?;
+    let (out, _) = tokio::sync::mpsc::unbounded_channel();
+    let task = tokio::spawn(async move {
+        let mut beat = tokio::time::interval(Duration::from_millis(ms));
+        beat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            beat.tick().await;
+            let now = chrono::Utc::now().timestamp_millis();
+            if messages.send((id, now.to_be_bytes().to_vec())).is_err() {
+                break;
+            }
+        }
+    });
+    Ok(Subscription { out, task: task.abort_handle() })
+}
+
+/// A `dtls://host:port` subscription: DTLS 1.2 keyed by a shared secret (the headers
+/// `psk-identity`, and `psk` in hexadecimal; the cipher `TLS_PSK_WITH_AES_128_GCM_SHA256`), what a
+/// bridge of lights takes its stream of frames on. Each `send` is one datagram; each datagram
+/// received goes to `on-message`.
+async fn dtls(
+    addr: SocketAddr,
+    headers: &[Header],
+    id: u32,
+    messages: tokio::sync::mpsc::UnboundedSender<(u32, Vec<u8>)>,
+    mut outgoing: tokio::sync::mpsc::UnboundedReceiver<Vec<u8>>,
+) -> Result<tokio::task::JoinHandle<()>, String> {
+    use webrtc_util::conn::Conn;
+    let header = |name: &str| headers.iter().find(|h| h.name.eq_ignore_ascii_case(name)).map(|h| h.value.clone());
+    let identity = header("psk-identity").ok_or("dtls: the header psk-identity is missing")?;
+    let psk = header("psk").and_then(|k| hex::decode(k.trim()).ok()).filter(|k| !k.is_empty()).ok_or("dtls: the header psk (hexadecimal) is missing")?;
+    let socket = tokio::net::UdpSocket::bind(if addr.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" }).await.map_err(|e| e.to_string())?;
+    socket.connect(addr).await.map_err(|e| e.to_string())?;
+    let config = webrtc_dtls::config::Config {
+        psk: Some(Arc::new(move |_hint: &[u8]| Ok(psk.clone()))),
+        psk_identity_hint: Some(identity.into_bytes()),
+        cipher_suites: vec![webrtc_dtls::cipher_suite::CipherSuiteId::Tls_Psk_With_Aes_128_Gcm_Sha256],
+        ..Default::default()
+    };
+    let conn = tokio::time::timeout(Duration::from_secs(10), webrtc_dtls::conn::DTLSConn::new(Arc::new(socket), config, true, None))
+        .await
+        .map_err(|_| "dtls: no answer".to_string())?
+        .map_err(|e| format!("dtls: {e}"))?;
+    Ok(tokio::spawn(async move {
+        let mut buf = vec![0u8; 2048];
+        loop {
+            tokio::select! {
+                n = conn.recv(&mut buf) => match n {
+                    Ok(n) => {
+                        if messages.send((id, buf[..n].to_vec())).is_err() {
+                            break;
+                        }
+                    }
+                    Err(_) => break,
+                },
+                sent = outgoing.recv() => match sent {
+                    Some(data) => {
+                        if conn.send(&data).await.is_err() {
+                            break;
+                        }
+                    }
+                    None => break,
+                },
+            }
+        }
+        let _ = conn.close().await;
+    }))
 }
 
 /// The task of a WebSocket subscription: hands its text and binary frames to `messages`, sends
@@ -1703,6 +1783,57 @@ pub async fn identify(m: &crate::modules::manifest::Manifest, dir: &Path, host: 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_beat_carries_its_time_in_milliseconds() {
+        let (messages, mut received) = tokio::sync::mpsc::unbounded_channel();
+        assert!(ticks("5", 1, messages.clone()).is_err(), "20 ms at least");
+        assert!(ticks("soon", 1, messages.clone()).is_err());
+        let sub = ticks("20", 7, messages).unwrap();
+        let before = chrono::Utc::now().timestamp_millis();
+        let (id, data) = received.recv().await.unwrap();
+        let (_, next) = received.recv().await.unwrap();
+        let at = |d: &[u8]| i64::from_be_bytes(d.try_into().unwrap());
+        assert_eq!(id, 7);
+        assert!((before - 50..=before + 50).contains(&at(&data)), "the time of the beat");
+        assert!(at(&next) > at(&data), "beat after beat");
+        drop(sub);
+    }
+
+    #[tokio::test]
+    async fn a_stream_of_frames_goes_over_dtls_keyed_by_a_shared_secret() {
+        use webrtc_util::conn::Conn;
+        // A bridge: DTLS with a shared secret, on the machine itself.
+        let socket = Arc::new(tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap());
+        let addr = socket.local_addr().unwrap();
+        let bridge = tokio::spawn(async move {
+            let mut buf = [0u8; 64];
+            let (n, peer) = socket.peek_from(&mut buf).await.unwrap();
+            assert!(n > 0);
+            socket.connect(peer).await.unwrap();
+            let config = webrtc_dtls::config::Config {
+                psk: Some(Arc::new(|identity: &[u8]| {
+                    assert_eq!(identity, b"breezone");
+                    Ok(vec![0xab; 16])
+                })),
+                psk_identity_hint: Some(b"bridge".to_vec()),
+                cipher_suites: vec![webrtc_dtls::cipher_suite::CipherSuiteId::Tls_Psk_With_Aes_128_Gcm_Sha256],
+                ..Default::default()
+            };
+            let conn = webrtc_dtls::conn::DTLSConn::new(socket, config, false, None).await.unwrap();
+            let n = conn.recv(&mut buf).await.unwrap();
+            buf[..n].to_vec()
+        });
+        let header = |name: &str, value: &str| Header { name: name.into(), value: value.into() };
+        let (messages, _received) = tokio::sync::mpsc::unbounded_channel();
+        let (_, outgoing) = tokio::sync::mpsc::unbounded_channel();
+        assert!(dtls(addr, &[header("psk-identity", "breezone")], 1, messages.clone(), outgoing).await.unwrap_err().contains("psk"));
+        let (out, outgoing) = tokio::sync::mpsc::unbounded_channel();
+        let task = dtls(addr, &[header("psk-identity", "breezone"), header("psk", &"ab".repeat(16))], 1, messages, outgoing).await.unwrap();
+        out.send(b"HueStream".to_vec()).unwrap();
+        assert_eq!(tokio::time::timeout(Duration::from_secs(5), bridge).await.unwrap().unwrap(), b"HueStream");
+        task.abort();
+    }
 
     #[test]
     fn a_module_drives_only_the_kinds_it_names_of_others() {

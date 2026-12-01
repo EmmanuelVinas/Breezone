@@ -28,6 +28,7 @@ import {
   Trash2,
   Upload,
   Volume2,
+  Zap,
   X,
 } from "lucide-react"
 import { Link } from "react-router"
@@ -512,12 +513,15 @@ function Spot({
   side,
   top,
   deck,
+  live = false,
 }: {
   d: DeviceView
   side: "l" | "r"
   top?: number
   /** The deck it follows (0: A, 1: B). */
   deck?: 0 | 1
+  /** Its entertainment area streams: it beats with the music. */
+  live?: boolean
 }) {
   const act = useAct()
   const s = stateOf(d)
@@ -558,10 +562,13 @@ function Spot({
       {placed && (
         <div
           aria-hidden="true"
-          className="absolute top-5 h-[560px] w-[820px] mix-blend-screen blur-[26px] transition-opacity duration-500"
+          className={cn(
+            "absolute top-5 h-[560px] w-[820px] mix-blend-screen blur-[26px] transition-opacity duration-500",
+            live && "animate-pulse [animation-duration:500ms]"
+          )}
           style={{
             marginTop: -280,
-            opacity: on ? (brightness / 100) * 0.5 : 0,
+            opacity: live ? 0.5 : on ? (brightness / 100) * 0.5 : 0,
             [side === "l" ? "left" : "right"]: 50,
             transformOrigin: side === "l" ? "0 50%" : "100% 50%",
             transform: `rotate(${side === "l" ? 18 : -18}deg)`,
@@ -610,24 +617,37 @@ function Spot({
           <span className="truncate">{d.name}</span>
           {side === "l" && deck !== undefined && <DeckTag deck={deck} />}
         </b>
-        {on ? `${brightness} %` : t("éteinte")}
+        {live ? <LiveBadge /> : on ? `${brightness} %` : t("éteinte")}
       </div>
     </div>
   )
 }
 
 /** The lights as spots on both sides of a wide page (a row of spots on a narrow one), and the scenes. */
-export function LightSpots({ lights }: { lights: DeviceView[] }) {
+export function LightSpots({ lights: all }: { lights: DeviceView[] }) {
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
-  // The deck each light follows, from the decks of the table.
+  // An entertainment area is no lamp: its lamps are the spots.
+  const isArea = (d: DeviceView) => d.traits.includes("light.show@1")
+  const lights = all.filter((d) => !isArea(d))
+  const areas = (devices.data ?? []).filter(isArea)
+  // The area a lamp streams in, if one does.
+  const areaOf = (d: DeviceView) =>
+    areas.find(
+      (a) =>
+        a.source_id === d.source_id && words(stateOf(a).lights).includes(d.name)
+    )
+  // The deck each light follows (itself, or its area), from the decks of the table.
   const deckOf = (d: DeviceView): 0 | 1 | undefined => {
+    const names = [d.name, areaOf(d)?.name].filter(Boolean)
     for (const x of devices.data ?? []) {
       if (!x.traits.some((tr) => tr.startsWith("audio.deck@"))) continue
-      if (!words(stateOf(x).deck_lights).includes(d.name)) continue
+      const mine = words(stateOf(x).deck_lights)
+      if (!names.some((n) => mine.includes(n as string))) continue
       return x.reference === "deck_b" ? 1 : 0
     }
     return undefined
   }
+  const live = (d: DeviceView) => stateOf(areaOf(d))?.streaming === true
   const scenes = useQuery({
     queryKey: ["scenes"],
     queryFn: api.scenes,
@@ -648,13 +668,20 @@ export function LightSpots({ lights }: { lights: DeviceView[] }) {
     <>
       <div className="pointer-events-none absolute inset-0 z-10 hidden overflow-hidden xl:block">
         {sides.map(({ d, side, top }) => (
-          <Spot key={d.id} d={d} side={side} top={top} deck={deckOf(d)} />
+          <Spot
+            key={d.id}
+            d={d}
+            side={side}
+            top={top}
+            deck={deckOf(d)}
+            live={live(d)}
+          />
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-3 xl:justify-end">
         <div className="flex gap-3 overflow-x-auto xl:hidden">
           {lights.map((d) => (
-            <Spot key={d.id} d={d} side="l" deck={deckOf(d)} />
+            <Spot key={d.id} d={d} side="l" deck={deckOf(d)} live={live(d)} />
           ))}
         </div>
         {!!scenes.data?.length && (
@@ -1530,6 +1557,19 @@ function DeckLights({
   const all = words(s.lights)
   const mine = words(s.deck_lights)
   const sync = s.sync === true
+  // The entertainment areas among the lights: they stream in real time.
+  const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices }).data
+  const areas = (devices ?? []).filter(
+    (x) => x.traits.includes("light.show@1") && all.includes(x.name)
+  )
+  const areaNames = areas.map((a) => a.name)
+  const chosen = areas.filter((a) => mine.includes(a.name))
+  const inChosen = chosen.flatMap((a) => words(stateOf(a).lights))
+  const lamps = all.filter(
+    (name) => !areaNames.includes(name) && !inChosen.includes(name)
+  )
+  const offset = num(s.light_offset) ?? 0
+  const [offsetDraft, setOffsetDraft] = useState<number | null>(null)
   const hue = text(s.light_color) ?? LIGHT_COLORS[0]
   const brightness = num(s.light_brightness) ?? 70
   const effect = text(s.light_effect) ?? "fixed"
@@ -1558,9 +1598,19 @@ function DeckLights({
           />
         </button>
       </div>
+      {areas.map((a) => (
+        <AreaRow
+          key={a.id}
+          area={a}
+          on={mine.includes(a.name)}
+          color={color}
+          usable={usable}
+          onToggle={() => send("toggle_light", { light: a.name })}
+        />
+      ))}
       <div className="flex flex-wrap gap-1.5">
-        {all.length ? (
-          all.map((name) => {
+        {lamps.length ? (
+          lamps.map((name) => {
             const on = mine.includes(name)
             return (
               <button
@@ -1585,7 +1635,7 @@ function DeckLights({
               </button>
             )
           })
-        ) : (
+        ) : areas.length ? null : (
           <span className="text-muted-foreground">{t("Aucune lumière.")}</span>
         )}
       </div>
@@ -1688,7 +1738,161 @@ function DeckLights({
           {draft ?? brightness} %
         </span>
       </label>
+      {chosen.length > 0 && (
+        <>
+          <label className="flex items-center gap-2 text-muted-foreground">
+            <Timer className="size-3.5 shrink-0" aria-label={t("Décalage")} />
+            <input
+              type="range"
+              min={-500}
+              max={500}
+              step={10}
+              value={offsetDraft ?? offset}
+              disabled={!usable}
+              onChange={(e) => setOffsetDraft(Number(e.target.value))}
+              onPointerUp={() => {
+                if (offsetDraft !== null)
+                  send("set_lights", { offset_ms: offsetDraft })
+                setOffsetDraft(null)
+              }}
+              onKeyUp={() => {
+                if (offsetDraft !== null)
+                  send("set_lights", { offset_ms: offsetDraft })
+                setOffsetDraft(null)
+              }}
+              className="flex-1"
+              style={{ accentColor: "var(--color-primary)" }}
+            />
+            <span className="w-12 text-right text-foreground tabular-nums">
+              {seconds(offsetDraft ?? offset)}
+            </span>
+          </label>
+          <p className="text-muted-foreground">
+            {t(
+              "Décalage : si les lumières arrivent avant le son, poussez vers la droite."
+            )}
+          </p>
+        </>
+      )}
     </div>
+  )
+}
+
+/** A shift in milliseconds, as seconds with their sign: « +0,12 s ». */
+function seconds(ms: number) {
+  const v = (ms / 1000).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    signDisplay: "exceptZero",
+  })
+  return `${v} s`
+}
+
+/** An entertainment area of a deck's lights: it streams in real time, its lamps grouped in it. */
+function AreaRow({
+  area,
+  on,
+  color,
+  usable,
+  onToggle,
+}: {
+  area: DeviceView
+  on: boolean
+  color: string
+  usable: boolean
+  onToggle: () => void
+}) {
+  const a = stateOf(area)
+  const lamps = words(a.lights)
+  const linked = a.linked === true
+  const streaming = a.streaming === true
+  return (
+    <div
+      className={cn(
+        "grid gap-1.5 rounded-xl border p-2",
+        on && "border-warning/55 bg-warning/10"
+      )}
+    >
+      <div className="flex items-center gap-2">
+        <Zap className="size-3.5 shrink-0 text-warning" />
+        <span className="flex-1 truncate font-semibold">{area.name}</span>
+        {!linked ? (
+          <Link
+            to={`/settings?tab=modules&module=${area.source_id}`}
+            className="font-semibold text-primary"
+          >
+            {t("Relier le pont pour le temps réel ›")}
+          </Link>
+        ) : on && streaming ? (
+          <LiveBadge />
+        ) : (
+          <>
+            {!on && (
+              <span className="text-muted-foreground">
+                {tn(
+                  lamps.length,
+                  "{n} lampe · temps réel",
+                  "{n} lampes · temps réel"
+                )}
+              </span>
+            )}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={on}
+              aria-label={t("Temps réel sur « {name} »", { name: area.name })}
+              disabled={!usable}
+              onClick={onToggle}
+              className="relative h-5 w-8 rounded-full border disabled:opacity-50"
+              style={{ background: on ? color : "var(--color-muted)" }}
+            >
+              <i
+                className={cn(
+                  "absolute top-0.5 size-3.5 rounded-full bg-background transition-all",
+                  on ? "left-3.5" : "left-0.5"
+                )}
+              />
+            </button>
+          </>
+        )}
+      </div>
+      {on && (
+        <div className="flex flex-wrap items-center gap-1">
+          {lamps.map((name) => (
+            <span
+              key={name}
+              className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+              style={{
+                background: color,
+                color: "var(--color-primary-foreground)",
+              }}
+            >
+              <Lightbulb className="size-3" /> {name}
+            </span>
+          ))}
+          {streaming && (
+            <button
+              type="button"
+              disabled={!usable}
+              onClick={onToggle}
+              className="ml-auto text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50"
+            >
+              {t("Retirer")}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** « TEMPS RÉEL », its dot beating while the stream runs. */
+export function LiveBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold tracking-wider text-warning">
+      <i className="size-1.5 animate-ping rounded-full bg-warning [animation-duration:0.9s]" />
+      {t("TEMPS RÉEL")}
+    </span>
   )
 }
 
