@@ -79,7 +79,7 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
       # The compilation caches of the Dockerfile (Cargo registry, build folders), kept from one run to
       # the next: only what changed is compiled again. BuildKit does not keep them in the layer cache.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: cargo-cache
         with:
           path: cargo-cache
