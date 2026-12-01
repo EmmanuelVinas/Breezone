@@ -105,6 +105,9 @@ function VisualCard({ d }: { d: DeviceView }) {
   )
 }
 
+/** The source of the devices another server shares with this one. */
+const RECEIVED = "breezone.node"
+
 function DevicesBlock({ module, block }: { module: string; block: UiBlock }) {
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
   const kind = typeof block.kind === "string" ? block.kind : null
@@ -112,10 +115,12 @@ function DevicesBlock({ module, block }: { module: string; block: UiBlock }) {
     (d) => !kind || deviceType(d).id === kind
   )
   if (devices.isLoading) return <Skeleton className="h-48 rounded-3xl" />
-  // The lights as spots on the sides of the page, the speakers on a stage.
-  if (block.style === "spots") return <LightSpots lights={shown} />
+  // The lights as spots on the sides of the page, the speakers on a stage: those of this home only,
+  // not those another server shares (they light and play somewhere else).
+  const here = shown.filter((d) => d.source !== RECEIVED)
+  if (block.style === "spots") return <LightSpots lights={here} />
   if (block.style === "stage")
-    return <SpeakerStage speakers={shown} module={module} />
+    return <SpeakerStage speakers={here} module={module} />
   if (!shown.length)
     return (
       <p className="text-sm text-muted-foreground">{t("Aucun appareil.")}</p>

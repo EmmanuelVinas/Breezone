@@ -8,14 +8,24 @@
 //! of each is the deck's volume, times the crossfader's share of that deck, times the main volume.
 //! What the table keeps (the speakers of each deck, the volumes, the names of the pads) is in its
 //! store.
+//!
+//! A deck also drives the lights chosen for it (`permissions.devices: ["light"]`; a light follows one
+//! deck at most): in sync, while the deck plays, they take the colour of the track playing, or else
+//! the deck's, at its brightness, brought to life by its effect: fixed, breathing (the brightness
+//! rises and falls), shades (the hue sways around the colour) or with the music (the brightness
+//! follows how loud the song is where it plays, from its profile: songs Breezone serves only, the
+//! others breathe). A command is sent only when what the lights should show changed, with a fade.
 
 use breezone_module_sdk::{device, host, json, module, Described, Driver, Error, Map, Result, State, Value};
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
 
 /// The pads of a deck.
 pub const PADS: usize = 8;
 /// The colour of a pad nobody named.
 const NO_COLOR: &str = "";
+/// The colour of a deck's lights until one is chosen: a warm white.
+pub const LIGHT_COLOR: &str = "#ffb46b";
 
 /// What the store keeps of a deck.
 #[derive(Debug, Clone, PartialEq)]
@@ -25,11 +35,47 @@ pub struct Deck {
     pub volume: i64,
     pub pads: Vec<String>,
     pub colors: Vec<String>,
+    /// The ids of its lights (Breezone's).
+    pub lights: Vec<i64>,
+    /// Its lights follow what it plays.
+    pub sync: bool,
+    pub light_color: String,
+    pub light_brightness: i64,
+    /// The colour of a track, by its title.
+    pub track_colors: BTreeMap<String, String>,
+    /// "fixed" | "breathe" | "cycle" | "beat"
+    pub light_effect: String,
+    /// "slow" | "medium" | "fast"
+    pub light_speed: String,
+}
+
+pub const EFFECTS: [&str; 4] = ["fixed", "breathe", "cycle", "beat"];
+pub const SPEEDS: [&str; 3] = ["slow", "medium", "fast"];
+
+/// Seconds between two changes of an effect at a speed.
+pub fn period(speed: &str) -> i64 {
+    match speed {
+        "slow" => 12,
+        "fast" => 3,
+        _ => 6,
+    }
 }
 
 impl Default for Deck {
     fn default() -> Self {
-        Deck { zone: vec![], volume: 50, pads: vec![String::new(); PADS], colors: vec![NO_COLOR.to_string(); PADS] }
+        Deck {
+            zone: vec![],
+            volume: 50,
+            pads: vec![String::new(); PADS],
+            colors: vec![NO_COLOR.to_string(); PADS],
+            lights: vec![],
+            sync: false,
+            light_color: LIGHT_COLOR.to_string(),
+            light_brightness: 70,
+            track_colors: BTreeMap::new(),
+            light_effect: "fixed".to_string(),
+            light_speed: "medium".to_string(),
+        }
     }
 }
 
@@ -62,11 +108,22 @@ impl Table {
     pub fn from_json(v: &Value) -> Table {
         let mut t = Table::default();
         for (i, d) in v["decks"].as_array().into_iter().flatten().take(2).enumerate() {
+            let ids = |k: &str| d[k].as_array().map(|z| z.iter().filter_map(Value::as_i64).collect()).unwrap_or_default();
             t.decks[i] = Deck {
-                zone: d["zone"].as_array().map(|z| z.iter().filter_map(Value::as_i64).collect()).unwrap_or_default(),
+                zone: ids("zone"),
                 volume: d["volume"].as_i64().unwrap_or(50).clamp(0, 100),
                 pads: padded(strings(&d["pads"])),
                 colors: padded(strings(&d["colors"])),
+                lights: ids("lights"),
+                sync: d["sync"].as_bool().unwrap_or(false),
+                light_color: d["light_color"].as_str().filter(|c| hex_color(c) && !c.is_empty()).unwrap_or(LIGHT_COLOR).to_string(),
+                light_brightness: d["light_brightness"].as_i64().unwrap_or(70).clamp(1, 100),
+                track_colors: d["track_colors"]
+                    .as_object()
+                    .map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str().filter(|c| hex_color(c) && !c.is_empty())?.to_string()))).collect())
+                    .unwrap_or_default(),
+                light_effect: d["light_effect"].as_str().filter(|e| EFFECTS.contains(e)).unwrap_or("fixed").to_string(),
+                light_speed: d["light_speed"].as_str().filter(|e| SPEEDS.contains(e)).unwrap_or("medium").to_string(),
             };
         }
         t.crossfader = v["crossfader"].as_i64().unwrap_or(50).clamp(0, 100);
@@ -76,7 +133,15 @@ impl Table {
     }
 
     pub fn to_json(&self) -> Value {
-        let decks: Vec<Value> = self.decks.iter().map(|d| json!({"zone": d.zone, "volume": d.volume, "pads": d.pads, "colors": d.colors})).collect();
+        let decks: Vec<Value> = self
+            .decks
+            .iter()
+            .map(|d| {
+                json!({"zone": d.zone, "volume": d.volume, "pads": d.pads, "colors": d.colors, "lights": d.lights, "sync": d.sync,
+                    "light_color": d.light_color, "light_brightness": d.light_brightness, "track_colors": d.track_colors,
+                    "light_effect": d.light_effect, "light_speed": d.light_speed})
+            })
+            .collect();
         json!({"decks": decks, "crossfader": self.crossfader, "master": self.master, "fade_s": self.fade_s})
     }
 
@@ -96,6 +161,23 @@ impl Table {
             out.extend(d.zone.iter().map(|id| (*id, v.round() as i64)));
         }
         out
+    }
+
+    /// Puts a light on a deck, or takes it off: a light follows one deck at most.
+    pub fn toggle_light(&mut self, deck: usize, light: i64) -> bool {
+        if let Some(at) = self.decks[deck].lights.iter().position(|id| *id == light) {
+            self.decks[deck].lights.remove(at);
+            return false;
+        }
+        self.decks[1 - deck].lights.retain(|id| *id != light);
+        self.decks[deck].lights.push(light);
+        true
+    }
+
+    /// The colour a deck's lights take while this track plays.
+    pub fn look(&self, deck: usize, title: Option<&str>) -> &str {
+        let d = &self.decks[deck];
+        title.and_then(|t| d.track_colors.get(t)).map(String::as_str).unwrap_or(&d.light_color)
     }
 
     /// Puts a speaker on a deck, or takes it off: a speaker plays on one deck at most.
@@ -120,7 +202,11 @@ pub struct Speaker {
 }
 
 impl Speaker {
+    /// A speaker (the lights the table may drive come in the same list).
     pub fn from_json(v: &Value) -> Option<Speaker> {
+        if v["type"].as_str().is_some_and(|t| t != "speaker") {
+            return None;
+        }
         Some(Speaker {
             id: v["id"].as_i64()?,
             name: v["name"].as_str().unwrap_or_default().to_string(),
@@ -139,6 +225,21 @@ impl Speaker {
     }
 }
 
+/// A light of the home, as Breezone gives it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Light {
+    pub id: i64,
+    pub name: String,
+    pub available: bool,
+}
+
+impl Light {
+    pub fn from_json(v: &Value) -> Option<Light> {
+        (v["type"].as_str() == Some("light")).then_some(())?;
+        Some(Light { id: v["id"].as_i64()?, name: v["name"].as_str().unwrap_or_default().to_string(), available: v["available"].as_bool().unwrap_or(false) })
+    }
+}
+
 const DECKS: [&str; 2] = ["deck_a", "deck_b"];
 const PADS_OF: [&str; 2] = ["pads_a", "pads_b"];
 
@@ -147,7 +248,7 @@ fn deck_of(reference: &str, among: [&str; 2]) -> Option<usize> {
 }
 
 /// The state of a deck: what its leader plays, its volume, its speakers, the speakers it may take.
-pub fn deck_state(table: &Table, deck: usize, speakers: &[Speaker]) -> State {
+pub fn deck_state(table: &Table, deck: usize, speakers: &[Speaker], lights: &[Light]) -> State {
     let d = &table.decks[deck];
     let zone: Vec<&Speaker> = d.zone.iter().filter_map(|id| speakers.iter().find(|s| s.id == *id)).collect();
     let leader = zone.first();
@@ -155,7 +256,7 @@ pub fn deck_state(table: &Table, deck: usize, speakers: &[Speaker]) -> State {
     let told = |k: &str| leader.and_then(|l| l.state.get(k)).filter(|v| !v.is_null()).cloned();
     s.insert("playing".into(), json!(told("playing").and_then(|v| v.as_bool()).unwrap_or(false)));
     s.insert("volume".into(), json!(d.volume));
-    for k in ["title", "artist", "station", "source", "favorite", "favorites", "track_position", "track_duration", "bass", "treble", "loudness", "queue", "track"] {
+    for k in ["title", "artist", "station", "source", "favorite", "favorites", "track_position", "track_duration", "bass", "treble", "loudness", "queue", "track", "track_url"] {
         if let Some(v) = told(k) {
             s.insert(k.into(), v);
         }
@@ -166,6 +267,19 @@ pub fn deck_state(table: &Table, deck: usize, speakers: &[Speaker]) -> State {
     }
     s.insert("zone_speakers".into(), json!(names));
     s.insert("speakers".into(), json!(speakers.iter().filter(|x| x.available).map(|x| x.name.as_str()).collect::<Vec<_>>()));
+    let own: Vec<&str> = d.lights.iter().filter_map(|id| lights.iter().find(|l| l.id == *id)).map(|l| l.name.as_str()).collect();
+    s.insert("deck_lights".into(), json!(own));
+    s.insert("lights".into(), json!(lights.iter().filter(|l| l.available).map(|l| l.name.as_str()).collect::<Vec<_>>()));
+    s.insert("sync".into(), json!(d.sync));
+    s.insert("light_color".into(), json!(d.light_color));
+    s.insert("light_brightness".into(), json!(d.light_brightness));
+    s.insert("light_effect".into(), json!(d.light_effect));
+    s.insert("light_speed".into(), json!(d.light_speed));
+    // The colour of each track of the queue ("": the deck's).
+    if let Some(queue) = s.get("queue").and_then(Value::as_array) {
+        let colors: Vec<&str> = queue.iter().map(|q| q.as_str().and_then(|t| d.track_colors.get(t)).map(String::as_str).unwrap_or("")).collect();
+        s.insert("track_colors".into(), json!(colors));
+    }
     s
 }
 
@@ -179,13 +293,64 @@ pub fn pads_state(table: &Table, deck: usize) -> State {
     s
 }
 
+/// A colour with its hue turned by `degrees` (saturation and lightness kept).
+pub fn shift_hue(hex: &str, degrees: f64) -> String {
+    let v = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0xffb46b);
+    let (r, g, b) = (((v >> 16) & 255) as f64 / 255.0, ((v >> 8) & 255) as f64 / 255.0, (v & 255) as f64 / 255.0);
+    let (max, min) = (r.max(g).max(b), r.min(g).min(b));
+    let l = (max + min) / 2.0;
+    let d = max - min;
+    if d == 0.0 {
+        return hex.to_lowercase();
+    }
+    let s = d / (1.0 - (2.0 * l - 1.0).abs());
+    let h = if max == r {
+        60.0 * (((g - b) / d) % 6.0)
+    } else if max == g {
+        60.0 * ((b - r) / d + 2.0)
+    } else {
+        60.0 * ((r - g) / d + 4.0)
+    };
+    let h = (h + degrees).rem_euclid(360.0);
+    let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
+    let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
+    let m = l - c / 2.0;
+    let (r, g, b) = match (h / 60.0) as i64 {
+        0 => (c, x, 0.0),
+        1 => (x, c, 0.0),
+        2 => (0.0, c, x),
+        3 => (0.0, x, c),
+        4 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    };
+    let to = |v: f64| ((v + m) * 255.0).round().clamp(0.0, 255.0) as u8;
+    format!("#{:02x}{:02x}{:02x}", to(r), to(g), to(b))
+}
+
+/// How loud a song is around a second of it (the loudest tenth of that second), 0 to 1.
+pub fn level_at(profile: &[u8], second: f64) -> Option<f64> {
+    let at = (second.max(0.0) * 10.0) as usize;
+    let window = profile.get(at..(at + 10).min(profile.len()))?;
+    window.iter().max().map(|v| *v as f64 / 255.0)
+}
+
 fn hex_color(c: &str) -> bool {
     c.is_empty() || (c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit()))
 }
 
 const PLAYER: &str = "media.player";
 
-pub struct Ambiance;
+/// What a deck's lights were last set to: the lights, the colour, the brightness.
+type Applied = (Vec<i64>, String, i64);
+
+pub struct Ambiance {
+    /// Per deck, what its lights were last set to (set again only when it changes).
+    applied: RefCell<[Option<Applied>; 2]>,
+    /// Per deck, the position its leader last told and when (to know where the song is between two
+    /// readings), and the profile of the song it plays.
+    heard: RefCell<[Option<(i64, i64)>; 2]>,
+    profiles: RefCell<HashMap<String, Vec<u8>>>,
+}
 
 impl Ambiance {
     fn table() -> Table {
@@ -198,6 +363,89 @@ impl Ambiance {
 
     fn speakers() -> Result<Vec<Speaker>> {
         Ok(host::devices()?.iter().filter_map(Speaker::from_json).collect())
+    }
+
+    /// The speakers and the lights of the home.
+    fn home() -> Result<(Vec<Speaker>, Vec<Light>)> {
+        let all = host::devices()?;
+        Ok((all.iter().filter_map(Speaker::from_json).collect(), all.iter().filter_map(Light::from_json).collect()))
+    }
+
+    /// In sync, while the deck plays: what its lights should show now (the colour of the track
+    /// playing, else the deck's, brought to life by its effect), and the fade to get there.
+    fn wanted(&self, t: &Table, deck: usize, leader: &Speaker, now: i64) -> (String, i64, i64) {
+        let d = &t.decks[deck];
+        let title = leader.state.get("title").and_then(Value::as_str);
+        let color = t.look(deck, title).to_string();
+        let full = d.light_brightness;
+        let p = period(&d.light_speed);
+        let step = now.div_euclid(p);
+        let low = (full / 4).max(1);
+        let breathe = (color.clone(), if step % 2 == 0 { full } else { low }, p * 1000);
+        match d.light_effect.as_str() {
+            "breathe" => breathe,
+            "cycle" => {
+                let sway = [0.0, 25.0, 0.0, -25.0][step.rem_euclid(4) as usize];
+                (shift_hue(&color, sway), full, p * 1000)
+            }
+            "beat" => {
+                let url = leader.state.get("track_url").and_then(Value::as_str);
+                let position = leader.state.get("track_position").and_then(Value::as_i64);
+                let (Some(url), Some(position)) = (url, position) else { return breathe };
+                // Where the song is now: the position last told, and the time since.
+                let mut heard = self.heard.borrow_mut();
+                let at = match heard[deck] {
+                    Some((p0, t0)) if p0 == position => t0,
+                    _ => {
+                        heard[deck] = Some((position, now));
+                        now
+                    }
+                };
+                let second = (position + now - at) as f64;
+                let mut profiles = self.profiles.borrow_mut();
+                if !profiles.contains_key(url) {
+                    let Some(p) = host::media_profile(url) else { return breathe };
+                    // One song at a time per deck is enough.
+                    if profiles.len() > 8 {
+                        profiles.clear();
+                    }
+                    profiles.insert(url.to_string(), p);
+                }
+                match level_at(&profiles[url], second) {
+                    // Never quite out: from a quarter of the brightness to all of it.
+                    Some(level) => {
+                        let b = (full as f64 * (0.25 + 0.75 * level)).round() as i64;
+                        // Small changes are not worth a command.
+                        (color, (b / 5 * 5).max(1), 800)
+                    }
+                    None => breathe,
+                }
+            }
+            _ => (color, full, 1000),
+        }
+    }
+
+    /// Sets a deck's lights to what they should show, when that changed since they were last set.
+    fn apply_lights(&self, t: &Table, deck: usize, speakers: &[Speaker], lights: &[Light]) {
+        let d = &t.decks[deck];
+        let leader = d.zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id));
+        let playing = leader.and_then(|l| l.state.get("playing")?.as_bool()) == Some(true);
+        let (Some(leader), true, true) = (leader, d.sync, playing) else {
+            self.applied.borrow_mut()[deck] = None;
+            self.heard.borrow_mut()[deck] = None;
+            return;
+        };
+        let ids: Vec<i64> = d.lights.iter().copied().filter(|id| lights.iter().any(|l| l.id == *id && l.available)).collect();
+        let (color, brightness, fade) = self.wanted(t, deck, leader, host::now());
+        let want: Applied = (ids, color, brightness);
+        if self.applied.borrow()[deck].as_ref() == Some(&want) {
+            return;
+        }
+        for id in &want.0 {
+            // A light that refuses is not worth stopping the others.
+            let _ = host::act(*id, "light", "set", &json!({"on": true, "color": want.1, "brightness": want.2, "transition_ms": fade}));
+        }
+        self.applied.borrow_mut()[deck] = Some(want);
     }
 
     /// Sets the volume of each speaker of the decks, those that differ only.
@@ -320,6 +568,57 @@ impl Ambiance {
                 Ambiance::save(&t);
                 Ok(())
             }
+            "toggle_light" => {
+                let name = params.get("light").and_then(Value::as_str).unwrap_or_default();
+                let lights: Vec<Light> = host::devices()?.iter().filter_map(Light::from_json).collect();
+                let l = lights.iter().find(|l| l.name == name).ok_or_else(|| Error::Invalid(format!("no light « {name} »")))?;
+                t.toggle_light(deck, l.id);
+                Ambiance::save(&t);
+                Ok(())
+            }
+            "set_lights" => {
+                if let Some(on) = params.get("sync").and_then(Value::as_bool) {
+                    t.decks[deck].sync = on;
+                }
+                if let Some(color) = params.get("color").and_then(Value::as_str) {
+                    if color.is_empty() || !hex_color(color) {
+                        return Err(Error::Invalid("`color`: #rrggbb".into()));
+                    }
+                    t.decks[deck].light_color = color.to_lowercase();
+                }
+                if let Some(b) = params.get("brightness").and_then(Value::as_i64) {
+                    t.decks[deck].light_brightness = b.clamp(1, 100);
+                }
+                if let Some(e) = params.get("effect").and_then(Value::as_str) {
+                    if !EFFECTS.contains(&e) {
+                        return Err(Error::Invalid("`effect`: fixed, breathe, cycle or beat".into()));
+                    }
+                    t.decks[deck].light_effect = e.to_string();
+                }
+                if let Some(v) = params.get("speed").and_then(Value::as_str) {
+                    if !SPEEDS.contains(&v) {
+                        return Err(Error::Invalid("`speed`: slow, medium or fast".into()));
+                    }
+                    t.decks[deck].light_speed = v.to_string();
+                }
+                Ambiance::save(&t);
+                Ok(())
+            }
+            // An empty colour gives the track back the deck's.
+            "set_track_color" => {
+                let title = params.get("title").and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty()).ok_or_else(|| Error::Invalid("`title` is required".into()))?;
+                let color = params.get("color").and_then(Value::as_str).unwrap_or_default();
+                if !hex_color(color) {
+                    return Err(Error::Invalid("`color`: #rrggbb".into()));
+                }
+                if color.is_empty() {
+                    t.decks[deck].track_colors.remove(title);
+                } else {
+                    t.decks[deck].track_colors.insert(title.to_string(), color.to_lowercase());
+                }
+                Ambiance::save(&t);
+                Ok(())
+            }
             other => Err(Error::Unsupported(format!("audio.deck.{other}"))),
         }
     }
@@ -366,7 +665,7 @@ impl Ambiance {
 
 impl Driver for Ambiance {
     fn open(_config: Value, _secret: Option<Value>) -> Result<Self> {
-        Ok(Ambiance)
+        Ok(Ambiance { applied: RefCell::new([None, None]), heard: RefCell::new([None, None]), profiles: RefCell::new(HashMap::new()) })
     }
 
     fn describe(&self) -> Result<Described> {
@@ -386,10 +685,11 @@ impl Driver for Ambiance {
 
     fn read(&self) -> Result<Vec<(String, State)>> {
         let t = Ambiance::table();
-        let speakers = Ambiance::speakers()?;
+        let (speakers, lights) = Ambiance::home()?;
         let mut out = vec![];
         for (i, r) in DECKS.iter().enumerate() {
-            out.push((r.to_string(), deck_state(&t, i, &speakers)));
+            self.apply_lights(&t, i, &speakers, &lights);
+            out.push((r.to_string(), deck_state(&t, i, &speakers, &lights)));
             out.push((PADS_OF[i].to_string(), pads_state(&t, i)));
         }
         let mut table = Map::new();
@@ -402,7 +702,15 @@ impl Driver for Ambiance {
 
     fn act(&self, reference: &str, trait_name: &str, action: &str, params: &State) -> Result<()> {
         match (trait_name, deck_of(reference, DECKS)) {
-            ("audio.deck", Some(deck)) => Ambiance::act_deck(deck, action, params),
+            ("audio.deck", Some(deck)) => {
+                Ambiance::act_deck(deck, action, params)?;
+                // A change of the lights shows at once, not at the next reading.
+                if matches!(action, "toggle_light" | "set_lights" | "set_track_color" | "play_url" | "play_track" | "next" | "previous") {
+                    let (speakers, lights) = Ambiance::home()?;
+                    self.apply_lights(&Ambiance::table(), deck, &speakers, &lights);
+                }
+                Ok(())
+            }
             ("audio.mixer", _) if reference == "table" => Ambiance::act_table(action, params),
             _ => Err(Error::Unsupported(format!("{reference}: {trait_name}.{action}"))),
         }

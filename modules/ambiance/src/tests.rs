@@ -178,3 +178,91 @@ fn files_and_the_queue_go_to_the_leader() {
     }
     assert!(table.act("deck_b", "audio.deck", "play_url", &p(file)).is_err(), "no speaker on deck B");
 }
+
+fn light(id: i64, name: &str) -> Value {
+    json!({"id": id, "kind": "light", "type": "light", "traits": ["light@1"], "name": name, "room_id": null, "available": true, "state": {"on": false}})
+}
+
+#[test]
+fn a_deck_in_sync_lights_its_lights_in_the_colour_of_its_track() {
+    testing::reset();
+    // The Salon plays « So What ».
+    testing::devices(vec![speaker(10, "Salon", 40, true, None), light(20, "Hue Play droit"), light(21, "Hue Play gauche")]);
+    let table: Ambiance = testing::open(json!({}), None);
+    table.act("deck_a", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Salon"}))).unwrap();
+    table.act("deck_a", "audio.deck", "toggle_light", &p(json!({"light": "Hue Play droit"}))).unwrap();
+    table.act("deck_b", "audio.deck", "toggle_light", &p(json!({"light": "Hue Play gauche"}))).unwrap();
+    // A light follows one deck at most.
+    table.act("deck_b", "audio.deck", "toggle_light", &p(json!({"light": "Hue Play droit"}))).unwrap();
+    table.act("deck_a", "audio.deck", "toggle_light", &p(json!({"light": "Hue Play droit"}))).unwrap();
+    let state = testing::check(&table, MANIFEST);
+    assert_eq!(state["deck_a"]["deck_lights"], json!(["Hue Play droit"]));
+    assert_eq!(state["deck_b"]["deck_lights"], json!(["Hue Play gauche"]));
+    assert_eq!(state["deck_a"]["lights"], json!(["Hue Play droit", "Hue Play gauche"]));
+    assert!(testing::acted().iter().all(|(_, t, _, _)| t != "light"), "not in sync: the lights are left alone");
+
+    // In sync: the deck's colour, at its brightness, once.
+    table.act("deck_a", "audio.deck", "set_lights", &p(json!({"sync": true, "color": "#3366FF", "brightness": 40}))).unwrap();
+    let lit = |id: i64| testing::acted().into_iter().filter(|(d, t, _, _)| *d == id && t == "light").map(|(_, _, _, p)| p).collect::<Vec<_>>();
+    assert_eq!(lit(20), vec![json!({"on": true, "color": "#3366ff", "brightness": 40, "transition_ms": 1000})]);
+    testing::check(&table, MANIFEST);
+    assert_eq!(lit(20).len(), 1, "set again only when it changes");
+    assert!(lit(21).is_empty(), "deck B does not play");
+
+    // The colour of the track playing wins over the deck's.
+    table.act("deck_a", "audio.deck", "set_track_color", &p(json!({"title": "So What", "color": "#ff0000"}))).unwrap();
+    assert_eq!(lit(20).last(), Some(&json!({"on": true, "color": "#ff0000", "brightness": 40, "transition_ms": 1000})));
+    table.act("deck_a", "audio.deck", "set_track_color", &p(json!({"title": "So What", "color": ""}))).unwrap();
+    assert_eq!(lit(20).last().unwrap()["color"], "#3366ff", "back to the deck's");
+    assert!(table.act("deck_a", "audio.deck", "set_lights", &p(json!({"color": "bleu"}))).is_err());
+    assert!(table.act("deck_a", "audio.deck", "toggle_light", &p(json!({"light": "Lustre"}))).is_err());
+    // A speaker is not a light, nor a light a speaker.
+    assert_eq!(testing::check(&table, MANIFEST)["deck_a"]["speakers"], json!(["Salon"]));
+}
+
+fn playing_file(id: i64, position: i64) -> Value {
+    let mut s = speaker(id, "Salon", 40, true, None);
+    s["state"]["source"] = json!("music");
+    s["state"]["track_url"] = json!("http://192.168.1.10:8427/media/abc/f00.mp3");
+    s["state"]["track_position"] = json!(position);
+    s
+}
+
+#[test]
+fn the_effects_bring_the_colour_to_life() {
+    testing::reset();
+    testing::devices(vec![playing_file(10, 0), light(20, "Hue Play droit")]);
+    testing::set_now(1_000_005);
+    let table: Ambiance = testing::open(json!({}), None);
+    table.act("deck_a", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Salon"}))).unwrap();
+    table.act("deck_a", "audio.deck", "toggle_light", &p(json!({"light": "Hue Play droit"}))).unwrap();
+    table.act("deck_a", "audio.deck", "set_lights", &p(json!({"sync": true, "color": "#ff0000", "brightness": 80, "effect": "breathe", "speed": "fast"}))).unwrap();
+    let last = || testing::acted().into_iter().filter(|(_, t, _, _)| t == "light").map(|(_, _, _, p)| p).next_back().unwrap();
+    // Breathing, fast: full, then a quarter, every 3 s, fading all along.
+    assert_eq!((last()["brightness"].clone(), last()["transition_ms"].clone()), (json!(20), json!(3000)), "1 000 005 / 3 is odd: low");
+    testing::set_now(1_000_008);
+    testing::check(&table, MANIFEST);
+    assert_eq!(last()["brightness"], 80);
+    // Shades: the hue sways around red.
+    testing::set_now(1_000_011);
+    table.act("deck_a", "audio.deck", "set_lights", &p(json!({"effect": "cycle"}))).unwrap();
+    assert_ne!(last()["color"], "#ff0000", "step 333 337 swayed");
+    assert_eq!(shift_hue("#ff0000", 0.0), "#ff0000");
+    assert_eq!(shift_hue("#ff0000", 120.0), "#00ff00");
+    // With the music: no profile yet (being worked out) → it breathes.
+    table.act("deck_a", "audio.deck", "set_lights", &p(json!({"effect": "beat", "speed": "medium"}))).unwrap();
+    assert_eq!(last()["transition_ms"], 6000);
+    // Its profile: quiet for 10 s, then loud.
+    let mut profile = vec![10u8; 100];
+    profile.extend(vec![250u8; 100]);
+    testing::profile("http://192.168.1.10:8427/media/abc/f00.mp3", profile);
+    testing::check(&table, MANIFEST);
+    assert_eq!((last()["brightness"].clone(), last()["transition_ms"].clone()), (json!(20), json!(800)), "quiet at 0 s");
+    // 12 s later, the speaker still says 0 s: the song is at 12 s, loud.
+    testing::set_now(1_000_023);
+    testing::check(&table, MANIFEST);
+    assert_eq!(last()["brightness"], 75, "loud: nearly all of it, by steps of 5");
+    assert!(table.act("deck_a", "audio.deck", "set_lights", &p(json!({"effect": "strobe"}))).is_err());
+    assert_eq!(level_at(&[0, 255], 0.0), Some(1.0));
+    assert_eq!(level_at(&[0, 255], 5.0), None, "past its end");
+}

@@ -11,7 +11,7 @@ pub(crate) mod home;
 mod hvac;
 mod linked;
 mod mcp;
-mod media;
+pub mod media;
 mod modules;
 pub(crate) mod price;
 mod routines;

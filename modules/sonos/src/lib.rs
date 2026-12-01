@@ -206,6 +206,8 @@ pub struct Playback {
     /// The titles of the queue, while the group plays it, and the number of the track playing (from 1).
     pub queue: Option<Vec<String>>,
     pub track: Option<i64>,
+    /// The address of the track playing, when it is a file served over HTTP (a song Breezone serves).
+    pub track_url: Option<String>,
 }
 
 /// The titles of the queue (`Browse Q:0`, its `Result` unescaped once).
@@ -284,6 +286,7 @@ pub fn playback_of(transport: &str, position: &str, media: &str) -> Playback {
     let uri = text(media, "CurrentURI").or_else(|| text(position, "TrackURI")).unwrap_or_default();
     let source = source_of(&uri);
     let mut p = Playback { playing: matches!(state.as_str(), "PLAYING" | "TRANSITIONING"), uri, source, ..Playback::default() };
+    p.track_url = text(position, "TrackURI").filter(|u| u.starts_with("http://") || u.starts_with("https://"));
     match source {
         Some("radio") => {
             p.station = text(&chosen, "dc:title").or_else(|| text(&track, "dc:title"));
@@ -555,6 +558,9 @@ pub fn state_of(zone: &Zone, zones: &[Zone], playback: &Playback, volume: Option
     }
     if let Some(t) = playback.track {
         s.insert("track".into(), json!(t));
+    }
+    if let Some(u) = &playback.track_url {
+        s.insert("track_url".into(), json!(u));
     }
     if let (Some(at), Some(of)) = (playback.position, playback.duration) {
         s.insert("track_position".into(), json!(at.clamp(0, of)));

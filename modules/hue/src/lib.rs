@@ -165,6 +165,10 @@ pub fn command(params: &State) -> Result<Value> {
     if c.is_empty() {
         return Err(Error::Invalid("nothing to set".into()));
     }
+    // A fade (tenths of a second for the bridge), with what it changes.
+    if let Some(ms) = params.get("transition_ms").and_then(Value::as_i64) {
+        c.insert("transitiontime".into(), json!((ms.clamp(0, 30_000) + 50) / 100));
+    }
     Ok(Value::Object(c))
 }
 
@@ -364,6 +368,14 @@ mod tests {
     use breezone_module_sdk::testing;
 
     const MANIFEST: &str = include_str!("../manifest.json");
+
+    #[test]
+    fn a_fade_goes_with_what_it_changes() {
+        let p = |v: Value| v.as_object().unwrap().clone();
+        assert_eq!(command(&p(json!({"brightness": 50, "transition_ms": 3000}))).unwrap()["transitiontime"], 30);
+        assert!(command(&p(json!({"transition_ms": 3000}))).is_err(), "a fade alone changes nothing");
+        assert!(command(&p(json!({"on": true}))).unwrap().get("transitiontime").is_none());
+    }
 
     #[test]
     fn colors_both_ways() {

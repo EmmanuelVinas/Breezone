@@ -1,7 +1,7 @@
 {
   "trait": "light",
   "version": 1,
-  "revision": 0,
+  "revision": 1,
   "label": { "fr": "Lumière", "en": "Light", "es": "Luz" },
   "state": [
     { "name": "on", "type": "bool", "label": { "fr": "Allumée", "en": "On", "es": "Encendida" } },
@@ -21,7 +21,8 @@
         { "name": "on", "type": "bool", "optional": true, "label": { "fr": "Allumée", "en": "On", "es": "Encendida" } },
         { "name": "brightness", "type": "integer", "unit": "%", "min": 1, "max": 100, "optional": true, "label": { "fr": "Intensité", "en": "Brightness", "es": "Intensidad" } },
         { "name": "color_temp", "type": "integer", "unit": "K", "min": 1500, "max": 9000, "optional": true, "label": { "fr": "Température de blanc", "en": "White temperature", "es": "Temperatura de blanco" } },
-        { "name": "color", "type": "string", "optional": true, "label": { "fr": "Couleur (#rrvvbb)", "en": "Color (#rrggbb)", "es": "Color (#rrvvaa)" } }
+        { "name": "color", "type": "string", "optional": true, "label": { "fr": "Couleur (#rrvvbb)", "en": "Color (#rrggbb)", "es": "Color (#rrvvaa)" } },
+        { "name": "transition_ms", "type": "integer", "unit": "ms", "min": 0, "max": 30000, "optional": true, "label": { "fr": "Durée du fondu", "en": "Length of the fade", "es": "Duración del fundido" } }
       ]
     }
   ],

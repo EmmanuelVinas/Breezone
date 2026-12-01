@@ -6,6 +6,26 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Each deck of the « Ambience » page drives the lights chosen for it (a light follows one deck at
+  most, its spot tells which): with « Sync » on, while the deck plays, they take its colour at its
+  brightness, or the colour chosen for the track playing (a dot beside each title of the playlist)
+  (web).
+- The lights of a deck come to life with an effect, at a slow, medium or fast speed: fixed,
+  breathing (their brightness rises and falls), shades (the hue sways around the colour of the
+  track) or with the music (their brightness follows how loud the song is where it plays). Breezone
+  works out once how loud each song it serves is along its length; a radio or a favourite breathes
+  (web).
+- Modules: `host::media_profile` (interface 1.6), the address of the track playing on a speaker
+  (`media.player`, revision 4) and a fade for a light (`light`, revision 1). Table of ambience
+  1.5.0, Sonos 1.4.0 and Hue 1.2.0 need this version.
+
+### Fixed
+
+- The « Ambience » page shows as spots and on its stage the lights and speakers of this home only,
+  not those another server shares (web and app); a module drives the devices of this home only.
+
 ## [0.14.0-beta.8] - 2026-12-01
 
 ### Added

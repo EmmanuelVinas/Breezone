@@ -461,6 +461,49 @@ pub async fn folder(State(state): State<AppState>, _user: AuthUser, headers: Hea
     Ok(Json(Folder { configured: true, path, folders, tracks, truncated, problem: None }))
 }
 
+/// `%XX` back to bytes (a segment of a link written by [`encode`]).
+fn decode(segment: &str) -> Option<String> {
+    let b = segment.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' {
+            let hex = std::str::from_utf8(b.get(i + 1..i + 3)?).ok()?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// The file behind a link this server signed for a speaker (a file dropped, or a song of a
+/// module's folder), whatever the address it was given with: none for any other link.
+pub async fn local_file(state: &AppState, url: &str) -> Option<std::path::PathBuf> {
+    let path = url.split_once("://").map(|(_, rest)| rest).unwrap_or(url);
+    let path = &path[path.find("/media/")? + "/media/".len()..];
+    let path = path.split(['?', '#']).next().unwrap_or_default();
+    let parts: Vec<String> = path.split('/').map(decode).collect::<Option<_>>()?;
+    match parts.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+        ["folder", sig, module, rest @ ..] if !rest.is_empty() => {
+            let inner: Vec<&str> = rest.to_vec();
+            let joined = segments(&inner.join("/"))?.join("/");
+            if folder_signature(&state.data_key, module, &joined) != *sig || audio_ext(&joined).is_none() {
+                return None;
+            }
+            let Some(Ok(root)) = folder_root(module).await else { return None };
+            inside(&root, &segments(&joined)?).await.filter(|p| p.is_file())
+        }
+        [sig, file] | [sig, file, _] => {
+            let safe = file.len() <= 40 && file.chars().all(|c| c.is_ascii_alphanumeric() || c == '.') && !file.starts_with('.');
+            (safe && signature(&state.data_key, file) == *sig).then(|| dir(state).join(file)).filter(|p| p.is_file())
+        }
+        _ => None,
+    }
+}
+
 /// A song of the folder of a module for a speaker (signed link), with the ranges it asks for.
 pub async fn serve_folder(State(state): State<AppState>, Path((sig, module, path)): Path<(String, String, String)>, request: Request) -> Response {
     let Some(parts) = segments(&path) else { return StatusCode::NOT_FOUND.into_response() };

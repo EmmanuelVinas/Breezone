@@ -93,6 +93,9 @@ fun uiIcon(name: String): ImageVector = when (name) {
 
 internal fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
 
+// The spots and the stage show this home's lights and speakers, not those another server shares.
+private fun DeviceView.isHere() = source != "breezone.node"
+
 /** A page a module adds to the bar (`pages` of its manifest), drawn from its blocks. */
 @Composable
 fun ModulePageScreen(serverId: String, installationId: Long?, module: String, pageId: String, nav: HomeNav) {
@@ -122,7 +125,7 @@ fun ModulePageScreen(serverId: String, installationId: Long?, module: String, pa
     }
     // The lights of a page with spots throw their glow on its sides.
     val spots = page?.blocks?.any { it.text("style") == "spots" } == true
-    val glowing = if (spots) ctx.devices.filter { it.deviceKind == DeviceKind.Light } else emptyList()
+    val glowing = if (spots) ctx.devices.filter { it.deviceKind == DeviceKind.Light && it.isHere() } else emptyList()
     Scaffold(topBar = { FzTopBar(page?.label?.text() ?: "") }) { padding ->
         LazyColumn(
             state = list,
@@ -143,8 +146,8 @@ fun ModulePageScreen(serverId: String, installationId: Long?, module: String, pa
 private fun PageBlock(block: JsonObject, ctx: HomeContext, module: String, focus: Int?, onLibrary: (Int) -> Unit) {
     when (block.text("block")?.takeIf { it in KNOWN_BLOCKS }) {
         "devices" -> when (block.text("style")) {
-            "stage" -> SpeakerStage(ctx.devices.filter { it.deviceKind.id == block.text("kind") }, ctx, module)
-            "spots" -> LightSpotsRow(ctx.devices.filter { it.deviceKind.id == block.text("kind") }, ctx)
+            "stage" -> SpeakerStage(ctx.devices.filter { it.deviceKind.id == block.text("kind") && it.isHere() }, ctx, module)
+            "spots" -> LightSpotsRow(ctx.devices.filter { it.deviceKind.id == block.text("kind") && it.isHere() }, ctx)
             else -> DevicesBlock(block, ctx)
         }
         "library" -> MusicLibrary(module, block.words("decks").map { ctx.moduleDevice(module, it) }, ctx, focus)

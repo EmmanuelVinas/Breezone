@@ -126,7 +126,12 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
   1.5: `"api": "^1.5"`): `host::devices()` lists those of other modules (id, traits, name, room,
   state) and `host::act(id, trait, action, params)` drives one, checked against the catalog as any
   action. Never its own devices, never a kind it does not name; the bench gives them with
-  `testing::devices` and tells what it did with `testing::acted`.
+  `testing::devices` and tells what it did with `testing::acted`. Only the devices of this home:
+  never those another Breezone server shares.
+- How loud a song Breezone serves to the speakers is along its length (interface 1.6:
+  `"api": "^1.6"`): `host::media_profile(url)` gives ten values a second, 0 to 255, for the link a
+  speaker plays (`track_url` of a `media.player`); `None` while Breezone works it out, the first
+  time. The bench gives one with `testing::profile`, and `testing::set_now` sets its clock.
 - A folder of the server to offer, read only (the albums of a table of ambience):
   `permissions.folder` names the environment variable an administrator sets to it, always one of
   the module's own (`BREEZONE_<ID>_…`: `"BREEZONE_AMBIANCE_MUSIC"`). The module never opens it:

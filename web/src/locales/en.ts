@@ -2513,6 +2513,22 @@ const en: Record<string, string> = {
   "Jouer après le titre en cours sur {letter}":
     "Play after the current title on {letter}",
   "Tout ajouter": "Add all",
+  Synchro: "Sync",
+  "Synchro des lumières": "Lights in sync",
+  "Un clic la donne à cette platine": "A click gives it to this deck",
+  "Aucune lumière.": "No light.",
+  "Lumières de « {title} »": "Lights of “{title}”",
+  "Lumières de ce titre": "Lights of this track",
+  Fixe: "Fixed",
+  Respiration: "Breathing",
+  Nuances: "Shades",
+  "Au rythme": "With the music",
+  Lent: "Slow",
+  Moyen: "Medium",
+  Rapide: "Fast",
+  Vitesse: "Speed",
+  "Au rythme : seulement la musique que Breezone sert (albums, fichiers déposés) ; une radio ou un favori respire.":
+    "With the music: only the music Breezone serves (albums, dropped files); a radio or a favourite breathes.",
 }
 
 export default en

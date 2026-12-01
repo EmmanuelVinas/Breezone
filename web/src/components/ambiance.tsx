@@ -10,11 +10,15 @@ import {
 } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
+  Activity,
   ChevronRight,
+  Circle,
   Folder,
   GripVertical,
+  Lightbulb,
   ListMusic,
   MoreHorizontal,
+  Palette,
   Pencil,
   Music,
   Pause,
@@ -22,9 +26,11 @@ import {
   SkipBack,
   SkipForward,
   Speaker,
+  Sun,
   Trash2,
   Upload,
   Volume2,
+  Wind,
   X,
 } from "lucide-react"
 import { Link } from "react-router"
@@ -502,10 +508,13 @@ function Spot({
   d,
   side,
   top,
+  deck,
 }: {
   d: DeviceView
   side: "l" | "r"
   top?: number
+  /** The deck it follows (0: A, 1: B). */
+  deck?: 0 | 1
 }) {
   const act = useAct()
   const s = stateOf(d)
@@ -593,7 +602,11 @@ function Spot({
         )}
         title={t("Glisser vers le haut ou le bas pour régler l'intensité")}
       >
-        <b className="block truncate font-semibold text-foreground">{d.name}</b>
+        <b className="flex items-center gap-1 truncate font-semibold text-foreground">
+          {side === "r" && deck !== undefined && <DeckTag deck={deck} />}
+          <span className="truncate">{d.name}</span>
+          {side === "l" && deck !== undefined && <DeckTag deck={deck} />}
+        </b>
         {on ? `${brightness} %` : t("éteinte")}
       </div>
     </div>
@@ -602,6 +615,16 @@ function Spot({
 
 /** The lights as spots on both sides of a wide page (a row of spots on a narrow one), and the scenes. */
 export function LightSpots({ lights }: { lights: DeviceView[] }) {
+  const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
+  // The deck each light follows, from the decks of the table.
+  const deckOf = (d: DeviceView): 0 | 1 | undefined => {
+    for (const x of devices.data ?? []) {
+      if (!x.traits.some((tr) => tr.startsWith("audio.deck@"))) continue
+      if (!words(stateOf(x).deck_lights).includes(d.name)) continue
+      return x.reference === "deck_b" ? 1 : 0
+    }
+    return undefined
+  }
   const scenes = useQuery({
     queryKey: ["scenes"],
     queryFn: api.scenes,
@@ -622,13 +645,13 @@ export function LightSpots({ lights }: { lights: DeviceView[] }) {
     <>
       <div className="pointer-events-none absolute inset-0 z-10 hidden overflow-hidden xl:block">
         {sides.map(({ d, side, top }) => (
-          <Spot key={d.id} d={d} side={side} top={top} />
+          <Spot key={d.id} d={d} side={side} top={top} deck={deckOf(d)} />
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-3 xl:justify-end">
         <div className="flex gap-3 overflow-x-auto xl:hidden">
           {lights.map((d) => (
-            <Spot key={d.id} d={d} side="l" />
+            <Spot key={d.id} d={d} side="l" deck={deckOf(d)} />
           ))}
         </div>
         {!!scenes.data?.length && (
@@ -1435,6 +1458,267 @@ function PadSheet({
   )
 }
 
+/** What brings the colour of a deck's lights to life. */
+const LIGHT_EFFECTS = [
+  { id: "fixed", label: t("Fixe"), Icon: Circle },
+  { id: "breathe", label: t("Respiration"), Icon: Wind },
+  { id: "cycle", label: t("Nuances"), Icon: Palette },
+  { id: "beat", label: t("Au rythme"), Icon: Activity },
+] as const
+
+const LIGHT_SPEEDS = [
+  { id: "slow", label: t("Lent") },
+  { id: "medium", label: t("Moyen") },
+  { id: "fast", label: t("Rapide") },
+] as const
+
+/** The colours a deck's lights or a track may take. */
+const LIGHT_COLORS = [
+  "#ffb46b",
+  "#ff3b3b",
+  "#ff8a1f",
+  "#ffd21f",
+  "#35d96b",
+  "#22d3ee",
+  "#3b82f6",
+  "#a855f7",
+  "#ec4899",
+]
+
+/* The lights of a deck: in sync, those it takes follow what it plays, in its colour (or that of the
+ * track playing), at its brightness. A light follows one deck at most. */
+function DeckLights({
+  d,
+  color,
+  usable,
+  send,
+}: {
+  d: DeviceView
+  color: string
+  usable: boolean
+  send: (action: string, params?: Record<string, unknown>) => void
+}) {
+  const s = stateOf(d)
+  const all = words(s.lights)
+  const mine = words(s.deck_lights)
+  const sync = s.sync === true
+  const hue = text(s.light_color) ?? LIGHT_COLORS[0]
+  const brightness = num(s.light_brightness) ?? 70
+  const effect = text(s.light_effect) ?? "fixed"
+  const speed = text(s.light_speed) ?? "medium"
+  const [draft, setDraft] = useState<number | null>(null)
+  return (
+    <div className="grid gap-2 text-xs">
+      <div className="flex items-center gap-2">
+        <Lightbulb className="size-4 shrink-0" style={{ color }} />
+        <span className="flex-1 font-semibold">{t("Synchro")}</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={sync}
+          aria-label={t("Synchro des lumières")}
+          disabled={!usable}
+          onClick={() => send("set_lights", { sync: !sync })}
+          className="relative h-6 w-10 rounded-full border disabled:opacity-50"
+          style={{ background: sync ? color : "var(--color-muted)" }}
+        >
+          <i
+            className={cn(
+              "absolute top-0.5 size-4 rounded-full bg-background transition-all",
+              sync ? "left-5" : "left-0.5"
+            )}
+          />
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {all.length ? (
+          all.map((name) => {
+            const on = mine.includes(name)
+            return (
+              <button
+                key={name}
+                type="button"
+                disabled={!usable}
+                onClick={() => send("toggle_light", { light: name })}
+                title={on ? undefined : t("Un clic la donne à cette platine")}
+                className="flex items-center gap-1 rounded-full border px-2.5 py-1 disabled:opacity-50"
+                style={
+                  on
+                    ? {
+                        background: color,
+                        borderColor: "transparent",
+                        color: "var(--color-primary-foreground)",
+                        fontWeight: 600,
+                      }
+                    : undefined
+                }
+              >
+                <Lightbulb className="size-3" /> {name}
+              </button>
+            )
+          })
+        ) : (
+          <span className="text-muted-foreground">{t("Aucune lumière.")}</span>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {LIGHT_COLORS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            disabled={!usable}
+            onClick={() => send("set_lights", { color: c })}
+            aria-pressed={hue === c}
+            aria-label={c}
+            className={cn(
+              "size-5 rounded-full border border-white/15 disabled:opacity-50",
+              hue === c &&
+                "ring-2 ring-foreground ring-offset-1 ring-offset-background"
+            )}
+            style={{ background: c }}
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {LIGHT_EFFECTS.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            disabled={!usable}
+            onClick={() => send("set_lights", { effect: id })}
+            aria-pressed={effect === id}
+            aria-label={label}
+            title={label}
+            className="grid size-8 place-items-center rounded-lg border disabled:opacity-50"
+            style={
+              effect === id
+                ? {
+                    background: color,
+                    borderColor: "transparent",
+                    color: "var(--color-primary-foreground)",
+                  }
+                : undefined
+            }
+          >
+            <Icon className="size-4" />
+          </button>
+        ))}
+        {effect !== "fixed" && (
+          <div
+            className="ml-auto inline-flex rounded-lg border p-0.5"
+            role="group"
+            aria-label={t("Vitesse")}
+          >
+            {LIGHT_SPEEDS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                disabled={!usable}
+                onClick={() => send("set_lights", { speed: id })}
+                aria-pressed={speed === id}
+                className={cn(
+                  "rounded-md px-2 py-1 disabled:opacity-50",
+                  speed === id
+                    ? "bg-muted font-semibold"
+                    : "text-muted-foreground"
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      {effect === "beat" && (
+        <p className="text-muted-foreground">
+          {t(
+            "Au rythme : seulement la musique que Breezone sert (albums, fichiers déposés) ; une radio ou un favori respire."
+          )}
+        </p>
+      )}
+      <label className="flex items-center gap-2 text-muted-foreground">
+        <Sun className="size-3.5 shrink-0" aria-label={t("Intensité")} />
+        <input
+          type="range"
+          min={1}
+          max={100}
+          value={draft ?? brightness}
+          disabled={!usable}
+          onChange={(e) => setDraft(Number(e.target.value))}
+          onPointerUp={() => {
+            if (draft !== null) send("set_lights", { brightness: draft })
+            setDraft(null)
+          }}
+          onKeyUp={() => {
+            if (draft !== null) send("set_lights", { brightness: draft })
+            setDraft(null)
+          }}
+          className="flex-1"
+          style={{ accentColor: color }}
+        />
+        <span className="w-9 text-right text-foreground tabular-nums">
+          {draft ?? brightness} %
+        </span>
+      </label>
+    </div>
+  )
+}
+
+/** The colour of a track's lights: a dot in the playlist (dashed: the deck's), a click to choose. */
+function TrackColor({
+  title,
+  color,
+  disabled,
+  onPick,
+}: {
+  title: string
+  color: string
+  disabled?: boolean
+  onPick: (color: string) => void
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={t("Lumières de « {title} »", {
+            title: title.replace(AUDIO_EXT, ""),
+          })}
+          title={color ? undefined : t("Couleur de la platine")}
+          className={cn(
+            "size-3.5 shrink-0 rounded-full disabled:opacity-50",
+            !color && "border border-dashed border-muted-foreground"
+          )}
+          style={color ? { background: color } : undefined}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="p-2">
+        <div className="mb-1.5 text-xs text-muted-foreground">
+          {t("Lumières de ce titre")}
+        </div>
+        <div className="flex max-w-48 flex-wrap gap-1.5">
+          {LIGHT_COLORS.map((c) => (
+            <DropdownMenuItem
+              key={c}
+              onSelect={() => onPick(c)}
+              aria-label={c}
+              className="size-6 rounded-full p-0"
+              style={{ background: c }}
+            />
+          ))}
+        </div>
+        <DropdownMenuItem
+          onSelect={() => onPick("")}
+          className="mt-1.5 text-xs"
+        >
+          {t("Couleur de la platine")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 function SideButton({
   on,
   color,
@@ -1493,7 +1777,7 @@ function Deck({
 }) {
   const act = useAct()
   const qc = useQueryClient()
-  const [panel, setPanel] = useState<"sound" | "speakers">("sound")
+  const [panel, setPanel] = useState<"sound" | "speakers" | "lights">("sound")
   const showQueue = place !== "closed"
   const [dropping, setDropping] = useState(false)
   const [sending, setSending] = useState<string | null>(null)
@@ -1587,6 +1871,16 @@ function Deck({
       >
         <ListMusic />
       </SideButton>
+      {s.sync !== undefined && (
+        <SideButton
+          on={panel === "lights"}
+          color={color}
+          label={t("Lumières")}
+          onClick={() => setPanel("lights")}
+        >
+          <Lightbulb />
+        </SideButton>
+      )}
     </div>
   )
   const queue = words(s.queue)
@@ -1760,6 +2054,14 @@ function Deck({
                     {title.replace(AUDIO_EXT, "") || t("Sans titre")}
                   </span>
                 </button>
+                {s.sync !== undefined && (
+                  <TrackColor
+                    title={title}
+                    color={words(s.track_colors)[i] ?? ""}
+                    disabled={!usable}
+                    onPick={(c) => send("set_track_color", { title, color: c })}
+                  />
+                )}
                 <button
                   type="button"
                   disabled={!usable}
@@ -1895,6 +2197,8 @@ function Deck({
               <b className="text-[11px]">&nbsp;</b>
             </div>
           </div>
+        ) : panel === "lights" ? (
+          <DeckLights d={d} color={color} usable={usable} send={send} />
         ) : (
           <div className="flex flex-wrap gap-1.5">
             {speakers.length ? (

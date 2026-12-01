@@ -37,6 +37,7 @@ wasmtime::component::bindgen!({
         "breezone:module/host.receive": async,
         "breezone:module/host.devices": async,
         "breezone:module/host.act": async,
+        "breezone:module/host.media-profile": async,
         default: trappable,
     },
     exports: { default: async },
@@ -255,8 +256,10 @@ fn app() -> Option<crate::AppState> {
 }
 
 /// A device of another module than `module`, of one of the `kinds` it may drive.
+/// A device of another module of this home, of a kind the module declared: never its own, nor one
+/// another server shares (it plays or lights somewhere else).
 fn may_drive(module: &str, kinds: &[String], d: &crate::devices::DeviceView) -> bool {
-    d.source != module && d.source_id.is_some() && kinds.iter().any(|k| k == crate::devices::type_of(&d.kind, &d.traits))
+    d.source != module && d.source != crate::node_devices::NODE_DRIVER && d.source_id.is_some() && kinds.iter().any(|k| k == crate::devices::type_of(&d.kind, &d.traits))
 }
 
 impl HostState {
@@ -613,6 +616,37 @@ impl breezone::module::host::Host for HostState {
         .await;
         self.waited += started.elapsed();
         r
+    }
+
+    async fn media_profile(&mut self, url: String) -> Result<Vec<u8>, String> {
+        let app = app().ok_or("no media here")?;
+        let file = crate::api::media::local_file(&app, &url).await.ok_or("not a song this server serves")?;
+        let dir = app.cfg.data_dir.join("media-profiles");
+        if let Some(bytes) = crate::media_profile::cache_path(&dir, &file).and_then(|c| std::fs::read(c).ok()) {
+            return Ok(bytes);
+        }
+        // Worked out once, out of the module's call (a few seconds).
+        static WORKING: std::sync::Mutex<Vec<std::path::PathBuf>> = std::sync::Mutex::new(Vec::new());
+        let start = WORKING
+            .lock()
+            .map(|mut w| {
+                !w.contains(&file) && {
+                    w.push(file.clone());
+                    true
+                }
+            })
+            .unwrap_or(false);
+        if start {
+            tokio::task::spawn_blocking(move || {
+                if let Err(e) = crate::media_profile::profile(&dir, &file) {
+                    tracing::warn!("cannot work out how loud {} is: {e:#}", file.display());
+                }
+                if let Ok(mut w) = WORKING.lock() {
+                    w.retain(|f| f != &file);
+                }
+            });
+        }
+        Err("pending".into())
     }
 }
 

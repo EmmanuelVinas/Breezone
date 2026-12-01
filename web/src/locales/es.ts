@@ -2540,6 +2540,22 @@ const es: Record<string, string> = {
   "Jouer après le titre en cours sur {letter}":
     "Reproducir después del título actual en {letter}",
   "Tout ajouter": "Añadir todo",
+  Synchro: "Sincro",
+  "Synchro des lumières": "Luces sincronizadas",
+  "Un clic la donne à cette platine": "Un clic la da a este plato",
+  "Aucune lumière.": "Ninguna luz.",
+  "Lumières de « {title} »": "Luces de «{title}»",
+  "Lumières de ce titre": "Luces de esta pista",
+  Fixe: "Fijo",
+  Respiration: "Respiración",
+  Nuances: "Matices",
+  "Au rythme": "Al ritmo",
+  Lent: "Lento",
+  Moyen: "Medio",
+  Rapide: "Rápido",
+  Vitesse: "Velocidad",
+  "Au rythme : seulement la musique que Breezone sert (albums, fichiers déposés) ; une radio ou un favori respire.":
+    "Al ritmo: solo la música que sirve Breezone (álbumes, archivos soltados); una radio o un favorito respira.",
 }
 
 export default es

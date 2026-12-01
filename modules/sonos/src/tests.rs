@@ -188,6 +188,14 @@ fn what_plays_is_told_by_its_source() {
         &format!("<CurrentURI>{}</CurrentURI>", escape(RADIO)),
     );
     assert_eq!((radio.playing, radio.title, radio.source), (true, None, Some("radio")));
+    // A song Breezone serves: its address, for the lights that follow it.
+    let song = playback_of(
+        "<CurrentTransportState>PLAYING</CurrentTransportState>",
+        "<TrackURI>http://192.168.1.10:8427/media/abc/f00.mp3</TrackURI>",
+        "<CurrentURI>x-rincon-queue:RINCON_AAA01400#0</CurrentURI>",
+    );
+    assert_eq!(song.track_url.as_deref(), Some("http://192.168.1.10:8427/media/abc/f00.mp3"));
+    assert_eq!(tv.track_url, None);
 }
 
 #[test]

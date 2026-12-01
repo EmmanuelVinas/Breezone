@@ -544,6 +544,13 @@ pub mod host {
         imp::act(device, trait_name, action, &params.to_string()).map_err(Error::Invalid)
     }
 
+    /// How loud a song Breezone serves is along its length (its link, as a speaker plays it): ten
+    /// values a second, 0 to 255. `None` while Breezone works it out (ask again later), or for a
+    /// link of anything else. Interface 1.6: `"requires": {"api": "^1.6"}`.
+    pub fn media_profile(url: &str) -> Option<Vec<u8>> {
+        imp::media_profile(url).ok()
+    }
+
     #[cfg(target_arch = "wasm32")]
     mod imp {
         use crate::bindings::breezone::module::host as h;
@@ -633,6 +640,10 @@ pub mod host {
         pub fn act(device: i64, trait_name: &str, action: &str, params: &str) -> Result<(), String> {
             h::act(device, trait_name, action, params)
         }
+
+        pub fn media_profile(url: &str) -> Result<Vec<u8>, String> {
+            h::media_profile(url)
+        }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -676,6 +687,9 @@ pub mod testing {
         /// The devices of other modules the module sees (`host::devices`), and what it did to them.
         devices: Option<Vec<Value>>,
         acted: Vec<(i64, String, String, Value)>,
+        /// The profiles `host::media_profile` gives, by link, and the time `host::now` gives.
+        profiles: HashMap<String, Vec<u8>>,
+        now: Option<i64>,
     }
 
     thread_local! {
@@ -761,6 +775,16 @@ pub mod testing {
     /// The devices of other modules `host::devices` gives (none: the module may drive none).
     pub fn devices(list: Vec<Value>) {
         with(|b| b.devices = Some(list));
+    }
+
+    /// How loud a song is, as `host::media_profile` gives it for this link.
+    pub fn profile(url: &str, values: Vec<u8>) {
+        with(|b| b.profiles.insert(url.to_string(), values));
+    }
+
+    /// The time `host::now` gives (unix seconds), instead of the clock.
+    pub fn set_now(seconds: i64) {
+        with(|b| b.now = Some(seconds));
     }
 
     /// The actions applied with `host::act`: (device, trait, action, parameters).
@@ -865,7 +889,11 @@ pub mod testing {
         }
 
         pub fn now() -> i64 {
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+            with(|b| b.now).unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0))
+        }
+
+        pub fn media_profile(url: &str) -> Result<Vec<u8>, String> {
+            with(|b| b.profiles.get(url).cloned()).ok_or_else(|| "pending".to_string())
         }
 
         /// The bench does not wait: it counts.

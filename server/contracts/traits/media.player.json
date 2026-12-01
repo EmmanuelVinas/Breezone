@@ -1,8 +1,8 @@
 {
   "trait": "media.player",
   "version": 1,
-  "revision": 3,
-  "since": {"track_position": 1, "track_duration": 1, "bass": 1, "treble": 1, "loudness": 1, "model": 1, "seek": 1, "tone": 1, "queue": 2, "track": 2, "play_url": 2, "queue_url": 2, "play_track": 2, "insert_url": 3, "remove_track": 3, "move_track": 3, "clear_queue": 3},
+  "revision": 4,
+  "since": {"track_position": 1, "track_duration": 1, "bass": 1, "treble": 1, "loudness": 1, "model": 1, "seek": 1, "tone": 1, "queue": 2, "track": 2, "play_url": 2, "queue_url": 2, "play_track": 2, "insert_url": 3, "remove_track": 3, "move_track": 3, "clear_queue": 3, "track_url": 4},
   "label": {"fr": "Enceinte", "en": "Speaker", "es": "Altavoz"},
   "state": [
     {"name": "playing", "type": "bool", "label": {"fr": "En lecture", "en": "Playing", "es": "Reproduciendo"}},
@@ -25,7 +25,8 @@
     {"name": "loudness", "type": "bool", "history": false, "optional": true, "label": {"fr": "Loudness", "en": "Loudness", "es": "Loudness"}},
     {"name": "model", "type": "string", "history": false, "optional": true, "label": {"fr": "Modèle", "en": "Model", "es": "Modelo"}},
     {"name": "queue", "type": "list", "history": false, "optional": true, "label": {"fr": "File d'attente", "en": "Queue", "es": "Cola"}},
-    {"name": "track", "type": "integer", "history": false, "min": 1, "optional": true, "label": {"fr": "Morceau en cours dans la file", "en": "Track playing in the queue", "es": "Pista en curso en la cola"}}
+    {"name": "track", "type": "integer", "history": false, "min": 1, "optional": true, "label": {"fr": "Morceau en cours dans la file", "en": "Track playing in the queue", "es": "Pista en curso en la cola"}},
+    {"name": "track_url", "type": "string", "history": false, "optional": true, "label": {"fr": "Adresse du morceau en cours", "en": "Address of the track playing", "es": "Dirección de la pista en curso"}}
   ],
   "actions": [
     {"name": "set", "label": {"fr": "Régler", "en": "Set", "es": "Ajustar"}, "params": [{"name": "playing", "type": "bool", "optional": true, "label": {"fr": "En lecture", "en": "Playing", "es": "Reproduciendo"}}, {"name": "volume", "type": "integer", "unit": "%", "min": 0, "max": 100, "optional": true, "label": {"fr": "Volume", "en": "Volume", "es": "Volumen"}}, {"name": "muted", "type": "bool", "optional": true, "label": {"fr": "Son coupé", "en": "Muted", "es": "Silenciado"}}]},
