@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0-beta.10] - 2026-12-01
+
 ### Added
 
 - An assistant connected over MCP reads the music library (`media_folder`, with the link of each
