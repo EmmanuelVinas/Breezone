@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0-beta.9] - 2026-12-01
+
 ### Added
 
 - Each deck of the « Ambience » page drives the lights chosen for it (a light follows one deck at
