@@ -6,6 +6,20 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0-beta.4] - 2026-12-02
+
+### Changed
+
+- The picture of a camera fades from the one before to the next when it is read again, instead
+  of going blank while the next one loads (Cameras page, Settings › Modules) (web).
+- The menu of the web UI leaves out « Modules » (still a tab of the settings) when the home has
+  many pages, and scrolls when it is taller than the screen.
+
+### Fixed
+
+- A generic camera renamed in its settings shows its new name in Settings › Modules, also when it
+  was saved before the name followed the form (web).
+
 ## [0.15.0-beta.3] - 2026-12-02
 
 ### Added
@@ -2113,7 +2127,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.3...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.4...HEAD
+[0.15.0-beta.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.3...v0.15.0-beta.4
 [0.14.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.12.0...v0.13.0
 [0.13.0-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.9...v0.13.0-beta.10
