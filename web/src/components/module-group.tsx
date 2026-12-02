@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import {
   ChevronDown,
   ChevronRight,
@@ -12,10 +12,11 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import type { DeviceView, SourceView } from "@/lib/api"
-import { api, devicePicture } from "@/lib/api"
+import { api } from "@/lib/api"
 import { errorText } from "@/lib/format"
 import { t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
+import { FadingPicture, useCameraPicture } from "@/components/camera-picture"
 import { Confirm } from "@/components/confirm"
 import {
   AddWithConfig,
@@ -42,6 +43,10 @@ export const GROUPS: Record<string, { label: string; item: string }> = {
 
 export const groupId = (driver: string) => `group:${driver}`
 
+/** A camera is named by its form; sources saved before that kept the name they were added with. */
+const nameOf = (s: SourceView) =>
+  (typeof s.config.name === "string" && s.config.name.trim()) || s.name
+
 const invalidate = (qc: ReturnType<typeof useQueryClient>) => {
   qc.invalidateQueries({ queryKey: ["sources"] })
   qc.invalidateQueries({ queryKey: ["ui-pages"] })
@@ -50,24 +55,11 @@ const invalidate = (qc: ReturnType<typeof useQueryClient>) => {
 
 /** A small picture of the camera, read again when it has a newer one. */
 function Thumb({ device }: { device: DeviceView | undefined }) {
-  const imageAt =
-    typeof device?.state?.image_at === "number" ? device.state.image_at : null
-  const picture = useQuery({
-    queryKey: ["picture", device?.id, imageAt],
-    queryFn: () => devicePicture(device!.id),
-    enabled: !!device && imageAt !== null,
-    staleTime: Infinity,
-    retry: false,
-  })
-  const url = useMemo(
-    () => (picture.data ? URL.createObjectURL(picture.data) : null),
-    [picture.data]
-  )
-  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
+  const { url } = useCameraPicture(device)
   return (
     <div className="grid aspect-video w-24 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
       {url ? (
-        <img src={url} alt="" className="size-full object-cover" />
+        <FadingPicture src={url} alt="" className="size-full" />
       ) : (
         <ImageOff className="size-4" />
       )}
@@ -94,7 +86,7 @@ function CameraRow({
     onSuccess: (s) => {
       invalidate(qc)
       if (s.status.state === "online")
-        toast.success(t("« {name} » répond", { name: s.name }))
+        toast.success(t("« {name} » répond", { name: nameOf(s) }))
       else toast.error(s.status.last_error ?? t("Injoignable"))
     },
     onError: (e) => toast.error(errorText(e)),
@@ -102,7 +94,7 @@ function CameraRow({
   const remove = useMutation({
     mutationFn: () => api.deleteSource(source.id),
     onSuccess: () => {
-      toast.success(t("« {name} » retiré", { name: source.name }))
+      toast.success(t("« {name} » retiré", { name: nameOf(source) }))
       invalidate(qc)
     },
     onError: (e) => toast.error(errorText(e)),
@@ -133,7 +125,7 @@ function CameraRow({
           <Thumb device={device} />
           <div className="grid min-w-0 gap-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <b className="truncate">{source.name}</b>
+              <b className="truncate">{nameOf(source)}</b>
               <Badge variant="outline" className="gap-1.5">
                 <span
                   className={cn(
@@ -198,7 +190,7 @@ function CameraRow({
               {t("Diagnostic")}
             </Button>
             <Confirm
-              title={t("Retirer « {name} » ?", { name: source.name })}
+              title={t("Retirer « {name} » ?", { name: nameOf(source) })}
               description={t(
                 "Ses appareils disparaissent de Breezone, avec leurs réglages. Le matériel n'est pas modifié."
               )}
@@ -291,7 +283,7 @@ export function GroupDetail({
                 setAdding(false)
                 setOpen(s.id)
                 invalidate(qc)
-                toast.success(t("« {name} » ajouté", { name: s.name }))
+                toast.success(t("« {name} » ajouté", { name: nameOf(s) }))
               }}
             />
           )}

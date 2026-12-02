@@ -163,6 +163,9 @@ const NAV: { title: string | null; items: NavItem[] }[] = [
   },
 ]
 
+/** Beyond this many entries under « Maison », the menu drops its Modules entry. */
+const CROWDED_HOME = 8
+
 function LiveIndicator({ state }: { state: LiveState }) {
   const label =
     state === "live"
@@ -371,10 +374,20 @@ export function AppShell({
         end: false,
       }))
     : []
-  const sections = NAV.map((s, i) => ({
+  const withPages = NAV.map((s, i) => ({
     ...s,
     items: [...s.items.filter(shown), ...(i === 1 ? modulePages : [])],
-  })).filter((s) => s.items.length > 0)
+  }))
+  // A home with many pages leaves no height for Modules, also reached from the settings.
+  const crowded = withPages[1].items.length > CROWDED_HOME
+  const sections = withPages
+    .map((s) => ({
+      ...s,
+      items: crowded
+        ? s.items.filter((n) => !n.to.includes("tab=modules"))
+        : s.items,
+    }))
+    .filter((s) => s.items.length > 0)
   // Modules is a tab of the settings: each of the two entries is active on its own.
   const onModules =
     location.pathname === "/settings" &&
@@ -422,7 +435,7 @@ export function AppShell({
         <div className="px-2 py-3">
           <Brand />
         </div>
-        <nav className="mt-6 flex flex-col gap-1">
+        <nav className="-mx-1 mt-6 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1 pb-4">
           {sections.map((section, i) => (
             <div key={section.title ?? i} className="flex flex-col gap-1">
               {section.title && (

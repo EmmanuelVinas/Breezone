@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from "react"
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { BellRing, Cctv, ImageOff, Play, RefreshCw } from "lucide-react"
 import type { DeviceView } from "@/lib/api"
-import { ApiError, api, devicePicture } from "@/lib/api"
+import { ApiError, api } from "@/lib/api"
 import { relativeTime } from "@/lib/format"
 import { cameraEvent } from "@/lib/sensors"
 import { t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { PageHeader } from "@/components/app-shell"
 import { LiveDialog } from "@/components/camera-live"
+import { FadingPicture, useCameraPicture } from "@/components/camera-picture"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -18,27 +19,9 @@ import { useGoesWithChosen } from "@/lib/selected-installation"
 const isCamera = (d: DeviceView) => d.traits.includes("camera@1")
 const num = (v: unknown) => (typeof v === "number" ? v : null)
 
-/** The picture of the last event of a camera, fetched again when a newer one is told. */
-function usePicture(device: DeviceView) {
-  const imageAt = num(device.state?.image_at)
-  const picture = useQuery({
-    queryKey: ["picture", device.id, imageAt],
-    queryFn: () => devicePicture(device.id),
-    enabled: imageAt !== null,
-    staleTime: Infinity,
-    retry: false,
-  })
-  const url = useMemo(
-    () => (picture.data ? URL.createObjectURL(picture.data) : null),
-    [picture.data]
-  )
-  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
-  return { url, picture, imageAt }
-}
-
 function CameraCard({ device }: { device: DeviceView }) {
   const s = device.state ?? {}
-  const { url, picture, imageAt } = usePicture(device)
+  const { url, picture, imageAt } = useCameraPicture(device)
   const [live, setLive] = useState(false)
   const doorbell = device.kind === "doorbell"
   const online = s.online === true
@@ -58,10 +41,10 @@ function CameraCard({ device }: { device: DeviceView }) {
     <Card className="overflow-hidden rounded-3xl py-0">
       <div className="relative aspect-video bg-muted">
         {url ? (
-          <img
+          <FadingPicture
             src={url}
             alt={t("Dernière image de « {name} »", { name: device.name })}
-            className="size-full object-cover"
+            className="size-full"
           />
         ) : picture.isLoading ? (
           <Skeleton className="size-full rounded-none" />
