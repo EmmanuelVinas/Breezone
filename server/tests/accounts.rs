@@ -80,35 +80,38 @@ fn rte() -> Router {
         )
 }
 
-/// Conso API: 10 kWh a day, and a flat 500 W over the half hours of the last week.
+/// Conso API (« Mesure synchrone V2 »): 10 kWh a day, and a flat 500 W over the half hours of the
+/// last week.
 fn conso() -> Router {
     let readings = |kind: &'static str| {
         move |h: HeaderMap, Query(q): Query<HashMap<String, String>>| async move {
             if bearer(&h) != "Bearer linky-token" {
                 return (Code::UNAUTHORIZED, Json(json!({"message": "jeton invalide"})));
             }
-            assert_eq!(q["prm"], "12345678901234");
-            let from = chrono::NaiveDate::parse_from_str(&q["start"], "%Y-%m-%d").unwrap();
-            let until = chrono::NaiveDate::parse_from_str(&q["end"], "%Y-%m-%d").unwrap();
-            let readings: Vec<Value> = match kind {
-                "daily" => from.iter_days().take_while(|d| *d < until).map(|d| json!({"value": "10000", "date": d.to_string()})).collect(),
-                _ => from
-                    .iter_days()
-                    .take_while(|d| *d < until)
-                    .flat_map(|d| {
-                        (1..=48).map(
-                            move |i| json!({"value": "500", "date": (d.and_hms_opt(0, 0, 0).unwrap() + chrono::Duration::minutes(30 * i)).format("%Y-%m-%d %H:%M:%S").to_string()}),
-                        )
-                    })
-                    .collect(),
+            assert_eq!(q["pointId"], "12345678901234");
+            let from = chrono::NaiveDate::parse_from_str(&q["dateDebut"], "%Y-%m-%d").unwrap();
+            let until = chrono::NaiveDate::parse_from_str(&q["dateFin"], "%Y-%m-%d").unwrap();
+            let (unite, points): (&str, Vec<Value>) = match kind {
+                "daily" => ("Wh", from.iter_days().take_while(|d| *d < until).map(|d| json!({"v": "10000", "d": d.to_string()})).collect()),
+                _ => (
+                    "W",
+                    from.iter_days()
+                        .take_while(|d| *d < until)
+                        .flat_map(|d| {
+                            (1..=48).map(move |i| {
+                                json!({"v": "500", "d": (d.and_hms_opt(0, 0, 0).unwrap() + chrono::Duration::minutes(30 * i)).format("%Y-%m-%d %H:%M:%S").to_string(), "p": "PT30M"})
+                            })
+                        })
+                        .collect(),
+                ),
             };
-            (Code::OK, Json(json!({"interval_reading": readings})))
+            (Code::OK, Json(json!({"idPrm": q["pointId"], "grandeur": [{"grandeurMetier": "CONS", "unite": unite, "points": points, "calendrier": []}], "contexte": []})))
         }
     };
     Router::new()
-        .route("/api/daily_consumption", get(readings("daily")))
-        .route("/api/consumption_load_curve", get(readings("curve")))
-        .route("/api/daily_production", get(|| async { (Code::NOT_FOUND, Json(json!({"message": "pas de production"}))) }))
+        .route("/api/consommation_quotidienne", get(readings("daily")))
+        .route("/api/courbe_de_charge_consommation", get(readings("curve")))
+        .route("/api/production_quotidienne", get(|| async { (Code::NOT_FOUND, Json(json!({"message": "pas de production"}))) }))
 }
 
 /// Netatmo: each refresh token works once and is replaced by the next one (each access lasts 30 s,
