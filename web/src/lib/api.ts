@@ -1601,6 +1601,13 @@ export type LinkyDay = {
   /** The same day as the modules measured it (drawn from the grid). */
   measured: number | null
 }
+/** What a file of the Enedis customer area brought. */
+export type LinkyImported = {
+  half_hours: number
+  days: number
+  from: string | null
+  until: string | null
+}
 export type LinkyView = { prm: string | null; days: LinkyDay[] }
 
 /** A device of a module: its own, the twin of a local device (cloud module), or ignored. */
@@ -1806,6 +1813,16 @@ export const api = {
   energyLive: () => request<EnergyLive>("GET", "/api/energy/live"),
   linky: (days = 30) =>
     request<LinkyView>("GET", `/api/energy/linky?days=${days}`),
+  /** Reads Enedis again: the last days, or the whole year once what was kept is forgotten. */
+  linkyRead: (all: boolean) =>
+    request<{ days: number }>("POST", "/api/energy/linky/read", { all }),
+  /** Keeps what a file exported from the Enedis customer area holds. */
+  linkyImport: (file: File) =>
+    request<LinkyImported>(
+      "POST",
+      `/api/energy/linky/csv?name=${encodeURIComponent(file.name)}`,
+      file
+    ),
   accounts: () => request<AccountView[]>("GET", "/api/accounts"),
   connectAccount: (kind: AccountKind, input: Record<string, string>) =>
     request<AccountView>("PUT", `/api/accounts/${kind}`, input),

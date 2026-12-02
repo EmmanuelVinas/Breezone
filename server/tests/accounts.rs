@@ -239,6 +239,33 @@ async fn accounts_are_linked_used_and_removed() {
     assert_eq!(days.last().unwrap()["consumption"], 10.0);
     assert_eq!(days.last().unwrap()["cost"], Value::Null, "no tariff: no cost");
 
+    // A file of the Enedis customer area: the half hours of a day of the past, its energy too.
+    let mut csv = String::from("debut;kW\n");
+    for i in 0..48 {
+        let t = chrono::NaiveDate::from_ymd_opt(2024, 1, 15).unwrap().and_hms_opt(0, 0, 0).unwrap() + chrono::Duration::minutes(30 * i);
+        csv.push_str(&format!("{};0,25\n", t.format("%Y-%m-%dT%H:%M:%S+01:00")));
+    }
+    let upload = |name: &str, body: String| {
+        c.http.post(format!("{}/api/energy/linky/csv?name={name}", c.base)).bearer_auth(c.token.clone().unwrap()).header("content-type", "text/csv").body(body).send()
+    };
+    let r = upload("historique_conso_99999999999999.csv", csv.clone()).await.unwrap();
+    assert_eq!(r.status(), StatusCode::BAD_REQUEST, "another meter");
+    let r = upload("historique_conso_12345678901234.csv", csv).await.unwrap();
+    assert_eq!(r.status(), StatusCode::OK);
+    let v: Value = r.json().await.unwrap();
+    assert_eq!(v, json!({"half_hours": 48, "days": 1, "from": "2024-01-15", "until": "2024-01-15"}));
+    let (_, view) = c.call(reqwest::Method::GET, "/api/energy/linky?days=366", None).await;
+    assert!(!view["days"].as_array().unwrap().iter().any(|d| d["day"] == "2024-01-15"), "older than the days shown");
+
+    // Read again: the last days, or the whole year once what was kept is forgotten.
+    let (s, v) = c.call(reqwest::Method::POST, "/api/energy/linky/read", Some(json!({}))).await;
+    assert_eq!((s, v["days"].clone()), (StatusCode::OK, json!(10)), "{v}");
+    let (s, v) = c.call(reqwest::Method::POST, "/api/energy/linky/read", Some(json!({"all": true}))).await;
+    assert_eq!((s, v["days"].clone()), (StatusCode::OK, json!(365)), "{v}");
+    let r = upload("historique_conso_12345678901234.csv", "debut;kW\n2024-01-15T00:00:00+01:00;1\n2024-01-15T00:30:00+01:00;1\n".into()).await.unwrap();
+    let v: Value = r.json().await.unwrap();
+    assert_eq!(v["days"], 0, "the day kept before was forgotten, and this file has only an hour of it: {v}");
+
     // Netatmo: the refresh token given is used once, the one Netatmo gives back is kept.
     let (s, v) = c.call(reqwest::Method::PUT, "/api/accounts/netatmo", Some(json!({"client_id": "nid", "client_secret": "nsecret", "refresh_token": "refresh-1"}))).await;
     assert_eq!(s, StatusCode::OK, "{v}");

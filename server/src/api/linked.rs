@@ -145,3 +145,58 @@ pub async fn linky(State(state): State<AppState>, user: AuthUser, Query(q): Quer
     crate::api::energy::reads_energy(&state, &user).await?;
     Ok(Json(accounts::linky::view(&state, q.days, q.installation_id).await?))
 }
+
+#[derive(Deserialize)]
+pub struct ReadInput {
+    /// Forgets what was kept and reads the year again; otherwise the last days only.
+    #[serde(default)]
+    pub all: bool,
+}
+
+#[derive(serde::Serialize)]
+pub struct ReadOutput {
+    pub days: usize,
+}
+
+fn not_linked() -> ApiError {
+    ApiError::bad_request(crate::text!("connectez d'abord le compte Linky", "connect the Linky account first", "conecta primero la cuenta Linky"))
+}
+
+/// Reads Enedis again now: the last days, or the whole year once what was kept is forgotten.
+pub async fn linky_read(State(state): State<AppState>, AdminUser(user): AdminUser, Json(input): Json<ReadInput>) -> ApiResult<Json<ReadOutput>> {
+    let days = if input.all { accounts::linky::read_again(&state).await? } else { accounts::linky::refresh(&state).await? };
+    let days = days.ok_or_else(not_linked)?;
+    if input.all {
+        let text = crate::text!("relevés Linky relus ({0} jours)", "Linky readings read again ({0} days)", "lecturas Linky releídas ({0} días)", days.to_string());
+        state.hub.log("system", "info", None, Some(&user.username), text, None).await;
+    }
+    Ok(Json(ReadOutput { days }))
+}
+
+/// The largest file exported from the Enedis customer area taken: years of half hours.
+pub const CSV_MAX_BYTES: usize = 20 * 1024 * 1024;
+
+#[derive(Deserialize)]
+pub struct CsvQuery {
+    /// Its name on the user's computer: it may tell the meter and what it measures.
+    #[serde(default)]
+    pub name: String,
+}
+
+/// Keeps what a file exported from the Enedis customer area holds.
+pub async fn linky_csv(
+    State(state): State<AppState>,
+    AdminUser(user): AdminUser,
+    Query(q): Query<CsvQuery>,
+    body: axum::body::Bytes,
+) -> ApiResult<Json<accounts::linky::Imported>> {
+    let done = accounts::linky::import(&state, &q.name, &body).await?;
+    let text = crate::text!(
+        "fichier Enedis importé ({0} demi-heures)",
+        "Enedis file imported ({0} half hours)",
+        "archivo Enedis importado ({0} medias horas)",
+        done.half_hours.to_string()
+    );
+    state.hub.log("system", "info", None, Some(&user.username), text, None).await;
+    Ok(Json(done))
+}

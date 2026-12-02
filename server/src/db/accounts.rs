@@ -95,6 +95,28 @@ pub async fn set_linky_day(db: &Db, prm: &str, day: &str, consumption: Option<f6
     Ok(())
 }
 
+/// The consumption of a day, unless Enedis already gave it: whether it was added.
+pub async fn fill_linky_day(db: &Db, prm: &str, day: &str, consumption: f64) -> sqlx::Result<bool> {
+    let done = sqlx::query(
+        "INSERT INTO linky_days (prm, day, consumption) VALUES (?, ?, ?) \
+         ON CONFLICT (prm, day) DO UPDATE SET consumption = excluded.consumption WHERE consumption IS NULL",
+    )
+    .bind(prm)
+    .bind(day)
+    .bind(consumption)
+    .execute(db)
+    .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+/// Forgets the days and half hours kept of a meter.
+pub async fn clear_linky(db: &Db, prm: &str) -> sqlx::Result<()> {
+    let mut tx = db.begin().await?;
+    sqlx::query("DELETE FROM linky_days WHERE prm = ?").bind(prm).execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM linky_curve WHERE prm = ?").bind(prm).execute(&mut *tx).await?;
+    tx.commit().await
+}
+
 /// (day, consumption Wh, production Wh) from `from` to `until` (both included).
 pub async fn linky_days(db: &Db, prm: &str, from: &str, until: &str) -> sqlx::Result<Vec<(String, Option<f64>, Option<f64>)>> {
     sqlx::query_as("SELECT day, consumption, production FROM linky_days WHERE prm = ? AND day >= ? AND day <= ? ORDER BY day").bind(prm).bind(from).bind(until).fetch_all(db).await

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { Link } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -8,6 +8,7 @@ import {
   Cctv,
   CloudSun,
   ExternalLink,
+  FileUp,
   Gauge,
   House,
   Loader2,
@@ -698,6 +699,7 @@ function AccountDetail({ a, enabled }: { a: AccountView; enabled: boolean }) {
           </Button>
         </div>
       )}
+      {a.kind === "linky" && a.connected && enabled && <LinkyTools />}
       <ConfirmDialog
         open={removing}
         title={t("Retirer le compte {name} ?", { name: kind.title })}
@@ -709,6 +711,108 @@ function AccountDetail({ a, enabled }: { a: AccountView; enabled: boolean }) {
           remove.mutate()
         }}
         onCancel={() => setRemoving(false)}
+      />
+    </div>
+  )
+}
+
+const day = (d: string) =>
+  new Date(`${d}T12:00:00`).toLocaleDateString(lang(), {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })
+
+/** Reading Enedis again now, and adding the past from a file of the Enedis customer area. */
+function LinkyTools() {
+  const done = useDone()
+  const file = useRef<HTMLInputElement>(null)
+  const [forgetting, setForgetting] = useState(false)
+  const read = useMutation({
+    mutationFn: (all: boolean) => api.linkyRead(all),
+    onSuccess: (v) => {
+      toast.success(t("{n} jours relus chez Enedis", { n: v.days }))
+      done()
+    },
+    onError: (e) => toast.error(errorText(e)),
+  })
+  const upload = useMutation({
+    mutationFn: (f: File) => api.linkyImport(f),
+    onSuccess: (v) => {
+      toast.success(
+        v.from && v.until
+          ? t("Fichier importé : {n} demi-heures du {from} au {until}", {
+              n: v.half_hours,
+              from: day(v.from),
+              until: day(v.until),
+            })
+          : t("Fichier importé : rien de nouveau")
+      )
+      done()
+    },
+    onError: (e) => toast.error(errorText(e)),
+  })
+  return (
+    <div className="grid gap-2 border-t pt-4">
+      <p className="text-sm text-muted-foreground">
+        {t(
+          "Enedis publie la veille chaque matin : Breezone la lit vers 6 h 30, puis de nouveau si elle tarde. Pour remonter plus loin qu'un an, importez l'export CSV de votre espace client Enedis (courbe de charge ou consommation par jour)."
+        )}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          onClick={() => read.mutate(false)}
+          disabled={read.isPending}
+        >
+          <RefreshCw
+            className={
+              read.isPending && read.variables === false ? "animate-spin" : ""
+            }
+          />
+          {t("Relire les derniers jours")}
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => setForgetting(true)}
+          disabled={read.isPending}
+        >
+          {read.isPending && read.variables && (
+            <Loader2 className="animate-spin" />
+          )}
+          {t("Tout relire")}
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => file.current?.click()}
+          disabled={upload.isPending}
+        >
+          {upload.isPending ? <Loader2 className="animate-spin" /> : <FileUp />}
+          {t("Importer un fichier Enedis")}
+        </Button>
+        <input
+          ref={file}
+          type="file"
+          accept=".csv,text/csv"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ""
+            if (f) upload.mutate(f)
+          }}
+        />
+      </div>
+      <ConfirmDialog
+        open={forgetting}
+        title={t("Tout relire chez Enedis ?")}
+        description={t(
+          "Breezone oublie les relevés Linky qu'il a gardés, y compris ceux des fichiers importés, puis relit la dernière année. Ils restent tant qu'Enedis n'a pas répondu."
+        )}
+        onConfirm={() => {
+          setForgetting(false)
+          read.mutate(true)
+        }}
+        onCancel={() => setForgetting(false)}
       />
     </div>
   )

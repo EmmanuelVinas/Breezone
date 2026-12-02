@@ -1760,6 +1760,18 @@ const en: Record<string, string> = {
   "A fonctionné {when}": "Worked {when}",
   "Pas encore utilisé": "Not used yet",
   Connecter: "Connect",
+  "{n} jours relus chez Enedis": "{n} days read again from Enedis",
+  "Fichier importé : {n} demi-heures du {from} au {until}":
+    "File imported: {n} half hours from {from} to {until}",
+  "Fichier importé : rien de nouveau": "File imported: nothing new",
+  "Enedis publie la veille chaque matin : Breezone la lit vers 6 h 30, puis de nouveau si elle tarde. Pour remonter plus loin qu'un an, importez l'export CSV de votre espace client Enedis (courbe de charge ou consommation par jour).":
+    "Enedis publishes the day before each morning: Breezone reads it around 6:30, then again if it is late. To go back further than a year, import the CSV export of your Enedis customer area (load curve or daily consumption).",
+  "Relire les derniers jours": "Read the last days again",
+  "Tout relire": "Read everything again",
+  "Importer un fichier Enedis": "Import an Enedis file",
+  "Tout relire chez Enedis ?": "Read everything again from Enedis?",
+  "Breezone oublie les relevés Linky qu'il a gardés, y compris ceux des fichiers importés, puis relit la dernière année. Ils restent tant qu'Enedis n'a pas répondu.":
+    "Breezone forgets the Linky readings it kept, those of imported files too, then reads the last year again. They stay until Enedis has answered.",
   "Changer les identifiants": "Change the credentials",
   Synchroniser: "Synchronise",
   "Retirer le compte {name} ?": "Remove the {name} account?",
