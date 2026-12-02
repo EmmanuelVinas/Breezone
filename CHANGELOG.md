@@ -6,6 +6,22 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0-beta.1] - 2026-12-02
+
+### Added
+
+- Linky: the history goes further back than a year from a CSV file exported from the Enedis
+  customer area (half hours, hours or days, in W, kW, Wh or kWh), imported from Settings ›
+  Accounts and services › Linky; its half hours are kept, and the energy of its whole days where
+  Enedis had not given it. A file of another meter or of the production is refused (web).
+- Linky: « Read the last days again » and « Read everything again », which forgets what was kept
+  and reads the last year again once Enedis has answered (web).
+
+### Changed
+
+- Linky is read when Enedis publishes the day before, at 6:30, then again at 9:45 and 14:00 while
+  that day is still missing, instead of every six hours.
+
 ## [0.14.0] - 2026-12-02
 
 The first stable release of 0.14: everything of its betas below, above all Sonos speakers through
