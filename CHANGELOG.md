@@ -6,6 +6,17 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0-beta.2] - 2026-12-02
+
+### Added
+
+- A « Generic camera » module adds any camera that gives a still image at a URL (Hikvision, Dahua,
+  Axis, Foscam…), as Home Assistant's does: one per camera, as many as wanted, each with its name,
+  its user and its password (Basic or Digest, as the camera asks; the camera's own certificate is
+  accepted on the local network). The URL and the password are checked when it is added; its
+  picture shows in the Cameras page and on the home page, read again every 10 s while it is shown
+  (Generic camera 1.0.0).
+
 ## [0.15.0-beta.1] - 2026-12-02
 
 ### Added
