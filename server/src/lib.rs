@@ -33,6 +33,7 @@ pub mod federation;
 pub mod hub;
 pub mod i18n;
 pub mod incidents;
+pub mod live;
 pub mod matter;
 pub mod mdns;
 pub mod media_profile;
@@ -86,6 +87,8 @@ pub struct AppState {
     pub surplus: Arc<surplus::Surplus>,
     /// The library of modules (docs/roadmap/modules.md).
     pub library: Arc<modules::library::Library>,
+    /// The live views of the cameras open now.
+    pub live: Arc<live::Live>,
 }
 
 /// Opens the database, applies migrations, bootstraps accounts/installations from the
@@ -127,7 +130,7 @@ pub async fn init_state(cfg: Config) -> anyhow::Result<AppState> {
     let automations = Arc::new(automations::Runs::default());
     let surplus = Arc::new(surplus::Surplus::default());
     let library = Arc::new(modules::library::Library::new(&cfg));
-    let state = AppState { db, cfg, hub, auth, data_key, updater, drivers, weather, automations, surplus, library };
+    let state = AppState { db, cfg, hub, auth, data_key, updater, drivers, weather, automations, surplus, library, live: live::Live::new() };
     #[cfg(feature = "wasm")]
     modules::wasm::set_app(state.clone());
     bootstrap(&state).await?;
@@ -320,6 +323,7 @@ pub fn spawn_background(state: &AppState) {
     tokio::spawn(tempo::run_loop(state.clone()));
     tokio::spawn(modules::conditions::run_loop(state.clone()));
     tokio::spawn(accounts::linky::run_loop(state.clone()));
+    tokio::spawn(state.live.clone().run_reaper());
     {
         let state = state.clone();
         tokio::spawn(async move { modules::install::replace_incompatible(&state.db, &state.cfg.data_dir, &state.library).await });

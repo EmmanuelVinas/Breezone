@@ -960,4 +960,27 @@
     <string name="account_set_password_title">Nouveau mot de passe pour %1$s</string>
     <string name="account_set_password_text">Tous ses appareils seront déconnectés.</string>
     <string name="account_password_set">Mot de passe de %1$s défini</string>
+    <string name="house_cameras">Caméras</string>
+    <string name="camera_online">En ligne</string>
+    <string name="camera_offline">Hors ligne</string>
+    <string name="camera_live">Direct</string>
+    <string name="camera_live_badge">DIRECT</string>
+    <string name="camera_live_of">Direct de « %1$s »</string>
+    <string name="camera_live_subtitle">En ligne · direct</string>
+    <string name="camera_still">Image fixe</string>
+    <string name="camera_fullscreen">Plein écran</string>
+    <string name="camera_connecting">Connexion à la caméra…</string>
+    <string name="camera_retry">Réessayer</string>
+    <string name="camera_failed">La vidéo s\'est interrompue.</string>
+    <string name="camera_hevc">Ce flux est en H.265 : ce téléphone ne sait pas le lire ici. Réglez la caméra en H.264.</string>
+    <string name="camera_no_picture">Pas d\'image fixe : ouvrez le direct.</string>
+    <string name="camera_picture_failed">L\'image n\'a pas pu être lue.</string>
+    <string name="camera_no_picture_yet">Pas encore d\'image.</string>
+    <string name="camera_motion">Mouvement</string>
+    <string name="camera_shared">Un seul flux par caméra, partagé par tous ceux qui regardent ; il se ferme une minute après le dernier.</string>
+    <string name="cameras_empty">Aucune caméra : ajoutez une caméra générique ou Reolink dans les modules du serveur, ou un compte EZVIZ.</string>
+    <plurals name="cameras_online_of">
+        <item quantity="one">%1$d caméra · %2$d en ligne</item>
+        <item quantity="other">%1$d caméras · %2$d en ligne</item>
+    </plurals>
 </resources>

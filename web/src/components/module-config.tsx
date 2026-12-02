@@ -197,7 +197,8 @@ export function ModuleSettingsCard({ source }: { source: SourceView }) {
     mutationFn: () =>
       api.updateSource(source.id, {
         driver: source.driver,
-        name: source.name,
+        // A module whose form asks a name (one source per camera) is named by it.
+        name: shown.name?.trim() || source.name,
         enabled: source.enabled,
         config: {
           ...Object.fromEntries(

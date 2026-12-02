@@ -79,6 +79,10 @@ kotlin {
             // Widgets of the home screen of the phone.
             implementation(libs.glance.appwidget)
             implementation(libs.work.runtime)
+            // The live view of the cameras.
+            implementation(libs.media3.exoplayer)
+            implementation(libs.media3.exoplayer.hls)
+            implementation(libs.media3.ui)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

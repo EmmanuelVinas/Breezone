@@ -33,6 +33,7 @@ import {
   Trash2,
   Undo2,
   Library,
+  Pencil,
   Zap,
 } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
@@ -62,7 +63,9 @@ import {
   extraFields,
   useDrivers,
 } from "@/components/module-config"
+import { brand } from "@/lib/brands"
 import { HardwareSchedulesCard } from "@/components/hardware-schedules"
+import { GROUPS, GroupDetail, groupId } from "@/components/module-group"
 import { RealtimeCard } from "@/components/realtime-areas"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -891,13 +894,15 @@ const DRIVER: Record<
     icon: Cctv,
     tone: "bg-primary/15 text-primary",
     connection: t(
-      "L'URL de l'image fixe de la caméra, sur le réseau local, avec son identifiant (Basic ou Digest, selon ce que la caméra demande)"
+      "L'URL du flux RTSP et/ou de l'image fixe de la caméra, sur le réseau local, avec son identifiant (Basic ou Digest, selon ce que la caméra demande)"
     ),
     every: t("toutes les 10 s"),
-    reads: t("l'image de la caméra, et si elle répond"),
+    reads: t(
+      "l'image de la caméra, si elle répond, et le direct quand un flux est donné (ouvert seulement pendant qu'on le regarde)"
+    ),
     writes: t("rien : lecture seule"),
     note: t(
-      "Une source par caméra. Hikvision : /ISAPI/Streaming/channels/101/picture ; Dahua : /cgi-bin/snapshot.cgi ; Axis : /axis-cgi/jpg/image.cgi. Créez de préférence un utilisateur en lecture seule sur la caméra."
+      "Une source par caméra, avec au moins une des deux URL. Hikvision : rtsp://…:554/Streaming/Channels/101 et /ISAPI/Streaming/channels/101/picture ; Dahua : /cgi-bin/snapshot.cgi ; Axis : /axis-cgi/jpg/image.cgi. Créez de préférence un utilisateur en lecture seule sur la caméra."
     ),
   },
   forecast_solar: {
@@ -941,13 +946,67 @@ function ModuleHead({
   name,
   sub,
   actions,
+  onRename,
 }: {
   icon: ReactNode
   tone: string
   name: string
   sub: string
   actions?: ReactNode
+  /** Makes the name editable (a pencil beside it). */
+  onRename?: (name: string) => void
 }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const save = () => {
+    const next = draft?.trim()
+    if (next && next !== name) onRename?.(next)
+    setDraft(null)
+  }
+  const title =
+    draft !== null ? (
+      <form
+        className="flex items-center gap-1.5"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save()
+        }}
+      >
+        <Input
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setDraft(null)}
+          aria-label={t("Nom du module")}
+          className="h-9 max-w-xs font-heading text-lg font-semibold"
+        />
+        <Button type="submit" size="icon" aria-label={t("Enregistrer")}>
+          <Check />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t("Annuler")}
+          onClick={() => setDraft(null)}
+        >
+          <X />
+        </Button>
+      </form>
+    ) : (
+      <h2 className="flex items-center gap-2 font-heading text-xl font-semibold">
+        {name}
+        {onRename && (
+          <button
+            type="button"
+            onClick={() => setDraft(name)}
+            aria-label={t("Renommer « {name} »", { name })}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            <Pencil className="size-4" />
+          </button>
+        )}
+      </h2>
+    )
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
@@ -960,7 +1019,7 @@ function ModuleHead({
           {icon}
         </span>
         <div className="min-w-0">
-          <h2 className="font-heading text-xl font-semibold">{name}</h2>
+          {title}
           <div className="text-sm text-muted-foreground">{sub}</div>
         </div>
       </div>
@@ -1151,12 +1210,27 @@ function SourceDetail({
   const manifest = manifestOf(source.driver)
   const cloud = withAccount(manifest)
   const charger = devices.find((x) => x.traits.includes("ev.charger@1"))
+  // A module that reaches no address of its own (a camera by its URLs, a table of ambience).
+  const addressed =
+    cloud || (manifest?.config ?? []).some((f) => f.name === "host")
+  const rename = useMutation({
+    mutationFn: (name: string) =>
+      api.updateSource(source.id, {
+        driver: source.driver,
+        name,
+        enabled: source.enabled,
+        config: source.config,
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sources"] }),
+    onError: (e) => toast.error(errorText(e)),
+  })
   return (
     <>
       <ModuleHead
         icon={<Icon className="size-5" />}
         tone={d?.tone ?? "bg-muted text-muted-foreground"}
         name={source.name}
+        onRename={(name) => rename.mutate(name)}
         sub={[
           modelDetail(source),
           devices.length === 1
@@ -1189,11 +1263,13 @@ function SourceDetail({
         </CardHeader>
         <CardContent className="grid gap-4">
           <div className="grid gap-1.5">
-            <span className="text-xs text-muted-foreground">
-              {cloud ? t("Compte ou service") : t("Adresse IP ou nom")}
-            </span>
+            {addressed && (
+              <span className="text-xs text-muted-foreground">
+                {cloud ? t("Compte ou service") : t("Adresse IP ou nom")}
+              </span>
+            )}
             <div className="flex flex-wrap gap-2">
-              {cloud ? (
+              {!addressed ? null : cloud ? (
                 <Button asChild variant="outline" className="flex-1">
                   <Link to="/settings?tab=accounts">
                     <Cloud /> {t("Réglages › Comptes et services")}
@@ -1380,6 +1456,8 @@ function AddModuleDialog({
   const [subnet, setSubnet] = useState("")
   const [host, setHost] = useState("")
   const manifestOf = useManifests()
+  const existing = useQuery({ queryKey: ["sources"], queryFn: api.sources })
+  const [, setParams] = useSearchParams()
   const [chosen, setDriver] = useState("")
   const scan = useMutation({
     mutationFn: () => api.scanProducts(subnet.trim() || undefined),
@@ -1834,6 +1912,21 @@ function AddModuleDialog({
                 const label =
                   byAddress.find((d) => d.id === driver)?.label ?? driver
                 const pairing = manifestOf(driver)?.pairing
+                // One more of a module shown as a list (a camera): added in its page.
+                if (
+                  driver in GROUPS &&
+                  (existing.data ?? []).some((x) => x.driver === driver)
+                ) {
+                  setParams((p) => {
+                    const next = new URLSearchParams(p)
+                    next.set("tab", "modules")
+                    next.set("module", groupId(driver))
+                    next.set("add", "1")
+                    return next
+                  })
+                  onClose()
+                  return
+                }
                 if (noAddress) {
                   if (needsMore(driver)) setConfiguring({ driver, name: label })
                   else addPlain.mutate({ driver, name: label })
@@ -2184,13 +2277,21 @@ export function ModulesTab({
   })
   const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
   const status = useQuery({ queryKey: ["status"], queryFn: api.status })
+  const manifestOf = useManifests()
 
   if (sources.isLoading) return <Skeleton className="h-48 rounded-3xl" />
   const all = devices.data ?? []
   const list = sources.data ?? []
   const wanted = params.get("module") ?? initial ?? "airzone"
-  const selected = list.find((s) => String(s.id) === wanted)
+  // The sources of a module shown together (the generic cameras) are one entry.
+  const grouped = (s: SourceView) => s.driver in GROUPS
+  const linked = list.find((s) => String(s.id) === wanted)
+  const group =
+    Object.keys(GROUPS).find((g) => wanted === groupId(g)) ??
+    (linked && grouped(linked) ? linked.driver : undefined)
+  const selected = group ? undefined : linked
   const browsing = wanted === "library"
+  const members = group ? list.filter((s) => s.driver === group) : []
   const choose = (id: string) =>
     setParams((p) => {
       const next = new URLSearchParams(p)
@@ -2248,7 +2349,7 @@ export function ModulesTab({
         )}
         {item(
           "airzone",
-          !selected,
+          !selected && !group,
           <AirVent className="size-4 text-heat" />,
           "Airzone",
           installations.length
@@ -2259,6 +2360,22 @@ export function ModulesTab({
         )}
         {list.map((s) => {
           const Icon = DRIVER[s.driver]?.icon ?? Zap
+          if (grouped(s)) {
+            const same = list.filter((x) => x.driver === s.driver)
+            // Once, where the first of them is.
+            if (same[0].id !== s.id) return null
+            const worst =
+              same.map(dotOf).find((d) => d === "bg-destructive") ??
+              same.map(dotOf).find((d) => d !== "bg-success") ??
+              "bg-success"
+            return item(
+              groupId(s.driver),
+              group === s.driver,
+              <Icon className="size-4 text-warning" />,
+              `${GROUPS[s.driver].label} · ${same.length}`,
+              worst
+            )
+          }
           return item(
             String(s.id),
             selected?.id === s.id,
@@ -2278,6 +2395,35 @@ export function ModulesTab({
       <div className="grid min-w-0 gap-5">
         {browsing ? (
           <LibraryPanel />
+        ) : group && members.length > 0 ? (
+          <GroupDetail
+            key={group}
+            driver={group}
+            sources={members}
+            devices={all.filter((d) =>
+              members.some((m) => m.id === d.source_id)
+            )}
+            opened={linked && grouped(linked) ? linked.id : undefined}
+            adding={params.get("add") === "1"}
+            head={(remove) => {
+              const Icon = DRIVER[group]?.icon ?? Zap
+              return (
+                <ModuleHead
+                  icon={<Icon className="size-5" />}
+                  tone={DRIVER[group]?.tone ?? "bg-muted text-muted-foreground"}
+                  name={GROUPS[group].label}
+                  sub={[
+                    `${brand(group)} ${manifestOf(group)?.version ?? ""}`.trim(),
+                    t("{n} {item}(s)", {
+                      n: members.length,
+                      item: GROUPS[group].item,
+                    }),
+                  ].join(" · ")}
+                  actions={remove}
+                />
+              )
+            }}
+          />
         ) : selected ? (
           <SourceDetail
             key={selected.id}

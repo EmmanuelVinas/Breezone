@@ -1,8 +1,8 @@
 [package]
 name = "breezone-module-generic_camera"
-version = "1.0.0"
+version = "1.1.0"
 edition.workspace = true
-description = "Any camera that gives a still image at a URL (Hikvision, Dahua, Reolink, Axis…), with Basic or Digest authentication"
+description = "Any camera that gives a still image at a URL or an RTSP stream (Hikvision, Dahua, Reolink, Axis…), with Basic or Digest authentication"
 
 [lib]
 crate-type = ["cdylib", "rlib"]

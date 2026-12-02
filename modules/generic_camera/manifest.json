@@ -1,6 +1,6 @@
 {
   "id": "generic_camera",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": {
     "en": "Generic camera",
     "es": "Cámara genérica",
@@ -14,22 +14,13 @@
   },
   "provides": {
     "traits": [
-      "camera@1.0"
+      "camera@1.1"
     ]
   },
   "models": [
-    "Caméras qui donnent une image fixe par une URL (Hikvision, Dahua, Reolink, Axis, Foscam…)"
+    "Caméras qui donnent une image fixe par une URL ou un flux RTSP (Hikvision, Dahua, Reolink, Axis, Foscam…)"
   ],
   "config": [
-    {
-      "name": "image_url",
-      "type": "string",
-      "label": {
-        "en": "URL of the still image (http://…)",
-        "es": "URL de la imagen fija (http://…)",
-        "fr": "URL de l'image fixe (http://…)"
-      }
-    },
     {
       "name": "name",
       "type": "string",
@@ -39,6 +30,26 @@
         "es": "Nombre de la cámara",
         "fr": "Nom de la caméra"
       }
+    },
+    {
+      "name": "stream_url",
+      "type": "string",
+      "optional": true,
+      "label": {
+        "en": "URL of the stream (rtsp://…), for the live view",
+        "es": "URL del flujo (rtsp://…), para el directo",
+        "fr": "URL du flux (rtsp://…), pour le direct"
+      }
+    },
+    {
+      "name": "image_url",
+      "type": "string",
+      "label": {
+        "en": "URL of the still image (http://…)",
+        "es": "URL de la imagen fija (http://…)",
+        "fr": "URL de l'image fixe (http://…)"
+      },
+      "optional": true
     },
     {
       "name": "username",

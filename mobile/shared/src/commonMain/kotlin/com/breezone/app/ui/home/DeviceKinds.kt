@@ -71,6 +71,7 @@ enum class DeviceKind(val id: String, val label: StringResource, val icon: Image
     Battery("battery", Res.string.kind_battery, FzIcons.BatteryMedium, AppPage.Energy),
     Energy("energy", Res.string.house_energy, FzIcons.Zap, AppPage.Energy),
     Sensor("sensor", Res.string.kind_sensors, FzIcons.Thermometer, null),
+    Camera("camera", Res.string.house_cameras, FzIcons.Cctv, AppPage.Cameras),
     Speaker("speaker", Res.string.kind_speakers, FzIcons.Speaker, null),
     Remote("remote", Res.string.kind_remotes, FzIcons.Gamepad2, null),
     Other("other", Res.string.kind_other, FzIcons.Box, null),

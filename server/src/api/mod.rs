@@ -10,6 +10,7 @@ mod federation;
 pub(crate) mod home;
 mod hvac;
 mod linked;
+mod live;
 mod mcp;
 pub mod media;
 mod modules;
@@ -41,6 +42,8 @@ pub fn router() -> Router<AppState> {
         .route("/media/{sig}/{file}/{name}", get(media::serve_named))
         .route("/media/folder/{sig}/{module}/{*path}", get(media::serve_folder))
         .route("/media/instance", get(media::instance))
+        // The live view of a camera, read by its token (see `live`).
+        .route("/live/{token}/{file}", get(live::file))
         .route("/api/media/folder", get(media::folder))
         .route("/api/media/profile", get(media::profile))
         .route("/api/media", post(media::upload).layer(axum::extract::DefaultBodyLimit::max(media::MAX_BYTES + 1)))
@@ -141,6 +144,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/devices/{id}", put(home::update_device))
         .route("/api/devices/{id}/actions", post(home::act))
         .route("/api/devices/{id}/picture", get(home::picture))
+        .route("/api/devices/{id}/live", post(live::open))
         .route("/api/devices/{id}/forecast", get(home::forecast))
         .route("/api/devices/charted", get(energy::charted))
         .route("/api/devices/{id}/history", get(energy::device_history))

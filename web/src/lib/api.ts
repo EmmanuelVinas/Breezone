@@ -761,6 +761,20 @@ export async function request<T>(
 }
 
 /** The last picture of a camera (its last event), as a blob: an `<img>` cannot send the token. */
+/** The live view of a camera: its HLS playlist, and what its video is. */
+export type LiveOpened = {
+  /** `/live/{token}/index.m3u8`, relative to the server. */
+  url: string
+  /** RFC 6381 (`avc1.4D401F`, `hvc1.1.6.L93.B0`). */
+  codec: string
+  width: number
+  height: number
+}
+
+/** Opens (or joins) the live view of a camera, once its first seconds are there. */
+export const openLive = (id: number) =>
+  request<LiveOpened>("POST", `/api/devices/${id}/live`)
+
 export async function devicePicture(id: number): Promise<Blob> {
   const token = await getAccessToken()
   const res = await fetch(appUrl(`/api/devices/${id}/picture`), {

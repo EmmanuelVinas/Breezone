@@ -7,6 +7,7 @@ import com.breezone.app.data.Installation
 import com.breezone.app.data.ServerDevices
 import com.breezone.app.data.TraitIds
 import com.breezone.app.resources.Res
+import com.breezone.app.resources.house_cameras
 import com.breezone.app.resources.house_charging
 import com.breezone.app.resources.house_climate
 import com.breezone.app.resources.house_energy
@@ -46,6 +47,7 @@ enum class AppPage(
     Lights(Res.string.house_lights, FzIcons.Lightbulb, { it.has(TraitIds.LIGHT) }),
     Shutters(Res.string.house_shutters, FzIcons.Blinds, { it.has(TraitIds.COVER) }),
     Ventilation(Res.string.house_ventilation, FzIcons.Fan, { it.has(TraitIds.VENTILATION_UNIT) || it.has(TraitIds.VENTILATION_ROOM) }),
+    Cameras(Res.string.house_cameras, FzIcons.Cctv, { it.has(TraitIds.CAMERA) }),
     Routines(Res.string.installation_tab_routines, FzIcons.Sparkles, { it.installation != null }),
     Schedules(Res.string.installation_tab_schedules, FzIcons.CalendarClock, { it.installation != null }),
     Settings(Res.string.tab_settings, FzIcons.Settings, { true }),

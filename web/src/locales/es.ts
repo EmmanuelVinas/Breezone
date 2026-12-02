@@ -1792,12 +1792,44 @@ const es: Record<string, string> = {
   "Tout relire chez Enedis ?": "¿Releer todo en Enedis?",
   "Breezone oublie les relevés Linky qu'il a gardés, y compris ceux des fichiers importés, puis relit la dernière année. Ils restent tant qu'Enedis n'a pas répondu.":
     "Breezone olvida las lecturas Linky que guardó, también las de los archivos importados, y luego relee el último año. Se mantienen hasta que Enedis responda.",
-  "L'URL de l'image fixe de la caméra, sur le réseau local, avec son identifiant (Basic ou Digest, selon ce que la caméra demande)":
-    "La URL de la imagen fija de la cámara, en la red local, con su usuario (Basic o Digest, según lo que pida la cámara)",
-  "l'image de la caméra, et si elle répond":
-    "la imagen de la cámara, y si responde",
-  "Une source par caméra. Hikvision : /ISAPI/Streaming/channels/101/picture ; Dahua : /cgi-bin/snapshot.cgi ; Axis : /axis-cgi/jpg/image.cgi. Créez de préférence un utilisateur en lecture seule sur la caméra.":
-    "Una fuente por cámara. Hikvision: /ISAPI/Streaming/channels/101/picture; Dahua: /cgi-bin/snapshot.cgi; Axis: /axis-cgi/jpg/image.cgi. Cree preferiblemente un usuario de solo lectura en la cámara.",
+  "L'URL du flux RTSP et/ou de l'image fixe de la caméra, sur le réseau local, avec son identifiant (Basic ou Digest, selon ce que la caméra demande)":
+    "La URL del flujo RTSP y/o de la imagen fija de la cámara, en la red local, con su usuario (Basic o Digest, según lo que pida la cámara)",
+  "l'image de la caméra, si elle répond, et le direct quand un flux est donné (ouvert seulement pendant qu'on le regarde)":
+    "la imagen de la cámara, si responde, y el directo cuando se da un flujo (abierto solo mientras alguien mira)",
+  "Une source par caméra, avec au moins une des deux URL. Hikvision : rtsp://…:554/Streaming/Channels/101 et /ISAPI/Streaming/channels/101/picture ; Dahua : /cgi-bin/snapshot.cgi ; Axis : /axis-cgi/jpg/image.cgi. Créez de préférence un utilisateur en lecture seule sur la caméra.":
+    "Una fuente por cámara, con al menos una de las dos URL. Hikvision: rtsp://…:554/Streaming/Channels/101 y /ISAPI/Streaming/channels/101/picture; Dahua: /cgi-bin/snapshot.cgi; Axis: /axis-cgi/jpg/image.cgi. Cree preferiblemente un usuario de solo lectura en la cámara.",
+  "La vidéo s'est interrompue.": "El vídeo se ha interrumpido.",
+  "Direct de « {name} »": "Directo de «{name}»",
+  DIRECT: "EN DIRECTO",
+  "Connexion à la caméra…": "Conectando con la cámara…",
+  "Ce flux est en H.265 : ce navigateur ne sait pas le lire. Réglez la caméra en H.264.":
+    "Este flujo está en H.265: este navegador no puede reproducirlo. Configure la cámara en H.264.",
+  Réessayer: "Reintentar",
+  "Un seul flux par caméra, partagé par tous ceux qui regardent ; il se ferme une minute après le dernier.":
+    "Un solo flujo por cámara, compartido por todos los que miran; se cierra un minuto después del último.",
+  "Image fixe": "Imagen fija",
+  "Pas d'image fixe : ouvrez le direct.": "Sin imagen fija: abra el directo.",
+  Direct: "Directo",
+  "L'image de chaque caméra et sonnette, et leur dernier événement ; le direct pour celles qui ont un flux.":
+    "La imagen de cada cámara y timbre, y su último evento; el directo para las que tienen un flujo.",
+  "Aucune caméra : ajoutez une caméra générique ou Reolink dans Réglages › Modules, ou connectez un compte EZVIZ dans Réglages › Comptes et services.":
+    "Ninguna cámara: añada una cámara genérica o Reolink en Ajustes › Módulos, o conecte una cuenta EZVIZ en Ajustes › Cuentas y servicios.",
+  "Caméras génériques": "Cámaras genéricas",
+  caméra: "cámara",
+  Flux: "Flujo",
+  Image: "Imagen",
+  Replier: "Plegar",
+  Déplier: "Desplegar",
+  "Retirer cette caméra": "Quitar esta cámara",
+  "Ses {n} {item}(s) disparaissent de Breezone, avec leurs réglages. Le matériel n'est pas modifié.":
+    "Sus {n} {item}(s) desaparecen de Breezone, con sus ajustes. El hardware no se modifica.",
+  "Une caméra par ligne : son flux pour le direct, son image fixe pour les cartes. Chacune garde son identifiant et son mot de passe (chiffré).":
+    "Una cámara por línea: su flujo para el directo, su imagen fija para las tarjetas. Cada una guarda su usuario y su contraseña (cifrada).",
+  "Ajouter une caméra": "Añadir una cámara",
+  Caméra: "Cámara",
+  "Nom du module": "Nombre del módulo",
+  "Renommer « {name} »": "Renombrar «{name}»",
+  "{n} {item}(s)": "{n} {item}(s)",
   "Changer les identifiants": "Cambiar las credenciales",
   Synchroniser: "Sincronizar",
   "Retirer le compte {name} ?": "¿Retirar la cuenta {name}?",
@@ -2015,10 +2047,6 @@ const es: Record<string, string> = {
   "Dernier coup de sonnette {when}": "Último timbrazo {when}",
   "Pas de coup de sonnette depuis le démarrage du serveur":
     "Ningún timbrazo desde que arrancó el servidor",
-  "La dernière image de chaque caméra et sonnette, et leur dernier événement. Le direct viendra plus tard.":
-    "La última imagen de cada cámara y timbre, y su último evento. El directo llegará más adelante.",
-  "Aucune caméra : connectez un compte EZVIZ dans Réglages › Comptes et services.":
-    "Ninguna cámara: conecte una cuenta EZVIZ en Ajustes › Cuentas y servicios.",
   "Bouton {n} appuyé": "Botón {n} pulsado",
   "Aucun automatisme sur ce bouton": "Ninguna automatización en este botón",
   "Bouton {n}": "Botón {n}",

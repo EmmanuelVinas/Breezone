@@ -1,6 +1,6 @@
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { BellRing, Cctv, ImageOff, RefreshCw } from "lucide-react"
+import { BellRing, Cctv, ImageOff, Play, RefreshCw } from "lucide-react"
 import type { DeviceView } from "@/lib/api"
 import { ApiError, api, devicePicture } from "@/lib/api"
 import { relativeTime } from "@/lib/format"
@@ -8,6 +8,7 @@ import { cameraEvent } from "@/lib/sensors"
 import { t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { PageHeader } from "@/components/app-shell"
+import { LiveDialog } from "@/components/camera-live"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -38,6 +39,7 @@ function usePicture(device: DeviceView) {
 function CameraCard({ device }: { device: DeviceView }) {
   const s = device.state ?? {}
   const { url, picture, imageAt } = usePicture(device)
+  const [live, setLive] = useState(false)
   const doorbell = device.kind === "doorbell"
   const online = s.online === true
   const lastAt = num(s.last_event_at)
@@ -48,7 +50,9 @@ function CameraCard({ device }: { device: DeviceView }) {
       : picture.error
         ? t("L'image n'a pas pu être lue.")
         : imageAt === null
-          ? t("Pas encore d'image aujourd'hui.")
+          ? s.live === true
+            ? t("Pas d'image fixe : ouvrez le direct.")
+            : t("Pas encore d'image aujourd'hui.")
           : null
   return (
     <Card className="overflow-hidden rounded-3xl py-0">
@@ -74,7 +78,24 @@ function CameraCard({ device }: { device: DeviceView }) {
             {t("Mouvement")}
           </Badge>
         )}
+        {s.live === true && (
+          <Button
+            size="sm"
+            className="absolute right-3 bottom-3 rounded-full shadow-lg"
+            onClick={() => setLive(true)}
+          >
+            <Play /> {t("Direct")}
+          </Button>
+        )}
       </div>
+      {s.live === true && (
+        <LiveDialog
+          device={device}
+          poster={url}
+          open={live}
+          onOpenChange={setLive}
+        />
+      )}
       <CardContent className="grid gap-2 pb-5">
         <div className="flex items-center gap-2">
           {doorbell ? (
@@ -137,7 +158,7 @@ export function CamerasPage() {
       <PageHeader
         title={t("Caméras")}
         description={t(
-          "La dernière image de chaque caméra et sonnette, et leur dernier événement. Le direct viendra plus tard."
+          "L'image de chaque caméra et sonnette, et leur dernier événement ; le direct pour celles qui ont un flux."
         )}
         actions={
           <Button
@@ -156,7 +177,7 @@ export function CamerasPage() {
       ) : all.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           {t(
-            "Aucune caméra : connectez un compte EZVIZ dans Réglages › Comptes et services."
+            "Aucune caméra : ajoutez une caméra générique ou Reolink dans Réglages › Modules, ou connectez un compte EZVIZ dans Réglages › Comptes et services."
           )}
         </p>
       ) : (

@@ -50,6 +50,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.breezone.app.data.CameraState
 import com.breezone.app.data.CurrentInstallation
 import com.breezone.app.data.DeviceView
 import com.breezone.app.data.Hub
@@ -75,6 +76,8 @@ import com.breezone.app.ui.icons.FzIcons
 import com.breezone.app.ui.screens.AddServerScreen
 import com.breezone.app.data.ConnectLinks
 import kotlinx.coroutines.flow.filterNotNull
+import com.breezone.app.ui.screens.CameraLiveScreen
+import com.breezone.app.ui.screens.CamerasScreen
 import com.breezone.app.ui.screens.ChargeProfilesScreen
 import com.breezone.app.ui.screens.ChargingScreen
 import com.breezone.app.ui.screens.EnergyScreen
@@ -116,6 +119,8 @@ import org.koin.compose.koinInject
 @Serializable data class ShutterRoute(val serverId: String, val deviceId: Long)
 @Serializable data class VentilationRoute(val serverId: String)
 @Serializable data class VentilationRoomRoute(val serverId: String, val deviceId: Long)
+@Serializable data class CamerasRoute(val serverId: String)
+@Serializable data class CameraLiveRoute(val serverId: String, val deviceId: Long)
 @Serializable data class ModulePageRoute(val serverId: String, val installationId: Long, val module: String, val page: String)
 @Serializable data class ZoneRoute(val serverId: String, val installationId: Long, val systemId: Long, val zoneId: Long)
 
@@ -131,6 +136,7 @@ private fun AppPage.route(c: CurrentInstallation): Any = when (this) {
     AppPage.Lights -> LightsRoute(c.serverId)
     AppPage.Shutters -> ShuttersRoute(c.serverId)
     AppPage.Ventilation -> VentilationRoute(c.serverId)
+    AppPage.Cameras -> CamerasRoute(c.serverId)
     AppPage.Settings -> SettingsRoute
 }
 
@@ -220,6 +226,7 @@ fun App() {
                 DeviceKind.Light -> nav.navigate(LightRoute(serverId, d.id))
                 DeviceKind.Shutter, DeviceKind.Window, DeviceKind.Door -> nav.navigate(ShutterRoute(serverId, d.id))
                 DeviceKind.RoomAir -> nav.navigate(VentilationRoomRoute(serverId, d.id))
+                DeviceKind.Camera -> if (d.stateAs(CameraState.serializer())?.live == true) nav.navigate(CameraLiveRoute(serverId, d.id)) else c?.let { switchTo(nav, AppPage.Cameras.route(it)) }
                 DeviceKind.Climate -> d.zoneRef()?.let { (sys, zone) -> d.installationId?.let { nav.navigate(ZoneRoute(serverId, it, sys, zone)) } }
                 else -> d.deviceKind.page?.let { page -> if (c != null) switchTo(nav, page.route(c)) }
             }
@@ -318,6 +325,14 @@ fun App() {
                 composable<VentilationRoomRoute> { entry ->
                     val r = entry.toRoute<VentilationRoomRoute>()
                     VentilationRoomScreen(r.serverId, r.deviceId, onBack = { nav.popBackStack() })
+                }
+                composable<CamerasRoute> { entry ->
+                    val r = entry.toRoute<CamerasRoute>()
+                    CamerasScreen(r.serverId, onLive = { nav.navigate(CameraLiveRoute(r.serverId, it)) })
+                }
+                composable<CameraLiveRoute> { entry ->
+                    val r = entry.toRoute<CameraLiveRoute>()
+                    CameraLiveScreen(r.serverId, r.deviceId, onBack = { nav.popBackStack() })
                 }
                 composable<ZoneRoute> { entry ->
                     val r = entry.toRoute<ZoneRoute>()

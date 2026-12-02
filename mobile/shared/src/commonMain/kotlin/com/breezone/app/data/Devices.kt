@@ -127,6 +127,7 @@ object TraitIds {
     const val PANEL = "solar.panel@1"
     const val POWER = "energy.power@1"
     const val FORECAST = "solar.forecast@1"
+    const val CAMERA = "camera@1"
 }
 
 enum class ChargerShown { Available, Plugged, Charging, Paused, Fault }

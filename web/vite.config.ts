@@ -21,6 +21,8 @@ export default defineConfig({
     proxy: {
       "/api": { target: server, ws: true, changeOrigin: true },
       "/health": { target: server },
+      // The live view of a camera: its playlist and segments, read by their token.
+      "/live": { target: server },
     },
   },
 })

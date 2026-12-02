@@ -85,6 +85,9 @@ webpki-roots = { version = "1", optional = true }
 webrtc-dtls = { version = "0.12", optional = true }
 webrtc-util = { version = "0.11", optional = true, default-features = false, features = ["conn"] }
 symphonia = { version = "0.5", default-features = false, features = ["mp3", "aac", "isomp4", "flac", "vorbis", "ogg", "wav", "pcm"] }
+# The live view of the cameras: RTSP, its H.264 / H.265 frames and their MP4 sample entries.
+# Its `pretty-hex` stays at 0.4.1 in Cargo.lock: 0.4.3 added a field retina does not fill.
+retina = "0.4.22"
 
 [features]
 default = ["wasm"]

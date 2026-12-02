@@ -1,14 +1,19 @@
-//! Any camera that gives a still image at a URL, as the « generic camera » of Home Assistant:
-//! Hikvision (`/ISAPI/Streaming/channels/101/picture`), Dahua (`/cgi-bin/snapshot.cgi`), Reolink
+//! Any camera that gives a still image at a URL, or an RTSP stream, as the « generic camera » of
+//! Home Assistant: Hikvision (`/ISAPI/Streaming/channels/101/picture`,
+//! `rtsp://…:554/Streaming/Channels/101`), Dahua (`/cgi-bin/snapshot.cgi`), Reolink
 //! (`/cgi-bin/api.cgi?cmd=Snap&channel=0&user=…&password=…`), Axis (`/axis-cgi/jpg/image.cgi`)…
 //!
-//! A source is one camera (`camera@1`). Its picture is asked of the camera each time Breezone
-//! wants it; the camera says which authentication it wants (`WWW-Authenticate`: Basic or Digest)
-//! when it refuses the first request. Its own HTTPS certificate is accepted (Breezone allows it on
-//! the local network only).
+//! A source is one camera (`camera@1`), with at least one of the two URLs. Its picture is asked of
+//! the camera each time Breezone wants it; the camera says which authentication it wants
+//! (`WWW-Authenticate`: Basic or Digest) when it refuses the first request. Its own HTTPS
+//! certificate is accepted (Breezone allows it on the local network only).
+//!
+//! The stream is not read here: the core reads it (`stream_url`, `username`, `password`) for the
+//! live view, only while someone watches. The module tells it is there (`live`) and checks that
+//! the camera answers RTSP (an `OPTIONS`, no video) when there is no still image to ask.
 
 use base64::Engine;
-use breezone_module_sdk::{device, host, json, module, Described, Driver, Error, Map, Picture, Result, State, Value};
+use breezone_module_sdk::{device, host, json, module, Described, Driver, Error, Map, Picture, ReadUntil, Result, State, Value};
 use md5::{Digest, Md5};
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -93,8 +98,35 @@ fn media_type(data: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// The address of an RTSP URL, for a TCP connection: `tcp://host:port` (554 by default).
+fn rtsp_address(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("rtsp://")?;
+    let authority = rest.split('/').next().unwrap_or_default();
+    let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    if host.is_empty() {
+        return None;
+    }
+    let has_port = host.rsplit_once(':').is_some_and(|(_, p)| p.chars().all(|c| c.is_ascii_digit()) && !host.ends_with(']'));
+    Some(if has_port { format!("tcp://{host}") } else { format!("tcp://{host}:554") })
+}
+
+/// The URL without the credentials typed in it, as an RTSP request names it.
+fn without_credentials(url: &str) -> String {
+    match url.split_once("://") {
+        Some((scheme, rest)) => {
+            let (authority, path) = rest.split_once('/').map_or((rest, ""), |(a, p)| (a, p));
+            let host = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+            format!("{scheme}://{host}/{path}")
+        }
+        None => url.to_string(),
+    }
+}
+
 pub struct Camera {
-    url: String,
+    /// The still image, if given.
+    url: Option<String>,
+    /// The RTSP stream, if given (read by the core).
+    stream: Option<String>,
     name: String,
     user: String,
     password: String,
@@ -104,21 +136,45 @@ pub struct Camera {
 }
 
 impl Camera {
-    fn get(&self, authorization: Option<&str>) -> Result<host::Answer> {
+    fn get(&self, url: &str, authorization: Option<&str>) -> Result<host::Answer> {
         let headers: Vec<(&str, &str)> = authorization.map(|a| vec![("Authorization", a)]).unwrap_or_default();
-        host::request_insecure("GET", &self.url, &headers, None, TIMEOUT_MS)
+        host::request_insecure("GET", url, &headers, None, TIMEOUT_MS)
+    }
+
+    /// Whether the camera answers RTSP on the address of its stream (an `OPTIONS`: no video).
+    fn answers_rtsp(&self, stream: &str) -> Result<()> {
+        let address = rtsp_address(stream).ok_or_else(|| Error::Invalid("l'URL du flux commence par rtsp://".into()))?;
+        let ask = format!("OPTIONS {} RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: Breezone\r\n\r\n", without_credentials(stream));
+        let answer = host::exchange(&address, ask.as_bytes(), ReadUntil::Idle(300), TIMEOUT_MS)?;
+        if answer.starts_with(b"RTSP/1.") {
+            Ok(())
+        } else {
+            Err(Error::Unreachable("la caméra ne répond pas en RTSP à l'URL du flux".into()))
+        }
+    }
+
+    /// Whether the camera answers: its picture when there is one, else its stream.
+    fn check(&self) -> Result<()> {
+        match (&self.url, &self.stream) {
+            (Some(_), _) => self.fetch().map(|_| ()),
+            (None, Some(stream)) => self.answers_rtsp(stream),
+            (None, None) => Err(Error::Invalid("donnez l'URL du flux ou celle de l'image fixe".into())),
+        }
     }
 
     /// The picture of now, with the authentication the camera asks for.
     fn fetch(&self) -> Result<Picture> {
-        let mut answer = self.get(None)?;
+        let Some(url) = self.url.as_deref() else {
+            return Err(Error::Unsupported("pas d'URL d'image fixe : ouvrez le direct".into()));
+        };
+        let mut answer = self.get(url, None)?;
         if answer.status == 401 && !self.user.is_empty() {
             let asked = answer.headers.iter().filter(|h| h.name.eq_ignore_ascii_case("www-authenticate")).map(|h| h.value.clone()).collect::<Vec<_>>();
             let authorization = match asked.iter().find(|v| v.trim_start().to_ascii_lowercase().starts_with("digest")) {
-                Some(d) => digest(&self.user, &self.password, uri_of(&self.url), &challenge(d), &cnonce()),
+                Some(d) => digest(&self.user, &self.password, uri_of(url), &challenge(d), &cnonce()),
                 None => format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(format!("{}:{}", self.user, self.password))),
             };
-            answer = self.get(Some(&authorization))?;
+            answer = self.get(url, Some(&authorization))?;
         }
         match answer.status {
             401 | 403 if self.user.is_empty() => return Err(Error::Invalid("la caméra demande un nom d'utilisateur et un mot de passe".into())),
@@ -137,7 +193,7 @@ impl Camera {
         Ok(Picture { data: answer.body, media_type })
     }
 
-    fn checked(&self, result: Result<Picture>) -> Result<Picture> {
+    fn checked<T>(&self, result: Result<T>) -> Result<T> {
         self.online.set(Some(result.is_ok()));
         self.checked_at.set(host::now());
         result
@@ -146,32 +202,41 @@ impl Camera {
 
 impl Driver for Camera {
     fn open(config: Value, secret: Option<Value>) -> Result<Self> {
-        let url = config["image_url"].as_str().map(str::trim).filter(|u| !u.is_empty()).ok_or_else(|| Error::Invalid("l'URL de l'image est requise".into()))?.to_string();
-        if !url.starts_with("http://") && !url.starts_with("https://") {
+        let field = |k: &str| config[k].as_str().map(str::trim).filter(|u| !u.is_empty()).map(str::to_string);
+        let (url, stream) = (field("image_url"), field("stream_url"));
+        if url.is_none() && stream.is_none() {
+            return Err(Error::Invalid("donnez l'URL du flux ou celle de l'image fixe".into()));
+        }
+        if url.as_deref().is_some_and(|u| !u.starts_with("http://") && !u.starts_with("https://")) {
             return Err(Error::Invalid("l'URL de l'image commence par http:// ou https://".into()));
+        }
+        if stream.as_deref().is_some_and(|u| !u.starts_with("rtsp://")) {
+            return Err(Error::Invalid("l'URL du flux commence par rtsp://".into()));
         }
         let name = config["name"].as_str().map(str::trim).filter(|n| !n.is_empty()).unwrap_or("Caméra").to_string();
         let user = config["username"].as_str().map(str::trim).unwrap_or_default().to_string();
         let password = secret.and_then(|v| v["password"].as_str().map(str::to_string)).unwrap_or_default();
-        Ok(Camera { url, name, user, password, online: Cell::new(None), checked_at: Cell::new(0) })
+        Ok(Camera { url, stream, name, user, password, online: Cell::new(None), checked_at: Cell::new(0) })
     }
 
-    /// The camera must give its picture: a wrong URL or password is told when it is added.
+    /// The camera must give its picture (or answer RTSP): a wrong URL or password is told when it
+    /// is added.
     fn describe(&self) -> Result<Described> {
-        self.checked(self.fetch())?;
+        self.checked(self.check())?;
         Ok(Described { model: "Caméra générique".into(), firmware: None, identity: None, devices: vec![device("camera", "camera", &["camera@1"], self.name.clone())] })
     }
 
     fn read(&self) -> Result<Vec<(String, State)>> {
         let now = host::now();
         if self.online.get().is_none() || now - self.checked_at.get() >= CHECK_EVERY {
-            let _ = self.checked(self.fetch());
+            let _ = self.checked(self.check());
         }
         let online = self.online.get().unwrap_or(false);
         let mut st = Map::new();
         st.insert("online".into(), json!(online));
         st.insert("motion".into(), json!(false));
-        if online {
+        st.insert("live".into(), json!(self.stream.is_some()));
+        if online && self.url.is_some() {
             // A new picture every few seconds while it is shown.
             st.insert("image_at".into(), json!(now - now % PICTURE_EVERY));
         }
@@ -183,13 +248,17 @@ impl Driver for Camera {
     }
 
     fn picture(&self, _reference: &str) -> Result<Picture> {
+        if self.url.is_none() {
+            return self.fetch();
+        }
         self.checked(self.fetch())
     }
 
     fn diagnostic(&self) -> Result<Value> {
         let p = self.fetch();
         Ok(json!({
-            "path": uri_of(&self.url).split('?').next(),
+            "path": self.url.as_deref().map(|u| uri_of(u).split('?').next().unwrap_or_default().to_string()),
+            "stream": self.stream.as_deref().map(|s| self.answers_rtsp(s).map(|_| "answers").unwrap_or_else(|_| "no answer")),
             "authentication": !self.user.is_empty(),
             "picture": p.as_ref().map(|p| json!({"type": p.media_type, "bytes": p.data.len()})).unwrap_or_else(|e| json!({"error": format!("{e:?}")})),
         }))
@@ -266,5 +335,19 @@ mod tests {
         let page: Camera = testing::open(json!({"image_url": "http://192.168.1.66/page"}), None);
         assert!(matches!(page.picture("camera"), Err(Error::Invalid(m)) if m.contains("pas une image")));
         assert!(matches!(Camera::open(json!({"image_url": "rtsp://cam/stream"}), None), Err(Error::Invalid(_))));
+        assert!(matches!(Camera::open(json!({"name": "Rien"}), None), Err(Error::Invalid(m)) if m.contains("flux")));
+    }
+
+    #[test]
+    fn a_stream_only_camera_answers_rtsp() {
+        testing::reset();
+        testing::answer_exchange("tcp://192.168.1.70:554", b"RTSP/1.0 401 Unauthorized\r\nCSeq: 1\r\n\r\n".to_vec());
+        let cam: Camera = testing::open(json!({"stream_url": "rtsp://viewer:pw@192.168.1.70/Streaming/Channels/101", "name": "Allée"}), None);
+        let s = testing::check(&cam, MANIFEST);
+        assert_eq!((s["camera"]["online"].clone(), s["camera"]["live"].clone()), (json!(true), json!(true)));
+        assert!(s["camera"].get("image_at").is_none(), "no still image to ask");
+        assert!(matches!(cam.picture("camera"), Err(Error::Unsupported(_))));
+        assert_eq!(rtsp_address("rtsp://u:p@cam.local:8554/a"), Some("tcp://cam.local:8554".into()));
+        assert_eq!(without_credentials("rtsp://u:p@cam/a/b?c=1"), "rtsp://cam/a/b?c=1");
     }
 }

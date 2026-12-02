@@ -7,6 +7,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
@@ -213,6 +214,16 @@ class BreezoneApi(
 
     /** The devices automations put on the solar surplus, in the order it is shared. */
     suspend fun surplus(): SurplusView = call(HttpMethod.Get, "/api/surplus")
+
+    /** The picture of a camera now (its last event's for a doorbell). */
+    suspend fun picture(deviceId: Long): ByteArray {
+        val response = send(HttpMethod.Get, "/api/devices/$deviceId/picture", null)
+        if (!response.status.isSuccess()) throw ApiException(response.status.value, errorMessage(response.bodyAsText(), response.status))
+        return response.bodyAsBytes()
+    }
+
+    /** Opens (or joins) the live view of a camera, once its first seconds are there. */
+    suspend fun openLive(deviceId: Long): LiveOpened = call(HttpMethod.Post, "/api/devices/$deviceId/live")
 
     suspend fun linky(days: Int = 30): LinkyView = call(HttpMethod.Get, "/api/energy/linky?days=$days")
     /** The energy of a local day ("YYYY-MM-DD"), today by default. */
