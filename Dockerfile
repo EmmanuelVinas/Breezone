@@ -82,7 +82,7 @@ COPY --from=server /src/host.json /host.json
 COPY --from=server /src/modules-out /modules
 
 # --- Runtime -------------------------------------------------------------------------------
-FROM alpine:3.22
+FROM alpine:3.24
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="Breezone" \
       org.opencontainers.image.description="Local control of Airzone HVAC systems: server, web UI and API for the mobile app. Not affiliated with Airzone." \
