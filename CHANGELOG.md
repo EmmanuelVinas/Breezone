@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0-beta.5] - 2026-12-02
+
 ### Fixed
 
 - The picture of a camera another Breezone server shares is shown: it is asked of that server,
@@ -2134,7 +2136,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.4...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.5...HEAD
+[0.15.0-beta.5]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.4...v0.15.0-beta.5
 [0.15.0-beta.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.3...v0.15.0-beta.4
 [0.14.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.12.0...v0.13.0
