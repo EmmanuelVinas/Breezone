@@ -6,6 +6,23 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0-beta.3] - 2026-12-02
+
+### Added
+
+- The live view of a camera, on the web and in the app (Android and iOS): the server reads the
+  camera's RTSP stream only while someone watches, without transcoding, one stream per camera
+  shared by every viewer, closed a minute after the last one. A generic camera takes the URL of its
+  stream, of its still image, or both; an H.265 stream the browser cannot play says so (Generic
+  camera 1.1.0).
+- The generic cameras gather in one module in Settings › Modules, one line per camera, each with
+  its stream, its image, its user and its password; every module can be renamed.
+
+### Fixed
+
+- Linky is read again: Enedis cut the former routes of Conso API, its new ones are used (Linky
+  1.2.0).
+
 ## [0.15.0-beta.2] - 2026-12-02
 
 ### Added
@@ -2096,7 +2113,7 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.3...HEAD
 [0.14.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.12.0...v0.13.0
 [0.13.0-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.9...v0.13.0-beta.10
