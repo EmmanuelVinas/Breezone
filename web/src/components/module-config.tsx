@@ -131,7 +131,8 @@ export function AddWithConfig({
     mutationFn: () =>
       api.createSource({
         driver: info.id,
-        name,
+        // A module whose form asks a name (one source per camera) is named by it.
+        name: values.name?.trim() || name,
         config: {
           ...configOf(fields, values),
           ...(deviceId ? { device_id: deviceId } : {}),

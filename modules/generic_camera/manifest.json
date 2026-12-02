@@ -1,0 +1,74 @@
+{
+  "id": "generic_camera",
+  "version": "1.0.0",
+  "name": {
+    "en": "Generic camera",
+    "es": "Cámara genérica",
+    "fr": "Caméra générique"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "camera@1.0"
+    ]
+  },
+  "models": [
+    "Caméras qui donnent une image fixe par une URL (Hikvision, Dahua, Reolink, Axis, Foscam…)"
+  ],
+  "config": [
+    {
+      "name": "image_url",
+      "type": "string",
+      "label": {
+        "en": "URL of the still image (http://…)",
+        "es": "URL de la imagen fija (http://…)",
+        "fr": "URL de l'image fixe (http://…)"
+      }
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "optional": true,
+      "label": {
+        "en": "Name of the camera",
+        "es": "Nombre de la cámara",
+        "fr": "Nom de la caméra"
+      }
+    },
+    {
+      "name": "username",
+      "type": "string",
+      "optional": true,
+      "label": {
+        "en": "User name",
+        "es": "Usuario",
+        "fr": "Nom d'utilisateur"
+      }
+    },
+    {
+      "name": "password",
+      "type": "password",
+      "optional": true,
+      "label": {
+        "en": "Password",
+        "es": "Contraseña",
+        "fr": "Mot de passe"
+      }
+    }
+  ],
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "read_every_s": 10,
+  "optional_calls": [
+    "picture",
+    "diagnostic"
+  ]
+}

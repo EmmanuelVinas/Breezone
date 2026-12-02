@@ -180,6 +180,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "breezone-module-generic_camera"
+version = "1.0.0"
+dependencies = [
+ "base64",
+ "breezone-module-sdk",
+ "getrandom 0.4.3",
+ "md-5",
+]
+
+[[package]]
 name = "breezone-module-homekit"
 version = "1.0.1"
 dependencies = [

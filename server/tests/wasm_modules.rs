@@ -970,6 +970,7 @@ async fn the_shipped_modules_load() {
         ("shelly", json!({"host": "192.168.1.40"})),
         ("trydan", json!({"host": "192.168.1.37"})),
         ("reolink", json!({"host": "192.168.1.50"})),
+        ("generic_camera", json!({"image_url": "http://192.168.1.51/snap"})),
         ("hoymiles", json!({"host": "192.168.1.60"})),
         ("anker", json!({"host": "192.168.1.61"})),
         ("deye", json!({"host": "192.168.1.63", "serial": "4123456789"})),

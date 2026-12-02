@@ -887,6 +887,19 @@ const DRIVER: Record<
       "Un coup de sonnette Reolink est un appui de bouton : il peut déclencher un automatisme."
     ),
   },
+  generic_camera: {
+    icon: Cctv,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "L'URL de l'image fixe de la caméra, sur le réseau local, avec son identifiant (Basic ou Digest, selon ce que la caméra demande)"
+    ),
+    every: t("toutes les 10 s"),
+    reads: t("l'image de la caméra, et si elle répond"),
+    writes: t("rien : lecture seule"),
+    note: t(
+      "Une source par caméra. Hikvision : /ISAPI/Streaming/channels/101/picture ; Dahua : /cgi-bin/snapshot.cgi ; Axis : /axis-cgi/jpg/image.cgi. Créez de préférence un utilisateur en lecture seule sur la caméra."
+    ),
+  },
   forecast_solar: {
     icon: CloudSun,
     tone: "bg-warning/15 text-warning",

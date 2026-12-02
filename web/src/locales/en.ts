@@ -1772,6 +1772,12 @@ const en: Record<string, string> = {
   "Tout relire chez Enedis ?": "Read everything again from Enedis?",
   "Breezone oublie les relevés Linky qu'il a gardés, y compris ceux des fichiers importés, puis relit la dernière année. Ils restent tant qu'Enedis n'a pas répondu.":
     "Breezone forgets the Linky readings it kept, those of imported files too, then reads the last year again. They stay until Enedis has answered.",
+  "L'URL de l'image fixe de la caméra, sur le réseau local, avec son identifiant (Basic ou Digest, selon ce que la caméra demande)":
+    "The URL of the camera's still image, on the local network, with its user (Basic or Digest, as the camera asks)",
+  "l'image de la caméra, et si elle répond":
+    "the picture of the camera, and whether it answers",
+  "Une source par caméra. Hikvision : /ISAPI/Streaming/channels/101/picture ; Dahua : /cgi-bin/snapshot.cgi ; Axis : /axis-cgi/jpg/image.cgi. Créez de préférence un utilisateur en lecture seule sur la caméra.":
+    "One source per camera. Hikvision: /ISAPI/Streaming/channels/101/picture; Dahua: /cgi-bin/snapshot.cgi; Axis: /axis-cgi/jpg/image.cgi. Preferably create a read-only user on the camera.",
   "Changer les identifiants": "Change the credentials",
   Synchroniser: "Synchronise",
   "Retirer le compte {name} ?": "Remove the {name} account?",

@@ -20,6 +20,7 @@ export const BRAND: Record<string, string> = {
   tasmota: "Tasmota",
   tplink: "TP-Link",
   reolink: "Reolink",
+  generic_camera: "Caméra générique",
   forecast_solar: "Forecast.Solar",
 }
 
