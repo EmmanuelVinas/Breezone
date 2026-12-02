@@ -73,3 +73,7 @@ actual fun localNetworkBlocked(): Boolean {
 }
 
 actual fun sha256(bytes: ByteArray): ByteArray = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+
+actual fun logError(what: String, error: Throwable) {
+    android.util.Log.w("Breezone", what, error)
+}

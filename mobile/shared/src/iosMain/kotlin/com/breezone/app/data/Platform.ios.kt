@@ -45,3 +45,7 @@ actual fun sha256(bytes: ByteArray): ByteArray {
     }
     return out.toByteArray()
 }
+
+actual fun logError(what: String, error: Throwable) {
+    println("Breezone: $what: ${error::class.simpleName}: ${error.message}")
+}

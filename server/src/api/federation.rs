@@ -1233,6 +1233,22 @@ pub async fn act(State(state): State<AppState>, Path(id): Path<i64>, auth: Share
     Ok(Json(serde_json::json!({ "ok": true, "state": state_now })))
 }
 
+/// The picture of a shared camera, for the node it is shared with (read-only shares too).
+pub async fn picture(State(state): State<AppState>, Path(id): Path<i64>, auth: ShareAuth) -> ApiResult<axum::response::Response> {
+    use axum::response::IntoResponse;
+    let all = crate::devices::list(&state).await?;
+    if !node_devices::shared_devices(&auth.scope, &all).iter().any(|d| d.id == id) {
+        return Err(ApiError::not_found("appareil non partagé"));
+    }
+    let view = all.iter().find(|d| d.id == id).ok_or_else(|| ApiError::not_found("appareil non partagé"))?;
+    let (Some(source_id), Some(reference)) = (view.source_id, view.reference.as_str()) else { return Err(ApiError::not_found("appareil non partagé")) };
+    match state.drivers.picture(source_id, reference).await {
+        Ok((bytes, kind)) => Ok(([(axum::http::header::CONTENT_TYPE, kind), (axum::http::header::CACHE_CONTROL, "private, no-store")], bytes).into_response()),
+        Err(crate::drivers::DriverError::Unsupported(m)) => Err(ApiError::conflict(m)),
+        Err(e) => Err(ApiError::bad_gateway(e.to_string())),
+    }
+}
+
 fn certificate_trusted(server: &str) -> Text {
     crate::text!(
         "Certificat HTTPS du serveur « {0} » accepté manuellement",

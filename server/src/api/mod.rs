@@ -108,6 +108,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/federation/installations/{id}/zones/{system_id}/{zone_id}", patch(federation::control))
         .route("/api/federation/installations/{id}/schedules", post(federation::schedule))
         .route("/api/federation/devices/{id}/actions", post(federation::act))
+        .route("/api/federation/devices/{id}/picture", get(federation::picture))
         // Routines
         .route("/api/routines", get(routines::list).post(routines::create))
         .route("/api/routines/{id}", get(routines::get).put(routines::update).delete(routines::delete))

@@ -342,6 +342,26 @@ impl Driver for NodeDriver {
         })
     }
 
+    /// The picture of a camera, asked of the node that shares it.
+    fn picture<'a>(&'a self, reference: &'a str) -> DriverFuture<'a, (Vec<u8>, &'static str)> {
+        Box::pin(async move {
+            let n = self.node().await?;
+            let d = n.visible().find(|d| d.id.to_string() == reference).ok_or_else(|| DriverError::Unreachable(format!("{reference}: no longer shared")))?;
+            let client = n.client.as_ref().ok_or_else(|| DriverError::Unreachable(format!("clé du nœud « {} » illisible : ajoutez-le de nouveau", n.name)))?;
+            let (bytes, kind) = client.picture(d.id).await.map_err(|e| match e {
+                NodeError::Rejected { status: 404 | 409, message } => DriverError::Unsupported(message.current()),
+                other => DriverError::Unreachable(other.text().current()),
+            })?;
+            let kind = match kind.split(';').next().unwrap_or_default().trim() {
+                "image/png" => "image/png",
+                "image/webp" => "image/webp",
+                "image/gif" => "image/gif",
+                _ => "image/jpeg",
+            };
+            Ok((bytes, kind))
+        })
+    }
+
     fn describe_each_read(&self) -> bool {
         true
     }

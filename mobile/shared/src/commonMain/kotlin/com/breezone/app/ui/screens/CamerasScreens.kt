@@ -51,6 +51,7 @@ import com.breezone.app.data.Hub
 import com.breezone.app.data.LiveOpened
 import com.breezone.app.data.ServerDevices
 import com.breezone.app.data.TraitIds
+import com.breezone.app.data.logError
 import com.breezone.app.resources.*
 import com.breezone.app.ui.components.LiveVideo
 import com.breezone.app.ui.icons.FzIcons
@@ -86,7 +87,8 @@ private fun cameraPicture(hub: Hub, serverId: String, d: DeviceView): Picture {
             Picture.Shown(api.picture(d.id).decodeToImageBitmap())
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            logError("picture of camera ${d.id} not read", e)
             if (picture is Picture.Shown) picture else Picture.Failed
         }
     }
@@ -188,8 +190,10 @@ fun CameraLiveScreen(serverId: String, deviceId: Long, onBack: () -> Unit) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: ApiException) {
+            logError("live view of camera $deviceId not opened", e)
             Live.Failed(e.message)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            logError("live view of camera $deviceId not opened", e)
             Live.Failed(null)
         }
     }

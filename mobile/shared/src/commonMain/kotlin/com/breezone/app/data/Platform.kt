@@ -19,3 +19,6 @@ expect fun deviceName(): String
  * refused). Used to explain a connection failure instead of showing a timeout.
  */
 expect fun localNetworkBlocked(): Boolean
+
+/** Writes a failure to the system log (logcat, the iOS console), for whom debugs the app. */
+expect fun logError(what: String, error: Throwable)

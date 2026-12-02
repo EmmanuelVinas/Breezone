@@ -562,6 +562,18 @@ impl NodeClient {
         self.send(reqwest::Method::POST, &path, Some(body), Some(actor)).await
     }
 
+    /// The picture of a camera the node shares: its bytes and their media type.
+    pub async fn picture(&self, remote_id: i64) -> Result<(Vec<u8>, String), NodeError> {
+        let path = format!("/api/federation/devices/{remote_id}/picture");
+        let resp = self.request(reqwest::Method::GET, &path, None, None, None).await?;
+        if !resp.status().is_success() {
+            return Err(Self::decode::<serde_json::Value>(resp).await.err().unwrap_or_else(|| NodeError::Unreachable(Text::plain("no picture"))));
+        }
+        let kind = resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("image/jpeg").to_string();
+        let bytes = resp.bytes().await.map_err(|e| NodeError::Unreachable(describe(&e).0))?;
+        Ok((bytes.to_vec(), kind))
+    }
+
     /// Asks the node to change the Airzone schedules of one of its installations.
     pub async fn schedule(&self, remote_id: i64, op: &crate::airzone_schedules::ScheduleOp, actor: &str) -> Result<serde_json::Value, NodeError> {
         let path = format!("/api/federation/installations/{remote_id}/schedules");

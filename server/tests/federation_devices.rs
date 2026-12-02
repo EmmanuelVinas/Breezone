@@ -281,3 +281,33 @@ async fn the_climate_part_gives_every_installation_of_the_node() {
     sites.home.call(Method::PUT, &path, Some(json!({"hidden_parts":[]}))).await;
     assert_eq!(remote().await, 1);
 }
+
+#[tokio::test]
+async fn the_picture_of_a_shared_camera_comes_through_the_node() {
+    // A camera at the office whose still image is a small PNG.
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\nnot really a png, enough for the type";
+    let camera = serve(Router::new().route("/snap.png", get(|| async { ([(axum::http::header::CONTENT_TYPE, "image/png")], PNG) }))).await;
+    let sites = Sites::new("camera", json!([{"part":"cameras","permission":"read"}])).await;
+    let (s, v) = sites
+        .office
+        .call(
+            Method::POST,
+            "/api/sources",
+            Some(json!({"driver":"generic_camera","name":"Portail","config":{"name":"Portail","image_url": format!("http://127.0.0.1:{camera}/snap.png")}})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    sites.sync().await;
+
+    let cam = sites.home_device("camera@1").await.expect("the camera, shared");
+    let resp = sites.home.http.get(format!("{}/api/devices/{}/picture", sites.home.base, cam["id"])).bearer_auth(&sites.home.token).send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(resp.headers()["content-type"], "image/png");
+    assert_eq!(resp.bytes().await.unwrap().as_ref(), PNG);
+
+    // The office no longer shares its cameras: no picture any more.
+    let (s, _) = sites.office.call(Method::PUT, &format!("/api/shares/{}", sites.share_id), Some(json!({"label":"Maison","parts":[{"part":"energy","permission":"read"}]}))).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _) = sites.home.call(Method::GET, &format!("/api/devices/{}/picture", cam["id"]), None).await;
+    assert_ne!(s, StatusCode::OK);
+}

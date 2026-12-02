@@ -6,6 +6,13 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The picture of a camera another Breezone server shares is shown: it is asked of that server,
+  which must have this version too (web, app).
+- The mobile app writes why a camera's picture or live view failed to the system log (logcat,
+  the iOS console).
+
 ## [0.15.0-beta.4] - 2026-12-02
 
 ### Changed
