@@ -19,6 +19,9 @@ concurrency:
 
 jobs:
   deploy:
+    # The github-pages environment only accepts main: started from another branch, the job is
+    # skipped instead of failing.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment:
       name: github-pages

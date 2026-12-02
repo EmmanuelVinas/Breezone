@@ -6,6 +6,15 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-02
+
+The first stable release of 0.14: everything of its betas below, above all Sonos speakers through
+their local API and a table of ambience that drives them like a mixing desk (two decks, a
+crossfader, pads, playlists, the albums of a folder of the server, scenarios), with Hue lights
+streaming in real time to the music; modules that add their own pages and drive the devices of
+other modules; sharing between servers by parts of the home; the password changed from the app;
+and what follows.
+
 ## [0.14.0-beta.13] - 2026-12-01
 
 ### Added
@@ -2060,7 +2069,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.12.0...v0.13.0
 [0.13.0-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.9...v0.13.0-beta.10
 [0.13.0-beta.9]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.8...v0.13.0-beta.9
