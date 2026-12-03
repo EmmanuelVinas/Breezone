@@ -6,6 +6,19 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0-beta.7] - 2026-12-03
+
+### Fixed
+
+- Changing installation in the app shows only the installation chosen: its pages no longer come
+  back with the one left (the air conditioning of the previous one until the app was closed), and
+  its lights, scenes, rooms, shutters, ventilation, charger and cameras are only its own (app).
+- With an installation another server shares, the settings no longer show this server's
+  administration (its modules, users, rooms, electricity…), which belongs to its own installations;
+  the menu drops Modules likewise (web).
+- The panel beside the lights only opens for a light with more to set than on and off (intensity,
+  white, colours); a light that only turns on and off is driven from its card (web).
+
 ## [0.15.0-beta.6] - 2026-12-03
 
 ### Added
@@ -2155,7 +2168,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.6...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.7...HEAD
+[0.15.0-beta.7]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.6...v0.15.0-beta.7
 [0.15.0-beta.6]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.5...v0.15.0-beta.6
 [0.15.0-beta.5]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.4...v0.15.0-beta.5
 [0.15.0-beta.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.3...v0.15.0-beta.4
