@@ -29,6 +29,7 @@ import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { errorText } from "@/lib/format"
 import { glow, kelvinColor } from "@/lib/light-color"
+import { hasSettings, panelLight } from "@/lib/light-panel"
 
 /** The state of a light, as `light@1` describes it. */
 type LightState = {
@@ -110,10 +111,13 @@ export function LightCard({
   // The selected light is framed by its colour while it is lit in colour; the others keep the
   // plain edge of a card.
   const tinted = selected && lit && s.mode === "color" && !!s.color
+  // Only a light with more than on and off opens the panel beside the page.
+  const selectable = hasSettings(light)
   return (
     <Card
       className={cn(
-        "cursor-pointer gap-3 rounded-3xl py-4 transition-shadow",
+        "gap-3 rounded-3xl py-4 transition-shadow",
+        selectable && "cursor-pointer",
         selected && "ring-2 ring-primary"
       )}
       style={
@@ -125,7 +129,7 @@ export function LightCard({
             }
           : undefined
       }
-      onClick={onSelect}
+      onClick={selectable ? onSelect : undefined}
     >
       <CardContent className="grid gap-3 px-4">
         <div className="flex items-center justify-between gap-2">
@@ -566,7 +570,7 @@ export function LightsPage() {
   const all = home.page.devices.filter(isLight)
   const rooms = home.page.rooms
   const lit = all.filter((d) => stateOf(d).on && d.available)
-  const shown = all.find((d) => d.id === selected) ?? all[0]
+  const shown = panelLight(all, selected)
   const generated = lightsLayout(rooms, all)
   const description = all.length
     ? [
@@ -614,7 +618,14 @@ export function LightsPage() {
     )
   return (
     <SelectionContext.Provider
-      value={{ selected: shown?.id ?? null, select: setSelected }}
+      value={{
+        selected: shown?.id ?? null,
+        // A light that only turns on and off has nothing more to show beside the page.
+        select: (id) => {
+          const d = all.find((x) => x.id === id)
+          if (d && hasSettings(d)) setSelected(id)
+        },
+      }}
     >
       <Board
         page="lights"

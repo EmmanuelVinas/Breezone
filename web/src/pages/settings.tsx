@@ -42,6 +42,8 @@ import {
 } from "@/components/device-access-editor"
 import { ElectricityTab } from "@/components/electricity/electricity-tab"
 import { ModulesTab } from "@/components/modules-tab"
+import { serverSettingsApply, settingsTabs } from "@/lib/settings-tabs"
+import { useChosenInstallation } from "@/lib/selected-installation"
 import { ConnectionBadge, ConnectionDot } from "@/components/connection-badge"
 import { Confirm } from "@/components/confirm"
 import { ServersTab } from "@/components/federation"
@@ -1274,24 +1276,23 @@ export function SettingsPage() {
         : params.get("airzone")
           ? "installations"
           : null
-  const tabs = [
-    ...(admin ? [{ id: "breezone", label: "Breezone" }] : []),
-    ...(admin ? [{ id: "servers", label: t("Serveurs") }] : []),
-    ...(admin ? [{ id: "users", label: t("Utilisateurs") }] : []),
-    ...(admin ? [{ id: "modules", label: t("Modules") }] : []),
-    ...(admin ? [{ id: "accounts", label: t("Comptes et services") }] : []),
-    ...(admin ? [{ id: "rooms", label: t("Pièces") }] : []),
-    ...(admin ? [{ id: "electricity", label: t("Électricité") }] : []),
-    { id: "devices", label: t("Appareils connectés") },
-    { id: "account", label: t("Mon compte") },
-  ]
+  const status = useQuery({
+    queryKey: ["status"],
+    queryFn: api.status,
+    staleTime: 60_000,
+  })
+  const chosen = useChosenInstallation()
+  // This server's administration only once the installation chosen is known to be its own.
+  const manage =
+    admin && !status.isPending && serverSettingsApply(chosen, status.data ?? [])
+  const tabs = settingsTabs(admin, manage)
   // Nodes and shares are one tab now: the old links lead to it.
   const asked =
     params.get("tab") === "nodes" || params.get("tab") === "shares"
       ? "servers"
       : params.get("tab")
   const tab =
-    airzone && admin
+    airzone && manage
       ? "modules"
       : tabs.some((x) => x.id === asked)
         ? asked!
@@ -1319,17 +1320,17 @@ export function SettingsPage() {
             </TabsTrigger>
           ))}
         </TabsList>
-        {admin && (
+        {manage && (
           <TabsContent value="servers">
             <ServersTab />
           </TabsContent>
         )}
-        {admin && (
+        {manage && (
           <TabsContent value="users">
             <UsersTab />
           </TabsContent>
         )}
-        {admin && (
+        {manage && (
           <TabsContent value="modules">
             <ModulesTab
               initial={airzone ? "airzone" : undefined}
@@ -1342,22 +1343,22 @@ export function SettingsPage() {
             />
           </TabsContent>
         )}
-        {admin && (
+        {manage && (
           <TabsContent value="accounts">
             <AccountsTab />
           </TabsContent>
         )}
-        {admin && (
+        {manage && (
           <TabsContent value="rooms">
             <RoomsTab />
           </TabsContent>
         )}
-        {admin && (
+        {manage && (
           <TabsContent value="electricity">
             <ElectricityTab />
           </TabsContent>
         )}
-        {admin && (
+        {manage && (
           <TabsContent value="breezone" className="grid gap-6">
             <UpdateTab />
             <ConfigTransfer />

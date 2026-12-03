@@ -365,7 +365,8 @@ export function AppShell({
     (n.when === "ventilation" && modules.ventilation) ||
     (n.when === "camera" && modules.camera) ||
     (n.when === "charger" && modules.charger) ||
-    (n.when === "admin" && user?.role === "admin")
+    // This server's modules, only while the installation chosen is its own.
+    (n.when === "admin" && user?.role === "admin" && modules.ours)
   // The pages of this server's modules (an « Ambiance » page…), with its installations.
   const modulePages: NavItem[] = modules.ours
     ? (pages ?? []).map((p) => ({
