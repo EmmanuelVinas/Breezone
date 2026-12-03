@@ -1,5 +1,6 @@
 package com.breezone.app.ui.screens
 
+import com.breezone.app.ui.home.installationDevices
 import com.breezone.app.data.Room
 import com.breezone.app.data.BlockTypes
 import com.breezone.app.data.MobilePages
@@ -211,8 +212,7 @@ internal fun ShutterRoomCard(serverId: String, room: Room?, list: List<DeviceVie
 @Composable
 fun ShuttersScreen(serverId: String, installationId: Long?, nav: HomeNav, onBack: (() -> Unit)?) {
     val hub = koinInject<Hub>()
-    val all by hub.devices.collectAsState()
-    val data = all[serverId] ?: ServerDevices()
+    val data = installationDevices(serverId, installationId)
     val covers = data.withTrait(TraitIds.COVER)
     // Faster while one moves: its position shows as it goes.
     val anyMoving = covers.any { hub.coverView(serverId, it).moving() }

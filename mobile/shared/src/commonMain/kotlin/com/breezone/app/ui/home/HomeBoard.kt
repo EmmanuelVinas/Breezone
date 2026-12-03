@@ -1,5 +1,6 @@
 package com.breezone.app.ui.home
 
+import com.breezone.app.data.devicesOf
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +52,6 @@ import com.breezone.app.data.HomeFacts
 import com.breezone.app.data.Hub
 import com.breezone.app.data.MOBILE_PAGE
 import com.breezone.app.data.Routine
-import com.breezone.app.data.ServerDevices
 import com.breezone.app.data.WeatherView
 import com.breezone.app.data.generateMobileLayout
 import com.breezone.app.data.installation
@@ -87,7 +87,7 @@ fun HomeBoard(serverId: String, installationId: Long, nav: HomeNav, onInstallati
     val server = servers.firstOrNull { it.account.id == serverId }
     val inst = servers.installation(serverId, installationId)
     val installations = server?.installations.orEmpty()
-    val serverDevices = (all[serverId] ?: ServerDevices()).of(inst, installations)
+    val serverDevices = servers.devicesOf(all, serverId, installationId)
     LaunchedEffect(serverId) { hub.followDevices(serverId, everyMs = 10_000) }
 
     // The layout: null while it is read, `generated` when nobody arranged one.

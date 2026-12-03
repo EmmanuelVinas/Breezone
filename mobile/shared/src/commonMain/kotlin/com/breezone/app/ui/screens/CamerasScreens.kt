@@ -1,5 +1,6 @@
 package com.breezone.app.ui.screens
 
+import com.breezone.app.ui.home.installationDevices
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -146,10 +147,9 @@ private fun CameraCard(hub: Hub, serverId: String, d: DeviceView, onLive: (Long)
 
 /** The cameras and doorbells: their picture, and the live view of those with a stream. */
 @Composable
-fun CamerasScreen(serverId: String, onLive: (Long) -> Unit) {
+fun CamerasScreen(serverId: String, installationId: Long?, onLive: (Long) -> Unit) {
     val hub = koinInject<Hub>()
-    val all by hub.devices.collectAsState()
-    val data = all[serverId] ?: ServerDevices()
+    val data = installationDevices(serverId, installationId)
     val cameras = data.withTrait(TraitIds.CAMERA).sortedWith(compareByDescending<DeviceView> { it.kind == "doorbell" }.thenBy { it.name })
     LaunchedEffect(serverId) { hub.followDevices(serverId) }
     val online = cameras.count { it.camera().online }

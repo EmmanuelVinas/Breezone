@@ -1,5 +1,6 @@
 package com.breezone.app.ui.screens
 
+import com.breezone.app.ui.home.installationDevices
 import com.breezone.app.data.BlockTypes
 import com.breezone.app.data.MobilePages
 import com.breezone.app.data.fixedBlock
@@ -149,9 +150,8 @@ internal fun ValvesCard(data: ServerDevices, onOpen: (Long) -> Unit) {
 @Composable
 fun VentilationScreen(serverId: String, installationId: Long?, nav: HomeNav, onBack: (() -> Unit)?) {
     val hub = koinInject<Hub>()
-    val all by hub.devices.collectAsState()
     val status by hub.deviceStatus.collectAsState()
-    val data = all[serverId] ?: ServerDevices()
+    val data = installationDevices(serverId, installationId)
     val unit = data.withTrait(TraitIds.VENTILATION_UNIT).firstOrNull()
     val valves = data.withTrait(TraitIds.VENTILATION_ROOM).filter { unit == null || it.sourceId == unit.sourceId }
     PageBoard(

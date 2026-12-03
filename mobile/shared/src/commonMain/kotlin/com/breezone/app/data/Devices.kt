@@ -92,11 +92,35 @@ data class ServerDevices(
     val modules: List<DeviceView> get() = devices.filter { it.sourceId != null }
     fun withTrait(traitId: String) = modules.filter { it.has(traitId) }
 
-    /** What goes with an installation (see [goesWith]): the pages of the modules with this server's. */
-    fun of(installation: Installation?, all: List<Installation>) = copy(
-        devices = devices.filter { it.goesWith(installation, all) },
-        pages = if (ownModulesGoWith(installation, all)) pages else emptyList(),
-    )
+    /**
+     * What goes with an installation (see [goesWith]): the scenes that set its devices, the rooms
+     * holding them, the pages of the modules with this server's.
+     */
+    fun of(installation: Installation?, all: List<Installation>): ServerDevices {
+        if (installation == null) return this
+        val own = ownModulesGoWith(installation, all)
+        val kept = devices.filter { it.goesWith(installation, all) }
+        val ids = kept.mapTo(HashSet()) { it.id }
+        val roomIds = kept.mapNotNullTo(HashSet()) { it.roomId }
+        return copy(
+            devices = kept,
+            rooms = if (own) rooms else rooms.filter { it.id in roomIds },
+            scenes = scenes.filter { s -> if (s.deviceIds.isEmpty()) own else s.deviceIds.any { it in ids } },
+            pages = if (own) pages else emptyList(),
+        )
+    }
+}
+
+/**
+ * What a screen of an installation shows of a server's devices: only what goes with it, and nothing
+ * while it is not known yet ([installationId] null: everything of the server).
+ */
+fun List<ServerState>.devicesOf(all: Map<String, ServerDevices>, serverId: String, installationId: Long?): ServerDevices {
+    val server = firstOrNull { it.account.id == serverId }
+    val data = all[serverId] ?: ServerDevices()
+    if (installationId == null) return data
+    val installation = server?.installations?.firstOrNull { it.id == installationId } ?: return ServerDevices()
+    return data.of(installation, server.installations)
 }
 
 /**

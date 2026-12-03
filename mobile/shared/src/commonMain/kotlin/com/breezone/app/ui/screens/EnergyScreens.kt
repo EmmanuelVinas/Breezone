@@ -1,5 +1,6 @@
 package com.breezone.app.ui.screens
 
+import com.breezone.app.ui.home.installationDevices
 import com.breezone.app.data.BlockTypes
 import com.breezone.app.data.MobilePages
 import com.breezone.app.data.fixedBlock
@@ -495,9 +496,8 @@ internal fun ChargerPanel(serverId: String, charger: DeviceView, onProfiles: (()
 @Composable
 fun ChargingScreen(serverId: String, installationId: Long?, nav: HomeNav, onBack: (() -> Unit)? = null) {
     val hub = koinInject<Hub>()
-    val all by hub.devices.collectAsState()
     val status by hub.deviceStatus.collectAsState()
-    val data = all[serverId] ?: ServerDevices()
+    val data = installationDevices(serverId, installationId)
     val charger: DeviceView? = data.withTrait(TraitIds.CHARGER).firstOrNull()
     PageBoard(
         serverId = serverId,

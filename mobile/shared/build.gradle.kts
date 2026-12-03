@@ -119,6 +119,8 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
+            // Navigation between installations (ui/InstallationNavigationTest.kt).
+            implementation(libs.compose.uiTest)
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.breezone.app.ui.home
 
+import com.breezone.app.data.devicesOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.breezone.app.data.DeviceView
 import com.breezone.app.data.Hub
-import com.breezone.app.data.ServerDevices
 import com.breezone.app.data.installation
 import com.breezone.app.resources.Res
 import com.breezone.app.resources.module_pad
@@ -104,8 +104,7 @@ fun ModulePageScreen(serverId: String, installationId: Long?, module: String, pa
     val deviceStatus by hub.deviceStatus.collectAsState()
     val commandStatus by hub.commandStatus.collectAsState()
     val inst = installationId?.let { servers.installation(serverId, it) }
-    val server = servers.firstOrNull { it.account.id == serverId }
-    val data = (all[serverId] ?: ServerDevices()).of(inst, server?.installations.orEmpty())
+    val data = servers.devicesOf(all, serverId, installationId)
     LaunchedEffect(serverId) { hub.followDevices(serverId, withScenes = true) }
     val page = data.pages.firstOrNull { it.module == module && it.id == pageId }
     val ctx = HomeContext(

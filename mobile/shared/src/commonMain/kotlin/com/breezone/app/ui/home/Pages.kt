@@ -1,9 +1,14 @@
 package com.breezone.app.ui.home
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.breezone.app.data.Hub
 import com.breezone.app.data.Installation
+import com.breezone.app.data.devicesOf
 import com.breezone.app.data.ServerDevices
 import com.breezone.app.data.TraitIds
 import com.breezone.app.resources.Res
@@ -22,6 +27,16 @@ import com.breezone.app.resources.tab_settings
 import com.breezone.app.ui.icons.FzIcons
 import com.breezone.app.ui.theme.Fz
 import org.jetbrains.compose.resources.StringResource
+import org.koin.compose.koinInject
+
+/** The devices of a server a screen of an installation shows (see [devicesOf]). */
+@Composable
+fun installationDevices(serverId: String, installationId: Long?): ServerDevices {
+    val hub = koinInject<Hub>()
+    val servers by hub.servers.collectAsState()
+    val all by hub.devices.collectAsState()
+    return remember(servers, all, serverId, installationId) { servers.devicesOf(all, serverId, installationId) }
+}
 
 /** What decides which pages an installation has: its zones, and the devices of its server's modules. */
 data class PageContext(

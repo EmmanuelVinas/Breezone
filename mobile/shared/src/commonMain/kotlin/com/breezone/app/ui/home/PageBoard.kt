@@ -1,5 +1,6 @@
 package com.breezone.app.ui.home
 
+import com.breezone.app.data.devicesOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -32,7 +33,6 @@ import com.breezone.app.data.DashboardBlock
 import com.breezone.app.data.DashboardLayout
 import com.breezone.app.data.Hub
 import com.breezone.app.data.Routine
-import com.breezone.app.data.ServerDevices
 import com.breezone.app.data.installation
 import com.breezone.app.resources.*
 import com.breezone.app.ui.icons.FzIcons
@@ -78,8 +78,7 @@ fun PageBoard(
     val commandStatus by hub.commandStatus.collectAsState()
     val scope = rememberCoroutineScope()
     val inst = installationId?.let { servers.installation(serverId, it) }
-    val server = servers.firstOrNull { it.account.id == serverId }
-    val serverDevices = (all[serverId] ?: ServerDevices()).of(inst, server?.installations.orEmpty())
+    val serverDevices = servers.devicesOf(all, serverId, installationId)
 
     var saved by remember(serverId, installationId, page) { mutableStateOf<DashboardLayout?>(null) }
     var loaded by remember(serverId, installationId, page) { mutableStateOf(installationId == null) }
