@@ -6,6 +6,25 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0-beta.6] - 2026-12-03
+
+### Added
+
+- A camera can be a block of a home page: its last picture, its live view when it has one, its
+  last event; it takes half the width (web).
+
+### Changed
+
+- The last picture read of each camera is kept, so that coming back to the cameras shows it at
+  once while the next one is read, also after a restart of the app; the web UI forgets them on
+  logging out (web, app).
+
+### Fixed
+
+- A light or a switch turned on or off shows its new state at once and keeps it until the device
+  reports it, instead of staying put (web) or going back and over again (app) while slow hardware
+  takes a few seconds to answer. A refused command goes back with its message.
+
 ## [0.15.0-beta.5] - 2026-12-02
 
 ### Fixed
@@ -2136,7 +2155,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.5...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.6...HEAD
+[0.15.0-beta.6]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.5...v0.15.0-beta.6
 [0.15.0-beta.5]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.4...v0.15.0-beta.5
 [0.15.0-beta.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.3...v0.15.0-beta.4
 [0.14.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0...v0.14.0
