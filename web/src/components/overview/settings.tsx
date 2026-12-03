@@ -955,9 +955,15 @@ function catalog(home: Home): Entry[] {
         for (const d of home.devices.filter(
           (x) => shown(x) || deviceType(x).id === "remote"
         ))
-          add(t("Appareils"), `device:${d.id}`, d.name, type, {
-            device_id: d.id,
-          })
+          add(
+            t("Appareils"),
+            `device:${d.id}`,
+            d.name,
+            type,
+            { device_id: d.id },
+            // A camera's picture is unreadable in a quarter.
+            deviceType(d).id === "camera" ? "half" : undefined
+          )
         break
       case "chart":
         for (const d of home.devices) {

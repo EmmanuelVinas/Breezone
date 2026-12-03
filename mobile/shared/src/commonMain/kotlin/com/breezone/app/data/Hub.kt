@@ -179,6 +179,7 @@ class Hub(
         jobs.remove(id)?.cancel()
         _servers.update { list -> list.filterNot { it.account.id == id } }
         _devices.update { it - id }
+        CameraPictures.forget(id)
         if (_current.value?.serverId == id) {
             _current.value = null
             store.remove(CURRENT_KEY)
@@ -328,6 +329,10 @@ class Hub(
     /** The estimated moves of shutters, by "server/device". */
     val coverMotions = CoverMotions()
 
+    private val expectedStates = ExpectedStates()
+
+    private fun List<DeviceView>.withExpected(serverId: String) = map { it.copy(state = expectedStates.view("$serverId/${it.id}", it.state)) }
+
     private val _deviceStatus = MutableStateFlow<Map<String, CommandStatus>>(emptyMap())
     /** Commands sent to devices of modules, by "server/device". */
     val deviceStatus: StateFlow<Map<String, CommandStatus>> = _deviceStatus.asStateFlow()
@@ -345,7 +350,7 @@ class Hub(
         val pages = runCatching { api.uiPages() }.getOrNull()
         updateDevices(serverId) { d ->
             d.copy(
-                devices = devices ?: d.devices,
+                devices = devices?.withExpected(serverId) ?: d.devices,
                 rooms = rooms ?: d.rooms,
                 scenes = scenes ?: d.scenes,
                 pages = pages ?: d.pages,
@@ -364,10 +369,6 @@ class Hub(
         }
     }
 
-    /**
-     * Applies an action of a trait to a device of a module: [optimistic] is shown at once, the
-     * answer of the server replaces it; on failure the devices are read again.
-     */
     /** A call to a server whose failure is said in [messages] (null then). */
     suspend fun <T> attempt(serverId: String, call: suspend BreezoneApi.() -> T): T? {
         val api = apis[serverId] ?: return null
@@ -425,10 +426,15 @@ class Hub(
         }
     }
 
+    /**
+     * Applies an action of a trait to a device of a module: [optimistic] is shown at once and kept
+     * until the device says it (see [ExpectedStates]); on failure the devices are read again.
+     */
     fun act(serverId: String, device: DeviceView, trait: String, action: String, params: JsonObject, optimistic: JsonObject? = null) {
         val api = apis[serverId] ?: return
         val key = "$serverId/${device.id}"
         if (optimistic != null) {
+            expectedStates.expect(key, optimistic)
             updateDevices(serverId) { d ->
                 d.copy(devices = d.devices.map { if (it.id == device.id) it.copy(state = JsonObject((it.state ?: JsonObject(emptyMap())) + optimistic)) else it })
             }
@@ -436,13 +442,14 @@ class Hub(
         _deviceStatus.update { it + (key to CommandStatus.Pending) }
         scope.launch {
             try {
-                val after = api.act(device.id, DeviceActionInput(trait, action, params))
+                val after = listOf(api.act(device.id, DeviceActionInput(trait, action, params))).withExpected(serverId).first()
                 updateDevices(serverId) { d -> d.copy(devices = d.devices.map { if (it.id == after.id) after else it }) }
                 _deviceStatus.update { it - key }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 coverMotions.stop(key)
+                expectedStates.forget(key)
                 _deviceStatus.update { it + (key to CommandStatus.Error) }
                 _messages.tryEmit(getString(Res.string.hub_command_refused, e.message.orEmpty()))
                 refreshDevices(serverId)

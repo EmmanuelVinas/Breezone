@@ -5,6 +5,13 @@ import type { WeatherView } from "@/lib/weather"
 export const ANDROID_APP_URL =
   "https://play.google.com/store/apps/details?id=com.breezone.app"
 import { appUrl } from "@/lib/base"
+import {
+  expectState,
+  forgetExpected,
+  showExpected,
+  withExpected,
+} from "@/lib/expected-state"
+import { queryClient } from "@/lib/query-client"
 import { lang } from "@/lib/i18n"
 import type {
   ChargeMode,
@@ -1788,7 +1795,10 @@ export const api = {
     request<Presence>("PUT", "/api/presence", { home }),
   automationRuns: (id: number) =>
     request<AutomationRun[]>("GET", `/api/automations/${id}/runs`),
-  devices: () => request<DeviceView[]>("GET", "/api/devices"),
+  devices: () =>
+    request<DeviceView[]>("GET", "/api/devices").then((list) =>
+      list.map((d) => withExpected(d))
+    ),
   /** The history of a device over a period (timestamps), `bucket` seconds per point. */
   deviceHistoryBetween: (
     id: number,
@@ -1813,17 +1823,31 @@ export const api = {
       "GET",
       `/api/devices/${id}/history?hours=${hours}&points=${points}`
     ),
-  act: (
+  /** What a `set` asks shows at once and stays until the device says it (see `expected-state`). */
+  act: async (
     id: number,
     trait: string,
     action: string,
     params: Record<string, unknown>
-  ) =>
-    request<DeviceView>("POST", `/api/devices/${id}/actions`, {
-      trait,
-      action,
-      params,
-    }),
+  ) => {
+    const held = action === "set" && expectState(id, params)
+    if (held) showExpected()
+    try {
+      return withExpected(
+        await request<DeviceView>("POST", `/api/devices/${id}/actions`, {
+          trait,
+          action,
+          params,
+        })
+      )
+    } catch (e) {
+      if (held) {
+        forgetExpected(id)
+        queryClient.invalidateQueries({ queryKey: ["devices"] })
+      }
+      throw e
+    }
+  },
   energyLive: () => request<EnergyLive>("GET", "/api/energy/live"),
   linky: (days = 30) =>
     request<LinkyView>("GET", `/api/energy/linky?days=${days}`),

@@ -22,3 +22,6 @@ expect fun localNetworkBlocked(): Boolean
 
 /** Writes a failure to the system log (logcat, the iOS console), for whom debugs the app. */
 expect fun logError(what: String, error: Throwable)
+
+/** The app's cache directory (files the system may delete when short of space), or null. */
+expect fun cacheDirectory(): String?

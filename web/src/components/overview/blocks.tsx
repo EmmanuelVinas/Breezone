@@ -23,6 +23,7 @@ import {
   kwh,
   MODE_LABEL,
   number,
+  relativeTime,
   time,
   watts,
 } from "@/lib/format"
@@ -30,7 +31,8 @@ import { t, tn } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { Sparkline, fieldFormat } from "@/components/sparkline"
 import { WeatherCard } from "@/components/weather-card"
-import { sensorText } from "@/lib/sensors"
+import { cameraEvent, sensorText } from "@/lib/sensors"
+import { CameraCard } from "@/components/camera-card"
 import {
   PriceCompact,
   PriceNow,
@@ -245,6 +247,21 @@ function look(
     }
     case "sensor":
       return { ...none, value: sensorText(s) }
+    case "camera": {
+      const at = num(s.last_event_at)
+      return {
+        ...none,
+        text: s.online === true ? t("en ligne") : t("hors ligne"),
+        value:
+          typeof s.last_event === "string" && at
+            ? t("{event}, {when}", {
+                event: cameraEvent(s.last_event),
+                when: relativeTime(at),
+              })
+            : null,
+        tone: s.motion === true ? "text-warning" : null,
+      }
+    }
     case "speaker": {
       const playing = s.playing === true
       const words = (v: unknown) => (typeof v === "string" && v ? v : null)
@@ -611,6 +628,8 @@ function DeviceBlock({ id, curve }: { id: number; curve?: string }) {
       )
     case "remote":
       return <RemoteCard device={d} />
+    case "camera":
+      return <CameraCard device={d} />
     case "climate": {
       const ref = d.reference as { system_id?: number; zone_id?: number }
       const zone = installation?.zones.find(

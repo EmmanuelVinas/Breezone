@@ -77,3 +77,6 @@ actual fun sha256(bytes: ByteArray): ByteArray = java.security.MessageDigest.get
 actual fun logError(what: String, error: Throwable) {
     android.util.Log.w("Breezone", what, error)
 }
+
+actual fun cacheDirectory(): String? =
+    runCatching { org.koin.core.context.GlobalContext.get().get<Context>().cacheDir.absolutePath }.getOrNull()

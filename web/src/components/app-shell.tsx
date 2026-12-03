@@ -28,6 +28,7 @@ import type { LiveState } from "@/hooks/use-live"
 import { ANDROID_APP_URL, api, currentUser } from "@/lib/api"
 import { appUrl } from "@/lib/base"
 import { cn } from "@/lib/utils"
+import { forgetCameraPictures } from "@/components/camera-picture"
 import {
   useGoesWithChosen,
   useSelectedInstallationId,
@@ -421,6 +422,7 @@ export function AppShell({
   const logout = async () => {
     await api.logout()
     qc.clear()
+    forgetCameraPictures()
     navigate("/login")
   }
 

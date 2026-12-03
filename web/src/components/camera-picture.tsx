@@ -7,23 +7,70 @@ import { cn } from "@/lib/utils"
 /** How long a new picture takes to show over the one before (ms). */
 const FADE_MS = 600
 
-/** The last picture of a camera, fetched again when a newer one is told; the one before stays
- * while the next is read, so that the card never goes blank. */
+/** The last picture read of each camera, so that coming back to a screen shows it at once. */
+const kept = new Map<number, Blob>()
+const STORE = "camera-pictures"
+const keyOf = (id: number) => `/camera-picture/${id}`
+
+/** The picture kept from an earlier visit: in memory, else in the browser's cache (not there
+ * over plain http, where the browser has no cache storage). */
+async function keptPicture(id: number): Promise<Blob | null> {
+  const mine = kept.get(id)
+  if (mine) return mine
+  try {
+    const store = await globalThis.caches?.open(STORE)
+    const hit = await store?.match(keyOf(id))
+    const blob = hit ? await hit.blob() : null
+    if (blob) kept.set(id, blob)
+    return blob
+  } catch {
+    return null
+  }
+}
+
+function keep(id: number, blob: Blob) {
+  kept.set(id, blob)
+  globalThis.caches
+    ?.open(STORE)
+    .then((c) => c.put(keyOf(id), new Response(blob)))
+    .catch(() => {})
+}
+
+/** Forgets the kept pictures, on logging out: they may be of someone else's home. */
+export function forgetCameraPictures() {
+  kept.clear()
+  globalThis.caches?.delete(STORE).catch(() => {})
+}
+
+/** The last picture of a camera, fetched again when a newer one is told; the one before (or the
+ * one kept from an earlier visit) stays while the next is read, so that the card never goes blank. */
 export function useCameraPicture(device: DeviceView | undefined) {
+  const id = device?.id
   const imageAt =
     typeof device?.state?.image_at === "number" ? device.state.image_at : null
+  const earlier = useQuery({
+    queryKey: ["picture-kept", id],
+    queryFn: () => keptPicture(id!),
+    enabled: id !== undefined,
+    staleTime: Infinity,
+    // Read again on each visit: the map holds the newest picture, the query cache an older one.
+    gcTime: 0,
+    initialData: id !== undefined ? kept.get(id) : undefined,
+  })
   const picture = useQuery({
-    queryKey: ["picture", device?.id, imageAt],
-    queryFn: () => devicePicture(device!.id),
-    enabled: !!device && imageAt !== null,
+    queryKey: ["picture", id, imageAt],
+    queryFn: async () => {
+      const blob = await devicePicture(id!)
+      keep(id!, blob)
+      return blob
+    },
+    enabled: id !== undefined && imageAt !== null,
     staleTime: Infinity,
     retry: false,
     placeholderData: keepPreviousData,
   })
-  const url = useMemo(
-    () => (picture.data ? URL.createObjectURL(picture.data) : null),
-    [picture.data]
-  )
+  const blob = picture.data ?? earlier.data ?? null
+  const url = useMemo(() => (blob ? URL.createObjectURL(blob) : null), [blob])
   // Let go once the next one has faded in over it.
   useEffect(
     () => () => {

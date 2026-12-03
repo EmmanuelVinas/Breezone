@@ -109,8 +109,9 @@ private fun describe(s: LightState): String = when {
     ).joinToString(" · ").ifEmpty { stringResource(Res.string.light_on) }
 }
 
-/** Sets a light: what is asked shows at once. */
-internal fun Hub.setLight(serverId: String, d: DeviceView, params: JsonObject) = act(serverId, d, "light", "set", params, optimistic = params)
+/** Sets a light: what is asked shows at once (a white asked turns its colour mode to white). */
+internal fun Hub.setLight(serverId: String, d: DeviceView, params: JsonObject) =
+    act(serverId, d, "light", "set", params, optimistic = if ("color_temp" in params) JsonObject(params + ("mode" to JsonPrimitive("white"))) else params)
 
 /** The scenes of the lights, and all of them off at once. */
 @Composable

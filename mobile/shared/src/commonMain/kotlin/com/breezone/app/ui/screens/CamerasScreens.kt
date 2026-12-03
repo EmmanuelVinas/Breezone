@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.breezone.app.data.ApiException
+import com.breezone.app.data.CameraPictures
 import com.breezone.app.data.CameraState
 import com.breezone.app.data.DeviceView
 import com.breezone.app.data.Hub
@@ -58,7 +59,6 @@ import com.breezone.app.ui.icons.FzIcons
 import com.breezone.app.ui.relativeTime
 import com.breezone.app.ui.theme.Fz
 import kotlinx.coroutines.CancellationException
-import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -72,19 +72,20 @@ private sealed interface Picture {
     data object None : Picture
 }
 
-/** The camera's picture, read again when the camera has a newer one; the previous one stays meanwhile. */
+/** The camera's picture, read again when the camera has a newer one; the previous one (or the one kept from an earlier visit) stays meanwhile. */
 @Composable
 private fun cameraPicture(hub: Hub, serverId: String, d: DeviceView): Picture {
     val imageAt = d.camera().imageAt
-    var picture by remember(d.id) { mutableStateOf<Picture>(Picture.Loading) }
-    LaunchedEffect(d.id, imageAt) {
+    var picture by remember(serverId, d.id) { mutableStateOf<Picture>(CameraPictures.cached(serverId, d.id)?.let(Picture::Shown) ?: Picture.Loading) }
+    LaunchedEffect(serverId, d.id, imageAt) {
+        if (picture !is Picture.Shown) CameraPictures.load(serverId, d.id)?.let { picture = Picture.Shown(it) }
         if (imageAt == null) {
             if (picture !is Picture.Shown) picture = Picture.None
             return@LaunchedEffect
         }
         val api = hub.api(serverId) ?: return@LaunchedEffect
         picture = try {
-            Picture.Shown(api.picture(d.id).decodeToImageBitmap())
+            Picture.Shown(CameraPictures.save(serverId, d.id, api.picture(d.id)))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

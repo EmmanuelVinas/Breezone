@@ -76,6 +76,7 @@ import com.breezone.app.ui.screens.LightScenesRow
 import com.breezone.app.ui.screens.Muted
 import com.breezone.app.ui.screens.SectionCard
 import com.breezone.app.ui.screens.glow
+import com.breezone.app.ui.screens.setLight
 import com.breezone.app.ui.theme.Fz
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -245,11 +246,11 @@ fun LightSpotsRow(lights: List<DeviceView>, ctx: HomeContext) {
                     Modifier.width(92.dp).clip(RoundedCornerShape(16.dp))
                         .background(Brush.radialGradient(listOf((lit ?: Color.Transparent).copy(alpha = if (lit != null) brightness / 260f else 0f), Color.Transparent)))
                         // Keyed on its state: a tap sends the opposite of what the light is now, not of what it was.
-                        .pointerInput(d.id, lit != null, d.usable) { detectTapGestures { if (d.usable) ctx.hub.act(ctx.serverId, d, "light", "set", buildJsonObject { put("on", lit == null) }) } }
+                        .pointerInput(d.id, lit != null, d.usable) { detectTapGestures { if (d.usable) ctx.hub.setLight(ctx.serverId, d, buildJsonObject { put("on", lit == null) }) } }
                         .pointerInput(d.id, brightness) {
                             var v = brightness.toFloat()
                             detectVerticalDragGestures(
-                                onDragEnd = { draft?.let { b -> ctx.hub.act(ctx.serverId, d, "light", "set", buildJsonObject { put("brightness", b) }) }; draft = null },
+                                onDragEnd = { draft?.let { b -> ctx.hub.setLight(ctx.serverId, d, buildJsonObject { put("brightness", b) }) }; draft = null },
                             ) { _, dy -> v = (v - dy / 4f).coerceIn(1f, 100f); draft = v.roundToInt() }
                         }
                         .padding(8.dp),

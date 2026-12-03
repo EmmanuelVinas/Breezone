@@ -49,3 +49,6 @@ actual fun sha256(bytes: ByteArray): ByteArray {
 actual fun logError(what: String, error: Throwable) {
     println("Breezone: $what: ${error::class.simpleName}: ${error.message}")
 }
+
+actual fun cacheDirectory(): String? =
+    platform.Foundation.NSSearchPathForDirectoriesInDomains(platform.Foundation.NSCachesDirectory, platform.Foundation.NSUserDomainMask, true).firstOrNull() as? String
