@@ -6,6 +6,30 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0-beta.8] - 2026-12-04
+
+### Added
+
+- A share can give the Linky readings and the price of the electricity of its homes (« Linky et
+  électricité », read only): the server that receives it shows them for these homes, read from the
+  server that shares them, the 30 days at once; the number of the meter stays there, only its last
+  digits are given (web, app).
+
+### Changed
+
+- Linky fills the days the grid meter has nothing, or stands for the grid itself without one; one
+  measure is the grid, another may be its backup; the power curve of the energy page follows the
+  period chosen (web, app).
+
+### Fixed
+
+- An installation another server shares counts and shows only its own rooms, no longer those of
+  this server (web, app).
+- With an installation another server shares, the settings no longer list the devices signed in
+  to this server (web).
+- The Linky block shows the readings of the installation shown, no longer those of the server
+  whatever the installation (web, app).
+
 ## [0.15.0-beta.7] - 2026-12-03
 
 ### Fixed
@@ -2168,7 +2192,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.7...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.8...HEAD
+[0.15.0-beta.8]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.7...v0.15.0-beta.8
 [0.15.0-beta.7]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.6...v0.15.0-beta.7
 [0.15.0-beta.6]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.5...v0.15.0-beta.6
 [0.15.0-beta.5]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.4...v0.15.0-beta.5
