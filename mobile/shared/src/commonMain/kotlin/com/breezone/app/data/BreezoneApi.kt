@@ -356,7 +356,7 @@ class BreezoneApi(
 
     suspend fun logout() {
         val refresh = refreshToken ?: return
-        runCatching {
+        val _ = runCatching {
             http.request("$base/api/auth/logout") {
                 method = HttpMethod.Post
                 contentType(ContentType.Application.Json)

@@ -73,7 +73,7 @@ fun AutomationsSection(serverId: String, inst: Installation) {
     LaunchedEffect(serverId, inst.id, refreshKey) {
         val api = hub.api(serverId) ?: return@LaunchedEffect
         while (true) {
-            runCatching {
+            val _ = runCatching {
                 val zones = api.devices().associate { it.id to it.installationId }
                 // Those of the modules alone are this server's: not shown on an installation
                 // reached through another server.
@@ -85,7 +85,9 @@ fun AutomationsSection(serverId: String, inst: Installation) {
                 paused = api.automationSettings().pausedUntil != null
             }
             // Administrators only, and absent before server 0.11.
-            if (admin) runCatching { unreadable = api.unreadableAutomations().size }
+            if (admin) {
+                val _ = runCatching { unreadable = api.unreadableAutomations().size }
+            }
             delay(REFRESH_MS)
         }
     }

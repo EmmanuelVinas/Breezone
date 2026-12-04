@@ -50,7 +50,7 @@ class WidgetConfigActivity : ComponentActivity() {
         val pick = { c: WidgetConfig ->
             WidgetStore.set(this, appWidgetId, c)
             lifecycleScope.launch {
-                runCatching { widgetOf(kind).refresh(this@WidgetConfigActivity, GlanceAppWidgetManager(this@WidgetConfigActivity).getGlanceIdBy(appWidgetId)) }
+                val _ = runCatching { widgetOf(kind).refresh(this@WidgetConfigActivity, GlanceAppWidgetManager(this@WidgetConfigActivity).getGlanceIdBy(appWidgetId)) }
                 setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
                 finish()
             }

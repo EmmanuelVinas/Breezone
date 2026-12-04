@@ -707,9 +707,9 @@ private fun PriceBlock(ctx: HomeContext, editing: Boolean) {
             Spacer(Modifier.width(6.dp))
             Text(stringResource(Res.string.price_now), fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
         }
-        Text(formatPrice(now.price, price?.currency.orEmpty()), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(formatPrice(now.price, price.currency.orEmpty()), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         listOf(now.slot, now.profileName).filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }?.let { Caption(it.joinToString(" · "), maxLines = 1) }
-        price?.tempo?.let { t ->
+        price.tempo?.let { t ->
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TempoDay(stringResource(Res.string.tempo_today), t.today, Modifier.weight(1f))

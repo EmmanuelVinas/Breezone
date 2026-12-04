@@ -56,7 +56,7 @@ object CameraPictures {
     /** Forgets the pictures of a server the app no longer follows. */
     fun forget(serverId: String) {
         memory.keys.removeAll { it.startsWith("$serverId-") }
-        runCatching {
+        val _ = runCatching {
             val dir = folder()?.takeIf { SystemFileSystem.exists(it) } ?: return
             SystemFileSystem.list(dir).filter { it.name.startsWith("$serverId-") }.forEach { SystemFileSystem.delete(it) }
         }

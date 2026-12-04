@@ -238,7 +238,7 @@ class ZoneAction : ActionCallback {
             val hi = zone.maxTemp ?: 30.0
             ZoneCommand(setpoint = (now + d).coerceIn(lo, hi))
         } ?: return
-        runCatching { api.control(zone, cmd) }
+        val _ = runCatching { api.control(zone, cmd) }
         ZoneWidget().refresh(context, glanceId)
     }
 }
@@ -396,10 +396,10 @@ class DeviceAction : ActionCallback {
         val set = DeviceActionInput(trait, "set", JsonObject(mapOf("on" to JsonPrimitive(on))))
         if (config.lightGroup) {
             val lights = runCatching { api.devices().lightsOf(config) }.getOrDefault(emptyList()).filter { it.switchable() }
-            coroutineScope { lights.forEach { d -> launch { runCatching { api.act(d.id, set) } } } }
+            coroutineScope { lights.forEach { d -> launch { val _ = runCatching { api.act(d.id, set) } } } }
         } else {
             val id = config.deviceId ?: return
-            runCatching { api.act(id, set) }
+            val _ = runCatching { api.act(id, set) }
         }
         DeviceWidget().refresh(context, glanceId)
     }
@@ -441,7 +441,7 @@ class SceneAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val config = WidgetStore.get(context, parameters[ConfigKey] ?: return) ?: return
         val id = parameters[IdKey] ?: return
-        runCatching { api(config.serverId)?.runRoutine(id) }
+        val _ = runCatching { api(config.serverId)?.runRoutine(id) }
         ScenesWidget().refresh(context, glanceId)
     }
 }
@@ -485,7 +485,7 @@ internal fun kindOf(context: Context, appWidgetId: Int): WidgetKind? = when (App
 
 /** Shows the widgets again after the app changed something (a command, a sign-in). */
 suspend fun refreshWidgets(context: Context) {
-    WidgetKind.entries.forEach { k -> runCatching { widgetOf(k).updateAll(context) } }
+    WidgetKind.entries.forEach { k -> val _ = runCatching { widgetOf(k).updateAll(context) } }
 }
 
 private suspend fun BreezoneWidget.updateAll(context: Context) {

@@ -128,7 +128,7 @@ private fun daysFromCivil(year: Int, month: Int, day: Int): Long {
 
 fun parseCertificate(der: ByteArray): CertificateInfo {
     var info = CertificateInfo(fingerprint(der), null, emptyList(), null, null, null, false)
-    runCatching {
+    val _ = runCatching {
         val tbs = readDer(der, 0)!!.children()[0].children()
         // [0] version is optional: the serial number is the first INTEGER.
         val fields = if (tbs[0].tag == 0xa0) tbs.drop(1) else tbs

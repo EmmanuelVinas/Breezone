@@ -8,16 +8,12 @@ plugins {
     alias(libs.plugins.kotlinxSerialization)
 }
 
-// App version shown in Settings and the PostHog project, generated from mobile/gradle.properties.
+// App version shown in Settings, generated from mobile/gradle.properties.
 val generatedVersionDir = layout.buildDirectory.dir("generated/breezone/commonMain/kotlin")
-val generateAppVersion by tasks.registering {
+val generateAppVersion = tasks.register("generateAppVersion") {
     val version = providers.gradleProperty("breezone.versionName")
-    val posthogToken = providers.gradleProperty("breezone.posthogToken").orElse("")
-    val posthogHost = providers.gradleProperty("breezone.posthogHost").orElse("")
     val out = generatedVersionDir
     inputs.property("version", version)
-    inputs.property("posthogToken", posthogToken)
-    inputs.property("posthogHost", posthogHost)
     outputs.dir(out)
     doLast {
         val file = out.get().file("com/breezone/app/AppVersion.kt").asFile
@@ -28,8 +24,6 @@ val generateAppVersion by tasks.registering {
             |
             |// Generated from mobile/gradle.properties.
             |const val APP_VERSION = "${version.get()}"
-            |const val POSTHOG_TOKEN = "${posthogToken.get()}"
-            |const val POSTHOG_HOST = "${posthogHost.get()}"
             |""".trimMargin(),
         )
     }
@@ -66,6 +60,16 @@ kotlin {
         freeCompilerArgs.add("-Xexpect-actual-classes")
     }
 
+    // Crash reports and usage statistics on iOS (data/Telemetry.ios.kt), called from Kotlin.
+    swiftPMDependencies {
+        iosMinimumDeploymentTarget.set("15.0")
+        swiftPackage(
+            url = url("https://github.com/firebase/firebase-ios-sdk.git"),
+            version = exact(libs.versions.firebase.ios.get()),
+            products = listOf(product("FirebaseCore"), product("FirebaseCrashlytics"), product("FirebaseAnalytics")),
+        )
+    }
+
     sourceSets {
         commonMain { kotlin.srcDir(generateAppVersion.map { generatedVersionDir.get() }) }
         all {
@@ -76,6 +80,10 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.koin.android)
+            // Crash reports and usage statistics (data/Telemetry.android.kt).
+            implementation(project.dependencies.platform(libs.firebase.bom))
+            implementation(libs.firebase.crashlytics)
+            implementation(libs.firebase.analytics)
             // Widgets of the home screen of the phone.
             implementation(libs.glance.appwidget)
             implementation(libs.work.runtime)
@@ -113,8 +121,6 @@ kotlin {
 
             implementation(libs.koin.core)
             implementation(libs.koin.compose.viewmodel)
-            // Crash reports and usage statistics (data/Telemetry.kt).
-            implementation(libs.posthog.kmp)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
