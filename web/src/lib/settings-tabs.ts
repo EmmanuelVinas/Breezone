@@ -5,7 +5,8 @@ import { t } from "@/lib/i18n"
 export type SettingsTab = { id: string; label: string }
 
 /**
- * Whether this server's own settings (its modules, rooms, users…) belong to the installation chosen:
+ * Whether this server's own settings (its modules, rooms, users, the devices signed in to it…)
+ * belong to the installation chosen:
  * not when it is another server's, shared here, while this server has its own.
  */
 export function serverSettingsApply(
@@ -16,9 +17,9 @@ export function serverSettingsApply(
 }
 
 /**
- * The tabs of the settings: those of the administration of this server only to its administrators
- * and only when they apply to the installation chosen ([serverSettingsApply]); the user's own
- * devices and account always.
+ * The tabs of the settings: those of this server only when they apply to the installation chosen
+ * ([serverSettingsApply]), its administration to its administrators only; the user's account
+ * always.
  */
 export function settingsTabs(
   admin: boolean,
@@ -37,7 +38,9 @@ export function settingsTabs(
           { id: "electricity", label: t("Électricité") },
         ]
       : []),
-    { id: "devices", label: t("Appareils connectés") },
+    ...(serverApplies
+      ? [{ id: "devices", label: t("Appareils connectés") }]
+      : []),
     { id: "account", label: t("Mon compte") },
   ]
 }

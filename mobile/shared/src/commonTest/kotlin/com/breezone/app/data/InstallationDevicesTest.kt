@@ -48,6 +48,7 @@ class InstallationDevicesTest {
         val shown = servers.devicesOf(all, "s", home.id)
         assertEquals(listOf(1L, 3L, 4L, 6L), shown.devices.map { it.id })
         assertEquals(listOf("aurora", "hills"), shown.scenes.map { it.id })
+        assertEquals(listOf(100L, 300L), shown.rooms.map { it.id }, "its rooms and the empty ones, not the office's")
         assertEquals(1, shown.pages.size)
     }
 

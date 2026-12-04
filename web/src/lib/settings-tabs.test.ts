@@ -62,10 +62,14 @@ describe("the tabs of the settings", () => {
     expect(ids(true, true)).toEqual([...ADMINISTRATION, "devices", "account"])
   })
 
-  it("hide the administration of the server with another server's installation", () => {
+  it("hide everything of the server with another server's installation", () => {
     const shown = ids(true, serverSettingsApply(office, all))
     for (const tab of ADMINISTRATION) expect(shown).not.toContain(tab)
-    expect(shown).toEqual(["devices", "account"])
+    expect(shown).toEqual(["account"])
+  })
+
+  it("hide the devices signed in to this server with another server's installation", () => {
+    expect(ids(false, serverSettingsApply(office, all))).toEqual(["account"])
   })
 
   it("show a user only their devices and account", () => {

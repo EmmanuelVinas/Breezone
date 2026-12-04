@@ -1282,10 +1282,12 @@ export function SettingsPage() {
     staleTime: 60_000,
   })
   const chosen = useChosenInstallation()
-  // This server's administration only once the installation chosen is known to be its own.
-  const manage =
-    admin && !status.isPending && serverSettingsApply(chosen, status.data ?? [])
-  const tabs = settingsTabs(admin, manage)
+  // This server's settings (its administration, the devices signed in to it) only once the
+  // installation chosen is known to be its own.
+  const applies =
+    !status.isPending && serverSettingsApply(chosen, status.data ?? [])
+  const manage = admin && applies
+  const tabs = settingsTabs(admin, applies)
   // Nodes and shares are one tab now: the old links lead to it.
   const asked =
     params.get("tab") === "nodes" || params.get("tab") === "shares"
@@ -1364,10 +1366,12 @@ export function SettingsPage() {
             <ConfigTransfer />
           </TabsContent>
         )}
-        <TabsContent value="devices" className="grid gap-6">
-          <DevicesTab />
-          <AccessTokens />
-        </TabsContent>
+        {applies && (
+          <TabsContent value="devices" className="grid gap-6">
+            <DevicesTab />
+            <AccessTokens />
+          </TabsContent>
+        )}
         <TabsContent value="account">
           <AccountTab />
         </TabsContent>

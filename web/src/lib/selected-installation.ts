@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { api, type DeviceView, type Installation } from "@/lib/api"
+import { api, type DeviceView, type Installation, type Room } from "@/lib/api"
 
 /** The installation chosen in « Mes installations », kept in this browser. */
 const KEY = "breezone.last_installation"
@@ -68,6 +68,22 @@ export function goesWith(
   if (d.node_id != null && all.some((i) => i.node?.id === d.node_id))
     return inst.node?.id === d.node_id
   return inst.access !== "node" || !all.some((i) => i.access === "local")
+}
+
+/**
+ * The rooms of an installation: those holding its devices ([mine]), and with this server's own
+ * installations ([ours]) the rooms still empty. The rooms another server's devices were put in
+ * (« Node · Room ») go with that server's installation only.
+ */
+export function roomsWith(
+  rooms: Room[],
+  all: Pick<DeviceView, "room_id">[],
+  mine: Pick<DeviceView, "room_id">[],
+  ours: boolean
+): Room[] {
+  const used = new Set(mine.map((d) => d.room_id))
+  const filled = new Set(all.map((d) => d.room_id))
+  return rooms.filter((r) => used.has(r.id) || (ours && !filled.has(r.id)))
 }
 
 /** Whether a device goes with the installation chosen (see [goesWith]). */
