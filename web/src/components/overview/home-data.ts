@@ -2,7 +2,11 @@ import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@/lib/api"
 import { usePrice } from "@/components/electricity/hooks"
-import { goesWith, useChosenInstallation } from "@/lib/selected-installation"
+import {
+  goesWith,
+  roomsWith,
+  useChosenInstallation,
+} from "@/lib/selected-installation"
 import type { OverviewData } from "./context"
 
 const NO_ROLES = {}
@@ -53,9 +57,10 @@ export function useHomeData() {
   })
   const price = usePrice()
   // What Enedis measured, when a Linky account is linked (empty otherwise).
+  // Asked for the installation chosen: one another server shares gets that server's readings.
   const linky = useQuery({
-    queryKey: ["linky", 30],
-    queryFn: () => api.linky(30),
+    queryKey: ["linky", 30, installation?.id ?? null],
+    queryFn: () => api.linky(30, installation?.id),
     staleTime: 30 * 60_000,
     retry: false,
   })
@@ -84,7 +89,10 @@ export function useHomeData() {
   const page: OverviewData = {
     installation: installation ?? undefined,
     devices: mine,
-    rooms: rooms.data ?? [],
+    // Without an installation chosen (the pages of the modules), every room.
+    rooms: installation
+      ? roomsWith(rooms.data ?? [], devices.data ?? [], mine, ours)
+      : (rooms.data ?? []),
     live: energyHere ? live.data : undefined,
     today: energyHere ? today.data : undefined,
     surplus: surplusHere ? surplus.data : undefined,
@@ -93,7 +101,7 @@ export function useHomeData() {
     charted: charted.data ?? [],
     priced,
     energy: ours && Object.values(live.data?.roles ?? {}).some(Boolean),
-    linky: ours && !!linky.data?.prm,
+    linky: !!linky.data?.prm,
   }
   const data: OverviewData | null = installation ? page : null
   return {

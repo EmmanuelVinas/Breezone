@@ -141,9 +141,20 @@ fn thirty() -> u64 {
 }
 
 /// What Enedis measured (Linky), day by day with its cost: for those who see the energy.
-pub async fn linky(State(state): State<AppState>, user: AuthUser, Query(q): Query<LinkyQuery>) -> ApiResult<Json<accounts::linky::LinkyView>> {
+pub async fn linky(State(state): State<AppState>, user: AuthUser, Query(q): Query<LinkyQuery>) -> ApiResult<axum::response::Response> {
+    use axum::response::IntoResponse;
     crate::api::energy::reads_energy(&state, &user).await?;
-    Ok(Json(accounts::linky::view(&state, q.days, q.installation_id).await?))
+    // A home another server shares: its readings are asked of that server (none when it does not
+    // share them); they only make their own block here.
+    if let Some(id) = q.installation_id {
+        if let Some((node_id, remote_id)) = crate::api::price::shared_by_node(&state, id).await? {
+            let asked = format!("linky?days={}&installation_id={remote_id}", q.days);
+            let mut v = state.hub.node_accounts(node_id, &asked).await.unwrap_or_else(|| serde_json::json!({ "prm": null, "days": [] }));
+            v["role"] = serde_json::json!(accounts::linky::Usage::None.as_str());
+            return Ok(Json(v).into_response());
+        }
+    }
+    Ok(Json(accounts::linky::view(&state, q.days, q.installation_id).await?).into_response())
 }
 
 #[derive(Deserialize)]
@@ -199,4 +210,16 @@ pub async fn linky_csv(
     );
     state.hub.log("system", "info", None, Some(&user.username), text, None).await;
     Ok(Json(done))
+}
+
+/// The Linky readings, for the node they are shared with: costed at the tariff of the installation
+/// asked; the number of the meter is not given, only its last digits.
+pub async fn shared_linky(State(state): State<AppState>, Query(q): Query<LinkyQuery>, auth: crate::api::federation::ShareAuth) -> ApiResult<Json<accounts::linky::LinkyView>> {
+    crate::api::federation::accounts_shared(&auth, q.installation_id)?;
+    let mut view = accounts::linky::view(&state, q.days, q.installation_id).await?;
+    view.prm = view.prm.map(|p| {
+        let tail: String = p.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect();
+        format!("…{tail}")
+    });
+    Ok(Json(view))
 }

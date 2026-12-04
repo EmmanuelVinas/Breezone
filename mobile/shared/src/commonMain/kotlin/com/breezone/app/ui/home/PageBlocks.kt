@@ -129,10 +129,11 @@ internal fun SolarDaysBlock(ctx: HomeContext) {
 /** What Enedis measured (Linky) on the last 7 days. */
 @Composable
 internal fun LinkyBlock(ctx: HomeContext, editing: Boolean) {
-    var linky by remember(ctx.serverId) { mutableStateOf<LinkyView?>(null) }
-    LaunchedEffect(ctx.serverId) {
+    val installationId = ctx.installation?.id
+    var linky by remember(ctx.serverId, installationId) { mutableStateOf<LinkyView?>(null) }
+    LaunchedEffect(ctx.serverId, installationId) {
         while (true) {
-            runCatching { ctx.hub.api(ctx.serverId)?.linky(7) }.getOrNull()?.let { linky = it }
+            runCatching { ctx.hub.api(ctx.serverId)?.linky(7, installationId) }.getOrNull()?.let { linky = it }
             delay(30 * 60_000L)
         }
     }

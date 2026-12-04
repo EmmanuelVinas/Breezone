@@ -311,3 +311,67 @@ async fn the_picture_of_a_shared_camera_comes_through_the_node() {
     let (s, _) = sites.home.call(Method::GET, &format!("/api/devices/{}/picture", cam["id"]), None).await;
     assert_ne!(s, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn what_the_accounts_read_comes_through_the_node_that_shares_them() {
+    use breezone_server::mock::{self, MockState};
+    let mock: MockState = Arc::new(Mutex::new(mock::preset("bureau")));
+    let ws = serve(mock::router_with_mac(mock.clone(), "AA:BB:CC:DD:EE:02")).await;
+    let parts = json!([{"part":"climate","permission":"control"},{"part":"accounts","permission":"control"}]);
+    let sites = Sites::new("accounts", parts.clone()).await;
+    let (_, inst) = sites.office.call(Method::POST, "/api/installations", Some(json!({"name":"Atelier","host":"127.0.0.1","port":ws}))).await;
+    let office_inst = inst["id"].as_i64().unwrap();
+    sites.office.state.hub.poll_all().await;
+
+    // The office's contract, a flat price, and what Enedis measured yesterday.
+    let path = format!("/api/installations/{office_inst}/electricity");
+    let (s, v) = sites.office.call(Method::PUT, &format!("{path}/contract"), Some(json!({"country":"FR","supplier":"EDF","offer":"custom","power_kva":9,"currency":"EUR"}))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let flat = json!({"subscription": 15.0, "profiles": [{"id":"base","name":"Base","slots":[{"start":"00:00","name":"Base","price":0.2}]}], "calendar": {"day_start":"00:00","weekdays":["base","base","base","base","base","base","base"]}});
+    let (s, v) = sites.office.call(Method::PUT, &format!("{path}/prices/2020-01-01"), Some(flat)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let db = &sites.office.state.db;
+    sqlx::query("INSERT INTO accounts (kind, config, created_at, updated_at) VALUES ('linky', '{\"prm\":\"12345678901234\"}', 0, 0)").execute(db).await.unwrap();
+    let yesterday = (chrono::Local::now() - chrono::Duration::days(1)).format("%Y-%m-%d").to_string();
+    sqlx::query("INSERT INTO linky_days (prm, day, consumption) VALUES ('12345678901234', ?, 12000)").bind(&yesterday).execute(db).await.unwrap();
+
+    // The share gives its accounts read only, whatever was asked.
+    let (_, share) = sites.office.call(Method::GET, "/api/shares", None).await;
+    let given = share.as_array().unwrap().iter().find(|s| s["id"] == sites.share_id).unwrap()["parts"].clone();
+    assert!(given.as_array().unwrap().iter().any(|p| p["part"] == "accounts" && p["permission"] == "read"), "{given}");
+
+    sites.sync().await;
+    let (_, status) = sites.home.call(Method::GET, "/api/status", None).await;
+    let home_inst = status.as_array().unwrap().iter().find(|i| i["access"] == "node").expect("the office's installation")["id"].as_i64().unwrap();
+    let path = format!("/api/installations/{home_inst}/electricity");
+
+    let (s, tariff) = sites.home.call(Method::GET, &path, None).await;
+    assert_eq!(s, StatusCode::OK, "{tariff}");
+    assert_eq!((tariff["contract"]["supplier"].clone(), tariff["can_edit"].clone()), (json!("EDF"), json!(false)), "{tariff}");
+    let (_, price) = sites.home.call(Method::GET, &format!("{path}/price"), None).await;
+    assert_eq!(price["now"]["price"], json!(0.2), "{price}");
+    let (_, linky) = sites.home.call(Method::GET, &format!("/api/energy/linky?days=30&installation_id={home_inst}"), None).await;
+    assert_eq!(linky["prm"], "…1234", "the number of the meter stays at the office: {linky}");
+    let day = linky["days"].as_array().unwrap().iter().find(|d| d["day"] == json!(yesterday)).cloned().unwrap_or_default();
+    assert_eq!(day["consumption"], json!(12.0), "{linky}");
+    assert_eq!(linky["role"], "none", "only its own block at home");
+
+    // Set at the office only.
+    let (s, _) = sites.home.call(Method::PUT, &format!("{path}/contract"), Some(json!({"country":"FR","supplier":"Autre","offer":"custom","power_kva":6,"currency":"EUR"}))).await;
+    assert_eq!(s, StatusCode::CONFLICT);
+
+    // Hidden at home, then no longer shared: nothing comes through.
+    let received = format!("/api/nodes/{}/received", sites.node_id);
+    sites.home.call(Method::PUT, &received, Some(json!({"hidden_parts":["accounts"]}))).await;
+    let (_, tariff) = sites.home.call(Method::GET, &path, None).await;
+    assert!(tariff["contract"].is_null(), "{tariff}");
+    sites.home.call(Method::PUT, &received, Some(json!({"hidden_parts":[]}))).await;
+    let (s, v) =
+        sites.office.call(Method::PUT, &format!("/api/shares/{}", sites.share_id), Some(json!({"label":"Maison","parts":[{"part":"climate","permission":"control"}]}))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    sites.sync().await;
+    let (_, tariff) = sites.home.call(Method::GET, &path, None).await;
+    assert!(tariff["contract"].is_null(), "{tariff}");
+    let (_, linky) = sites.home.call(Method::GET, &format!("/api/energy/linky?installation_id={home_inst}"), None).await;
+    assert!(linky["prm"].is_null() && linky["days"].as_array().unwrap().is_empty(), "{linky}");
+}

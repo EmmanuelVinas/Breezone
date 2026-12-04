@@ -1233,6 +1233,34 @@ pub async fn act(State(state): State<AppState>, Path(id): Path<i64>, auth: Share
     Ok(Json(serde_json::json!({ "ok": true, "state": state_now })))
 }
 
+/// The share gives what the accounts read: for one of its installations when `id` is given.
+pub(crate) fn accounts_shared(auth: &ShareAuth, id: Option<i64>) -> ApiResult<()> {
+    if auth.scope.legacy || auth.scope.permission(node_devices::ACCOUNTS).is_none() {
+        return Err(ApiError::forbidden("comptes non partagés"));
+    }
+    if id.is_some_and(|id| !auth.installation_ids.contains(&id)) {
+        return Err(ApiError::not_found("installation non partagée"));
+    }
+    Ok(())
+}
+
+/// The contract and tariffs of a shared installation, for the node it is shared with (read only).
+pub async fn shared_electricity(State(state): State<AppState>, Path(id): Path<i64>, auth: ShareAuth) -> ApiResult<Json<crate::api::price::TariffView>> {
+    accounts_shared(&auth, Some(id))?;
+    Ok(Json(crate::api::price::tariff_view(&state, id, false).await?))
+}
+
+/// The price now and ahead of a shared installation, for the node it is shared with.
+pub async fn shared_price(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Query(q): Query<crate::api::price::PriceQuery>,
+    auth: ShareAuth,
+) -> ApiResult<Json<crate::api::price::PriceView>> {
+    accounts_shared(&auth, Some(id))?;
+    Ok(Json(crate::api::price::price_now(&state, id, &q).await?))
+}
+
 /// The picture of a shared camera, for the node it is shared with (read-only shares too).
 pub async fn picture(State(state): State<AppState>, Path(id): Path<i64>, auth: ShareAuth) -> ApiResult<axum::response::Response> {
     use axum::response::IntoResponse;

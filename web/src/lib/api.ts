@@ -171,6 +171,8 @@ export type SharePartId =
   | "charging"
   | "cameras"
   | "other"
+  /** No device: the Linky readings and the price of the electricity, read only. */
+  | "accounts"
 
 export type SharePart = {
   part: SharePartId
@@ -1880,8 +1882,13 @@ export const api = {
     }
   },
   energyLive: () => request<EnergyLive>("GET", "/api/energy/live"),
-  linky: (days = 30) =>
-    request<LinkyView>("GET", `/api/energy/linky?days=${days}`),
+  /** Costed at the tariff of `installation`; one another server shares is asked of it. */
+  linky: (days = 30, installation?: number | null) =>
+    request<LinkyView>(
+      "GET",
+      `/api/energy/linky?days=${days}` +
+        (installation != null ? `&installation_id=${installation}` : "")
+    ),
   /** Reads Enedis again: the last days, or the whole year once what was kept is forgotten. */
   linkyRead: (all: boolean) =>
     request<{ days: number }>("POST", "/api/energy/linky/read", { all }),

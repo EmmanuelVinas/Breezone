@@ -25,7 +25,11 @@ use tokio::sync::RwLock;
 pub const NODE_DRIVER: &str = "breezone.node";
 
 /// The parts a share can give, in the order of the menu.
-pub const PARTS: &[&str] = &["climate", "energy", "solar", "lights", "shutters", "ventilation", "charging", "cameras", "other"];
+pub const PARTS: &[&str] = &["climate", "energy", "solar", "lights", "shutters", "ventilation", "charging", "cameras", "other", ACCOUNTS];
+
+/// The part that gives no device but what the accounts of the home read: the Linky readings and the
+/// price of the electricity of the installations shared. Read only: they are set where they belong.
+pub const ACCOUNTS: &str = "accounts";
 
 /// The part a type of device (see [`crate::devices::type_of`]) belongs to.
 pub fn part_of(device_type: &str) -> &'static str {
@@ -87,7 +91,8 @@ pub fn checked_parts(parts: &[SharePart]) -> Result<Vec<SharePart>, String> {
             return Err(format!("permission of {}: read or control", p.part));
         }
         out.retain(|o| o.part != p.part);
-        out.push(p.clone());
+        let permission = if p.part == ACCOUNTS { "read".to_string() } else { p.permission.clone() };
+        out.push(SharePart { part: p.part.clone(), permission });
     }
     out.sort_by_key(|p| PARTS.iter().position(|x| *x == p.part));
     Ok(out)
@@ -220,6 +225,11 @@ pub struct Inbound {
 impl Inbound {
     pub fn visible(&self) -> impl Iterator<Item = &FedDevice> {
         self.devices.iter().filter(|d| self.received.shows(d))
+    }
+
+    /// Whether the node shares what its accounts read and this server shows it.
+    pub fn shows_accounts(&self) -> bool {
+        self.parts.iter().any(|p| p.part == ACCOUNTS) && !self.received.hidden_parts.iter().any(|p| p == ACCOUNTS)
     }
 }
 
@@ -437,6 +447,12 @@ mod tests {
         assert_eq!(parts, vec![p("lights", "control"), p("shutters", "control")]);
         assert!(checked_parts(&[p("garden", "read")]).is_err());
         assert!(checked_parts(&[p("lights", "admin")]).is_err());
+    }
+
+    #[test]
+    fn what_the_accounts_read_is_shared_read_only() {
+        let p = |part: &str, permission: &str| SharePart { part: part.into(), permission: permission.into() };
+        assert_eq!(checked_parts(&[p(ACCOUNTS, "control"), p("climate", "read")]).unwrap(), vec![p("climate", "read"), p(ACCOUNTS, "read")]);
     }
 
     #[test]

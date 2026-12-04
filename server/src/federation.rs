@@ -562,6 +562,12 @@ impl NodeClient {
         self.send(reqwest::Method::POST, &path, Some(body), Some(actor)).await
     }
 
+    /// What the accounts of the node read (`/api/federation/accounts/…`: the Linky readings, the
+    /// price of the electricity), when it shares them.
+    pub async fn accounts(&self, path_and_query: &str) -> Result<serde_json::Value, NodeError> {
+        self.send(reqwest::Method::GET, &format!("/api/federation/accounts/{path_and_query}"), None, None).await
+    }
+
     /// The picture of a camera the node shares: its bytes and their media type.
     pub async fn picture(&self, remote_id: i64) -> Result<(Vec<u8>, String), NodeError> {
         let path = format!("/api/federation/devices/{remote_id}/picture");

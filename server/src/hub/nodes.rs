@@ -520,6 +520,28 @@ impl Hub {
     // -----------------------------------------------------------------------------------
 
     /// Has the node owning an installation change its Airzone schedules.
+    /// What the accounts of a node read (`path` under `/api/federation/accounts/`: the Linky readings,
+    /// the price of the electricity), when it shares them and this server shows them; `None`
+    /// otherwise (not shared, an older node, unreachable).
+    pub async fn node_accounts(&self, node_id: i64, path: &str) -> Option<serde_json::Value> {
+        let inbound = self.node_devices.get(node_id).await?;
+        if !inbound.shows_accounts() {
+            return None;
+        }
+        // Not asked of a node known to predate it; one not greeted yet answers 404 if it does.
+        let caps = self.nodes.read().await.get(&node_id).and_then(|n| n.peer_caps.clone());
+        if caps.is_some_and(|c| !c.has_feature("federation.accounts", 1)) {
+            return None;
+        }
+        match inbound.client?.accounts(path).await {
+            Ok(v) => Some(v),
+            Err(e) => {
+                tracing::debug!("accounts of node {node_id} not read ({path}): {}", e.text().current());
+                None
+            }
+        }
+    }
+
     pub async fn schedule_remote(&self, node_id: i64, remote_id: i64, op: &crate::airzone_schedules::ScheduleOp, actor: &str) -> ApiResult<()> {
         let (client, node_name) = {
             let nodes = self.nodes.read().await;

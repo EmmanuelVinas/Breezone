@@ -10,6 +10,7 @@ import {
   Loader2,
   Plus,
   PlugZap,
+  Receipt,
   SolarPanel,
   Thermometer,
   X,
@@ -84,10 +85,16 @@ export const PARTS: {
   { id: "charging", label: t("Recharge"), icon: PlugZap, types: ["charger"] },
   { id: "cameras", label: t("Caméras"), icon: Cctv, types: ["camera"] },
   { id: "other", label: t("Prises et autres appareils"), icon: Box, types: [] },
+  {
+    id: "accounts",
+    label: t("Linky et électricité"),
+    icon: Receipt,
+    types: [],
+  },
 ]
 
 export const partOf = (id: SharePartId) =>
-  PARTS.find((p) => p.id === id) ?? PARTS[PARTS.length - 1]
+  PARTS.find((p) => p.id === id) ?? PARTS.find((p) => p.id === "other")!
 
 /** The part a device belongs to. */
 export function devicePart(
@@ -103,10 +110,13 @@ function LevelSelect({
   value,
   onChange,
   label,
+  readOnly = false,
 }: {
   value: Level
   onChange: (v: Level) => void
   label: string
+  /** Read only or nothing (what the accounts read is set where it belongs). */
+  readOnly?: boolean
 }) {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as Level)}>
@@ -116,7 +126,7 @@ function LevelSelect({
       <SelectContent>
         <SelectItem value="none">{t("Aucun accès")}</SelectItem>
         <SelectItem value="read">{t("Lecture seule")}</SelectItem>
-        <SelectItem value="control">{t("Pilotage")}</SelectItem>
+        {!readOnly && <SelectItem value="control">{t("Pilotage")}</SelectItem>}
       </SelectContent>
     </Select>
   )
@@ -153,6 +163,12 @@ export function SharePartsEditor({
     queryFn: api.installations,
   })
   const local = (installations.data ?? []).filter((i) => i.node_id === null)
+  const linky = useQuery({
+    queryKey: ["linky", 1, null],
+    queryFn: () => api.linky(1),
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
   const mine = (devices.data ?? []).filter(
     (d) => d.installation_id === null && d.source !== "breezone.node"
   )
@@ -168,7 +184,15 @@ export function SharePartsEditor({
   const parts = PARTS.map((p) => {
     const of = mine.filter((d) => devicePart(d) === p.id)
     let sub = ""
-    if (p.id === "climate" && local.length > 0) {
+    if (p.id === "accounts") {
+      // The readings of the meter, and the price of the electricity of the homes shared.
+      sub = [
+        linky.data?.prm && t("Relevés Linky"),
+        local.length > 0 && t("Prix de l'électricité des maisons partagées"),
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    } else if (p.id === "climate" && local.length > 0) {
       sub = local.map((i) => i.name).join(", ")
       if (of.length)
         sub += " · " + tn(of.length, "{n} appareil", "{n} appareils")
@@ -209,6 +233,7 @@ export function SharePartsEditor({
             value={level(p.id)}
             onChange={(l) => set(p.id, l)}
             label={p.label}
+            readOnly={p.id === "accounts"}
           />
         </div>
       ))}
@@ -396,9 +421,11 @@ export function ReceivedDialog({
                   <span className="min-w-0 flex-1">
                     {partOf(p.part).label}
                     <span className="block text-xs text-muted-foreground">
-                      {(p.part === "climate"
-                        ? tn(p.count, "{n} installation", "{n} installations")
-                        : tn(p.count, "{n} appareil", "{n} appareils")) +
+                      {(p.part === "accounts"
+                        ? t("Relevés et prix, sans appareil")
+                        : p.part === "climate"
+                          ? tn(p.count, "{n} installation", "{n} installations")
+                          : tn(p.count, "{n} appareil", "{n} appareils")) +
                         " · " +
                         (p.permission === "control"
                           ? t("pilotage")

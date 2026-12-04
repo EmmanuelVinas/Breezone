@@ -1045,9 +1045,10 @@ function LightScenesBlock({
 
 /** What Enedis measured (Linky) day by day, what it cost, and how much the modules measure of it. */
 function LinkyBlock({ days }: { days: number }) {
+  const installation = useOverview().installation?.id ?? null
   const data = useQuery({
-    queryKey: ["linky", days],
-    queryFn: () => api.linky(days),
+    queryKey: ["linky", days, installation],
+    queryFn: () => api.linky(days, installation),
     staleTime: 30 * 60_000,
   })
   const list = data.data?.days ?? []

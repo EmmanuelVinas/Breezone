@@ -22,7 +22,7 @@ pub const PROTOCOL: u32 = 1;
 pub const PROTOCOL_MIN: u32 = 1;
 
 /// Features that matter between nodes (the others only concern the clients of this server).
-const FEDERATION_FEATURES: &[&str] = &["federation.watch", "federation.control", "federation.schedules", "federation.hello", "federation.devices"];
+const FEDERATION_FEATURES: &[&str] = &["federation.watch", "federation.control", "federation.schedules", "federation.hello", "federation.devices", "federation.accounts"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Protocol {
@@ -124,6 +124,8 @@ impl Capabilities {
                 ("federation.hello", 1),
                 // Whole parts (lights, shutters…) shared with their devices, driven from the other node.
                 ("federation.devices", 1),
+                // The Linky readings and the price of the electricity, read from the node that shares them.
+                ("federation.accounts", 1),
                 ("schedules.airzone", 1),
                 ("timers", 1),
                 ("scenes", 1),

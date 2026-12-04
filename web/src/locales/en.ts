@@ -2534,6 +2534,11 @@ const en: Record<string, string> = {
     "Choose what shows here ({n}/{total} parts)",
   "Serveur « {name} »": "Server “{name}”",
   "Prises et autres appareils": "Plugs and other devices",
+  "Linky et électricité": "Linky and electricity",
+  "Relevés Linky": "Linky readings",
+  "Prix de l'électricité des maisons partagées":
+    "Price of the electricity of the homes shared",
+  "Relevés et prix, sans appareil": "Readings and prices, no device",
   "Rien à partager sur ce serveur pour l'instant.":
     "Nothing to share on this server yet.",
   "Toutes les pièces": "All rooms",

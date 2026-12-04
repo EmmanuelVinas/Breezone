@@ -225,7 +225,9 @@ class BreezoneApi(
     /** Opens (or joins) the live view of a camera, once its first seconds are there. */
     suspend fun openLive(deviceId: Long): LiveOpened = call(HttpMethod.Post, "/api/devices/$deviceId/live")
 
-    suspend fun linky(days: Int = 30): LinkyView = call(HttpMethod.Get, "/api/energy/linky?days=$days")
+    /** Costed at the tariff of [installationId]; a home another server shares is asked of that server. */
+    suspend fun linky(days: Int = 30, installationId: Long? = null): LinkyView =
+        call(HttpMethod.Get, "/api/energy/linky?days=$days" + (installationId?.let { "&installation_id=$it" } ?: ""))
     /** The energy of a local day ("YYYY-MM-DD"), today by default. */
     suspend fun energyDay(date: String? = null): EnergyDay = call(HttpMethod.Get, "/api/energy/day" + (date?.let { "?date=$it" } ?: ""))
     /** The energy day by day, over the last [days]. */
