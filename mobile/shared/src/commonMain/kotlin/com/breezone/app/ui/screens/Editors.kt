@@ -27,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +53,8 @@ import com.breezone.app.ui.formatTemp
 import com.breezone.app.ui.icons.FzIcons
 import com.breezone.app.ui.theme.Fz
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 
 /**
  * List of a section of an installation (routines, schedules): a hint on top, the items, and the
@@ -122,7 +123,7 @@ fun EditorSheet(
     onDelete: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     var confirmDelete by remember { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {

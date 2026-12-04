@@ -15,10 +15,10 @@ import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
-import androidx.compose.ui.text.intl.Locale
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
+import com.breezone.app.data.phoneLanguage
 
 expect val platformModule: Module
 
@@ -28,7 +28,7 @@ val appModule = module {
             install(ContentNegotiation) { json(FzJson) }
             install(WebSockets)
             // Server errors and activity messages in the phone's language.
-            defaultRequest { header(HttpHeaders.AcceptLanguage, Locale.current.language) }
+            defaultRequest { header(HttpHeaders.AcceptLanguage, phoneLanguage()) }
         }
     }
     single { Hub(get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }

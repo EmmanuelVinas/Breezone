@@ -17,7 +17,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +41,8 @@ import com.breezone.app.ui.screens.Muted
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 
 /** The cards that have something to set once added. */
 val BlockKind.settable get() = this in setOf(BlockKind.Pages, BlockKind.Room, BlockKind.Kind, BlockKind.Scenes, BlockKind.Chart, BlockKind.Device, BlockKind.LightPanel, BlockKind.VentilationRooms)
@@ -61,7 +62,7 @@ fun BlockSettingsSheet(initial: DashboardBlock, ctx: HomeContext, onDismiss: () 
         val id = b.long("device_id") ?: return@LaunchedEffect
         if (BlockKind.of(b) in setOf(BlockKind.Chart, BlockKind.Device)) fields = charted?.firstOrNull { it.deviceId == id }?.fields
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(blockTitle(b, ctx), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp))
             when (BlockKind.of(b)) {

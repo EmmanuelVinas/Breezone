@@ -49,6 +49,7 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.time.Clock
 import kotlin.time.Instant
+import com.breezone.app.data.phoneLanguage
 
 val Mode.labelRes: StringResource
     get() = when (this) {
@@ -110,7 +111,7 @@ fun Zone.tone(): Color = if (on && mode != null) mode.color() else Fz.colors.mut
 
 /** Temperature with a decimal comma and a degree sign ("19,5°"); numbers are not translated. */
 /** The decimal separator of the phone's language: "19,5" in French and Spanish, "19.5" in English. */
-fun decimalSeparator(): Char = if (androidx.compose.ui.text.intl.Locale.current.language == "en") '.' else ','
+fun decimalSeparator(): Char = if (phoneLanguage() == "en") '.' else ','
 
 fun formatTemp(value: Double?, digits: Int = 1): String {
     if (value == null) return "–"

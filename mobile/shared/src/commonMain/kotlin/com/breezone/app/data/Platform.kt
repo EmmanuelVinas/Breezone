@@ -25,3 +25,10 @@ expect fun logError(what: String, error: Throwable)
 
 /** The app's cache directory (files the system may delete when short of space), or null. */
 expect fun cacheDirectory(): String?
+
+/**
+ * The phone's language ("fr", "en"…), outside composables: the API calls and the texts built
+ * outside a screen. Composables read `LocalLocale` instead.
+ */
+@Suppress("DEPRECATION") // No replacement outside a composition; the app restarts when the language changes.
+fun phoneLanguage(): String = androidx.compose.ui.text.intl.Locale.current.language

@@ -1,6 +1,5 @@
 package com.breezone.app.data
 
-import androidx.compose.ui.text.intl.Locale
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.header
@@ -375,7 +374,7 @@ class BreezoneApi(
                 val auth = buildJsonObject {
                     put("type", "auth")
                     put("token", token)
-                    put("lang", Locale.current.language)
+                    put("lang", phoneLanguage())
                 }
                 send(Frame.Text(auth.toString()))
                 for (frame in incoming) {

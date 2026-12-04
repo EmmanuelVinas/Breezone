@@ -32,7 +32,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -80,6 +79,8 @@ import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.time.Instant
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 
 /** What the charger follows and does, read every 10 s while shown. */
 @Composable
@@ -358,7 +359,7 @@ internal fun ChargeNowSheet(charger: DeviceView, onDismiss: () -> Unit, onStart:
         Until.Energy -> amount != null && amount > 0 && amount <= 200
         Until.Time -> nextTime(at) != null
     }
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
         Column(

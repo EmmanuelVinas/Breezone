@@ -411,7 +411,7 @@ data class PresenceBody(val home: Boolean)
 @Serializable
 data class ModuleLabel(val fr: String = "", val en: String = "", val es: String = "") {
     /** In the phone's language (French when the manifest has none in it). */
-    fun text(): String = when (androidx.compose.ui.text.intl.Locale.current.language) {
+    fun text(): String = when (phoneLanguage()) {
         "en" -> en
         "es" -> es
         else -> fr

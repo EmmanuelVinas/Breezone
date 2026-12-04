@@ -8,10 +8,6 @@ plugins {
 
 // Firebase (crash reports, usage statistics): its configuration is not committed. Without
 // google-services.json the app builds and sends nothing (see data/Telemetry.kt).
-if (file("google-services.json").exists()) {
-    apply(plugin = libs.plugins.googleServices.get().pluginId)
-    apply(plugin = libs.plugins.firebaseCrashlytics.get().pluginId)
-}
 
 dependencies {
     implementation(projects.shared)
@@ -36,6 +32,16 @@ val keystoreProperties = Properties().apply {
 // its own package, to launch it on a device or emulator next to the store version
 // (scripts/android-release-smoke.sh). R8 breaks only what the debug build never shows.
 val smokeTest = findProperty("breezone.smokeTest") == "true"
+
+// Firebase (crash reports, usage statistics) for the store build only: its configuration is not
+// committed and knows only the store package. Without it the app sends nothing (data/Telemetry.kt).
+if (file("google-services.json").exists()) {
+    apply(plugin = libs.plugins.googleServices.get().pluginId)
+    apply(plugin = libs.plugins.firebaseCrashlytics.get().pluginId)
+    tasks.configureEach {
+        if (name == "processDebugGoogleServices" || (smokeTest && name == "processReleaseGoogleServices")) enabled = false
+    }
+}
 
 android {
     namespace = "com.breezone.app"

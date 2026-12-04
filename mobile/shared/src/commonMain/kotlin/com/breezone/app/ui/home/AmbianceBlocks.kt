@@ -92,6 +92,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.roundToInt
+import androidx.compose.material3.rememberSliderState
 
 private fun JsonObject.int(key: String) = (this[key] as? JsonPrimitive)?.doubleOrNull?.roundToInt()
 private fun JsonObject.flag(key: String) = (this[key] as? JsonPrimitive)?.booleanOrNull == true
@@ -570,11 +571,18 @@ private fun Mixer(table: DeviceView, decks: List<DeviceView?>, ctx: HomeContext,
 
 @Composable
 private fun Crossfader(value: Int, enabled: Boolean, onCommit: (Int) -> Unit) {
-    var draft by remember(value) { mutableStateOf<Float?>(null) }
+    val state = rememberSliderState(value.toFloat(), trackRange = 0f..100f)
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(value) { if (!dragging) state.value = value.toFloat() }
     Column {
         Slider(
-            value = draft ?: value.toFloat(), onValueChange = { draft = it }, valueRange = 0f..100f, enabled = enabled,
-            onValueChangeFinished = { draft?.roundToInt()?.let { if (it != value) onCommit(it) }; draft = null },
+            state = state, enabled = enabled,
+            onValueChange = { dragging = true; state.value = it },
+            onValueChangeFinished = {
+                dragging = false
+                state.value.roundToInt().let { if (it != value) onCommit(it) }
+                state.value = value.toFloat()
+            },
             colors = SliderDefaults.colors(thumbColor = Color(0xFFF2F4F8), activeTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = .6f), inactiveTrackColor = Fz.colors.warning.copy(alpha = .6f)),
         )
         Row {
