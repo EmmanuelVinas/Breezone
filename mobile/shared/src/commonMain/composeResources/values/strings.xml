@@ -983,4 +983,5 @@
         <item quantity="one">%1$d caméra · %2$d en ligne</item>
         <item quantity="other">%1$d caméras · %2$d en ligne</item>
     </plurals>
+    <string name="energy_linky_only">Pas de mesure en direct : Linky donne la veille, relevée chaque matin par Enedis. Les jours passés et leurs demi-heures viennent de lui.</string>
 </resources>

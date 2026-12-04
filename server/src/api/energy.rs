@@ -1,6 +1,7 @@
 //! The energy of the home (energy page), and the history of each device.
 
 use crate::access::Access;
+use crate::accounts::linky::{self, Usage};
 use crate::auth::AuthUser;
 use crate::db;
 use crate::devices::{self, DeviceView};
@@ -41,7 +42,54 @@ async fn measures(state: &AppState, devices: &[DeviceView]) -> ApiResult<Vec<Mea
 pub async fn live(State(state): State<AppState>, user: AuthUser) -> ApiResult<Json<energy::LiveView>> {
     reads_energy(&state, &user).await?;
     let devices = devices::list(&state).await?;
-    Ok(Json(energy::live_of(&state.db, &devices).await?))
+    let mut view = energy::live_of(&state.db, &devices).await?;
+    let usage = linky::usage(&state).await?;
+    if usage != Usage::None {
+        view.linky = Some(usage.as_str());
+        // Linky as the grid: the page exists, without a live figure.
+        view.roles.grid |= usage == Usage::Grid;
+    }
+    Ok(Json(view))
+}
+
+/// Fills the days the grid measure has nothing (before it was there, its outages, or none at all)
+/// from Linky when it stands for the grid or backs it up, and gives Linky's own figure on each
+/// day it knows (to compare the two, and to show it on demand).
+async fn with_linky(state: &AppState, days: &mut [DayEnergy], measures: &[Measure], installation_id: Option<i64>) -> ApiResult<()> {
+    if days.is_empty() || linky::usage(state).await? == Usage::None {
+        return Ok(());
+    }
+    let tz = state.cfg.timezone;
+    let first = days.iter().filter_map(|d| NaiveDate::parse_from_str(&d.day, "%Y-%m-%d").ok()).min().unwrap_or_else(|| today(tz));
+    let back = (today(tz) - first).num_days().max(1) as u64;
+    let view = linky::view(state, back, installation_id).await?;
+    let by_day: HashMap<&str, &linky::LinkyDay> = view.days.iter().map(|d| (d.day.as_str(), d)).collect();
+    let grid: Vec<i64> = measures.iter().filter(|m| m.role == energy::Role::Grid).map(|m| m.device_id).collect();
+    let tariffs = crate::api::price::tariffs(state, installation_id).await?;
+    let r3 = |v: f64| (v * 1000.0).round() / 1000.0;
+    for d in days.iter_mut() {
+        let Some(l) = by_day.get(d.day.as_str()) else { continue };
+        let Some(drawn) = l.consumption else { continue };
+        d.linky = Some(drawn);
+        if d.devices.iter().any(|e| grid.contains(&e.device_id)) {
+            continue;
+        }
+        let returned = l.production.unwrap_or(0.0);
+        d.imported = Some(drawn);
+        d.exported = l.production;
+        let consumption = (drawn - returned + d.production.unwrap_or(0.0) + d.discharged.unwrap_or(0.0) - d.charged.unwrap_or(0.0)).max(0.0);
+        d.consumption = Some(r3(consumption));
+        d.self_consumed = d.production.map(|p| r3((p - returned).max(0.0)));
+        let measured: f64 = d.consumers.iter().map(|c| c.energy).sum();
+        d.other = Some(r3((consumption - measured).max(0.0)));
+        // Linky's cost of the day (each half hour at its price when it knows them).
+        if let (Some(cost), Ok(date)) = (l.cost, NaiveDate::parse_from_str(&d.day, "%Y-%m-%d")) {
+            let subscription = crate::price::day_cost(&tariffs, &|_| None, tz, date, &[], 1800).map_or(0.0, |c| c.subscription);
+            d.cost = Some(crate::price::DayCost { energy: (cost - subscription).max(0.0), subscription, ..Default::default() });
+        }
+        d.source = Some("linky".into());
+    }
+    Ok(())
 }
 
 fn today(tz: Tz) -> NaiveDate {
@@ -74,6 +122,27 @@ pub struct DayView {
     pub bucket: i64,
     pub points: Vec<energy::CurvePoint>,
     pub totals: DayEnergy,
+    /// "linky": no grid measure that day, the points are Linky's half hours.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<&'static str>,
+    /// Linky's half hours of that day (mean power, W), when it backs up the grid: shown on demand.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub linky: Vec<LinkyPoint>,
+}
+
+#[derive(Serialize, Clone, Copy)]
+pub struct LinkyPoint {
+    pub ts: i64,
+    pub power: f64,
+}
+
+/// Linky's half hours from `from` to `until`, when it stands for the grid or backs it up.
+async fn linky_points(state: &AppState, from: i64, until: i64) -> ApiResult<Vec<LinkyPoint>> {
+    if linky::usage(state).await? == Usage::None {
+        return Ok(vec![]);
+    }
+    let Some(prm) = linky::prm(state).await? else { return Ok(vec![]) };
+    Ok(db::linky_curve(&state.db, &prm, from, until).await?.into_iter().map(|(ts, power)| LinkyPoint { ts, power }).collect())
 }
 
 /// The power of the home along a local day (a point every 15 minutes), and its energy.
@@ -96,7 +165,31 @@ pub async fn day(State(state): State<AppState>, user: AuthUser, Query(q): Query<
     let tariffs = crate::api::price::tariffs(&state, q.installation_id).await?;
     let known = crate::api::price::colors(&state, date - Days::new(1), date).await?;
     totals.cost = crate::price::day_cost(&tariffs, &|d| known.get(&d).copied(), tz, date, &points, BUCKET);
-    Ok(Json(DayView { points, totals, date: day, bucket: BUCKET }))
+    let linky_half_hours = linky_points(&state, from, until).await?;
+    let mut one = [totals];
+    with_linky(&state, &mut one, &measures, q.installation_id).await?;
+    let [totals] = one;
+    // No grid measure that day: its half hours come from Linky.
+    if totals.source.is_some() && !linky_half_hours.is_empty() && points.iter().all(|p| p.flows.grid.is_none()) {
+        let half = 1800;
+        let count = ((until - from) / half).max(1) as usize;
+        let solar: Vec<Option<f64>> = (0..count)
+            .map(|i| {
+                let values: Vec<f64> = points.iter().filter(|p| (p.ts - from) / half == i as i64).filter_map(|p| p.flows.solar).collect();
+                (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64)
+            })
+            .collect();
+        let points = (0..count)
+            .map(|i| {
+                let ts = from + i as i64 * half;
+                let grid = linky_half_hours.iter().find(|p| p.ts == ts).map(|p| p.power);
+                let home = grid.map(|g| g + solar[i].unwrap_or(0.0));
+                energy::CurvePoint { ts, flows: energy::Flows { grid, solar: solar[i], battery: None, home } }
+            })
+            .collect();
+        return Ok(Json(DayView { points, totals, date: day, bucket: half, source: Some("linky"), linky: vec![] }));
+    }
+    Ok(Json(DayView { points, totals, date: day, bucket: BUCKET, source: None, linky: linky_half_hours }))
 }
 
 #[derive(Deserialize)]
@@ -169,6 +262,9 @@ pub async fn days(State(state): State<AppState>, user: AuthUser, Query(q): Query
         tx.commit().await?;
         out.extend(computed);
     }
+    let devices = devices::list(&state).await?;
+    let measures = measures(&state, &devices).await?;
+    with_linky(&state, &mut out, &measures, q.installation_id).await?;
     Ok(Json(out))
 }
 
@@ -339,4 +435,148 @@ pub async fn device_history(State(state): State<AppState>, user: AuthUser, Path(
         })
         .collect();
     Ok(Json(HistoryView { bucket, series, oldest }))
+}
+
+#[derive(Deserialize)]
+pub struct PeriodQuery {
+    /// How many local days, ending on `end` (included).
+    pub days: u64,
+    /// "YYYY-MM-DD", today by default.
+    pub end: Option<String>,
+}
+
+/// A point of the curve of a period: the mean power of each role over its bucket.
+#[derive(Serialize, Clone, Default)]
+pub struct PeriodPoint {
+    pub ts: i64,
+    #[serde(flatten)]
+    pub flows: energy::Flows,
+    /// The highest hourly power of the home in the bucket (a week's points).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub peak: Option<f64>,
+    /// Linky's mean power over the bucket, when it backs up the grid: shown on demand.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub linky: Option<f64>,
+    /// The grid figure comes from Linky (no grid measure then).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub filled: bool,
+}
+
+#[derive(Serialize)]
+pub struct PeriodView {
+    pub from: String,
+    pub until: String,
+    /// Seconds per point: 2 h up to a week, 6 h up to a month, a week beyond.
+    pub bucket: i64,
+    pub points: Vec<PeriodPoint>,
+}
+
+/// The step of the curve of a period of `days` days: points enough to read, the rhythm of the day
+/// kept up to a month.
+pub fn period_bucket(days: u64) -> i64 {
+    match days {
+        0..=1 => BUCKET,
+        2..=7 => 2 * 3600,
+        8..=31 => 6 * 3600,
+        _ => 7 * 86_400,
+    }
+}
+
+fn mean(values: impl Iterator<Item = f64>) -> Option<f64> {
+    let (sum, n) = values.fold((0.0, 0usize), |(s, n), v| (s + v, n + 1));
+    (n > 0).then(|| (sum / n as f64 * 10.0).round() / 10.0)
+}
+
+/// The power of the home over a period of several days, from the hourly summaries of its measures
+/// (the detail for the recent hours); the hours without a grid measure from Linky when it fills
+/// the grid.
+pub async fn period(State(state): State<AppState>, user: AuthUser, Query(q): Query<PeriodQuery>) -> ApiResult<Json<PeriodView>> {
+    reads_energy(&state, &user).await?;
+    let tz = state.cfg.timezone;
+    let n = q.days.clamp(1, 366);
+    let end = match q.end.as_deref() {
+        Some(d) => NaiveDate::parse_from_str(d, "%Y-%m-%d").map_err(|_| ApiError::bad_request("end: YYYY-MM-DD expected"))?,
+        None => today(tz),
+    };
+    let first = end - Days::new(n - 1);
+    let (from, until) = (midnight(first, tz), midnight(end + Days::new(1), tz));
+    let devices = devices::list(&state).await?;
+    let measures = measures(&state, &devices).await?;
+    let mut samples = vec![];
+    for m in &measures {
+        samples.extend(crate::rollup::device_points(&state.db, tz, m.device_id, from - 2 * 3600, until, crate::rollup::Level::Hourly).await?);
+    }
+    samples.sort_by_key(|s| (s.device_id, s.ts));
+    let spans = energy::spans(&samples, 2 * 3600);
+    let hour = 3600;
+    let hours = ((until - from) / hour).max(1) as usize;
+    let mut points: Vec<PeriodPoint> =
+        energy::curve(&measures, &spans, from, hour, hours).into_iter().map(|p| PeriodPoint { ts: p.ts, flows: p.flows, ..Default::default() }).collect();
+    // Linky by the hour: what backs up the grid, and the hours it fills.
+    let usage = linky::usage(&state).await?;
+    let half_hours = linky_points(&state, from, until).await?;
+    if !half_hours.is_empty() {
+        let mut by_hour: BTreeMap<i64, Vec<f64>> = BTreeMap::new();
+        for p in &half_hours {
+            by_hour.entry(p.ts - (p.ts - from).rem_euclid(hour)).or_default().push(p.power);
+        }
+        for p in points.iter_mut() {
+            let Some(l) = by_hour.get(&p.ts).and_then(|v| mean(v.iter().copied())) else { continue };
+            p.linky = Some(l);
+            if p.flows.grid.is_none() && usage != Usage::None {
+                p.flows.grid = Some(l);
+                p.flows.home = Some(l + p.flows.solar.unwrap_or(0.0));
+                p.filled = true;
+            }
+        }
+    }
+    let bucket = period_bucket(n).max(hour);
+    let out: Vec<PeriodPoint> = points
+        .chunks(((bucket / hour) as usize).max(1))
+        .map(|chunk| {
+            let pick = |f: &dyn Fn(&PeriodPoint) -> Option<f64>| mean(chunk.iter().filter_map(f));
+            PeriodPoint {
+                ts: chunk[0].ts,
+                flows: energy::Flows { grid: pick(&|p| p.flows.grid), solar: pick(&|p| p.flows.solar), battery: pick(&|p| p.flows.battery), home: pick(&|p| p.flows.home) },
+                peak: (bucket >= 86_400)
+                    .then(|| chunk.iter().filter_map(|p| p.flows.home.or(p.flows.grid)).fold(None, |m: Option<f64>, v| Some(m.map_or(v, |m| m.max(v)))))
+                    .flatten(),
+                linky: pick(&|p| p.linky),
+                filled: chunk.iter().any(|p| p.filled) && chunk.iter().all(|p| p.filled || p.flows.grid.is_none()),
+            }
+        })
+        .collect();
+    let label = |d: NaiveDate| d.format("%Y-%m-%d").to_string();
+    Ok(Json(PeriodView { from: label(first), until: label(end), bucket, points: out }))
+}
+
+#[derive(Deserialize)]
+pub struct LinkyUsageInput {
+    /// "grid" | "grid_backup" | "none".
+    pub role: String,
+}
+
+/// What Linky stands for on the energy page (administrators).
+pub async fn set_linky_usage(State(state): State<AppState>, _admin: crate::auth::AdminUser, Json(input): Json<LinkyUsageInput>) -> ApiResult<Json<serde_json::Value>> {
+    let usage = match input.role.as_str() {
+        "grid" => Usage::Grid,
+        "grid_backup" => Usage::GridBackup,
+        "none" => Usage::None,
+        _ => return Err(ApiError::bad_request("role: grid, grid_backup or none")),
+    };
+    linky::set_usage(&state, usage).await?;
+    Ok(Json(serde_json::json!({ "role": linky::usage(&state).await?.as_str() })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_curve_of_a_period_keeps_points_enough() {
+        assert_eq!(period_bucket(1), 900);
+        assert_eq!(period_bucket(7), 7200, "7 days: 84 points");
+        assert_eq!(period_bucket(30), 21_600, "30 days: 120 points, the rhythm of the day kept");
+        assert_eq!(period_bucket(365), 604_800, "a year: a point a week");
+    }
 }

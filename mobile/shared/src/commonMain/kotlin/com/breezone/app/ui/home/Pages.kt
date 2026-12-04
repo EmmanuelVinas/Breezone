@@ -56,7 +56,7 @@ enum class AppPage(
 ) {
     Home(Res.string.house_title, FzIcons.House, { true }),
     Climate(Res.string.house_climate, FzIcons.Thermometer, { it.installation?.airzone == true }),
-    Energy(Res.string.house_energy, FzIcons.Zap, { it.devices.modules.any { d -> d.role != null } }),
+    Energy(Res.string.house_energy, FzIcons.Zap, { it.devices.modules.any { d -> d.role != null } || it.devices.linkyGrid }),
     Solar(Res.string.house_solar, FzIcons.SolarPanel, { it.has(TraitIds.INVERTER) || it.has(TraitIds.FORECAST) }),
     Charging(Res.string.house_charging, FzIcons.PlugZap, { it.has(TraitIds.CHARGER) }),
     Lights(Res.string.house_lights, FzIcons.Lightbulb, { it.has(TraitIds.LIGHT) }),

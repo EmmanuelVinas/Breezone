@@ -24,6 +24,8 @@ use std::collections::{BTreeMap, HashMap};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
     Grid,
+    /// The whole home at the meter too, counted only for the days the grid measure has nothing.
+    GridBackup,
     Solar,
     Battery,
     Consumption,
@@ -33,6 +35,7 @@ impl Role {
     pub fn parse(s: &str) -> Option<Role> {
         match s {
             "grid" => Some(Role::Grid),
+            "grid_backup" => Some(Role::GridBackup),
             "solar" => Some(Role::Solar),
             "battery" => Some(Role::Battery),
             "consumption" => Some(Role::Consumption),
@@ -281,6 +284,12 @@ pub struct DayEnergy {
     /// What the day cost, with a tariff of the electricity (`price`).
     #[serde(default)]
     pub cost: Option<crate::price::DayCost>,
+    /// "linky": the grid measure had nothing that day, its figures come from Linky.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// What Linky counted drawn from the grid that day (kWh), when it fills or backs up the grid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linky: Option<f64>,
 }
 
 fn day_of(ts: i64, tz: Tz) -> Option<String> {
@@ -334,6 +343,8 @@ pub fn daily(measures: &[Measure], spans: &[Span], tz: Tz, days: &[String]) -> V
                     .filter_map(|m| devices.get(&m.device_id).map(|e| DeviceEnergy { device_id: m.device_id, energy_in: r3(e.0), energy_out: r3(e.1) }))
                     .collect(),
                 cost: None,
+                source: None,
+                linky: None,
             }
         })
         .collect()
@@ -415,6 +426,9 @@ pub fn roles(measures: &[Measure]) -> Roles {
 pub struct LiveView {
     /// The roles the home has a measure of: the page shows only their blocks.
     pub roles: Roles,
+    /// What Linky stands for ("grid": the grid itself, no live figure; "grid_backup"), if linked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub linky: Option<&'static str>,
     #[serde(flatten)]
     pub live: Live,
 }
@@ -425,7 +439,7 @@ pub async fn live_of(db: &Db, devices: &[DeviceView]) -> sqlx::Result<LiveView> 
     let measures = measures(devices, &rooms);
     let power: HashMap<i64, f64> = devices.iter().filter(|d| d.available).filter_map(|d| Some((d.id, d.state.get("power")?.as_f64()?))).collect();
     let live = live(&measures, |id| power.get(&id).copied());
-    Ok(LiveView { roles: roles(&measures), live })
+    Ok(LiveView { roles: roles(&measures), linky: None, live })
 }
 
 #[cfg(test)]

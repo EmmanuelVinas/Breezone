@@ -165,6 +165,8 @@ pub fn router() -> Router<AppState> {
         .route("/api/surplus", get(surplus::get))
         .route("/api/energy/day", get(energy::day))
         .route("/api/energy/days", get(energy::days))
+        .route("/api/energy/period", get(energy::period))
+        .route("/api/energy/linky/role", axum::routing::put(energy::set_linky_usage))
         .route("/api/energy/range", get(energy::range))
         .route("/api/installations/{id}/electricity", get(price::get))
         .route("/api/installations/{id}/electricity/contract", axum::routing::put(price::save_contract))

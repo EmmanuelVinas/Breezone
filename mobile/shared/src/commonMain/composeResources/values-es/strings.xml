@@ -964,4 +964,5 @@
         <item quantity="one">%1$d cámara · %2$d en línea</item>
         <item quantity="other">%1$d cámaras · %2$d en línea</item>
     </plurals>
+    <string name="energy_linky_only">Sin medida en directo: Linky da el día anterior, leído cada mañana por Enedis. Los días pasados y sus medias horas vienen de él.</string>
 </resources>

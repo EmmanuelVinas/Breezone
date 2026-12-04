@@ -230,7 +230,9 @@ historique. Toute valeur est `null` quand la maison n'a pas de mesure de ce rôl
 
 | Méthode | Chemin | Description |
 |---------|--------|-------------|
-| GET 🔒 | `/api/energy/live` | `{roles:{grid, solar, battery, consumption}, grid, solar, battery, home, consumers:[{name, device_id, room_id, power}], other}` : puissances (W) à la dernière lecture |
+| GET 🔒 | `/api/energy/live` | `{roles:{grid, solar, battery, consumption}, linky?: "grid" | "grid_backup", grid, solar, battery, home, consumers:[{name, device_id, room_id, power}], other}` : puissances (W) à la dernière lecture |
+| GET 🔒 | `/api/energy/period?days=N&end=YYYY-MM-DD` | La puissance de la maison sur N jours (fin incluse, aujourd'hui par défaut), depuis les résumés horaires : pas de 2 h jusqu'à 7 jours, 6 h jusqu'à 31 jours, une semaine au-delà (avec `peak`, la pointe horaire de la semaine). `{from, until, bucket, points:[{ts, grid, solar, battery, home, peak?, linky?, filled?}]}` : `filled`, la valeur réseau vient de Linky (pas de mesure réseau) ; `linky`, la puissance moyenne relevée par Linky |
+| PUT 🔒 admin | `/api/energy/linky/role` | `{role: "grid" \| "grid_backup" \| "none"}` : ce que Linky représente sur la page Énergie. « grid » fait passer les mesures « Réseau (général) » en relève ; une mesure mise en « grid » fait passer Linky en relève |
 | GET 🔒 | `/api/energy/day?date=YYYY-MM-DD` | `{date, bucket, points:[{ts, grid, solar, battery, home}], totals}` : puissance moyenne par quart d'heure d'un jour local (aujourd'hui par défaut), et son énergie (`totals`, comme un élément de `/days`) |
 | GET 🔒 | `/api/energy/days?days=30` | `[{day, imported, exported, production, charged, discharged, consumption, self_consumed, consumers:[{name, device_id, room_id, energy}], other, devices:[{device_id, energy_in, energy_out}]}]` : énergie (kWh) par jour local, du plus ancien à aujourd'hui (1 jour à 5 ans) ; un jour dont le détail est effacé vient de ce qui a été gardé |
 | GET 🔒 | `/api/energy/range` | `{first_day}` : premier jour local avec une mesure d'énergie (les périodes proposées s'arrêtent là) |

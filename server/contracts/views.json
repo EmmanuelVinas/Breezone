@@ -4,7 +4,7 @@
     "Mode": { "type": "\"stop\" | \"cooling\" | \"heating\" | \"fan\" | \"dry\" | \"aux_heating\" | \"auto\"" },
     "AirQualityLevel": { "type": "\"good\" | \"regular\" | \"bad\"" },
     "NodeState": { "type": "\"online\" | \"offline\" | \"pending\" | \"certificate\" | \"revoked\" | \"expired\" | \"error\" | \"unknown\"" },
-    "MeasureRole": { "type": "\"grid\" | \"solar\" | \"battery\" | \"consumption\"" },
+    "MeasureRole": { "type": "\"grid\" | \"grid_backup\" | \"solar\" | \"battery\" | \"consumption\"" },
     "DayColor": { "type": "\"blue\" | \"white\" | \"red\"" },
     "ChargeMode": { "type": "\"profile\" | \"off\" | \"solar\" | \"free\"" },
     "ChargeEffectMode": { "type": "\"profile\" | \"off\" | \"solar\" | \"free\" | \"now\"" }

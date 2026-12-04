@@ -36,7 +36,7 @@ pub struct DeviceView {
     /// Custom name, else the one given by the source.
     pub name: String,
     pub room_id: Option<i64>,
-    /// For an energy measure: what it stands for ("grid", "solar", "battery", "consumption").
+    /// For an energy measure: what it stands for ("grid", "grid_backup", "solar", "battery", "consumption").
     pub role: Option<String>,
     /// What a "consumption" measure measures.
     pub measures: Measures,
@@ -62,7 +62,7 @@ impl DeviceView {
 }
 
 /// Roles of an energy measure.
-pub const ROLES: &[&str] = &["grid", "solar", "battery", "consumption"];
+pub const ROLES: &[&str] = &["grid", "grid_backup", "solar", "battery", "consumption"];
 
 fn zone_ref(installation_id: i64, system_id: i64, zone_id: i64) -> String {
     format!("{installation_id}/{system_id}/{zone_id}")

@@ -1,12 +1,11 @@
 // The parts of the energy page, each a block of a dashboard (the energy page, the overview).
 import { BRAND } from "@/lib/brands"
-import { Fragment, type ReactNode } from "react"
+import { Fragment, useState, type ReactNode } from "react"
 import { Link } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Area,
   Bar,
-  BarChart,
   CartesianGrid,
   Cell,
   ComposedChart,
@@ -100,6 +99,20 @@ const COLOR = {
   grid: "var(--cool)",
   battery: "var(--success)",
   other: "var(--muted-foreground)",
+  linky: "var(--dry)",
+}
+
+/** The series of a chart hidden by a click on its legend; Linky's starts hidden. */
+export function useHidden(initial: string[] = ["linky"]) {
+  const [hidden, setHidden] = useState<Set<string>>(() => new Set(initial))
+  const toggle = (key: string) =>
+    setHidden((h) => {
+      const next = new Set(h)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  return { hidden, toggle }
 }
 
 /** Colors of the consumers in the breakdown. */
@@ -114,6 +127,7 @@ const CONSUMER_COLORS = [
 
 const ROLE_LABEL: Record<MeasureRole, string> = {
   grid: t("Réseau (toute la maison)"),
+  grid_backup: t("Réseau, en relève"),
   solar: t("Production solaire"),
   battery: t("Batterie"),
   consumption: t("Consommation"),
@@ -296,6 +310,7 @@ export function Kpis({
   showMoney = true,
   curves,
   only,
+  linky,
 }: {
   totals: DayEnergy
   live: EnergyLive
@@ -305,6 +320,8 @@ export function Kpis({
   curves?: KpiCurves
   /** The figures shown (none: all those the home has). */
   only?: KpiId[]
+  /** The days of the period that came from Linky, and how far the grid measure is from it. */
+  linky?: { days: number; gap: number | null }
 }) {
   const { roles } = live
   const contract = useTariff()
@@ -366,6 +383,18 @@ export function Kpis({
             ? t("{kwh} injectés", { kwh: kwh(totals.exported) })
             : t("tirés du réseau"),
           cost ? t("achetés {price}", { price: euros(cost.energy) }) : null,
+          linky?.days
+            ? tn(
+                linky.days,
+                "dont {n} jour relevé par Linky",
+                "dont {n} jours relevés par Linky"
+              )
+            : null,
+          linky?.gap != null
+            ? t("écart avec Linky {gap}", {
+                gap: `${linky.gap >= 0 ? "+" : ""}${number(linky.gap, 1)} %`,
+              })
+            : null,
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -701,6 +730,7 @@ const curveConfig = {
     label: t("Batterie (+ charge / − restitue)"),
     color: COLOR.battery,
   },
+  linky: { label: t("Linky (Enedis)"), color: COLOR.linky },
 } satisfies ChartConfig
 
 export function DayCurve({
@@ -720,13 +750,18 @@ export function DayCurve({
     queryFn: () => api.energyDay(date, installation),
     refetchInterval: date === today ? 60_000 : false,
   })
+  const { hidden, toggle } = useHidden()
   const kw = (v: number | null) => (v === null ? null : v / 1000)
+  const linkyAt = new Map((day.data?.linky ?? []).map((p) => [p.ts, p.power]))
+  // A day without a grid measure: its half hours come from Linky, drawn dashed.
+  const fromLinky = day.data?.source === "linky"
   const points = (day.data?.points ?? []).map((p) => ({
     ts: p.ts,
     solar: kw(p.solar),
     home: kw(p.home),
     grid: kw(p.grid),
     battery: kw(p.battery),
+    linky: kw(linkyAt.get(p.ts) ?? null),
   }))
   const filled = points.filter((p) => p.home !== null || p.grid !== null).length
   const measured = filled > 0
@@ -737,7 +772,9 @@ export function DayCurve({
   const now = day.dataUpdatedAt / 1000
   const series = (
     Object.keys(curveConfig) as (keyof typeof curveConfig)[]
-  ).filter((k) => k === "home" || live.roles[k])
+  ).filter((k) =>
+    k === "linky" ? linkyAt.size > 0 : k === "home" || live.roles[k]
+  )
 
   return (
     <Card className="h-full rounded-3xl">
@@ -775,9 +812,13 @@ export function DayCurve({
           <Skeleton className="h-72 w-full" />
         ) : !measured ? (
           <div className="flex h-72 items-center justify-center text-center text-sm text-muted-foreground">
-            {t(
-              "Pas encore de relevés ce jour-là : ils s'accumulent toutes les 5 minutes."
-            )}
+            {live.linky === "grid"
+              ? t(
+                  "Linky donne la veille : cette journée arrive demain matin, relevée par Enedis."
+                )
+              : t(
+                  "Pas encore de relevés ce jour-là : ils s'accumulent toutes les 5 minutes."
+                )}
           </div>
         ) : (
           <ChartContainer
@@ -844,6 +885,7 @@ export function DayCurve({
                   dot={dot}
                   connectNulls={false}
                   isAnimationActive={false}
+                  hide={hidden.has("solar")}
                 />
               )}
               {live.roles.grid && (
@@ -852,9 +894,24 @@ export function DayCurve({
                   type="monotone"
                   stroke="var(--color-grid)"
                   strokeWidth={1.5}
+                  strokeDasharray={fromLinky ? "5 4" : undefined}
                   dot={dot}
                   connectNulls={false}
                   isAnimationActive={false}
+                  hide={hidden.has("grid")}
+                />
+              )}
+              {linkyAt.size > 0 && (
+                <Line
+                  dataKey="linky"
+                  type="monotone"
+                  stroke="var(--color-linky)"
+                  strokeWidth={1.5}
+                  strokeDasharray="5 4"
+                  dot={false}
+                  connectNulls
+                  isAnimationActive={false}
+                  hide={hidden.has("linky")}
                 />
               )}
               {live.roles.battery && (
@@ -867,6 +924,7 @@ export function DayCurve({
                   dot={false}
                   connectNulls={false}
                   isAnimationActive={false}
+                  hide={hidden.has("battery")}
                 />
               )}
               <Line
@@ -874,36 +932,332 @@ export function DayCurve({
                 type="monotone"
                 stroke="var(--color-home)"
                 strokeWidth={2}
+                strokeDasharray={fromLinky ? "5 4" : undefined}
                 dot={dot}
                 connectNulls={false}
                 isAnimationActive={false}
+                hide={hidden.has("home")}
               />
             </ComposedChart>
           </ChartContainer>
         )}
         <Legend
           items={series.map((k) => ({
+            key: k,
             label: curveConfig[k].label,
             color: curveConfig[k].color,
           }))}
+          hidden={hidden}
+          onToggle={toggle}
         />
+        {fromLinky && (
+          <p className="text-center text-xs text-muted-foreground">
+            {t(
+              "Pas de mesure du compteur ce jour-là : les demi-heures viennent de Linky (pointillés)."
+            )}
+          </p>
+        )}
       </CardContent>
     </Card>
   )
 }
 
-function Legend({ items }: { items: { label: string; color: string }[] }) {
+/** A period's step, in words. */
+function stepLabel(bucket: number) {
+  if (bucket >= 7 * 86_400)
+    return t("Puissance moyenne de chaque semaine, et sa pointe")
+  if (bucket >= 6 * 3600) return t("Puissance moyenne toutes les 6 heures")
+  return t("Puissance moyenne toutes les 2 heures")
+}
+
+/**
+ * The power of the home over several days: a step that keeps the rhythm of the day up to a month,
+ * a point a week beyond (with the week's peak). The hours without a grid measure come from Linky,
+ * drawn dashed; Linky itself shows on demand (legend).
+ */
+export function PeriodCurve({
+  days,
+  live,
+  title,
+}: {
+  days: number
+  live: EnergyLive
+  title: string
+}) {
+  const { hidden, toggle } = useHidden()
+  const period = useQuery({
+    queryKey: ["energy-period", days],
+    queryFn: () => api.energyPeriod(days),
+    refetchInterval: 5 * 60_000,
+  })
+  const kw = (v: number | null | undefined) => (v == null ? null : v / 1000)
+  const bucket = period.data?.bucket ?? 7200
+  const weekly = bucket >= 7 * 86_400
+  // The measured and the filled parts of a series are two lines, the filled one dashed; each
+  // keeps the point where the other starts so that they join.
+  const raw = period.data?.points ?? []
+  const points = raw.map((p, i) => {
+    const near = (j: number) => raw[j]?.filled
+    const filled = !!p.filled
+    const edge = filled !== !!near(i - 1) || filled !== !!near(i + 1)
+    return {
+      ts: p.ts,
+      solar: kw(p.solar),
+      home: !filled || edge ? kw(p.home) : null,
+      homeLinky: filled || edge ? kw(p.home) : null,
+      grid: !filled || edge ? kw(p.grid) : null,
+      gridLinky: filled || edge ? kw(p.grid) : null,
+      linky: kw(p.linky),
+      peak: weekly ? kw(p.peak) : null,
+    }
+  })
+  const anyFilled = raw.some((p) => p.filled)
+  const anyLinky = raw.some((p) => p.linky != null)
+  const label = (ts: number) =>
+    new Date(ts * 1000).toLocaleDateString(
+      locale(),
+      weekly
+        ? { day: "numeric", month: "short" }
+        : bucket >= 86_400
+          ? { day: "numeric", month: "short" }
+          : { weekday: "short", day: "numeric", hour: "2-digit" }
+    )
+  const items = [
+    ...(live.roles.solar
+      ? [{ key: "solar", label: curveConfig.solar.label, color: COLOR.solar }]
+      : []),
+    { key: "home", label: curveConfig.home.label, color: COLOR.home },
+    ...(live.roles.grid
+      ? [{ key: "grid", label: curveConfig.grid.label, color: COLOR.grid }]
+      : []),
+    ...(anyFilled
+      ? [
+          {
+            label: t("Relevé par Linky (heures sans mesure du compteur)"),
+            color: COLOR.linky,
+            dashed: true,
+          },
+        ]
+      : []),
+    ...(anyLinky
+      ? [{ key: "linky", label: curveConfig.linky.label, color: COLOR.linky }]
+      : []),
+  ]
   return (
-    <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-      {items.map((i) => (
-        <span key={i.label} className="inline-flex items-center gap-1.5">
+    <Card className="h-full rounded-3xl">
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        <CardDescription>{stepLabel(bucket)}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {period.isLoading ? (
+          <Skeleton className="h-72 w-full" />
+        ) : (
+          <ChartContainer
+            config={{
+              ...curveConfig,
+              homeLinky: curveConfig.home,
+              gridLinky: curveConfig.grid,
+              peak: { label: t("Pointe"), color: COLOR.home },
+            }}
+            className="aspect-auto h-72 w-full"
+          >
+            <ComposedChart data={points} margin={{ left: 0, right: 8 }}>
+              <CartesianGrid vertical={false} />
+              <XAxis
+                dataKey="ts"
+                type="number"
+                domain={["dataMin", "dataMax"]}
+                scale="time"
+                tickFormatter={label}
+                tickLine={false}
+                axisLine={false}
+                minTickGap={48}
+              />
+              <YAxis
+                tickLine={false}
+                axisLine={false}
+                width={56}
+                tickFormatter={(v: number) => `${number(v, 1)} kW`}
+              />
+              <ReferenceLine y={0} stroke="var(--border)" />
+              <ChartTooltip
+                content={
+                  <ChartTooltipContent
+                    labelFormatter={(_, p) =>
+                      p?.[0] ? label(Number(p[0].payload.ts)) : ""
+                    }
+                    formatter={(value, name, item) => (
+                      <div className="flex w-full items-center justify-between gap-4">
+                        <span className="flex items-center gap-1.5 text-muted-foreground">
+                          <span
+                            className="size-2 rounded-[2px]"
+                            style={{ background: item.color }}
+                          />
+                          {name === "peak"
+                            ? t("Pointe")
+                            : String(name).endsWith("Linky")
+                              ? t("{series} (Linky)", {
+                                  series:
+                                    curveConfig[
+                                      String(name).replace(
+                                        "Linky",
+                                        ""
+                                      ) as keyof typeof curveConfig
+                                    ]?.label ?? "",
+                                })
+                              : curveConfig[name as keyof typeof curveConfig]
+                                  ?.label}
+                        </span>
+                        <span className="tabular font-medium">
+                          {watts(Number(value) * 1000)}
+                        </span>
+                      </div>
+                    )}
+                  />
+                }
+              />
+              {weekly && (
+                <Area
+                  dataKey="peak"
+                  type="monotone"
+                  stroke="var(--color-home)"
+                  strokeOpacity={0.35}
+                  fill="var(--color-home)"
+                  fillOpacity={0.08}
+                  isAnimationActive={false}
+                  hide={hidden.has("home")}
+                />
+              )}
+              {live.roles.solar && (
+                <Area
+                  dataKey="solar"
+                  type="monotone"
+                  stroke="var(--color-solar)"
+                  fill="var(--color-solar)"
+                  fillOpacity={0.18}
+                  strokeWidth={1.5}
+                  dot={false}
+                  isAnimationActive={false}
+                  hide={hidden.has("solar")}
+                />
+              )}
+              {live.roles.grid && (
+                <>
+                  <Line
+                    dataKey="grid"
+                    type="monotone"
+                    stroke="var(--color-grid)"
+                    strokeWidth={1.5}
+                    dot={false}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                    hide={hidden.has("grid")}
+                  />
+                  <Line
+                    dataKey="gridLinky"
+                    type="monotone"
+                    stroke="var(--color-grid)"
+                    strokeWidth={1.5}
+                    strokeDasharray="5 4"
+                    dot={false}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                    hide={hidden.has("grid")}
+                  />
+                </>
+              )}
+              <Line
+                dataKey="home"
+                type="monotone"
+                stroke="var(--color-home)"
+                strokeWidth={2}
+                dot={false}
+                connectNulls={false}
+                isAnimationActive={false}
+                hide={hidden.has("home")}
+              />
+              <Line
+                dataKey="homeLinky"
+                type="monotone"
+                stroke="var(--color-linky)"
+                strokeWidth={2}
+                strokeDasharray="5 4"
+                dot={false}
+                connectNulls={false}
+                isAnimationActive={false}
+                hide={hidden.has("home")}
+              />
+              {anyLinky && (
+                <Line
+                  dataKey="linky"
+                  type="monotone"
+                  stroke="var(--color-linky)"
+                  strokeWidth={1.5}
+                  strokeDasharray="5 4"
+                  dot={false}
+                  connectNulls
+                  isAnimationActive={false}
+                  hide={hidden.has("linky")}
+                />
+              )}
+            </ComposedChart>
+          </ChartContainer>
+        )}
+        <Legend items={items} hidden={hidden} onToggle={toggle} />
+      </CardContent>
+    </Card>
+  )
+}
+
+/** The legend of a chart: a click on an item shows or hides its series (struck through when hidden). */
+export function Legend({
+  items,
+  hidden,
+  onToggle,
+}: {
+  items: { key?: string; label: string; color: string; dashed?: boolean }[]
+  hidden?: Set<string>
+  onToggle?: (key: string) => void
+}) {
+  return (
+    <div className="flex flex-wrap justify-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+      {items.map((i) => {
+        const off = !!i.key && !!hidden?.has(i.key)
+        const mark = (
           <span
             className="size-2.5 rounded-sm"
-            style={{ background: i.color }}
+            style={
+              i.dashed
+                ? { border: `1.5px dashed ${i.color}` }
+                : { background: i.color }
+            }
           />
-          {i.label}
-        </span>
-      ))}
+        )
+        return i.key && onToggle ? (
+          <button
+            key={i.label}
+            type="button"
+            aria-pressed={!off}
+            onClick={() => onToggle(i.key!)}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 hover:bg-muted",
+              off && "line-through opacity-50"
+            )}
+          >
+            {mark}
+            {i.label}
+          </button>
+        ) : (
+          <span
+            key={i.label}
+            className="inline-flex items-center gap-1.5 px-1.5"
+          >
+            {mark}
+            {i.label}
+          </span>
+        )
+      })}
     </div>
   )
 }
@@ -953,9 +1307,12 @@ export function DayBars({
   live: EnergyLive
 }) {
   const { roles } = live
+  const { hidden, toggle } = useHidden()
   const rows = days.length > 62 ? byMonth(days) : days
   const data = rows.map((d) => ({
     day: d.day,
+    fromLinky: d.source === "linky",
+    linky: rows === days ? (d.linky ?? null) : null,
     self_consumed: roles.solar ? (d.self_consumed ?? 0) : null,
     discharged: null as number | null,
     from_grid: null as number | null,
@@ -966,6 +1323,8 @@ export function DayBars({
     ["self_consumed", "discharged", "from_grid", "consumption"] as const
   ).filter((k) => data.some((d) => d[k] !== null))
   const withExport = roles.solar
+  const anyFilled = data.some((d) => d.fromLinky)
+  const anyLinky = data.some((d) => d.linky != null)
   const top = Math.max(
     0,
     ...data.map((d) => keys.reduce((a, k) => a + (d[k] ?? 0), 0)),
@@ -986,7 +1345,7 @@ export function DayBars({
         <ChartContainer config={barsConfig} className="aspect-auto h-64 w-full">
           {/* Recharts stacks the bars in the order they appear: a series that comes with the
               data (after the first render) would go on top. Built again when they change. */}
-          <BarChart
+          <ComposedChart
             key={[...keys, withExport].join()}
             data={data}
             margin={{ left: 0, right: 8 }}
@@ -1034,7 +1393,18 @@ export function DayBars({
                 fill={`var(--color-${k})`}
                 radius={i === keys.length - 1 && !withExport ? [6, 6, 0, 0] : 0}
                 isAnimationActive={false}
-              />
+                hide={hidden.has(k)}
+              >
+                {/* A day without a grid measure comes from Linky: dashed, lighter. */}
+                {data.map((d) => (
+                  <Cell
+                    key={d.day}
+                    fillOpacity={d.fromLinky ? 0.45 : 1}
+                    stroke={d.fromLinky ? COLOR.linky : undefined}
+                    strokeDasharray={d.fromLinky ? "3 2" : undefined}
+                  />
+                ))}
+              </Bar>
             ))}
             {withExport && (
               <Bar
@@ -1043,14 +1413,56 @@ export function DayBars({
                 fill="var(--color-exported)"
                 radius={[6, 6, 0, 0]}
                 isAnimationActive={false}
+                hide={hidden.has("exported")}
               />
             )}
-          </BarChart>
+            {anyLinky && (
+              <Line
+                dataKey="linky"
+                type="monotone"
+                stroke={COLOR.linky}
+                strokeWidth={1.5}
+                strokeDasharray="5 4"
+                dot={false}
+                connectNulls
+                isAnimationActive={false}
+                hide={hidden.has("linky")}
+              />
+            )}
+          </ComposedChart>
         </ChartContainer>
         <Legend
-          items={[...keys, ...(withExport ? (["exported"] as const) : [])].map(
-            (k) => ({ label: barsConfig[k].label, color: barsConfig[k].color })
-          )}
+          items={[
+            ...[...keys, ...(withExport ? (["exported"] as const) : [])].map(
+              (k) => ({
+                key: k,
+                label: barsConfig[k].label,
+                color: barsConfig[k].color,
+              })
+            ),
+            ...(anyFilled
+              ? [
+                  {
+                    label: t(
+                      "Relevé par Linky (jours sans mesure du compteur)"
+                    ),
+                    color: COLOR.linky,
+                    dashed: true,
+                  },
+                ]
+              : []),
+            ...(anyLinky
+              ? [
+                  {
+                    key: "linky",
+                    label: t("Linky (Enedis)"),
+                    color: COLOR.linky,
+                  },
+                ]
+              : []),
+          ]}
+          hidden={hidden}
+          onToggle={toggle}
         />
       </CardContent>
     </Card>

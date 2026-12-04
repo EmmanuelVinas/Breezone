@@ -3,13 +3,16 @@ import { useQuery } from "@tanstack/react-query"
 import { api, type DayEnergy, type EnergyDay } from "@/lib/api"
 import { kwh, number, time, watts } from "@/lib/format"
 import { useChosenInstallation } from "@/lib/selected-installation"
-import { tn } from "@/lib/i18n"
+import { t, tn } from "@/lib/i18n"
+import { Clock } from "lucide-react"
+import { Card, CardContent } from "@/components/ui/card"
 import { SurplusProgramme } from "@/components/surplus"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Breakdown,
   DayBars,
   DayCurve,
+  PeriodCurve,
   FlowCard,
   dayLabel,
   isoDay,
@@ -114,6 +117,20 @@ const Waiting = ({ className = "h-40" }: { className?: string }) => (
   <Skeleton className={`${className} w-full rounded-3xl`} />
 )
 
+/** The days of a period that came from Linky, and how far the grid measure is from Linky over
+ * the days both know (%), when Linky backs it up. */
+function linkyOf(days: DayEnergy[]) {
+  const filled = days.filter((d) => d.source === "linky").length
+  const both = days.filter(
+    (d) => d.source !== "linky" && d.linky != null && d.imported != null
+  )
+  const linky = both.reduce((a, d) => a + (d.linky ?? 0), 0)
+  const measured = both.reduce((a, d) => a + (d.imported ?? 0), 0)
+  const gap =
+    both.length >= 3 && linky > 0 ? ((measured - linky) / linky) * 100 : null
+  return filled || gap !== null ? { days: filled, gap } : undefined
+}
+
 export function EnergyKpisBlock({
   config,
 }: {
@@ -172,6 +189,7 @@ export function EnergyKpisBlock({
       showMoney={config.money !== false}
       curves={curves}
       only={Array.isArray(config.kpis) ? (config.kpis as KpiId[]) : undefined}
+      linky={linkyOf(period === "day" ? [e.totals] : e.shown)}
     />
   )
 }
@@ -180,6 +198,21 @@ export function EnergyFlowBlock() {
   const e = useEnergy("day", isoDay(new Date()))
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
   if (!e.live) return <Waiting />
+  // Linky as the grid: no live figure, the day before is the last it gives.
+  if (e.live.linky === "grid" && e.live.grid === null)
+    return (
+      <Card className="h-full rounded-3xl">
+        <CardContent className="flex h-full items-start gap-3 py-5 text-sm">
+          <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
+          <p className="text-muted-foreground">
+            <b className="text-foreground">{t("Pas de mesure en direct.")}</b>{" "}
+            {t(
+              "Linky donne la veille, relevée par Enedis chaque matin : la page montre les jours passés et leurs demi-heures. Ajoutez un compteur sur le tableau électrique (Shelly 3EM…) pour le direct."
+            )}
+          </p>
+        </CardContent>
+      </Card>
+    )
   const panels = (devices.data ?? []).filter((d) =>
     d.traits.includes("solar.panel@1")
   ).length
@@ -202,6 +235,21 @@ export function EnergyCurveBlock({
   const date = page.date ?? own
   const e = useEnergy("day", date)
   if (!e.live) return <Waiting />
+  // Over several days, the curve of the period (its step grows with it).
+  if (page.period !== "day")
+    return (
+      <PeriodCurve
+        days={Math.min(PERIOD_DAYS[page.period], 366)}
+        live={e.live}
+        title={
+          page.period === "week"
+            ? t("7 derniers jours")
+            : page.period === "month"
+              ? t("30 derniers jours")
+              : t("12 derniers mois")
+        }
+      />
+    )
   return (
     <DayCurve
       date={date}
@@ -237,7 +285,22 @@ export function EnergyBreakdownBlock({
   const { period, date } = usePeriod(config)
   const e = useEnergy(period, date ?? isoDay(new Date()))
   if (!e.totals) return <Waiting />
-  return <Breakdown totals={e.totals} period={period} />
+  const fromLinky =
+    period === "day"
+      ? e.totals.source === "linky"
+      : e.shown.some((d) => d.source === "linky")
+  return (
+    <div className="grid h-full gap-2">
+      <Breakdown totals={e.totals} period={period} />
+      {fromLinky && (
+        <p className="px-2 text-xs text-muted-foreground">
+          {t(
+            "Les jours relevés par Linky n'ont que le total de la maison : leur consommation compte dans « Autres usages »."
+          )}
+        </p>
+      )}
+    </div>
+  )
 }
 
 export function EnergyMeasuresBlock({

@@ -84,7 +84,7 @@ pub struct DeviceInput {
     pub room_id: Option<Option<i64>>,
     #[serde(default)]
     pub position: Option<i64>,
-    /// Energy measures only: "grid" | "solar" | "battery" | "consumption" (null: a plain measure).
+    /// Energy measures only: "grid" | "grid_backup" | "solar" | "battery" | "consumption" (null: a plain measure).
     #[serde(default, deserialize_with = "present")]
     pub role: Option<Option<String>>,
     /// For "consumption": the device or the room measured.
@@ -155,6 +155,11 @@ pub async fn update_device(State(state): State<AppState>, user: AuthUser, Path(i
         }
     }
     db::set_device_role(&state.db, id, role, measured_device, measured_room).await?;
+    // One grid for the whole home: the one that was becomes what fills its gaps, Linky too.
+    if role == Some("grid") {
+        db::demote_other_grids(&state.db, id).await?;
+        crate::accounts::linky::demote(&state).await?;
+    }
     viewed_by(&state, &access, id).await
 }
 

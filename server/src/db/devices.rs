@@ -53,11 +53,22 @@ pub struct Device {
     pub created_at: i64,
     /// Configured source providing it (drivers other than Airzone).
     pub source_id: Option<i64>,
-    /// For an energy measure: "grid" | "solar" | "battery" | "consumption".
+    /// For an energy measure: "grid" | "grid_backup" | "solar" | "battery" | "consumption".
     pub role: Option<String>,
     /// What a "consumption" measure measures: a device, or a room.
     pub measures_device_id: Option<i64>,
     pub measures_room_id: Option<i64>,
+}
+
+/// The home has one measure of the whole of it at the grid: the others become what fills its gaps.
+pub async fn demote_other_grids(db: &Db, keep: i64) -> sqlx::Result<()> {
+    sqlx::query("UPDATE devices SET role = 'grid_backup' WHERE role = 'grid' AND id <> ?").bind(keep).execute(db).await?;
+    Ok(())
+}
+
+/// Whether a measure of the home stands for the whole of it at the grid.
+pub async fn has_grid_measure(db: &Db) -> sqlx::Result<bool> {
+    Ok(sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM devices WHERE role = 'grid'").fetch_one(db).await? > 0)
 }
 
 pub async fn set_device_role(db: &Db, id: i64, role: Option<&str>, device: Option<i64>, room: Option<i64>) -> sqlx::Result<()> {

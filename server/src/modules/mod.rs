@@ -369,6 +369,11 @@ mod tests {
         ("lib.rs", "linky"),
         ("api/linked.rs", "linky, forecast_solar"),
         ("accounts/mod.rs", "weather"),
+        // Linky on the energy page: the grid itself without a local grid measure, or what fills
+        // its gaps (one grid for the home: a measure made the grid makes Linky its backup).
+        ("energy.rs", "linky"),
+        ("api/energy.rs", "linky"),
+        ("api/home.rs", "linky"),
     ];
 
     /// The core names no module but Airzone: what a module is, does and needs is in its manifest.

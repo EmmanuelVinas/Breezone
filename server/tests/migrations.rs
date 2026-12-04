@@ -59,6 +59,7 @@ const APPLIED: &[(&str, &str)] = &[
     ("0052_charge_now_timer.sql", "1fed8ab0984acefee59a05697c39625870e012834767bf581c43405b2b879647"),
     ("0053_charge_now_power_schedule.sql", "4de12a653cc3d57aed8e977668127db23702673f17cc1d4e17a5d585aa636e33"),
     ("0054_share_parts.sql", "c017fa432ba24b16e9ec3f7a98b93d8a5bcb61e5609a0ace73692863fc671f87"),
+    ("0055_one_grid_measure.sql", "d81c4b94f3957605f0bb83852822e86d09b754fe356eb42eb62fd7b7d8d84571"),
 ];
 
 #[test]

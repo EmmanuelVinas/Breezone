@@ -39,6 +39,13 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 
 /** A field to fill to connect an account. */
@@ -724,9 +731,30 @@ const day = (d: string) =>
   })
 
 /** Reading Enedis again now, and adding the past from a file of the Enedis customer area. */
+const LINKY_ROLE = {
+  grid: t("Réseau (général)"),
+  grid_backup: t("Réseau, en relève (comble les jours manquants)"),
+  none: t("Non compté (seulement le bloc Linky)"),
+}
+
 function LinkyTools() {
   const done = useDone()
+  const qc = useQueryClient()
   const file = useRef<HTMLInputElement>(null)
+  const view = useQuery({
+    queryKey: ["linky", 30],
+    queryFn: () => api.linky(30),
+  })
+  const role = useMutation({
+    mutationFn: (r: keyof typeof LINKY_ROLE) => api.setLinkyRole(r),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["linky"] })
+      qc.invalidateQueries({ queryKey: ["energy-live"] })
+      qc.invalidateQueries({ queryKey: ["energy-days"] })
+      qc.invalidateQueries({ queryKey: ["devices"] })
+    },
+    onError: (e) => toast.error(errorText(e)),
+  })
   const [forgetting, setForgetting] = useState(false)
   const read = useMutation({
     mutationFn: (all: boolean) => api.linkyRead(all),
@@ -752,8 +780,34 @@ function LinkyTools() {
     },
     onError: (e) => toast.error(errorText(e)),
   })
+  const current = role.isPending ? role.variables : view.data?.role
   return (
     <div className="grid gap-2 border-t pt-4">
+      <div className="grid gap-1.5">
+        <Label htmlFor="linky-role">{t("Sur la page Énergie")}</Label>
+        <Select
+          value={current ?? ""}
+          onValueChange={(v) => role.mutate(v as keyof typeof LINKY_ROLE)}
+        >
+          <SelectTrigger id="linky-role" className="w-full sm:w-96">
+            <SelectValue placeholder="…" />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(LINKY_ROLE) as (keyof typeof LINKY_ROLE)[]).map(
+              (r) => (
+                <SelectItem key={r} value={r}>
+                  {LINKY_ROLE[r]}
+                </SelectItem>
+              )
+            )}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">
+          {t(
+            "« Réseau (général) » : Linky fait foi pour la maison, sans direct ; un compteur local mis en « Réseau (général) » le fait passer en relève. « En relève » : il comble les jours où le compteur local n'a rien."
+          )}
+        </p>
+      </div>
       <p className="text-sm text-muted-foreground">
         {t(
           "Enedis publie la veille chaque matin : Breezone la lit vers 6 h 30, puis de nouveau si elle tarde. Pour remonter plus loin qu'un an, importez l'export CSV de votre espace client Enedis (courbe de charge ou consommation par jour)."

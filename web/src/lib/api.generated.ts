@@ -8,7 +8,7 @@ export type ChargeMode = "profile" | "off" | "solar" | "free"
 
 export type DayColor = "blue" | "white" | "red"
 
-export type MeasureRole = "grid" | "solar" | "battery" | "consumption"
+export type MeasureRole = "grid" | "grid_backup" | "solar" | "battery" | "consumption"
 
 export type Mode = "stop" | "cooling" | "heating" | "fan" | "dry" | "aux_heating" | "auto"
 

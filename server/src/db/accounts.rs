@@ -45,6 +45,12 @@ pub async fn save_account(db: &Db, kind: &str, config: &str, secret: Option<&str
 }
 
 /// What the last use of an account said: `error` none means it worked.
+/// Changes what is not secret in an account (a choice of the user beside its form).
+pub async fn set_account_config(db: &Db, kind: &str, config: &str) -> sqlx::Result<()> {
+    sqlx::query("UPDATE accounts SET config = ?, updated_at = ? WHERE kind = ?").bind(config).bind(now()).bind(kind).execute(db).await?;
+    Ok(())
+}
+
 pub async fn set_account_state(db: &Db, kind: &str, state: &str, error: Option<&str>) -> sqlx::Result<()> {
     let now = now();
     sqlx::query("UPDATE accounts SET state = ?, last_error = ?, last_ok = CASE WHEN ? IS NULL THEN ? ELSE last_ok END WHERE kind = ?")

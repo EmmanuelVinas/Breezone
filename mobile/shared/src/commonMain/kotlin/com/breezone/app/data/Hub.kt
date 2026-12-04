@@ -348,6 +348,8 @@ class Hub(
         val rooms = runCatching { api.rooms() }.getOrNull()
         val scenes = if (withScenes) runCatching { api.scenes() }.getOrNull() else null
         val pages = runCatching { api.uiPages() }.getOrNull()
+        // Asked only of a home without any energy measure: Linky may then stand for the grid.
+        val linkyGrid = if (devices != null && devices.none { it.role != null }) runCatching { api.energyLive() }.getOrNull()?.linky == "grid" else null
         updateDevices(serverId) { d ->
             d.copy(
                 devices = devices?.withExpected(serverId) ?: d.devices,
@@ -355,6 +357,7 @@ class Hub(
                 scenes = scenes ?: d.scenes,
                 pages = pages ?: d.pages,
                 loaded = d.loaded || devices != null,
+                linkyGrid = linkyGrid ?: (devices == null && d.linkyGrid),
             )
         }
     }

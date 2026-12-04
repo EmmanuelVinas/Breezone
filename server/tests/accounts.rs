@@ -269,6 +269,23 @@ async fn accounts_are_linked_used_and_removed() {
     let v: Value = r.json().await.unwrap();
     assert_eq!(v["days"], 0, "the day kept before was forgotten, and this file has only an hour of it: {v}");
 
+    // Without a grid measure, Linky is the grid: the energy page exists, its days come from Linky.
+    let (_, live) = c.call(reqwest::Method::GET, "/api/energy/live", None).await;
+    assert_eq!((live["roles"]["grid"].clone(), live["linky"].clone()), (json!(true), json!("grid")), "{live}");
+    let (s, days) = c.call(reqwest::Method::GET, "/api/energy/days?days=5", None).await;
+    assert_eq!(s, StatusCode::OK, "{days}");
+    let yesterday = &days.as_array().unwrap()[3];
+    assert_eq!((yesterday["source"].clone(), yesterday["imported"].clone(), yesterday["linky"].clone()), (json!("linky"), json!(10.0), json!(10.0)), "{days}");
+    let (s, period) = c.call(reqwest::Method::GET, "/api/energy/period?days=7", None).await;
+    assert_eq!((s, period["bucket"].clone()), (StatusCode::OK, json!(7200)), "{period}");
+    assert!(period["points"].as_array().unwrap().iter().any(|p| p["filled"] == true && p["grid"] == 500.0), "the hours of the last week from Linky: {period}");
+    let (s, v) = c.call(reqwest::Method::PUT, "/api/energy/linky/role", Some(json!({"role": "none"}))).await;
+    assert_eq!((s, v["role"].clone()), (StatusCode::OK, json!("none")), "{v}");
+    let (_, live) = c.call(reqwest::Method::GET, "/api/energy/live", None).await;
+    assert_eq!(live["roles"]["grid"], false, "only the overview's block now: {live}");
+    let (_, days) = c.call(reqwest::Method::GET, "/api/energy/days?days=5", None).await;
+    assert!(days.as_array().unwrap().iter().all(|d| d.get("source").is_none()), "{days}");
+
     // Netatmo: the refresh token given is used once, the one Netatmo gives back is kept.
     let (s, v) = c.call(reqwest::Method::PUT, "/api/accounts/netatmo", Some(json!({"client_id": "nid", "client_secret": "nsecret", "refresh_token": "refresh-1"}))).await;
     assert_eq!(s, StatusCode::OK, "{v}");

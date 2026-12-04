@@ -157,7 +157,10 @@ fun EnergyScreen(serverId: String, installationId: Long?, nav: HomeNav, onBack: 
                 fixedBlock("uses", BlockTypes.ENERGY_BREAKDOWN).takeIf { ctx.live.hasUses() },
             )
         },
-        header = { if (live != null && !live.roles.any) item(key = "empty", contentType = "note") { SectionCard { Muted(stringResource(Res.string.energy_empty)) } } },
+        header = {
+            if (live?.linky == "grid" && live.grid == null) item(key = "linky", contentType = "note") { SectionCard { Muted(stringResource(Res.string.energy_linky_only)) } }
+            else if (live != null && !live.roles.any) item(key = "empty", contentType = "note") { SectionCard { Muted(stringResource(Res.string.energy_empty)) } }
+        },
     )
 }
 

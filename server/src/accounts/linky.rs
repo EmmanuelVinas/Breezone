@@ -19,8 +19,79 @@ use std::time::Duration;
 pub const KIND: &str = "linky";
 
 /// The meter of the linked account, if any.
-async fn prm(state: &AppState) -> ApiResult<Option<String>> {
+pub(crate) async fn prm(state: &AppState) -> ApiResult<Option<String>> {
     Ok(db::account(&state.db, KIND).await?.and_then(|a| serde_json::from_str::<Value>(&a.config).ok()?["prm"].as_str().map(str::to_string)))
+}
+
+/// What Linky stands for on the energy page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Usage {
+    /// The whole home at the meter: the energy page comes from it (no local grid measure).
+    Grid,
+    /// It fills the days the local grid measure has nothing.
+    GridBackup,
+    /// Only its own block of the overview.
+    None,
+}
+
+impl Usage {
+    fn parse(s: &str) -> Option<Usage> {
+        match s {
+            "grid" => Some(Usage::Grid),
+            "grid_backup" => Some(Usage::GridBackup),
+            "none" => Some(Usage::None),
+            _ => None,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Usage::Grid => "grid",
+            Usage::GridBackup => "grid_backup",
+            Usage::None => "none",
+        }
+    }
+}
+
+/// What Linky stands for: as chosen, else what fits (filling the gaps of a local grid measure, or
+/// the grid itself without one). `None` without a linked, enabled account.
+pub async fn usage(state: &AppState) -> ApiResult<Usage> {
+    let Some(account) = db::account(&state.db, KIND).await?.filter(|a| a.enabled && a.secret.is_some()) else { return Ok(Usage::None) };
+    let config: Value = serde_json::from_str(&account.config).unwrap_or_default();
+    if let Some(u) = config["role"].as_str().and_then(Usage::parse) {
+        // Chosen as the grid while a local grid measure exists since: it fills the gaps.
+        if u == Usage::Grid && db::has_grid_measure(&state.db).await? {
+            return Ok(Usage::GridBackup);
+        }
+        return Ok(u);
+    }
+    Ok(if db::has_grid_measure(&state.db).await? { Usage::GridBackup } else { Usage::Grid })
+}
+
+/// Chooses what Linky stands for. As the grid, the local grid measures fill its gaps instead.
+pub async fn set_usage(state: &AppState, usage: Usage) -> ApiResult<()> {
+    let Some(account) = db::account(&state.db, KIND).await? else {
+        return Err(ApiError::bad_request(crate::text!("connectez d'abord le compte Linky", "connect the Linky account first", "conecta primero la cuenta Linky")));
+    };
+    let mut config: Value = serde_json::from_str(&account.config).unwrap_or_else(|_| json!({}));
+    config["role"] = json!(usage.as_str());
+    db::set_account_config(&state.db, KIND, &config.to_string()).await?;
+    if usage == Usage::Grid {
+        sqlx::query("UPDATE devices SET role = 'grid_backup' WHERE role = 'grid'").execute(&state.db).await?;
+    }
+    Ok(())
+}
+
+/// A local measure became the grid: Linky, if it was, fills its gaps now.
+pub async fn demote(state: &AppState) -> ApiResult<()> {
+    let Some(account) = db::account(&state.db, KIND).await? else { return Ok(()) };
+    let mut config: Value = serde_json::from_str(&account.config).unwrap_or_else(|_| json!({}));
+    if config["role"] == "grid" {
+        config["role"] = json!("grid_backup");
+        db::set_account_config(&state.db, KIND, &config.to_string()).await?;
+    }
+    Ok(())
 }
 
 /// Reads the last days again (Enedis publishes them the next morning, sometimes later).
@@ -349,12 +420,14 @@ pub struct LinkyDay {
 pub struct LinkyView {
     pub prm: Option<String>,
     pub days: Vec<LinkyDay>,
+    /// What Linky stands for on the energy page.
+    pub role: Usage,
 }
 
 /// The last `n` days (oldest first), with their cost at the tariff of `installation_id`.
 pub async fn view(state: &AppState, n: u64, installation_id: Option<i64>) -> ApiResult<LinkyView> {
     let Some(prm) = prm(state).await? else {
-        return Ok(LinkyView { prm: None, days: vec![] });
+        return Ok(LinkyView { prm: None, days: vec![], role: Usage::None });
     };
     let tz = state.cfg.timezone;
     let today = crate::rollup::local_day(db::now(), tz);
@@ -397,7 +470,7 @@ pub async fn view(state: &AppState, n: u64, installation_id: Option<i64>) -> Api
             day,
         });
     }
-    Ok(LinkyView { prm: Some(prm), days })
+    Ok(LinkyView { prm: Some(prm), days, role: usage(state).await? })
 }
 
 #[cfg(test)]

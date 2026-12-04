@@ -1810,6 +1810,38 @@ const en: Record<string, string> = {
   "Nom du module": "Name of the module",
   "Renommer « {name} »": "Rename “{name}”",
   "{n} {item}(s)": "{n} {item}(s)",
+  "Réseau, en relève (comble les jours manquants)":
+    "Grid, as backup (fills the missing days)",
+  "Non compté (seulement le bloc Linky)": "Not counted (only the Linky block)",
+  "Sur la page Énergie": "On the Energy page",
+  "« Réseau (général) » : Linky fait foi pour la maison, sans direct ; un compteur local mis en « Réseau (général) » le fait passer en relève. « En relève » : il comble les jours où le compteur local n'a rien.":
+    "“Grid (main)”: Linky is the reference for the home, without a live view; a local meter set as “Grid (main)” makes it the backup. “As backup”: it fills the days the local meter has nothing.",
+  "écart avec Linky {gap}": "gap with Linky {gap}",
+  "Linky (Enedis)": "Linky (Enedis)",
+  "Linky donne la veille : cette journée arrive demain matin, relevée par Enedis.":
+    "Linky gives the day before: this day arrives tomorrow morning, read by Enedis.",
+  "Pas de mesure du compteur ce jour-là : les demi-heures viennent de Linky (pointillés).":
+    "No reading of the meter that day: the half hours come from Linky (dashed).",
+  "Puissance moyenne de chaque semaine, et sa pointe":
+    "Mean power of each week, and its peak",
+  "Puissance moyenne toutes les 6 heures": "Mean power every 6 hours",
+  "Puissance moyenne toutes les 2 heures": "Mean power every 2 hours",
+  "Relevé par Linky (heures sans mesure du compteur)":
+    "Read by Linky (hours without the meter)",
+  Pointe: "Peak",
+  "{series} (Linky)": "{series} (Linky)",
+  "Relevé par Linky (jours sans mesure du compteur)":
+    "Read by Linky (days without the meter)",
+  "dont {n} jour relevé par Linky": "of which {n} day read by Linky",
+  "dont {n} jours relevés par Linky": "of which {n} days read by Linky",
+  "« {name} » passe en relève du réseau": "“{name}” becomes the grid's backup",
+  "Pas de mesure en direct.": "No live reading.",
+  "Linky donne la veille, relevée par Enedis chaque matin : la page montre les jours passés et leurs demi-heures. Ajoutez un compteur sur le tableau électrique (Shelly 3EM…) pour le direct.":
+    "Linky gives the day before, read by Enedis each morning: the page shows the past days and their half hours. Add a meter on the electrical panel (Shelly 3EM…) for the live view.",
+  "12 derniers mois": "Last 12 months",
+  "Les jours relevés par Linky n'ont que le total de la maison : leur consommation compte dans « Autres usages ».":
+    "The days read by Linky only have the whole home: their consumption counts in “Other uses”.",
+  "Réseau, en relève": "Grid, as backup",
   "Changer les identifiants": "Change the credentials",
   Synchroniser: "Synchronise",
   "Retirer le compte {name} ?": "Remove the {name} account?",

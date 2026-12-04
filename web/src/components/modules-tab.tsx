@@ -97,6 +97,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 const ROLE_LABEL: Record<MeasureRole | "none", string> = {
   none: t("Simple mesure, non comptée"),
   grid: t("Réseau (général)"),
+  grid_backup: t("Réseau, en relève (comble les jours manquants)"),
   solar: t("Production solaire"),
   battery: t("Batterie"),
   consumption: t("Consommation de…"),
@@ -412,9 +413,25 @@ function DeviceRow({
         <div className="flex flex-wrap items-center gap-2">
           <Select
             value={role ?? "none"}
-            onValueChange={(v) =>
-              save.mutate({ role: v === "none" ? null : (v as MeasureRole) })
-            }
+            onValueChange={(v) => {
+              // One grid for the whole home: the one that was fills its gaps from now on.
+              const was = devices.find(
+                (d) => d.id !== device.id && d.role === "grid"
+              )
+              save.mutate(
+                { role: v === "none" ? null : (v as MeasureRole) },
+                {
+                  onSuccess: () => {
+                    if (v === "grid" && was)
+                      toast.info(
+                        t("« {name} » passe en relève du réseau", {
+                          name: was.name,
+                        })
+                      )
+                  },
+                }
+              )
+            }}
           >
             <SelectTrigger className="w-48" aria-label={t("Rôle")}>
               {spinner("role")}

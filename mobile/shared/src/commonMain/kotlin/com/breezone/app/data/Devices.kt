@@ -21,7 +21,7 @@ data class DeviceView(
     val reference: JsonElement = JsonNull,
     val name: String = "",
     val roomId: Long? = null,
-    /** For an energy measure: "grid" | "solar" | "battery" | "consumption". */
+    /** For an energy measure: "grid" | "grid_backup" | "solar" | "battery" | "consumption". */
     val role: String? = null,
     val position: Long = 0,
     val available: Boolean = true,
@@ -87,6 +87,8 @@ data class ServerDevices(
     /** The pages the modules add to the bar. */
     val pages: List<UiPage> = emptyList(),
     val loaded: Boolean = false,
+    /** No grid measure, Linky stands for it: the energy page exists without a live figure. */
+    val linkyGrid: Boolean = false,
 ) {
     /** The devices of modules (not the Airzone zones, shown by the climate screens). */
     val modules: List<DeviceView> get() = devices.filter { it.sourceId != null }
@@ -102,9 +104,11 @@ data class ServerDevices(
         val kept = devices.filter { it.goesWith(installation, all) }
         val ids = kept.mapTo(HashSet()) { it.id }
         val roomIds = kept.mapNotNullTo(HashSet()) { it.roomId }
+        // A room another server's devices were put in (« Node · Room ») goes with that server's installation.
+        val filled = devices.mapNotNullTo(HashSet()) { it.roomId }
         return copy(
             devices = kept,
-            rooms = if (own) rooms else rooms.filter { it.id in roomIds },
+            rooms = rooms.filter { it.id in roomIds || (own && it.id !in filled) },
             scenes = scenes.filter { s -> if (s.deviceIds.isEmpty()) own else s.deviceIds.any { it in ids } },
             pages = if (own) pages else emptyList(),
         )
@@ -208,6 +212,8 @@ data class EnergyConsumer(
 @Serializable
 data class EnergyLive(
     val roles: EnergyRoles = EnergyRoles(),
+    /** "grid": Linky stands for the grid (no live figure); "grid_backup": it fills the gaps. */
+    val linky: String? = null,
     val grid: Double? = null,
     val solar: Double? = null,
     val battery: Double? = null,

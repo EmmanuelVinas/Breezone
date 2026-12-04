@@ -1830,6 +1830,38 @@ const es: Record<string, string> = {
   "Nom du module": "Nombre del módulo",
   "Renommer « {name} »": "Renombrar «{name}»",
   "{n} {item}(s)": "{n} {item}(s)",
+  "Réseau, en relève (comble les jours manquants)":
+    "Red, de respaldo (completa los días que faltan)",
+  "Non compté (seulement le bloc Linky)": "No contado (solo el bloque Linky)",
+  "Sur la page Énergie": "En la página Energía",
+  "« Réseau (général) » : Linky fait foi pour la maison, sans direct ; un compteur local mis en « Réseau (général) » le fait passer en relève. « En relève » : il comble les jours où le compteur local n'a rien.":
+    "«Red (general)»: Linky es la referencia de la casa, sin directo; un contador local puesto en «Red (general)» lo pasa a respaldo. «De respaldo»: completa los días en que el contador local no tiene nada.",
+  "écart avec Linky {gap}": "diferencia con Linky {gap}",
+  "Linky (Enedis)": "Linky (Enedis)",
+  "Linky donne la veille : cette journée arrive demain matin, relevée par Enedis.":
+    "Linky da el día anterior: este día llega mañana por la mañana, leído por Enedis.",
+  "Pas de mesure du compteur ce jour-là : les demi-heures viennent de Linky (pointillés).":
+    "Sin medida del contador ese día: las medias horas vienen de Linky (punteado).",
+  "Puissance moyenne de chaque semaine, et sa pointe":
+    "Potencia media de cada semana, y su pico",
+  "Puissance moyenne toutes les 6 heures": "Potencia media cada 6 horas",
+  "Puissance moyenne toutes les 2 heures": "Potencia media cada 2 horas",
+  "Relevé par Linky (heures sans mesure du compteur)":
+    "Leído por Linky (horas sin medida del contador)",
+  Pointe: "Pico",
+  "{series} (Linky)": "{series} (Linky)",
+  "Relevé par Linky (jours sans mesure du compteur)":
+    "Leído por Linky (días sin medida del contador)",
+  "dont {n} jour relevé par Linky": "de los cuales {n} día leído por Linky",
+  "dont {n} jours relevés par Linky": "de los cuales {n} días leídos por Linky",
+  "« {name} » passe en relève du réseau": "«{name}» pasa a respaldo de la red",
+  "Pas de mesure en direct.": "Sin medida en directo.",
+  "Linky donne la veille, relevée par Enedis chaque matin : la page montre les jours passés et leurs demi-heures. Ajoutez un compteur sur le tableau électrique (Shelly 3EM…) pour le direct.":
+    "Linky da el día anterior, leído por Enedis cada mañana: la página muestra los días pasados y sus medias horas. Añada un contador en el cuadro eléctrico (Shelly 3EM…) para el directo.",
+  "12 derniers mois": "Últimos 12 meses",
+  "Les jours relevés par Linky n'ont que le total de la maison : leur consommation compte dans « Autres usages ».":
+    "Los días leídos por Linky solo tienen el total de la casa: su consumo cuenta en «Otros usos».",
+  "Réseau, en relève": "Red, de respaldo",
   "Changer les identifiants": "Cambiar las credenciales",
   Synchroniser: "Sincronizar",
   "Retirer le compte {name} ?": "¿Retirar la cuenta {name}?",

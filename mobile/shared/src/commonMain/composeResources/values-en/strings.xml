@@ -968,4 +968,5 @@
         <item quantity="one">%1$d camera · %2$d online</item>
         <item quantity="other">%1$d cameras · %2$d online</item>
     </plurals>
+    <string name="energy_linky_only">No live reading: Linky gives the day before, read each morning by Enedis. The past days and their half hours come from it.</string>
 </resources>

@@ -964,7 +964,9 @@ export type EnergyFlows = {
 }
 
 export type EnergyLive = EnergyFlows & {
-  roles: Record<MeasureRole, boolean>
+  roles: Record<Exclude<MeasureRole, "grid_backup">, boolean>
+  /** What Linky stands for, if linked: the grid itself (no live figure) or its backup. */
+  linky?: "grid" | "grid_backup"
   /** Largest first. */
   consumers: (Consumer & { power: number })[]
   /** What the home uses beyond its consumption measures (with a grid meter). */
@@ -986,6 +988,10 @@ export type DayEnergy = {
   devices: { device_id: number; energy_in: number; energy_out: number }[]
   /** What the day cost, with a tariff of the electricity (null: none covers it). */
   cost?: DayCost | null
+  /** "linky": the grid measure had nothing that day, its figures come from Linky. */
+  source?: "linky"
+  /** What Linky counted drawn from the grid that day (kWh), when it fills or backs up the grid. */
+  linky?: number | null
 }
 
 /** The cost of a day, in the currency of the contract, taxes included. */
@@ -1005,6 +1011,26 @@ export type EnergyDay = {
   bucket: number
   points: (EnergyFlows & { ts: number })[]
   totals: DayEnergy
+  /** "linky": no grid measure that day, the points are Linky's half hours. */
+  source?: "linky"
+  /** Linky's half hours of the day (W), when it backs up the grid: shown on demand. */
+  linky?: { ts: number; power: number }[]
+}
+
+/** The power of the home over several days: 2 h up to a week, 6 h up to a month, a week beyond. */
+export type EnergyPeriod = {
+  from: string
+  until: string
+  bucket: number
+  points: (EnergyFlows & {
+    ts: number
+    /** The highest hourly power of the home in the bucket (a week's points). */
+    peak?: number
+    /** Linky's mean power, when it backs up the grid. */
+    linky?: number
+    /** The grid figure comes from Linky. */
+    filled?: boolean
+  })[]
 }
 
 export type DeviceHistory = {
@@ -1629,7 +1655,12 @@ export type LinkyImported = {
   from: string | null
   until: string | null
 }
-export type LinkyView = { prm: string | null; days: LinkyDay[] }
+export type LinkyView = {
+  prm: string | null
+  days: LinkyDay[]
+  /** What Linky stands for on the energy page. */
+  role?: "grid" | "grid_backup" | "none"
+}
 
 /** A device of a module: its own, the twin of a local device (cloud module), or ignored. */
 export type CloudDevice = {
@@ -1912,6 +1943,15 @@ export const api = {
       `/api/installations/${installationId}/electricity/price?hours=${hours}`
     ),
   /** The energy day by day; the costs at the prices of `installationId` (the home by default). */
+  /** The power of the home over the `days` days ending on `end` (today by default). */
+  energyPeriod: (days: number, end?: string) =>
+    request<EnergyPeriod>(
+      "GET",
+      `/api/energy/period?days=${days}${end ? `&end=${end}` : ""}`
+    ),
+  /** What Linky stands for on the energy page (administrators). */
+  setLinkyRole: (role: "grid" | "grid_backup" | "none") =>
+    request<{ role: string }>("PUT", "/api/energy/linky/role", { role }),
   energyDays: (days: number, installationId?: number) =>
     request<DayEnergy[]>(
       "GET",
