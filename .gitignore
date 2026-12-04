@@ -48,3 +48,7 @@ docs/release/
 
 # Tests to carry out on the real installation (local notes)
 docs/tests/
+
+# Fichiers de configuration Firebase (identifiants du projet)
+mobile/androidApp/google-services.json
+mobile/iosApp/GoogleService-Info.plist

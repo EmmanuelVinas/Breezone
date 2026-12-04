@@ -24,7 +24,7 @@ actual class SecureStore {
     }
 
     actual fun remove(key: String) {
-        runCatching { keychain.remove(key) }
+        val _ = runCatching { keychain.remove(key) }
     }
 }
 

@@ -1,6 +1,6 @@
 # Privacy policy — Breezone app
 
-Last updated: 2026-12-01.
+Last updated: 2026-12-04.
 
 The Breezone mobile app connects **only to the Breezone server(s) you add** (usually your own,
 self-hosted). It contains no advertising. The only data the author receives are anonymous crash
@@ -19,9 +19,11 @@ reports and, if you accept them, anonymous usage statistics (see below).
 - **Usage statistics** (only if you accept them, asked at first launch, and changeable in Settings ›
   Privacy): the screens opened, app starts, the app version, the system version and the phone model,
   linked to a random identifier created by the app.
-- Neither contains your account, the address of your servers, or the names of your devices, rooms or
-  installations. They are processed by [PostHog](https://posthog.com/privacy), hosted in the European
-  Union; your IP address is not kept. They are kept for at most one year.
+- Neither contains your account, the address of your servers, the names of your devices, rooms or
+  installations, or any advertising identifier. They are processed by Google
+  ([Firebase Crashlytics and Google Analytics for Firebase](https://firebase.google.com/support/privacy)),
+  possibly outside the European Union; your IP address is not kept. Crash reports are kept for
+  90 days, usage statistics for 2 months.
 - **Your server** stores your accounts, installations and history in its own database. If you connect
   your Airzone account to it, your Airzone credentials are stored encrypted on your server and used to
   talk to Airzone Cloud, which is subject to Airzone's own privacy policy.

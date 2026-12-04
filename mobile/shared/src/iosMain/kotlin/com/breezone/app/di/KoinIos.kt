@@ -1,7 +1,7 @@
 package com.breezone.app.di
 
 import com.breezone.app.data.Telemetry
-import com.posthog.kmp.PostHogContext
+import com.breezone.app.data.startFirebase
 import org.koin.mp.KoinPlatform
 import kotlin.experimental.ExperimentalNativeApi
 
@@ -9,5 +9,5 @@ import kotlin.experimental.ExperimentalNativeApi
 @OptIn(ExperimentalNativeApi::class)
 fun initKoinIos() {
     initKoin()
-    KoinPlatform.getKoin().get<Telemetry>().start(PostHogContext(), enabled = !Platform.isDebugBinary)
+    KoinPlatform.getKoin().get<Telemetry>().startFirebase(enabled = !Platform.isDebugBinary)
 }

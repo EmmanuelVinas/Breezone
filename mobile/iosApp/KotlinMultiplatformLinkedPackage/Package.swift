@@ -13,13 +13,27 @@ let package = Package(
     )
   ],
   dependencies: [
-    .package(path: "subpackages/com_posthog_posthog_kmp_1_1_0")
+    .package(
+      url: "https://github.com/firebase/firebase-ios-sdk.git",
+      exact: "13.2.0"
+    )
   ],
   targets: [
     .target(
       name: "KotlinMultiplatformLinkedPackage",
       dependencies: [
-        .product(name: "com_posthog_posthog_kmp_1_1_0", package: "com_posthog_posthog_kmp_1_1_0")
+        .product(
+          name: "FirebaseCore",
+          package: "firebase-ios-sdk"
+        ),
+        .product(
+          name: "FirebaseCrashlytics",
+          package: "firebase-ios-sdk"
+        ),
+        .product(
+          name: "FirebaseAnalytics",
+          package: "firebase-ios-sdk"
+        )
       ]
     )
   ]

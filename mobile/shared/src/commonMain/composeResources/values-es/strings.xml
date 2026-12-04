@@ -917,7 +917,7 @@
     <string name="privacy_crashes_text">Envía al autor los detalles técnicos de un cierre inesperado de la aplicación, para corregirlo.</string>
     <string name="privacy_usage">Estadísticas de uso</string>
     <string name="privacy_usage_text">Envía, de forma anónima, las pantallas abiertas y la versión de la aplicación, para saber qué es útil.</string>
-    <string name="privacy_note">Nada le identifica: ni cuenta, ni dirección del servidor, ni nombre de aparato o habitación. Datos alojados en Europa (PostHog).</string>
+    <string name="privacy_note">Nada le identifica: ni cuenta, ni dirección del servidor, ni nombre de aparato o habitación. Datos tratados por Google Firebase.</string>
     <string name="privacy_ask_title">¿Ayudar a mejorar Breezone?</string>
     <string name="privacy_ask_text">Breezone puede enviar estadísticas de uso anónimas: las pantallas abiertas y la versión de la aplicación, sin nada que le identifique. Los informes de errores se envían para corregir la aplicación. Podrá cambiar de opinión en los ajustes.</string>
     <string name="privacy_ask_accept">Aceptar</string>

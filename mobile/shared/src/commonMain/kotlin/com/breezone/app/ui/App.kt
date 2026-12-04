@@ -202,7 +202,7 @@ fun App() {
                 nav.currentBackStackEntryFlow.collect { entry ->
                     val name = screenName(entry.destination) ?: return@collect
                     val page = if (entry.destination.hasRoute<ModulePageRoute>()) entry.toRoute<ModulePageRoute>() else null
-                    telemetry.screen(name, page?.let { mapOf("module" to it.module, "page" to it.page) })
+                    telemetry.screen(name, page?.let { mapOf("module" to it.module, "page" to it.page) }.orEmpty())
                 }
             }
             if (telemetry.active && usage == null) UsageQuestion(telemetry)

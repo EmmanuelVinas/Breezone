@@ -6,6 +6,13 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+// Firebase (crash reports, usage statistics): its configuration is not committed. Without
+// google-services.json the app builds and sends nothing (see data/Telemetry.kt).
+if (file("google-services.json").exists()) {
+    apply(plugin = libs.plugins.googleServices.get().pluginId)
+    apply(plugin = libs.plugins.firebaseCrashlytics.get().pluginId)
+}
+
 dependencies {
     implementation(projects.shared)
     implementation(libs.androidx.activity.compose)
