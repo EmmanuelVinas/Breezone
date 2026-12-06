@@ -6,6 +6,14 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0-beta.10] - 2026-12-06
+
+### Added
+
+- A step of a scenario of the ambience page says where the crossfader stops: in the middle, the
+  deck of the step starts its music while the other deck goes on with its own, both at full volume,
+  as a DJ would (web, ambiance module 1.7.0).
+
 ## [0.15.0-beta.9] - 2026-12-06
 
 ### Changed
@@ -2203,7 +2211,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.9...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.10...HEAD
+[0.15.0-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.9...v0.15.0-beta.10
 [0.15.0-beta.9]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.8...v0.15.0-beta.9
 [0.15.0-beta.8]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.7...v0.15.0-beta.8
 [0.15.0-beta.7]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.6...v0.15.0-beta.7
