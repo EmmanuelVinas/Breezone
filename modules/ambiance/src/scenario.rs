@@ -1,7 +1,8 @@
 //! Scenarios: steps played one after the other on the decks. Each step says where (deck A, B, or
 //! both with the same music), what (a Sonos favourite, or songs Breezone serves), the colour and the
-//! effect of the lights, the crossfade to it, and when the next step comes (by hand, after a time,
-//! at the end of the track). The table plays them itself, page closed: its reading, every second,
+//! effect of the lights, the crossfade to it, where the crossfader stops (all to its deck by default,
+//! the middle to keep the other deck heard), and when the next step comes (by hand, after a time, at
+//! the end of the track). The table plays them itself, page closed: its reading, every second,
 //! moves the crossfader and moves on.
 
 use super::*;
@@ -30,6 +31,8 @@ pub struct Step {
     pub speed: String,
     /// The crossfade to this step, in seconds.
     pub fade_s: i64,
+    /// Where the crossfader stops, 0 (A) … 100 (B); none: all to the step's deck.
+    pub crossfader: Option<i64>,
     /// "manual" | "after" | "end"
     pub next: String,
     pub after_s: i64,
@@ -80,13 +83,15 @@ impl Step {
             return Err(invalid("`next`: manual, after or end"));
         }
         let after_s = v["after_s"].as_i64().unwrap_or(180).clamp(5, 3 * 3600);
-        Ok(Step { deck, favorite, songs, color, effect, speed, fade_s: v["fade_s"].as_i64().unwrap_or(8).clamp(0, 30), next, after_s })
+        let fade_s = v["fade_s"].as_i64().unwrap_or(8).clamp(0, 30);
+        let crossfader = v["crossfader"].as_i64().map(|c| c.clamp(0, 100));
+        Ok(Step { deck, favorite, songs, color, effect, speed, fade_s, crossfader, next, after_s })
     }
 
     pub fn to_json(&self) -> Value {
         let songs: Vec<Value> = self.songs.iter().map(|s| json!({"url": s.url, "title": s.title})).collect();
         json!({"deck": self.deck, "favorite": self.favorite, "songs": songs, "color": self.color, "effect": self.effect, "speed": self.speed,
-            "fade_s": self.fade_s, "next": self.next, "after_s": self.after_s})
+            "fade_s": self.fade_s, "crossfader": self.crossfader, "next": self.next, "after_s": self.after_s})
     }
 
     /// The decks it plays on.
@@ -98,13 +103,13 @@ impl Step {
         }
     }
 
-    /// Where the crossfader goes: all to A, all to B, or the middle for both.
+    /// Where the crossfader goes: where the step says, else all to A, all to B, or the middle for both.
     pub fn crossfader(&self) -> i64 {
-        match self.deck.as_str() {
+        self.crossfader.unwrap_or(match self.deck.as_str() {
             "a" => 0,
             "b" => 100,
             _ => 50,
-        }
+        })
     }
 }
 

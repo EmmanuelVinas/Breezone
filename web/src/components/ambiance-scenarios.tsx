@@ -56,6 +56,8 @@ export type ScenarioStep = {
   effect: string
   speed: string
   fade_s: number
+  /** Where the crossfader stops, 0 (A) … 100 (B); none: all to the step's deck. */
+  crossfader?: number | null
   next: "manual" | "after" | "end"
   after_s: number
 }
@@ -81,6 +83,8 @@ export function scenariosOf(table: DeviceView | undefined): Scenario[] | null {
 const DECK_COLOR = { a: "var(--color-primary)", b: "var(--color-warning)" }
 const deckLetter = (d: ScenarioStep["deck"]) =>
   d === "a" ? "A" : d === "b" ? "B" : "A+B"
+const deckCrossfader = (d: ScenarioStep["deck"]) =>
+  d === "a" ? 0 : d === "b" ? 100 : 50
 
 function clock(s: number) {
   const v = Math.max(0, Math.round(s))
@@ -600,6 +604,7 @@ function StepEditor({
   const [source, setSource] = useState<"favorite" | "songs">(
     step.songs.length || !favorites.length ? "songs" : "favorite"
   )
+  const fader = step.crossfader ?? deckCrossfader(step.deck)
   return (
     <div className="grid gap-3 border-t p-3 text-sm">
       <div className="flex flex-wrap items-center gap-3">
@@ -713,6 +718,41 @@ function StepEditor({
           />
           <span className="w-8 tabular-nums">{step.fade_s} s</span>
         </label>
+        <label className="flex items-center gap-2">
+          <span className="text-muted-foreground">{t("Crossfader")}</span>
+          <span className="text-xs font-bold">A</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={fader}
+            onChange={(e) => {
+              const v = Number(e.target.value)
+              onChange({
+                crossfader: v === deckCrossfader(step.deck) ? null : v,
+              })
+            }}
+          />
+          <span className="text-xs font-bold">B</span>
+        </label>
+        <span className="text-xs text-muted-foreground">
+          {fader === 50 && step.deck !== "both"
+            ? t("Les deux platines à plein volume")
+            : step.crossfader == null
+              ? t("Tout le son sur la platine de l'étape")
+              : null}
+        </span>
+        {step.crossfader != null && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7"
+            onClick={() => onChange({ crossfader: null })}
+          >
+            {t("Par défaut")}
+          </Button>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground">{t("Puis")}</span>

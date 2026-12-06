@@ -2670,6 +2670,10 @@ const es: Record<string, string> = {
   "Lumières de la platine": "Luces del plato",
   "Fondu au départ": "Fundido al inicio",
   "Fondu depuis l'étape d'avant": "Fundido desde el paso anterior",
+  "Par défaut": "Por defecto",
+  "Les deux platines à plein volume": "Los dos platos a pleno volumen",
+  "Tout le son sur la platine de l'étape":
+    "Todo el sonido en el plato del paso",
   Puis: "Luego",
   "Passer à la suite": "Pasar al siguiente",
   "À la fin du titre": "Al final de la pista",

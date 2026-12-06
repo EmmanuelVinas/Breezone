@@ -359,7 +359,8 @@ the ambience table is the module `ambiance`), each song with the `url` the speak
 steps: [1 … 20 steps]}; a step: {deck: \"a\" | \"b\" | \"both\" (both decks play the same music), favorite?: the name of a Sonos \
 favourite (see the `favorites` of a deck, trait audio.deck), songs?: [{url, title}] (from media_folder, up to 200) — a favourite or \
 songs —, color: \"#rrggbb\" (the lights of the deck), effect?: \"fixed\" | \"breathe\" | \"cycle\" | \"beat\" (default fixed), \
-speed?: \"slow\" | \"medium\" | \"fast\" (default medium), fade_s?: the crossfade to the step, 0 … 30 s (default 8), next?: \
+speed?: \"slow\" | \"medium\" | \"fast\" (default medium), fade_s?: the crossfade to the step, 0 … 30 s (default 8), crossfader?: \
+where it stops, 0 (A) … 100 (B), 50 to hear both decks at full volume (default: all to the step's deck), next?: \
 \"manual\" | \"after\" | \"end\" (by hand, after `after_s`, at the end of the track; default manual), after_s?: 5 … 10800 \
 (default 180)}. Run it with device_action {trait: \"audio.mixer\", action: \"run_scenario\", params: {scenario: name}} (administrators).",
             effect: Write,

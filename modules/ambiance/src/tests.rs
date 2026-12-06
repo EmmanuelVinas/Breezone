@@ -355,6 +355,39 @@ fn a_scenario_plays_its_steps_one_after_the_other() {
     assert!(table.act("table", "audio.mixer", "run_scenario", &p(json!({"scenario": "Fêtes"}))).is_err());
 }
 
+#[test]
+fn a_step_may_keep_the_other_deck_heard() {
+    testing::reset();
+    testing::devices(vec![speaker(10, "Salon", 40, false, None), speaker(12, "Terrasse", 30, false, None)]);
+    testing::set_now(2_000_000);
+    let table: Ambiance = testing::open(json!({}), None);
+    table.act("deck_a", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Salon"}))).unwrap();
+    table.act("deck_b", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Terrasse"}))).unwrap();
+    let mix = json!({"name": "Mix", "steps": [
+        {"deck": "a", "favorite": "Disco", "color": "#ff0000", "fade_s": 0, "next": "after", "after_s": 20},
+        {"deck": "b", "favorite": "House", "color": "#0000ff", "fade_s": 10, "crossfader": 50, "next": "manual"},
+        {"deck": "a", "favorite": "Funk", "color": "#00ff00", "crossfader": 140, "next": "manual"}
+    ]});
+    table.act("table", "audio.mixer", "save_scenario", &p(json!({"definition": mix.to_string()}))).unwrap();
+    let book: Value = breezone_module_sdk::serde_json::from_str(testing::check(&table, MANIFEST)["table"]["scenario_book"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        (book[0]["steps"][0]["crossfader"].clone(), book[0]["steps"][1]["crossfader"].clone(), book[0]["steps"][2]["crossfader"].clone()),
+        (Value::Null, json!(50), json!(100)),
+        "none by default, kept between 0 and 100"
+    );
+
+    table.act("table", "audio.mixer", "run_scenario", &p(json!({"scenario": "Mix"}))).unwrap();
+    assert_eq!(testing::check(&table, MANIFEST)["table"]["crossfader"], 0);
+    testing::set_now(2_000_020);
+    testing::check(&table, MANIFEST);
+    testing::set_now(2_000_030);
+    let state = testing::check(&table, MANIFEST);
+    assert_eq!(state["table"]["scenario_step"], 2);
+    assert_eq!(state["table"]["crossfader"], 50, "B plays and A is still heard");
+    assert_eq!(Table::gain(0, 50), 1.0);
+    assert_eq!(Table::gain(1, 50), 1.0);
+}
+
 fn area(id: i64, name: &str, lamps: &[&str]) -> Value {
     json!({"id": id, "kind": "light.show", "type": "light", "traits": ["light.show@1"], "name": name, "room_id": null, "available": true, "state": {"lights": lamps, "linked": true, "streaming": false}})
 }
