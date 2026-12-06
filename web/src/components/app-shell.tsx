@@ -25,7 +25,7 @@ import {
 } from "lucide-react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import type { LiveState } from "@/hooks/use-live"
-import { ANDROID_APP_URL, api, currentUser } from "@/lib/api"
+import { ANDROID_APP_URL, api, currentUser, hasLiveFigure } from "@/lib/api"
 import { appUrl } from "@/lib/base"
 import { cn } from "@/lib/utils"
 import { forgetCameraPictures } from "@/components/camera-picture"
@@ -187,14 +187,24 @@ function LiveIndicator({ state }: { state: LiveState }) {
   )
 }
 
-/** The energy page is shown once a measure has a role (Settings › Modules). */
+/** The energy page is shown once a measure has a role (Settings › Modules) and something to show:
+ * a live figure, or a day measured. */
 function useEnergy() {
   const live = useQuery({
     queryKey: ["energy-live"],
     queryFn: api.energyLive,
     staleTime: 60_000,
   }).data
-  return !!live && Object.values(live.roles).some(Boolean)
+  const range = useQuery({
+    queryKey: ["energy-range"],
+    queryFn: api.energyRange,
+    staleTime: 3_600_000,
+  }).data
+  return (
+    !!live &&
+    Object.values(live.roles).some(Boolean) &&
+    (hasLiveFigure(live) || !!range?.first_day)
+  )
 }
 
 /** The kinds of devices the installation chosen has (see [goesWith]), and whether this server's

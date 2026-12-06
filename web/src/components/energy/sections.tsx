@@ -20,6 +20,7 @@ import {
   BatteryCharging,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Home,
   Euro,
   Leaf,
@@ -1742,6 +1743,27 @@ export function NoMeasure() {
             </Link>
           </Button>
         )}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** Measures set, but no day measured yet nor a live figure. */
+export function NoEnergyYet() {
+  return (
+    <Card className="rounded-3xl">
+      <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+        <span className="grid size-12 place-items-center rounded-2xl bg-primary/15 text-primary">
+          <Clock className="size-6" />
+        </span>
+        <div className="font-heading text-lg font-semibold">
+          {t("Pas encore de données")}
+        </div>
+        <p className="max-w-md text-sm text-muted-foreground">
+          {t(
+            "Les mesures d'énergie apparaîtront ici dès le premier jour relevé."
+          )}
+        </p>
       </CardContent>
     </Card>
   )

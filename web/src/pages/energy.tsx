@@ -1,20 +1,23 @@
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Download } from "lucide-react"
-import { api } from "@/lib/api"
+import { api, hasEnergy, hasLiveFigure } from "@/lib/api"
 import { time } from "@/lib/format"
+import { useChosenInstallation } from "@/lib/selected-installation"
 import { t, tn } from "@/lib/i18n"
 import { PageHeader } from "@/components/app-shell"
 import {
   DRIVER_LABEL,
   downloadCsv,
   isoDay,
+  NoEnergyYet,
   NoMeasure,
   type Period,
 } from "@/components/energy/sections"
 import { Board } from "@/components/overview/board"
 import {
   EnergyPeriodContext,
+  PERIODS,
   useEnergy,
 } from "@/components/overview/energy-blocks"
 import { useHomeData } from "@/components/overview/home-data"
@@ -23,18 +26,33 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
+const periodLabel = (p: Period) =>
+  ({
+    day: t("Jour"),
+    week: t("7 jours"),
+    month: t("30 jours"),
+    year: t("Année"),
+    years: t("5 ans"),
+  })[p]
+
 /** The energy of this server's home: a dashboard of its parts, for a period chosen above. */
 export function EnergyPage() {
   const today = isoDay(new Date())
-  const [period, setPeriod] = useState<Period>("day")
+  const [chosen, setPeriod] = useState<Period | null>(null)
   const [date, setDate] = useState(today)
   const home = useHomeData()
-  const e = useEnergy(period, date)
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
   const range = useQuery({
     queryKey: ["energy-range"],
     queryFn: api.energyRange,
     staleTime: 3_600_000,
+  })
+  // The same days as the page's blocks (see useEnergy).
+  const installation = useChosenInstallation()?.id
+  const days = useQuery({
+    queryKey: ["energy-days", 30, installation],
+    queryFn: () => api.energyDays(30, installation),
+    refetchInterval: 60_000,
   })
   const generated = useMemo(() => energyLayout(home.priced), [home.priced])
 
@@ -43,6 +61,25 @@ export function EnergyPage() {
     ? (range.dataUpdatedAt - new Date(`${firstDay}T00:00:00`).getTime()) /
       86_400_000
     : 0
+  // Only the periods with something to show (Linky alone has nothing of today), the first one
+  // unless another is chosen. The days end today, as the periods of the blocks (see useEnergy).
+  const recent = days.data ?? []
+  const live = useQuery({
+    queryKey: ["energy-live"],
+    queryFn: api.energyLive,
+  }).data
+  const offered: Record<Period, boolean> = {
+    day:
+      (!!live && hasLiveFigure(live)) ||
+      recent.some((d) => d.day === today && hasEnergy(d)),
+    week: recent.slice(-7).some(hasEnergy),
+    month: recent.some(hasEnergy),
+    year: !!firstDay && age > 30,
+    years: !!firstDay && age > 365,
+  }
+  const periods = PERIODS.filter((p) => offered[p])
+  const period = chosen && offered[chosen] ? chosen : (periods[0] ?? "day")
+  const e = useEnergy(period, date)
   const anyRole = e.live && Object.values(e.live.roles).some(Boolean)
   const measured = (devices.data ?? []).filter(
     (d) => d.source_id !== null && d.traits.includes("energy.power@1")
@@ -95,7 +132,7 @@ export function EnergyPage() {
       ])
   }
 
-  if (!e.live)
+  if (!e.live || !days.data || !range.data)
     return (
       <>
         <PageHeader title={t("Énergie")} />
@@ -107,6 +144,13 @@ export function EnergyPage() {
       <>
         <PageHeader title={t("Énergie")} />
         <NoMeasure />
+      </>
+    )
+  if (!periods.length)
+    return (
+      <>
+        <PageHeader title={t("Énergie")} />
+        <NoEnergyYet />
       </>
     )
 
@@ -131,15 +175,11 @@ export function EnergyPage() {
               // The period chosen in the accent colour, as the other choices of the pages.
               className="[&_[data-state=on]]:border-primary [&_[data-state=on]]:bg-primary [&_[data-state=on]]:text-primary-foreground"
             >
-              <ToggleGroupItem value="day">{t("Jour")}</ToggleGroupItem>
-              <ToggleGroupItem value="week">{t("7 jours")}</ToggleGroupItem>
-              <ToggleGroupItem value="month">{t("30 jours")}</ToggleGroupItem>
-              {age > 30 && (
-                <ToggleGroupItem value="year">{t("Année")}</ToggleGroupItem>
-              )}
-              {age > 365 && (
-                <ToggleGroupItem value="years">{t("5 ans")}</ToggleGroupItem>
-              )}
+              {periods.map((p) => (
+                <ToggleGroupItem key={p} value={p}>
+                  {periodLabel(p)}
+                </ToggleGroupItem>
+              ))}
             </ToggleGroup>
             <Button variant="outline" size="sm" onClick={exportCsv}>
               <Download /> {t("Exporter CSV")}

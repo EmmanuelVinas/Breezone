@@ -288,6 +288,14 @@ pub async fn range(State(state): State<AppState>, user: AuthUser) -> ApiResult<J
             first = Some(first.map_or(day, |f| f.min(day)));
         }
     }
+    // Linky's days count too: with Linky alone, they are the whole history.
+    if linky::usage(&state).await? != Usage::None {
+        if let Some(prm) = linky::prm(&state).await? {
+            if let Some(day) = db::linky_first_day(&state.db, &prm).await?.and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok()) {
+                first = Some(first.map_or(day, |f| f.min(day)));
+            }
+        }
+    }
     Ok(Json(RangeView { first_day: first.map(|d| d.format("%Y-%m-%d").to_string()) }))
 }
 

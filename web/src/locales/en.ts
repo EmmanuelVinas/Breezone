@@ -1835,6 +1835,9 @@ const en: Record<string, string> = {
   "dont {n} jour relevé par Linky": "of which {n} day read by Linky",
   "dont {n} jours relevés par Linky": "of which {n} days read by Linky",
   "« {name} » passe en relève du réseau": "“{name}” becomes the grid's backup",
+  "Pas encore de données": "No data yet",
+  "Les mesures d'énergie apparaîtront ici dès le premier jour relevé.":
+    "Energy readings will show here from the first day measured.",
   "Pas de mesure en direct.": "No live reading.",
   "Linky donne la veille, relevée par Enedis chaque matin : la page montre les jours passés et leurs demi-heures. Ajoutez un compteur sur le tableau électrique (Shelly 3EM…) pour le direct.":
     "Linky gives the day before, read by Enedis each morning: the page shows the past days and their half hours. Add a meter on the electrical panel (Shelly 3EM…) for the live view.",

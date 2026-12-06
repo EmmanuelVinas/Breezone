@@ -128,6 +128,11 @@ pub async fn linky_days(db: &Db, prm: &str, from: &str, until: &str) -> sqlx::Re
     sqlx::query_as("SELECT day, consumption, production FROM linky_days WHERE prm = ? AND day >= ? AND day <= ? ORDER BY day").bind(prm).bind(from).bind(until).fetch_all(db).await
 }
 
+/// The first day Linky measured something of the meter.
+pub async fn linky_first_day(db: &Db, prm: &str) -> sqlx::Result<Option<String>> {
+    sqlx::query_scalar("SELECT MIN(day) FROM linky_days WHERE prm = ? AND (consumption IS NOT NULL OR production IS NOT NULL)").bind(prm).fetch_one(db).await
+}
+
 pub async fn set_linky_curve(db: &Db, prm: &str, points: &[(i64, f64)]) -> sqlx::Result<()> {
     let mut tx = db.begin().await?;
     for (ts, power) in points {

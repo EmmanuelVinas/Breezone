@@ -1855,6 +1855,9 @@ const es: Record<string, string> = {
   "dont {n} jour relevé par Linky": "de los cuales {n} día leído por Linky",
   "dont {n} jours relevés par Linky": "de los cuales {n} días leídos por Linky",
   "« {name} » passe en relève du réseau": "«{name}» pasa a respaldo de la red",
+  "Pas encore de données": "Todavía no hay datos",
+  "Les mesures d'énergie apparaîtront ici dès le premier jour relevé.":
+    "Las medidas de energía aparecerán aquí desde el primer día medido.",
   "Pas de mesure en direct.": "Sin medida en directo.",
   "Linky donne la veille, relevée par Enedis chaque matin : la page montre les jours passés et leurs demi-heures. Ajoutez un compteur sur le tableau électrique (Shelly 3EM…) pour le direct.":
     "Linky da el día anterior, leído por Enedis cada mañana: la página muestra los días pasados y sus medias horas. Añada un contador en el cuadro eléctrico (Shelly 3EM…) para el directo.",

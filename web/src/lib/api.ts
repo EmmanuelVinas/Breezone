@@ -975,6 +975,21 @@ export type EnergyLive = EnergyFlows & {
   other: number | null
 }
 
+/** Whether the measures give a figure right now (Linky alone gives none: the day before at best). */
+export const hasLiveFigure = (live: EnergyFlows) =>
+  [live.grid, live.solar, live.battery, live.home].some((v) => v !== null)
+
+/** Whether a day has anything measured. */
+export const hasEnergy = (d: DayEnergy) =>
+  [
+    d.imported,
+    d.exported,
+    d.production,
+    d.consumption,
+    d.charged,
+    d.discharged,
+  ].some((v) => !!v)
+
 /** Energy of the home over a local day (kWh); `null` for what it has no measure of. */
 export type DayEnergy = {
   day: string
