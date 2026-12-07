@@ -3,9 +3,11 @@
 //! addressed by their number). The frames are worked out here, at each beat of a `tick://`
 //! subscription, from what the area was asked to show: a colour, a brightness, an effect, and for
 //! « with the music » the loudness profile of the song a speaker plays, followed along its position:
-//! slow, the lamps pulse with it; medium and fast, its hits move the lamps through the colours of a
-//! palette (the colours asked, else around the colour), and fast, the lamps take turns and the
-//! loudest hits flash white. Several colours asked, the lamps share them in any effect.
+//! as in a club, the room never goes dark and the lamps do not all move at once: slow, a wave;
+//! medium, each hit runs over the lamps (a cascade); fast, each hit lights the next one (a chase)
+//! and the loudest flash white. The hits move the lamps through the colours of a palette (the
+//! colours asked, else around the colour). Several colours asked, the lamps share them in any
+//! effect.
 //!
 //! The stream needs a key of its own (`clientkey`), which the bridge gives only to an app that
 //! asks for it when its button is pressed: the action `link`. It is kept in the store.
@@ -157,15 +159,23 @@ fn period_ms(speed: &str) -> f64 {
     }
 }
 
-/// « With the music »: the lowest brightness (a share of the full one), and how fast the light falls
-/// back after a loud moment (ms to fall all the way), by speed.
+/// « With the music », by speed: the light of the room it never goes below (a share of the full
+/// brightness, more as the song gets louder), and how fast a hit falls back (ms to fall all the way).
+/// As in a club, the room is never dark: the hits come on top.
 fn beat_shape(speed: &str) -> (f64, f64) {
     match speed {
-        "slow" => (0.3, 700.0),
-        "fast" => (0.03, 160.0),
-        _ => (0.12, 350.0),
+        "slow" => (0.45, 700.0),
+        "fast" => (0.22, 220.0),
+        _ => (0.32, 380.0),
     }
 }
+
+/// Slow, each lamp follows the song that much later than the one before: a gentle wave.
+const WAVE_MS: i64 = 150;
+/// Medium, a hit reaches each lamp that much later than the one before: a cascade.
+const CASCADE_MS: i64 = 70;
+/// The hits remembered (the falls of the last ones overlap).
+const HITS_KEPT: usize = 6;
 
 /// How loud the song is at `ms`, 0 to 1, against the seconds around it (a quiet song pulses as
 /// much as a loud one): the profile has ten values a second, read between two of them.
@@ -195,13 +205,13 @@ pub struct Live {
     profile: Option<Vec<u8>>,
     asked_at: i64,
     seq: u8,
-    /// « With the music »: the brightness of the last frame, from which the light falls back.
-    level: f64,
     last_ms: i64,
-    /// « With the music »: the hits heard so far (each moves the colours on), the time of the last,
-    /// and until when a loud one flashes white.
+    /// « With the music »: how loud the song is of late (0 to 1), the hits heard so far (each moves
+    /// the colours on), the last ones (when, and their number), and until when a loud one flashes
+    /// white.
+    energy: f64,
     hits: u64,
-    hit_ms: i64,
+    recent: Vec<(i64, u64)>,
     flash_until: i64,
 }
 
@@ -233,7 +243,7 @@ impl Live {
             let _ = put_stream(host_, key, area, false);
         })?;
         let ticks = host::ticks(FRAME_MS).inspect_err(|_| host::unsubscribe(dtls))?;
-        Ok(Live { area: area.into(), lights, dtls, ticks, show, profile: None, asked_at: 0, seq: 0, level: 0.0, last_ms: 0, hits: 0, hit_ms: 0, flash_until: 0 })
+        Ok(Live { area: area.into(), lights, dtls, ticks, show, profile: None, asked_at: 0, seq: 0, last_ms: 0, energy: 0.0, hits: 0, recent: vec![], flash_until: 0 })
     }
 
     pub fn stop(self, host_: &str, key: Option<&StreamKey>) {
@@ -267,20 +277,16 @@ impl Live {
         let look = match s.effect.as_str() {
             "fixed" => (1.0, s.rgb),
             "cycle" => (1.0, turn(s.rgb, 25.0 * phase.sin())),
-            "beat" => match (self.beat(now_ms), &self.show) {
-                (Some(level), s) => (level, s.rgb),
-                (None, s) => (breathe, s.rgb),
-            },
+            // Without the song's profile (yet): it breathes.
             _ => (breathe, s.rgb),
         };
         self.last_ms = now_ms;
         look
     }
 
-    /// « With the music »: the brightness follows how loud the song is where it plays, rising at
-    /// once and falling back at the pace of the speed; a sudden rise is a hit. None without the
-    /// song's profile (yet).
-    fn beat(&mut self, now_ms: i64) -> Option<f64> {
+    /// « With the music »: how loud the song is where it plays (None without its profile, yet); a
+    /// sudden rise is a hit.
+    fn listen(&mut self, now_ms: i64) -> Option<f64> {
         let url = self.show.url.clone()?;
         if self.profile.is_none() && now_ms - self.asked_at >= 1000 {
             self.asked_at = now_ms;
@@ -290,23 +296,29 @@ impl Live {
         let profile = self.profile.as_deref()?;
         let loud = loudness_at(profile, song)?;
         let rise = loud - loudness_at(profile, song - HIT_WINDOW_MS).unwrap_or(loud);
-        if rise >= HIT_RISE && loud >= 0.5 && now_ms - self.hit_ms >= HIT_GAP_MS {
+        let last = self.recent.last().map_or(i64::MIN / 2, |(t, _)| *t);
+        if rise >= HIT_RISE && loud >= 0.5 && now_ms - last >= HIT_GAP_MS {
             self.hits += 1;
-            self.hit_ms = now_ms;
+            self.recent.push((now_ms, self.hits));
+            if self.recent.len() > HITS_KEPT {
+                self.recent.remove(0);
+            }
             if rise >= FLASH_RISE {
                 self.flash_until = now_ms + FLASH_MS;
             }
         }
-        let (floor, fall_ms) = beat_shape(&self.show.speed);
         let dt = if self.last_ms > 0 { (now_ms - self.last_ms).clamp(0, 500) as f64 } else { 0.0 };
-        let target = loud.powf(1.4);
-        self.level = if target >= self.level { target } else { (self.level - dt / fall_ms).max(target) };
-        Some(floor + (1.0 - floor) * self.level)
+        self.energy += (loud - self.energy) * (dt / 1500.0).min(1.0);
+        Some(loud)
     }
 
-    /// What each lamp shows at `now_ms`: its brightness factor and its colour. With the music, slow,
-    /// they all pulse in the colour; medium, they take the colours of its palette, which move on
-    /// every four hits; fast, every hit, the lamps take turns and a loud hit flashes white.
+    /// What each lamp shows at `now_ms`: its brightness factor and its colour.
+    ///
+    /// With the music, as in a club: the room never goes dark (a light that follows how loud the
+    /// song is of late), the hits come on top, and the lamps do not all move at once. Slow, each
+    /// follows the song a little after the one before (a wave); medium, each hit runs over the lamps
+    /// one after the other (a cascade) and the colours move on every four; fast, each hit lights the
+    /// next lamp (a chase), the colours move on every hit, and the loudest flash white.
     pub fn lamps(&mut self, now_ms: i64) -> Vec<(f64, [f64; 3])> {
         let n = self.lights.len();
         // Several colours asked: each lamp takes one, the effect on top; with the music, they move.
@@ -317,26 +329,36 @@ impl Live {
             let pal = palette(s);
             (0..n).map(|i| if i % pal.len() == 0 { look } else { (look.0, pal[i % pal.len()]) }).collect()
         };
-        if self.show.effect != "beat" || self.show.speed == "slow" {
-            let look = self.look(now_ms);
-            return mixed(look, &self.show);
-        }
-        let Some(level) = self.beat(now_ms) else {
+        let heard = if self.show.effect == "beat" { self.listen(now_ms) } else { None };
+        let Some(_) = heard else {
             let look = self.look(now_ms);
             return mixed(look, &self.show);
         };
         self.last_ms = now_ms;
-        let pal = palette(&self.show);
-        let fast = self.show.speed == "fast";
-        let step = if fast { self.hits } else { self.hits / 4 } as usize;
-        if fast && now_ms < self.flash_until {
+        let speed = self.show.speed.clone();
+        let (floor, fall_ms) = beat_shape(&speed);
+        if speed == "fast" && now_ms < self.flash_until {
             return vec![(1.0 / self.show.brightness.max(0.01), [1.0, 1.0, 1.0]); n];
         }
+        // The light of the room: from the floor, a little more as the song gets louder.
+        let base = floor * (0.6 + 0.4 * self.energy);
+        let fall = |since: i64| if since < 0 { 0.0 } else { (1.0 - since as f64 / fall_ms).max(0.0) };
+        let profile = self.profile.clone().unwrap_or_default();
+        let song = self.show.song_ms(now_ms);
+        let pal = if self.show.others.is_empty() && speed == "slow" { vec![self.show.rgb] } else { palette(&self.show) };
+        let step = match speed.as_str() {
+            "fast" => self.hits,
+            "slow" => self.hits / 8,
+            _ => self.hits / 4,
+        } as usize;
         (0..n)
             .map(|i| {
-                let rgb = pal[(i + step) % pal.len()];
-                let dimmed = fast && n > 1 && (i + step) % 2 == 1;
-                (if dimmed { level * 0.2 } else { level }, rgb)
+                let hit = match speed.as_str() {
+                    "slow" => loudness_at(&profile, song - i as i64 * WAVE_MS).unwrap_or(0.0).powf(1.4),
+                    "fast" => self.recent.iter().filter(|(_, k)| n == 1 || (*k as usize) % n == i).map(|(t, _)| fall(now_ms - t)).fold(0.0, f64::max),
+                    _ => self.recent.iter().map(|(t, _)| fall(now_ms - t - i as i64 * CASCADE_MS)).fold(0.0, f64::max),
+                };
+                (base + (1.0 - base) * hit, pal[(i + step) % pal.len()])
             })
             .collect()
     }

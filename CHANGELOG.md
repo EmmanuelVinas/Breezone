@@ -6,6 +6,18 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- « With the music » on a Hue entertainment area lights the room as in a club: it never goes dark
+  (a light that follows how loud the song is of late), the hits come on top, and the lamps no longer
+  all move at once: slow, a wave; medium, each hit runs over the lamps one after the other; fast,
+  each hit lights the next lamp, and the loudest flash white (Hue module 1.5.0).
+
+### Fixed
+
+- The equalizer of the ambience page moves only with the music of the table: no longer with a
+  speaker of no deck, nor with the sound of a TV going through a speaker (web).
+
 ## [0.16.0-beta.7] - 2026-12-07
 
 ### Added

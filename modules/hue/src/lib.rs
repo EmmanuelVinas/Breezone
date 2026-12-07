@@ -618,19 +618,38 @@ mod tests {
         assert_eq!((&frame[..9], frame[9], frame.len()), (&b"HueStream"[..], 1, 16 + 2 * 9));
         assert_eq!((u16::from_be_bytes([frame[17], frame[18]]), red(&frame), frame[22]), (1, 65535, 0), "light 1 in full red");
 
-        // With the music: the brightness follows how loud the song is where it plays.
+        // With the music, as in a club: the room never goes dark, and a hit runs over the lamps one
+        // after the other (medium: a cascade).
         let url = "http://192.168.1.10:8427/media/folder/abc/x.mp3";
         let mut profile = vec![20u8; 30];
         profile.extend(vec![240u8; 30]);
         testing::profile(url, profile);
         let at = 1_000_000_000i64;
-        hue.act("area:200", "light.show", "show", &p(json!({"color": "#ff0000", "brightness": 100, "effect": "beat", "speed": "fast", "url": url, "position_ms": 0, "at_ms": at})))
-            .unwrap();
-        hue.on_message(2, &(at + 1000).to_be_bytes()).unwrap();
-        let quiet = red(&frame_of(&testing::sent()));
-        hue.on_message(2, &(at + 4000).to_be_bytes()).unwrap();
-        let loud = red(&frame_of(&testing::sent()));
-        assert!(quiet < 10_000 && loud > 60_000, "quiet {quiet}, loud {loud}");
+        hue.act(
+            "area:200",
+            "light.show",
+            "show",
+            &p(json!({"color": "#ff0000", "brightness": 100, "effect": "beat", "speed": "medium", "url": url, "position_ms": 0, "at_ms": at})),
+        )
+        .unwrap();
+        let lum = |f: &[u8], lamp: usize| (0..3).map(|c| u16::from_be_bytes([f[16 + 9 * lamp + 3 + 2 * c], f[17 + 9 * lamp + 3 + 2 * c]])).max().unwrap();
+        let mut peak = [(0u16, 0i64); 2];
+        let mut lowest = u16::MAX;
+        for k in 0..40 {
+            let now = at + 2800 + 20 * k;
+            hue.on_message(2, &now.to_be_bytes()).unwrap();
+            let f = frame_of(&testing::sent());
+            for (lamp, best) in peak.iter_mut().enumerate() {
+                let l = lum(&f, lamp);
+                lowest = lowest.min(l);
+                if l > best.0 {
+                    *best = (l, now);
+                }
+            }
+        }
+        assert!(lowest > 8_000, "never dark: {lowest}");
+        assert!(peak[0].0 > 60_000 && peak[1].0 > 60_000, "{peak:?}");
+        assert!(peak[1].1 > peak[0].1, "the second lamp after the first: {peak:?}");
         // Fast, a sudden rise is a hit: a loud one flashes white, then the colours move on.
         let at = at + 10_000;
         hue.act("area:200", "light.show", "show", &p(json!({"color": "#ff0000", "brightness": 100, "effect": "beat", "speed": "fast", "url": url, "position_ms": 0, "at_ms": at})))
@@ -643,6 +662,7 @@ mod tests {
             .collect();
         let white = |f: &[u8]| (0..3).all(|c| u16::from_be_bytes([f[19 + 2 * c], f[20 + 2 * c]]) > 60_000);
         assert!(frames.iter().any(|f| white(f)), "a flash");
+        assert!(frames.iter().all(|f| lum(f, 0) > 5_000 && lum(f, 1) > 5_000), "fast too, never dark");
         let last = frames.last().unwrap();
         assert!(!white(last) && red(last) < 60_000, "light 1 took another colour of the palette");
         // A path of the server is a song too (a browser plays it).

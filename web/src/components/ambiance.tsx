@@ -414,8 +414,8 @@ function DeckTag({ deck }: { deck: 0 | 1 | null }) {
   )
 }
 
-/** Columns of coloured cells and their reflection behind the speakers, moving while one plays
- * (higher as its volume rises), dying down when all stop. Sonos does not give the sound itself:
+/** Columns of coloured cells and their reflection behind the speakers, moving while the table
+ * plays (higher as the volume rises), dying down when it stops. Sonos does not give the sound itself:
  * for speakers, an animation; for the decks played in this browser, the spectrum of what plays. */
 function Equalizer({ level }: { level: number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -515,11 +515,21 @@ export function SpeakerStage({
     return (
       <p className="text-sm text-muted-foreground">{t("Aucune enceinte.")}</p>
     )
-  // The loudest speaker that plays sets how high the columns go.
+  // The loudest speaker playing the music of a deck sets how high the columns go (a speaker of no
+  // deck, or the sound of a TV through it, is no music of the table).
   const level = Math.max(
     0,
     ...speakers
-      .filter((d) => d.available && stateOf(d).playing === true)
+      .filter((d) => {
+        const st = stateOf(d)
+        return (
+          d.available &&
+          st.playing === true &&
+          deckOf(d.name) !== null &&
+          st.source !== "tv" &&
+          st.source !== "line_in"
+        )
+      })
       .map((d) => 0.45 + 0.55 * ((num(stateOf(d).volume) ?? 50) / 100))
   )
   return (
