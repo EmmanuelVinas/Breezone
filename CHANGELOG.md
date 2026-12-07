@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0-beta.2] - 2026-12-07
+
 ### Added
 
 - A deck of the ambience page can play on this device instead of speakers (« This device » in its
@@ -2250,7 +2252,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.1...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.2...HEAD
+[0.16.0-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.1...v0.16.0-beta.2
 [0.16.0-beta.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.1...v0.16.0-beta.1
 [0.15.0-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.9...v0.15.0-beta.10
 [0.15.0-beta.9]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.8...v0.15.0-beta.9
