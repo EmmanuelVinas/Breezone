@@ -6,6 +6,13 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0-beta.5] - 2026-12-07
+
+### Changed
+
+- The equalizer over the speakers moves while a deck plays on this device too, and then shows the
+  real spectrum of what plays (the speakers keep an animation: Sonos does not give the sound) (web).
+
 ## [0.16.0-beta.4] - 2026-12-07
 
 ### Added
@@ -18,8 +25,6 @@ All notable changes are documented here. The format follows
 
 - The speed knob of a deck played on this device goes from 25 to 300 %, finer around 100 % (its
   turn follows ratios), and a double click on it gives back 100 % (web).
-- The equalizer over the speakers moves while a deck plays on this device too, and then shows the
-  real spectrum of what plays (the speakers keep an animation: Sonos does not give the sound) (web).
 
 ## [0.16.0-beta.3] - 2026-12-07
 
@@ -2281,7 +2286,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.4...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.5...HEAD
+[0.16.0-beta.5]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.4...v0.16.0-beta.5
 [0.16.0-beta.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.3...v0.16.0-beta.4
 [0.16.0-beta.3]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.2...v0.16.0-beta.3
 [0.16.0-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.1...v0.16.0-beta.2
