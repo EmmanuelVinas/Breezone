@@ -332,6 +332,34 @@ pub struct Favorite {
     pub meta: String,
     /// An album or a playlist: it goes through the queue.
     pub container: bool,
+    /// Its cover as the app keeps it: an address, or a path of the speaker (`/getaa?…`).
+    pub art: Option<String>,
+    /// Where it comes from: `spotify`, `deezer`, `tunein`, `library`, `radio`… (`None`: unknown).
+    pub service: Option<&'static str>,
+}
+
+/// The music services of Sonos by their number (`sid=` of a URI; `SA_RINCON<sid × 256 + 7>_` in
+/// the metadata of a favourite).
+const SERVICES: [(u32, &str); 8] =
+    [(2, "deezer"), (9, "spotify"), (160, "soundcloud"), (201, "amazon_music"), (204, "apple_music"), (254, "tunein"), (284, "youtube_music"), (303, "sonos_radio")];
+
+/// Where a favourite comes from, by the service named in its URI or its metadata, else by the kind
+/// of its URI (the library of the household, a radio).
+pub fn service_of(uri: &str, meta: &str) -> Option<&'static str> {
+    let number = |after: &str, from: &str| -> Option<u32> {
+        let i = from.find(after)? + after.len();
+        from[i..].chars().take_while(char::is_ascii_digit).collect::<String>().parse().ok()
+    };
+    let sid = number("sid=", uri).or_else(|| number("SA_RINCON", meta).map(|t| t / 256));
+    if let Some(name) = sid.and_then(|sid| SERVICES.iter().find(|(n, _)| *n == sid)).map(|(_, name)| *name) {
+        return Some(name);
+    }
+    let scheme = uri.split(':').next().unwrap_or_default();
+    match scheme {
+        "x-rincon-playlist" | "x-file-cifs" | "x-rincon-cpcontainer" if sid.is_none() => Some("library"),
+        "x-rincon-mp3radio" | "x-sonosapi-stream" | "x-sonosapi-radio" | "aac" | "hls-radio" => Some("radio"),
+        _ => None,
+    }
 }
 
 /// The favourites of `Browse FV:2` (its `Result`, unescaped once), without the shortcuts of the
@@ -344,7 +372,9 @@ pub fn favorites_of(result: &str) -> Vec<Favorite> {
             let uri = text(item.inner, "res")?;
             let meta = text(item.inner, "r:resMD").unwrap_or_default();
             let container = text(&meta, "upnp:class").is_some_and(|c| c.starts_with("object.container"));
-            Some(Favorite { title, uri, meta, container })
+            let art = text(item.inner, "upnp:albumArtURI").or_else(|| text(&meta, "upnp:albumArtURI"));
+            let service = service_of(&uri, &meta);
+            Some(Favorite { title, uri, meta, container, art, service })
         })
         .collect()
 }
@@ -455,7 +485,7 @@ impl Sonos {
                 }
             }
         }
-        let args = "<ObjectID>FV:2</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>dc:title,res,r:resMD</Filter><StartingIndex>0</StartingIndex><RequestedCount>100</RequestedCount><SortCriteria></SortCriteria>";
+        let args = "<ObjectID>FV:2</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>dc:title,res,r:resMD,upnp:albumArtURI</Filter><StartingIndex>0</StartingIndex><RequestedCount>100</RequestedCount><SortCriteria></SortCriteria>";
         let answer = soap(base, CONTENT, "Browse", args)?;
         let list = favorites_of(&text(&answer, "Result").unwrap_or_default());
         *self.favorites.borrow_mut() = Some((now, list.clone()));
@@ -575,6 +605,15 @@ pub fn state_of(zone: &Zone, zones: &[Zone], playback: &Playback, volume: Option
     }
     if !favorites.is_empty() {
         s.insert("favorites".into(), json!(favorites.iter().map(|f| f.title.clone()).collect::<Vec<_>>()));
+        // Beside each favourite: its cover (an address, those of the speaker made whole; "" without
+        // one) and where it comes from ("" unknown).
+        let art = |f: &Favorite| match f.art.as_deref() {
+            Some(a) if a.starts_with('/') => format!("{}{a}", zone.base),
+            Some(a) if a.starts_with("http://") || a.starts_with("https://") => a.to_string(),
+            _ => String::new(),
+        };
+        s.insert("favorite_arts".into(), json!(favorites.iter().map(art).collect::<Vec<_>>()));
+        s.insert("favorite_services".into(), json!(favorites.iter().map(|f| f.service.unwrap_or_default()).collect::<Vec<_>>()));
     }
     if let Some(f) = favorites.iter().find(|f| !playback.uri.is_empty() && f.uri == playback.uri) {
         s.insert("favorite".into(), json!(f.title));

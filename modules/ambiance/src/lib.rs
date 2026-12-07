@@ -6,6 +6,8 @@
 //! (`host::devices`, `host::act`, `permissions.devices: ["speaker"]`). A speaker plays one stream,
 //! so a deck plays on its speakers only, grouped behind the first of them (its leader); the volume
 //! of each is the deck's volume, times the crossfader's share of that deck, times the main volume.
+//! A speaker that plays several streams at once (`streams`, a browser) may play both decks, each on
+//! its own stream (deck A on stream 0, B on 1); it plays alone on a deck, never grouped.
 //! What the table keeps (the speakers of each deck, the volumes, the names of the pads) is in its
 //! store.
 //!
@@ -165,12 +167,13 @@ impl Table {
         (toward / 50.0).min(1.0)
     }
 
-    /// The volume of each speaker of the decks, at this position of the crossfader.
-    pub fn volumes(&self, crossfader: i64) -> Vec<(i64, i64)> {
+    /// The volume of each speaker of the decks (its id, the deck), at this position of the
+    /// crossfader.
+    pub fn volumes(&self, crossfader: i64) -> Vec<(i64, usize, i64)> {
         let mut out = vec![];
         for (i, d) in self.decks.iter().enumerate() {
             let v = d.volume as f64 * Table::gain(i, crossfader) * self.master as f64 / 100.0;
-            out.extend(d.zone.iter().map(|id| (*id, v.round() as i64)));
+            out.extend(d.zone.iter().map(|id| (*id, i, v.round() as i64)));
         }
         out
     }
@@ -192,14 +195,20 @@ impl Table {
         title.and_then(|t| d.track_colors.get(t)).map(String::as_str).unwrap_or(&d.light_color)
     }
 
-    /// Puts a speaker on a deck, or takes it off: a speaker plays on one deck at most.
-    pub fn toggle(&mut self, deck: usize, speaker: i64) -> bool {
+    /// Puts a speaker on a deck, or takes it off: a speaker plays on one deck at most, unless it
+    /// plays several streams (`shared`), which then plays alone on the deck.
+    pub fn toggle(&mut self, deck: usize, speaker: i64, shared: impl Fn(i64) -> bool) -> bool {
         if let Some(at) = self.decks[deck].zone.iter().position(|id| *id == speaker) {
             self.decks[deck].zone.remove(at);
             return false;
         }
-        self.decks[1 - deck].zone.retain(|id| *id != speaker);
-        self.decks[deck].zone.push(speaker);
+        if shared(speaker) {
+            self.decks[deck].zone = vec![speaker];
+        } else {
+            self.decks[1 - deck].zone.retain(|id| *id != speaker);
+            self.decks[deck].zone.retain(|id| !shared(*id));
+            self.decks[deck].zone.push(speaker);
+        }
         true
     }
 }
@@ -211,6 +220,8 @@ pub struct Speaker {
     pub name: String,
     pub available: bool,
     pub state: Map<String, Value>,
+    /// How many streams it plays at once (1: one deck at most).
+    pub streams: i64,
 }
 
 impl Speaker {
@@ -224,7 +235,22 @@ impl Speaker {
             name: v["name"].as_str().unwrap_or_default().to_string(),
             available: v["available"].as_bool().unwrap_or(false),
             state: v["state"].as_object().cloned().unwrap_or_default(),
+            streams: v["state"]["streams"].as_i64().unwrap_or(1).max(1),
         })
+    }
+
+    /// It plays both decks, each on its own stream.
+    pub fn shared(&self) -> bool {
+        self.streams > 1
+    }
+
+    /// The speaker as a deck hears it: the state of the deck's stream when it plays several.
+    pub fn on(&self, deck: usize) -> Speaker {
+        if !self.shared() {
+            return self.clone();
+        }
+        let state = self.state.get("stream_states").and_then(|v| v.get(deck)).and_then(Value::as_object).cloned().unwrap_or_default();
+        Speaker { state, ..self.clone() }
     }
 
     fn volume(&self) -> Option<i64> {
@@ -279,15 +305,23 @@ fn deck_of(reference: &str, among: [&str; 2]) -> Option<usize> {
 /// The state of a deck: what its leader plays, its volume, its speakers, the speakers it may take.
 pub fn deck_state(table: &Table, deck: usize, speakers: &[Speaker], lights: &[Light]) -> State {
     let d = &table.decks[deck];
-    let zone: Vec<&Speaker> = d.zone.iter().filter_map(|id| speakers.iter().find(|s| s.id == *id)).collect();
+    let zone: Vec<Speaker> = d.zone.iter().filter_map(|id| speakers.iter().find(|s| s.id == *id)).map(|s| s.on(deck)).collect();
     let leader = zone.first();
     let mut s = Map::new();
     let told = |k: &str| leader.and_then(|l| l.state.get(k)).filter(|v| !v.is_null()).cloned();
     s.insert("playing".into(), json!(told("playing").and_then(|v| v.as_bool()).unwrap_or(false)));
     s.insert("volume".into(), json!(d.volume));
-    for k in ["title", "artist", "station", "source", "favorite", "favorites", "track_position", "track_duration", "bass", "treble", "loudness", "queue", "track", "track_url"] {
+    for k in ["title", "artist", "station", "source", "favorite", "track_position", "track_duration", "bass", "treble", "loudness", "queue", "track", "track_url"] {
         if let Some(v) = told(k) {
             s.insert(k.into(), v);
+        }
+    }
+    // The favourites are the household's: those of any speaker when the deck has none (it plays in
+    // a browser, or is not given any yet).
+    let source = leader.or_else(|| speakers.iter().find(|x| x.available && x.state.get("favorites").is_some_and(|v| !v.is_null())));
+    for k in ["favorites", "favorite_arts", "favorite_services"] {
+        if let Some(v) = source.and_then(|l| l.state.get(k)).filter(|v| !v.is_null()) {
+            s.insert(k.into(), v.clone());
         }
     }
     let names: Vec<&str> = zone.iter().map(|z| z.name.as_str()).collect();
@@ -369,6 +403,15 @@ fn hex_color(c: &str) -> bool {
 }
 
 const PLAYER: &str = "media.player";
+
+/// An action of a speaker for a deck: on the deck's stream when it plays several.
+pub(crate) fn send(speaker: &Speaker, deck: usize, action: &str, params: Value) -> Result<()> {
+    let mut params = params;
+    if speaker.shared() {
+        params["stream"] = json!(deck);
+    }
+    host::act(speaker.id, PLAYER, action, &params)
+}
 
 /// What a deck's lights were last set to: the lights, the colour, the brightness.
 type Applied = (Vec<i64>, String, i64);
@@ -453,7 +496,8 @@ impl Ambiance {
     /// its real-time areas are told what to stream.
     fn apply_lights(&self, t: &Table, deck: usize, speakers: &[Speaker], lights: &[Light]) {
         let d = &t.decks[deck];
-        let leader = d.zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id));
+        let leader = d.zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id)).map(|s| s.on(deck));
+        let leader = leader.as_ref();
         let playing = leader.and_then(|l| l.state.get("playing")?.as_bool()) == Some(true);
         // The sound of a TV or of a line-in going through the speakers is no music of the deck.
         let music = leader.and_then(|l| l.state.get("source")?.as_str()).is_none_or(|s| !matches!(s, "tv" | "line_in"));
@@ -546,23 +590,28 @@ impl Ambiance {
     }
 
     /// Sets the volume of each speaker of the decks, those that differ only.
-    pub(crate) fn apply_volumes(t: &Table, crossfader: i64, speakers: &[Speaker], last: &mut HashMap<i64, i64>) -> Result<()> {
-        for (id, v) in t.volumes(crossfader) {
-            let now = last.get(&id).copied().or_else(|| speakers.iter().find(|s| s.id == id).and_then(Speaker::volume));
-            if now == Some(v) || !speakers.iter().any(|s| s.id == id && s.available) {
+    pub(crate) fn apply_volumes(t: &Table, crossfader: i64, speakers: &[Speaker], last: &mut HashMap<(i64, usize), i64>) -> Result<()> {
+        for (id, deck, v) in t.volumes(crossfader) {
+            let Some(s) = speakers.iter().find(|s| s.id == id && s.available).map(|s| s.on(deck)) else { continue };
+            let now = last.get(&(id, deck)).copied().or_else(|| s.volume());
+            if now == Some(v) {
                 continue;
             }
-            host::act(id, PLAYER, "set", &json!({"volume": v}))?;
-            last.insert(id, v);
+            send(&s, deck, "set", json!({"volume": v}))?;
+            last.insert((id, deck), v);
         }
         Ok(())
     }
 
-    /// Groups the speakers of a deck behind its leader; gives the leader.
+    /// Groups the speakers of a deck behind its leader; gives the leader, as the deck hears it.
     pub(crate) fn group(t: &Table, deck: usize, speakers: &[Speaker]) -> Result<Speaker> {
         let zone: Vec<&Speaker> = t.decks[deck].zone.iter().filter_map(|id| speakers.iter().find(|s| s.id == *id && s.available)).collect();
-        let leader = zone.first().copied().cloned().ok_or_else(|| Error::Invalid("this deck has no speaker: add one first".into()))?;
-        for s in zone.iter().skip(1) {
+        let leader = zone.first().map(|s| s.on(deck)).ok_or_else(|| Error::Invalid("this deck has no speaker: add one first".into()))?;
+        // A speaker of several streams plays alone.
+        if leader.shared() {
+            return Ok(leader);
+        }
+        for s in zone.iter().skip(1).filter(|s| !s.shared()) {
             if !s.group().contains(&leader.name.as_str()) {
                 host::act(s.id, PLAYER, "join", &json!({"speaker": leader.name}))?;
             }
@@ -582,33 +631,34 @@ impl Ambiance {
                 }
                 if let Some(on) = params.get("playing").and_then(Value::as_bool) {
                     let leader = Ambiance::group(&t, deck, &speakers)?;
-                    host::act(leader.id, PLAYER, "set", &json!({"playing": on}))?;
+                    send(&leader, deck, "set", json!({"playing": on}))?;
                 }
                 Ok(())
             }
             "previous" | "next" => {
                 let leader = Ambiance::group(&t, deck, &speakers)?;
-                host::act(leader.id, PLAYER, action, &json!({}))
+                send(&leader, deck, action, json!({}))
             }
             "play_favorite" => {
                 let favorite = params.get("favorite").and_then(Value::as_str).ok_or_else(|| Error::Invalid("`favorite` is required".into()))?;
                 let leader = Ambiance::group(&t, deck, &speakers)?;
                 Ambiance::apply_volumes(&t, t.crossfader, &speakers, &mut HashMap::new())?;
-                host::act(leader.id, PLAYER, "play_favorite", &json!({"favorite": favorite}))
+                send(&leader, deck, "play_favorite", json!({"favorite": favorite}))
             }
             "toggle_speaker" => {
                 let name = params.get("speaker").and_then(Value::as_str).unwrap_or_default();
                 let s = speakers.iter().find(|s| s.name == name).ok_or_else(|| Error::Invalid(format!("no speaker « {name} »")))?;
-                let added = t.toggle(deck, s.id);
+                let added = t.toggle(deck, s.id, |id| speakers.iter().any(|x| x.id == id && x.shared()));
                 Ambiance::save(&t);
                 if added {
                     // A deck that plays takes it in its group at once.
-                    let playing = t.decks[deck].zone.first().and_then(|id| speakers.iter().find(|x| x.id == *id)).and_then(|l| l.state.get("playing")?.as_bool()) == Some(true);
+                    let playing =
+                        t.decks[deck].zone.first().and_then(|id| speakers.iter().find(|x| x.id == *id)).and_then(|l| l.on(deck).state.get("playing")?.as_bool()) == Some(true);
                     if playing && t.decks[deck].zone.len() > 1 {
                         Ambiance::group(&t, deck, &speakers)?;
                     }
                     Ambiance::apply_volumes(&t, t.crossfader, &speakers, &mut HashMap::new())?;
-                } else if !s.group().is_empty() {
+                } else if !s.shared() && !s.group().is_empty() {
                     host::act(s.id, PLAYER, "leave", &json!({}))?;
                 }
                 Ok(())
@@ -617,7 +667,7 @@ impl Ambiance {
             "seek" => {
                 let at = params.get("position").and_then(Value::as_i64).ok_or_else(|| Error::Invalid("`position` is required".into()))?;
                 let leader = Ambiance::group(&t, deck, &speakers)?;
-                host::act(leader.id, PLAYER, "seek", &json!({"position": at.max(0)}))
+                send(&leader, deck, "seek", json!({"position": at.max(0)}))
             }
             // A file Breezone serves (dropped on the deck), and the queue of its leader, edited title
             // by title.
@@ -626,7 +676,7 @@ impl Ambiance {
                 if action == "play_url" {
                     Ambiance::apply_volumes(&t, t.crossfader, &speakers, &mut HashMap::new())?;
                 }
-                host::act(leader.id, PLAYER, action, &Value::Object(params.clone()))
+                send(&leader, deck, action, Value::Object(params.clone()))
             }
             // The sound of every speaker of the deck.
             "tone" => {
@@ -639,12 +689,12 @@ impl Ambiance {
                 if sound.is_empty() {
                     return Err(Error::Invalid("nothing to set".into()));
                 }
-                let zone: Vec<i64> = t.decks[deck].zone.iter().copied().filter(|id| speakers.iter().any(|s| s.id == *id && s.available)).collect();
+                let zone: Vec<&Speaker> = t.decks[deck].zone.iter().filter_map(|id| speakers.iter().find(|s| s.id == *id && s.available)).collect();
                 if zone.is_empty() {
                     return Err(Error::Invalid("this deck has no speaker: add one first".into()));
                 }
-                for id in zone {
-                    host::act(id, PLAYER, "tone", &Value::Object(sound.clone()))?;
+                for s in zone {
+                    send(s, deck, "tone", Value::Object(sound.clone()))?;
                 }
                 Ok(())
             }

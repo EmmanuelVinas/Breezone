@@ -7,6 +7,11 @@
 //! 3. server pushes `installation`, `installation_removed`, `event` and `routines_changed`
 //!    messages (see `HubMessage`).
 //!
+//! A page that plays music offers itself as a speaker (see `web_players`): it sends
+//! `{"type":"player","id","name","streams"}`, then `{"type":"player_state","id","state"}` each
+//! time what it plays changes, and receives `{"type":"player_act","player","action","params"}`.
+//! Its speaker goes with the socket.
+//!
 //! The server pings every 25 s (keeps Cloudflare Tunnel connections alive) and closes the
 //! socket as soon as the device session is revoked.
 
@@ -102,6 +107,11 @@ async fn live(mut sink: futures_util::stream::SplitSink<WebSocket, Message>, mut
         return;
     }
 
+    // The speakers this page offers (id, connection), and what they are told.
+    let players = state.drivers.players();
+    let mut offered: Vec<(String, u64)> = vec![];
+    let (player_tx, mut player_rx) = tokio::sync::mpsc::unbounded_channel::<Value>();
+
     // 3. Push loop.
     let mut ping = tokio::time::interval(Duration::from_secs(25));
     let mut session_check = tokio::time::interval(Duration::from_secs(60));
@@ -133,10 +143,39 @@ async fn live(mut sink: futures_util::stream::SplitSink<WebSocket, Message>, mut
                     break;
                 }
             }
+            Some(told) = player_rx.recv() => {
+                if !send_json(&mut sink, &told).await {
+                    break;
+                }
+            }
             incoming = stream.next() => {
                 match incoming {
                     Some(Ok(Message::Text(text))) if text.trim() == "ping" => {
                         if sink.send(Message::Text("pong".into())).await.is_err() { break; }
+                    }
+                    Some(Ok(Message::Text(text))) => {
+                        let Ok(msg) = serde_json::from_str::<Value>(&text) else { continue };
+                        let id = msg["id"].as_str().unwrap_or_default().to_string();
+                        if !crate::web_players::valid_id(&id) {
+                            continue;
+                        }
+                        match msg["type"].as_str() {
+                            Some("player") => {
+                                let streams = msg["streams"].as_i64().unwrap_or(1);
+                                let connection = players.offer(&id, msg["name"].as_str().unwrap_or_default(), streams, player_tx.clone()).await;
+                                offered.retain(|(other, _)| *other != id);
+                                offered.push((id, connection));
+                                state.drivers.players_changed().await;
+                            }
+                            Some("player_state") => {
+                                let Some(connection) = offered.iter().find(|(other, _)| *other == id).map(|(_, c)| *c) else { continue };
+                                let Some(told) = msg["state"].as_object().cloned() else { continue };
+                                if players.told(&id, connection, told).await {
+                                    state.drivers.players_changed().await;
+                                }
+                            }
+                            _ => {}
+                        }
                     }
                     Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
                     _ => {}
@@ -152,6 +191,13 @@ async fn live(mut sink: futures_util::stream::SplitSink<WebSocket, Message>, mut
                 }
             }
         }
+    }
+    let mut gone = false;
+    for (id, connection) in offered {
+        gone |= players.leave(&id, connection).await;
+    }
+    if gone {
+        state.drivers.players_changed().await;
     }
     let _ = sink.close().await;
 }

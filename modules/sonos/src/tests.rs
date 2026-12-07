@@ -35,7 +35,7 @@ fn favorites() -> String {
     let radio_md = r#"<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="F10092020s1234" parentID="x" restricted="true"><dc:title>Radio Jazz</dc:title><upnp:class>object.item.audioItem.audioBroadcast</upnp:class><desc id="cdudn" nameSpace="urn:schemas-rinconnetworks-com:metadata-1-0/">SA_RINCON65031_</desc></item></DIDL-Lite>"#;
     let album_md = r#"<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="A:ALBUM/Calme" parentID="A:ALBUM" restricted="true"><dc:title>Calme</dc:title><upnp:class>object.container.album.musicAlbum</upnp:class></item></DIDL-Lite>"#;
     let didl = format!(
-        r#"<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="FV:2/1" parentID="FV:2" restricted="false"><dc:title>Radio Jazz</dc:title><upnp:class>object.itemobject.item.sonos-favorite</upnp:class><res protocolInfo="x-sonosapi-stream:*:*:*">{}</res><r:type>instantPlay</r:type><r:resMD>{}</r:resMD></item><item id="FV:2/2" parentID="FV:2" restricted="false"><dc:title>Découvrez Sonos Radio</dc:title><upnp:class>object.itemobject.item.sonos-favorite</upnp:class><r:type>shortcut</r:type></item><item id="FV:2/3" parentID="FV:2" restricted="false"><dc:title>Calme</dc:title><upnp:class>object.itemobject.item.sonos-favorite</upnp:class><res protocolInfo="x-rincon-playlist:*:*:*">x-rincon-playlist:RINCON_AAA01400#A:ALBUM/Calme</res><r:resMD>{}</r:resMD></item></DIDL-Lite>"#,
+        r#"<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"><item id="FV:2/1" parentID="FV:2" restricted="false"><dc:title>Radio Jazz</dc:title><upnp:class>object.itemobject.item.sonos-favorite</upnp:class><upnp:albumArtURI>/getaa?s=1&amp;u=jazz</upnp:albumArtURI><res protocolInfo="x-sonosapi-stream:*:*:*">{}</res><r:type>instantPlay</r:type><r:resMD>{}</r:resMD></item><item id="FV:2/2" parentID="FV:2" restricted="false"><dc:title>Découvrez Sonos Radio</dc:title><upnp:class>object.itemobject.item.sonos-favorite</upnp:class><r:type>shortcut</r:type></item><item id="FV:2/3" parentID="FV:2" restricted="false"><dc:title>Calme</dc:title><upnp:class>object.itemobject.item.sonos-favorite</upnp:class><res protocolInfo="x-rincon-playlist:*:*:*">x-rincon-playlist:RINCON_AAA01400#A:ALBUM/Calme</res><r:resMD>{}</r:resMD></item></DIDL-Lite>"#,
         escape(RADIO),
         escape(radio_md),
         escape(album_md)
@@ -205,6 +205,19 @@ fn favourites_without_the_shortcuts() {
     assert_eq!(list.iter().map(|f| (f.title.as_str(), f.container)).collect::<Vec<_>>(), [("Radio Jazz", false), ("Calme", true)]);
     assert_eq!(list[0].uri, RADIO, "the URI unescaped");
     assert!(list[0].meta.starts_with("<DIDL-Lite") && list[0].meta.contains("SA_RINCON65031_"));
+    assert_eq!((list[0].art.as_deref(), list[0].service), (Some("/getaa?s=1&u=jazz"), Some("tunein")));
+    assert_eq!((list[1].art.as_deref(), list[1].service), (None, Some("library")));
+}
+
+#[test]
+fn where_a_favourite_comes_from() {
+    let spotify = "x-rincon-cpcontainer:1006206cspotify%3aplaylist%3a37i9?sid=9&flags=8300&sn=3";
+    assert_eq!(service_of(spotify, ""), Some("spotify"));
+    assert_eq!(service_of("x-sonos-http:track%3a1.mp3?sid=2&flags=8224&sn=5", ""), Some("deezer"));
+    // Only the metadata names it: SA_RINCON519_ is Deezer (2 × 256 + 7).
+    assert_eq!(service_of("x-rincon-cpcontainer:10fe2064playlist", "<desc>SA_RINCON519_X</desc>"), Some("deezer"));
+    assert_eq!(service_of("x-rincon-mp3radio://radio.example/live", ""), Some("radio"));
+    assert_eq!(service_of("x-sonos-http:abc?sid=99999", ""), None);
 }
 
 #[test]
@@ -222,6 +235,11 @@ fn a_household_reads_and_checks() {
     assert_eq!((salon["volume"].clone(), salon["muted"].clone(), salon["group"].clone(), salon["grouped"].clone()), (json!(46), json!(false), json!("Cuisine"), json!(true)));
     assert_eq!(salon["speakers"], json!(["Bureau & atelier"]), "the speakers it can join");
     assert_eq!(salon["favorites"], json!(["Radio Jazz", "Calme"]));
+    // Beside each, its cover (on the speaker, made whole) and where it comes from.
+    let art = salon["favorite_arts"][0].as_str().unwrap_or_default();
+    assert!(art.starts_with("http://192.168.1.") && art.ends_with(":1400/getaa?s=1&u=jazz"), "{art}");
+    assert_eq!(salon["favorite_arts"][1], "");
+    assert_eq!(salon["favorite_services"], json!(["tunein", "library"]));
     // The Cuisine plays what its coordinator plays, at its own volume.
     let cuisine = &state["RINCON_CCC01400"];
     assert_eq!(

@@ -1,8 +1,8 @@
 {
   "trait": "audio.deck",
   "version": 1,
-  "revision": 5,
-  "since": {"track_position": 1, "track_duration": 1, "bass": 1, "treble": 1, "loudness": 1, "seek": 1, "tone": 1, "queue": 2, "track": 2, "play_url": 2, "queue_url": 2, "play_track": 2, "insert_url": 3, "remove_track": 3, "move_track": 3, "clear_queue": 3, "deck_lights": 4, "lights": 4, "sync": 4, "light_color": 4, "light_brightness": 4, "track_colors": 4, "toggle_light": 4, "set_lights": 4, "set_track_color": 4, "track_url": 4, "light_effect": 4, "light_speed": 4, "light_offset": 5},
+  "revision": 6,
+  "since": {"track_position": 1, "track_duration": 1, "bass": 1, "treble": 1, "loudness": 1, "seek": 1, "tone": 1, "queue": 2, "track": 2, "play_url": 2, "queue_url": 2, "play_track": 2, "insert_url": 3, "remove_track": 3, "move_track": 3, "clear_queue": 3, "deck_lights": 4, "lights": 4, "sync": 4, "light_color": 4, "light_brightness": 4, "track_colors": 4, "toggle_light": 4, "set_lights": 4, "set_track_color": 4, "track_url": 4, "light_effect": 4, "light_speed": 4, "light_offset": 5, "favorite_arts": 6, "favorite_services": 6},
   "label": {"fr": "Platine", "en": "Deck", "es": "Plato"},
   "state": [
     {"name": "playing", "type": "bool", "label": {"fr": "En lecture", "en": "Playing", "es": "Reproduciendo"}},
@@ -13,6 +13,8 @@
     {"name": "source", "type": "enum", "history": false, "optional": true, "values": ["music", "radio", "tv", "line_in"], "value_labels": {"music": {"fr": "Musique", "en": "Music", "es": "Música"}, "radio": {"fr": "Radio", "en": "Radio", "es": "Radio"}, "tv": {"fr": "Télévision", "en": "TV", "es": "Televisión"}, "line_in": {"fr": "Entrée ligne", "en": "Line-in", "es": "Entrada de línea"}}, "label": {"fr": "Source", "en": "Source", "es": "Fuente"}},
     {"name": "favorite", "type": "string", "history": false, "optional": true, "values_from": "favorites", "label": {"fr": "Charger un favori", "en": "Load a favourite", "es": "Cargar un favorito"}},
     {"name": "favorites", "type": "list", "history": false, "optional": true, "label": {"fr": "Favoris", "en": "Favourites", "es": "Favoritos"}},
+    {"name": "favorite_arts", "type": "list", "history": false, "optional": true, "label": {"fr": "Pochette de chaque favori", "en": "Cover of each favourite", "es": "Portada de cada favorito"}},
+    {"name": "favorite_services", "type": "list", "history": false, "optional": true, "label": {"fr": "Service de chaque favori", "en": "Service of each favourite", "es": "Servicio de cada favorito"}},
     {"name": "zone", "type": "string", "history": false, "optional": true, "label": {"fr": "Joue sur", "en": "Plays on", "es": "Suena en"}},
     {"name": "zone_speakers", "type": "list", "history": false, "optional": true, "label": {"fr": "Enceintes de la platine", "en": "Speakers of the deck", "es": "Altavoces del plato"}},
     {"name": "speaker", "type": "string", "history": false, "optional": true, "values_from": "speakers", "label": {"fr": "Ajouter ou retirer une enceinte", "en": "Add or remove a speaker", "es": "Añadir o quitar un altavoz"}},

@@ -6,6 +6,25 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The favourites of the ambience library show their cover and where they come from (Spotify,
+  Deezer, TuneIn, Apple Music, the library, a radio…), can be filtered by service, and stay
+  listed when a deck has no speaker. Sonos module 1.6.0 (`favorite_arts` and `favorite_services`
+  in `media.player`, revision 6, and `audio.deck`, revision 6). A cover kept by a speaker cannot
+  show on a page served in HTTPS: the sign of the favourite stands in for it (web).
+
+### Changed
+
+- « This device » becomes a real Breezone speaker: the open ambience page offers itself to the
+  server, which tells it what to play. The table, scenarios, pads, automations, the app or another
+  screen (iPad, phone) drive it, and the lights follow what it plays.
+- A speaker may play several streams at once (`streams`, `stream_states`, a `stream` parameter on
+  each action of `media.player`): both decks of the table then play on it, each with its own music
+  and volume. A browser plays two (ambiance module 1.8.0).
+- The ambience page warns when this device waits for a touch to play, or when its deck is silent
+  (crossfader on the other side) (web).
+
 ## [0.16.0-beta.5] - 2026-12-07
 
 ### Changed

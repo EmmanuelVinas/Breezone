@@ -218,10 +218,10 @@ pub fn enter(t: &mut Table, sc: &Scenario, step: usize, speakers: &[Speaker]) ->
     for deck in s.decks() {
         let leader = Ambiance::group(t, deck, speakers)?;
         match &s.favorite {
-            Some(f) => host::act(leader.id, PLAYER, "play_favorite", &json!({"favorite": f}))?,
+            Some(f) => send(&leader, deck, "play_favorite", json!({"favorite": f}))?,
             None => {
                 for (i, song) in s.songs.iter().enumerate() {
-                    host::act(leader.id, PLAYER, if i == 0 { "play_url" } else { "queue_url" }, &json!({"url": song.url, "title": song.title}))?;
+                    send(&leader, deck, if i == 0 { "play_url" } else { "queue_url" }, json!({"url": song.url, "title": song.title}))?;
                 }
             }
         }
@@ -274,7 +274,8 @@ pub fn tick(t: &mut Table, speakers: &[Speaker], now: i64) {
         "after" => elapsed >= step.after_s,
         "end" => {
             let deck = step.decks()[0];
-            let leader = t.decks[deck].zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id));
+            let leader = t.decks[deck].zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id)).map(|s| s.on(deck));
+            let leader = leader.as_ref();
             let title = leader.and_then(|l| l.state.get("title")?.as_str()).map(str::to_string);
             let playing = leader.and_then(|l| l.state.get("playing")?.as_bool()) == Some(true);
             if elapsed < SETTLE_S {

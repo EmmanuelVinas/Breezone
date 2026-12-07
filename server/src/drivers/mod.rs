@@ -593,6 +593,8 @@ pub struct Runtime {
     /// The version of each node's devices last applied to its source, and the choices of rooms
     /// then.
     node_versions: std::sync::Mutex<HashMap<i64, (u64, crate::node_devices::Received)>>,
+    /// The browsers that play music, read by their source.
+    players: Arc<crate::web_players::WebPlayers>,
 }
 
 /// A source unreachable this long (seconds) is looked for on the network by its identity.
@@ -636,6 +638,7 @@ impl Runtime {
             started: db::now(),
             nodes: Arc::default(),
             node_versions: std::sync::Mutex::new(HashMap::new()),
+            players: Arc::default(),
         }
     }
 
@@ -643,6 +646,34 @@ impl Runtime {
     pub fn with_nodes(mut self, nodes: Arc<crate::node_devices::NodeDevices>) -> Self {
         self.nodes = nodes;
         self
+    }
+
+    /// The browsers that play music.
+    pub fn players(&self) -> Arc<crate::web_players::WebPlayers> {
+        self.players.clone()
+    }
+
+    /// The source of the browsers that play: made the first time one offers itself.
+    async fn players_source(&self) -> Option<i64> {
+        let find = |sources: &HashMap<i64, Running>| sources.values().find(|r| r.source.driver == crate::web_players::PLAYER_DRIVER).map(|r| r.source.id);
+        if let Some(id) = find(&*self.sources.read().await) {
+            return Some(id);
+        }
+        if let Err(e) = db::insert_source(&self.db, crate::web_players::PLAYER_DRIVER, "Navigateurs", "{}").await {
+            tracing::error!("cannot add the source of the browsers: {e}");
+            return None;
+        }
+        if let Err(e) = self.reload().await {
+            tracing::error!("cannot reload the sources: {e}");
+        }
+        find(&*self.sources.read().await)
+    }
+
+    /// A browser came, went, or told what it plays: its source is read again at once.
+    pub async fn players_changed(&self) {
+        if let Some(id) = self.players_source().await {
+            self.poll(id).await;
+        }
     }
 
     /// Gives each node sharing devices its source, reads again the sources of the nodes whose
@@ -706,6 +737,8 @@ impl Runtime {
                     // A module is loaded only for a source that runs.
                     let created = if !source.enabled {
                         Err(String::new())
+                    } else if source.driver == crate::web_players::PLAYER_DRIVER {
+                        Ok(Arc::new(crate::web_players::WebPlayerDriver { players: self.players.clone() }) as Arc<dyn Driver>)
                     } else if source.driver == crate::node_devices::NODE_DRIVER {
                         match config["node"].as_i64() {
                             Some(node_id) => Ok(Arc::new(crate::node_devices::NodeDriver { node_id, nodes: self.nodes.clone() }) as Arc<dyn Driver>),

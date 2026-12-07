@@ -46,8 +46,9 @@ async fn view(state: &AppState, s: db::Source) -> SourceView {
 
 pub async fn list(State(state): State<AppState>, _admin: AdminUser) -> ApiResult<Json<Vec<SourceView>>> {
     let mut out = vec![];
-    // The sources holding what other nodes share are set in Settings › Servers.
-    for s in db::list_sources(&state.db).await?.into_iter().filter(|s| s.driver != crate::node_devices::NODE_DRIVER) {
+    // The sources holding what other nodes share are set in Settings › Servers; the browsers that
+    // play come and go by themselves.
+    for s in db::list_sources(&state.db).await?.into_iter().filter(|s| s.driver != crate::node_devices::NODE_DRIVER && s.driver != crate::web_players::PLAYER_DRIVER) {
         out.push(view(&state, s).await);
     }
     Ok(Json(out))

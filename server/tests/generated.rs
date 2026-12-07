@@ -29,6 +29,7 @@ fn ts_type(f: &Field) -> String {
         "integer" | "number" => "number".to_string(),
         "enum" => f.values.iter().map(|v| format!("\"{v}\"")).collect::<Vec<_>>().join(" | "),
         "list" => "string[]".to_string(),
+        "objects" => "Record<string, unknown>[]".to_string(),
         _ => "string".to_string(),
     }
 }
@@ -99,6 +100,7 @@ fn kotlin_type(t: &Trait, f: &Field) -> String {
         "enum" if t.actions.iter().any(|a| pascal(&a.name) == pascal(&f.name)) => format!("{}{}Value", pascal(&t.name), pascal(&f.name)),
         "enum" => format!("{}{}", pascal(&t.name), pascal(&f.name)),
         "list" => "List<String>".into(),
+        "objects" => "List<kotlinx.serialization.json.JsonObject>".into(),
         _ => "String".into(),
     }
 }

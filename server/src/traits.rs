@@ -49,7 +49,8 @@ pub struct Label {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Field {
     pub name: String,
-    /// "bool" | "integer" | "number" | "string" | "enum" | "list" (of strings)
+    /// "bool" | "integer" | "number" | "string" | "enum" | "list" (of strings) | "objects" (a list
+    /// of objects, each with the fields of the trait: one per stream of a speaker)
     #[serde(rename = "type")]
     pub kind: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -221,7 +222,7 @@ pub fn is_counter(field: &str) -> bool {
 }
 
 #[cfg(test)]
-const KINDS: &[&str] = &["bool", "integer", "number", "string", "enum", "list"];
+const KINDS: &[&str] = &["bool", "integer", "number", "string", "enum", "list", "objects"];
 
 /// Checks a field of a contract (traits and services), for the tests.
 #[cfg(test)]
@@ -241,7 +242,7 @@ pub(crate) fn check_field(t: &str, f: &Field) {
     if let (Some(min), Some(max)) = (f.min, f.max) {
         assert!(min <= max, "{t}.{}: min > max", f.name);
     }
-    assert!(f.kind != "list" || !f.history, "{t}.{}: a list has no history", f.name);
+    assert!(!matches!(f.kind.as_str(), "list" | "objects") || !f.history, "{t}.{}: a list has no history", f.name);
 }
 
 /// The fields a field takes its unit, bounds, step or values from: (which, the field named).

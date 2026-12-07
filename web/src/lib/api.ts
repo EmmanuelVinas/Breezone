@@ -1096,7 +1096,7 @@ export type UiPage = {
 /** A value of the state of a trait, or a parameter of one of its actions. */
 export type TraitField = {
   name: string
-  type: "bool" | "integer" | "number" | "string" | "enum" | "list"
+  type: "bool" | "integer" | "number" | "string" | "enum" | "list" | "objects"
   unit?: string
   values?: string[]
   /** The words for each value of an enum. */

@@ -171,6 +171,13 @@ const en: Record<string, string> = {
   "Ces réglages sont propres à Breezone. Nom Airzone d'origine : « {name} ».":
     "These settings belong to Breezone. Original Airzone name: “{name}”.",
   "Cet appareil": "This device",
+  "Breezone prépare cet appareil…": "Breezone is getting this device ready…",
+  "Cet appareil n'est pas relié à Breezone.":
+    "This device is not linked to Breezone.",
+  "Touchez la page pour laisser jouer cet appareil":
+    "Touch the page to let this device play",
+  "Muette : poussez le crossfader vers {deck} ou montez son volume":
+    "Silent: move the crossfader towards {deck} or raise its volume",
   "Ce serveur Breezone ne joint pas le WebServer de cette installation à l'adresse indiquée ({address}). Vérifiez qu'il est allumé et sur le même réseau, ou corrigez son adresse.":
     "This Breezone server does not reach the WebServer of this installation at the address entered ({address}). Check that it is on and on the same network, or correct its address.",
   "Cette scène ne pourra plus être lancée.": "This scene can no longer be run.",
@@ -1982,11 +1989,7 @@ const en: Record<string, string> = {
   "charger sur la platine A ou B": "load on deck A or B",
   "charger sur la platine {deck}": "load on deck {deck}",
   Favoris: "Favourites",
-  "Un favori se joue sur des enceintes, pas sur cet appareil.":
-    "A favourite plays on speakers, not on this device.",
   "Lecture impossible : « {title} »": "Cannot play « {title} »",
-  "Pendant la lecture sur cet appareil, les lumières ne suivent pas la musique : Breezone ne sait pas ce qu'il joue.":
-    "While this device plays, the lights do not follow the music: Breezone does not know what it plays.",
   "Chercher un favori…": "Search a favourite…",
   "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s'affichent ici.":
     "First give a deck a speaker (SPEAKERS button): its favourites show here.",
@@ -2203,6 +2206,9 @@ const en: Record<string, string> = {
     "The package (.bzm) and its signature (.bzm.sig): a module Breezone did not sign is refused.",
   Paquet: "Package",
   Signature: "Signature",
+  Radio: "Radio",
+  Autre: "Other",
+  "Glisser sur une platine": "Drag onto a deck",
   Bibliothèque: "Library",
   "Des modules installés sont concernés": "Some installed modules are affected",
   "{id} {version} sera remplacé par la version {replacement}, compatible.":

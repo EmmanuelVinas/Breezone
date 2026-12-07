@@ -4,7 +4,7 @@ use breezone_module_sdk::testing;
 const MANIFEST: &str = include_str!("../manifest.json");
 
 fn speaker(id: i64, name: &str, volume: i64, playing: bool, group: Option<&str>) -> Value {
-    let mut state = json!({"playing": playing, "volume": volume, "favorites": ["Radio Jazz", "Calme"], "grouped": group.is_some()});
+    let mut state = json!({"playing": playing, "volume": volume, "favorites": ["Radio Jazz", "Calme"], "favorite_arts": ["https://cdn.example/jazz.jpg", ""], "favorite_services": ["tunein", "library"], "grouped": group.is_some()});
     if let Some(g) = group {
         state["group"] = json!(g);
     }
@@ -42,17 +42,28 @@ fn the_crossfader_shares_the_volume() {
     t.decks[1].zone = vec![12];
     t.decks[1].volume = 40;
     t.master = 50;
-    assert_eq!(t.volumes(75), vec![(10, 15), (11, 15), (12, 20)]);
+    assert_eq!(t.volumes(75), vec![(10, 0, 15), (11, 0, 15), (12, 1, 20)]);
 }
 
 #[test]
 fn a_speaker_plays_on_one_deck_at_most() {
     let mut t = Table::default();
-    assert!(t.toggle(0, 10));
-    assert!(t.toggle(1, 10), "taken from deck A");
+    let alone = |_| false;
+    assert!(t.toggle(0, 10, alone));
+    assert!(t.toggle(1, 10, alone), "taken from deck A");
     assert_eq!((t.decks[0].zone.clone(), t.decks[1].zone.clone()), (vec![], vec![10]));
-    assert!(!t.toggle(1, 10));
+    assert!(!t.toggle(1, 10, alone));
     assert!(t.decks[1].zone.is_empty());
+    // A speaker of several streams plays on both decks, alone on each.
+    let browser = |id| id == 50;
+    t.toggle(0, 11, browser);
+    assert!(t.toggle(0, 50, browser));
+    assert!(t.toggle(1, 50, browser));
+    assert_eq!((t.decks[0].zone.clone(), t.decks[1].zone.clone()), (vec![50], vec![50]));
+    t.toggle(1, 12, browser);
+    assert_eq!(t.decks[1].zone, vec![12], "another speaker takes its place");
+    t.decks[0].zone.clear();
+    t.decks[1].zone.clear();
     // What the store keeps comes back as it was, what is missing as it comes.
     t.decks[0].pads[2] = "Tamiser".into();
     assert_eq!(Table::from_json(&t.to_json()), t);
@@ -73,6 +84,10 @@ fn the_table_reads_what_its_speakers_play() {
     assert_eq!(a["favorites"], json!(["Radio Jazz", "Calme"]), "the favourites of its leader");
     assert_eq!(a["speakers"], json!(["Salon", "Cuisine", "Terrasse"]));
     assert_eq!((state["deck_b"]["playing"].clone(), state["deck_b"].get("zone")), (json!(false), None));
+    assert_eq!(a["favorite_arts"], json!(["https://cdn.example/jazz.jpg", ""]));
+    assert_eq!(a["favorite_services"], json!(["tunein", "library"]));
+    // Without speakers, the favourites of the household all the same.
+    assert_eq!(state["deck_b"]["favorites"], json!(["Radio Jazz", "Calme"]));
     assert_eq!(state["pads_a"]["labels"][0], "Tamiser");
     assert_eq!((state["pads_a"]["colors"][0].clone(), state["pads_a"]["buttons"].clone()), (json!("#ffaa00"), json!(8)));
     assert_eq!(Value::Object(state["table"].clone()), json!({"crossfader": 50, "master": 100, "fade_s": 8, "scenarios": [], "scenario_book": "[]"}));
@@ -386,6 +401,32 @@ fn a_step_may_keep_the_other_deck_heard() {
     assert_eq!(state["table"]["crossfader"], 50, "B plays and A is still heard");
     assert_eq!(Table::gain(0, 50), 1.0);
     assert_eq!(Table::gain(1, 50), 1.0);
+}
+
+/// A browser that plays two streams: deck A on the first, B on the second.
+fn browser(a: Value, b: Value) -> Value {
+    json!({"id": 50, "kind": "media.player", "type": "speaker", "traits": ["media.player@1"], "name": "Navigateur · Mac", "room_id": null, "available": true,
+        "state": {"playing": true, "volume": 0, "streams": 2, "stream_states": [a, b]}})
+}
+
+#[test]
+fn both_decks_play_on_a_speaker_of_two_streams() {
+    testing::reset();
+    testing::devices(vec![browser(json!({"playing": true, "volume": 40, "title": "Celebration"}), json!({"playing": false, "volume": 0, "title": "One More Time"}))]);
+    let table: Ambiance = testing::open(json!({}), None);
+    table.act("deck_a", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Navigateur · Mac"}))).unwrap();
+    table.act("deck_b", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Navigateur · Mac"}))).unwrap();
+    let state = testing::check(&table, MANIFEST);
+    assert_eq!((state["deck_a"]["title"].clone(), state["deck_a"]["playing"].clone()), (json!("Celebration"), json!(true)), "deck A hears stream 0");
+    assert_eq!((state["deck_b"]["title"].clone(), state["deck_b"]["playing"].clone()), (json!("One More Time"), json!(false)), "deck B hears stream 1");
+    assert_eq!(state["deck_b"]["zone_speakers"], json!(["Navigateur · Mac"]));
+
+    table.act("deck_b", "audio.deck", "play_url", &p(json!({"url": "/media/folder/x/omt.m4a", "title": "One More Time"}))).unwrap();
+    table.act("table", "audio.mixer", "set", &p(json!({"crossfader": 50}))).unwrap();
+    let mine = acted();
+    assert!(mine.iter().any(|(id, a, p)| *id == 50 && a == "play_url" && p["stream"] == 1), "{mine:?}");
+    assert!(mine.iter().any(|(id, a, p)| *id == 50 && a == "set" && p["stream"] == 1 && p["volume"] == 50), "B's stream at its volume: {mine:?}");
+    assert!(!mine.iter().any(|(_, a, _)| a == "join" || a == "leave"), "never grouped");
 }
 
 fn area(id: i64, name: &str, lamps: &[&str]) -> Value {

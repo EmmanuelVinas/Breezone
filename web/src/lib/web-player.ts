@@ -1,0 +1,660 @@
+/**
+ * This browser as a speaker of Breezone: once the ambience page opened, it offers itself to the
+ * server through its own WebSocket and plays what it is told, from anywhere (the table of this page
+ * or of another screen, the app, a scenario, an automation). It plays two streams at once, each with
+ * its own playlist and volume: deck A on the first, B on the second; they are mixed here, and the
+ * spectrum of the mix is shown over the speakers.
+ *
+ * What it tells back is a `media.player` state: the server and every screen see what it plays.
+ * Kept in the browser: its id, and per stream the playlist, the title, the volume, the sound and
+ * the speed; a page opened again finds them paused.
+ */
+import { useSyncExternalStore } from "react"
+import { getAccessToken } from "@/lib/api"
+import { appUrl } from "@/lib/base"
+import { lang } from "@/lib/i18n"
+
+export type Song = { url: string; title: string }
+
+export type StreamView = {
+  queue: Song[]
+  /** The title playing or paused, from 1; null when none. */
+  track: number | null
+  playing: boolean
+  /** Seconds, while a title is loaded. */
+  position: number | null
+  duration: number | null
+  /** The last title that could not be read. */
+  error: string | null
+  volume: number
+  muted: boolean
+  /** The speed of playing: 1 as recorded. */
+  rate: number
+  /** The pitch kept whatever the speed (else it follows, as a record). */
+  keepPitch: boolean
+  /** Bass and treble, -10 to 10 as on speakers. */
+  bass: number
+  treble: number
+}
+
+export const STREAMS = 2
+/** The range of the speed: from a quarter to three times as recorded (beyond, some browsers mute). */
+export const RATE_MIN = 0.25
+export const RATE_MAX = 3
+
+const KEY = "breezone.player."
+
+const EMPTY: StreamView = {
+  queue: [],
+  track: null,
+  playing: false,
+  position: null,
+  duration: null,
+  error: null,
+  volume: 50,
+  muted: false,
+  rate: 1,
+  keepPitch: true,
+  bass: 0,
+  treble: 0,
+}
+
+type Kept = Pick<
+  StreamView,
+  "queue" | "track" | "volume" | "rate" | "keepPitch" | "bass" | "treble"
+>
+
+const within = (v: unknown, min: number, max: number, or: number) =>
+  typeof v === "number" && Number.isFinite(v)
+    ? Math.min(max, Math.max(min, v))
+    : or
+
+function stored(stream: number): Kept {
+  try {
+    const raw = localStorage.getItem(`${KEY}stream.${stream}`)
+    if (!raw) return EMPTY
+    const v = JSON.parse(raw) as Partial<StreamView>
+    const queue = Array.isArray(v.queue)
+      ? v.queue.filter(
+          (s): s is Song =>
+            !!s && typeof s.url === "string" && typeof s.title === "string"
+        )
+      : []
+    const track =
+      typeof v.track === "number" && v.track >= 1 && v.track <= queue.length
+        ? v.track
+        : null
+    return {
+      queue,
+      track,
+      volume: within(v.volume, 0, 100, EMPTY.volume),
+      rate: within(v.rate, RATE_MIN, RATE_MAX, 1),
+      keepPitch: v.keepPitch !== false,
+      bass: within(v.bass, -10, 10, 0),
+      treble: within(v.treble, -10, 10, 0),
+    }
+  } catch {
+    return EMPTY
+  }
+}
+
+function keep(stream: number, v: StreamView) {
+  try {
+    const kept: Kept = {
+      queue: v.queue,
+      track: v.track,
+      volume: v.volume,
+      rate: v.rate,
+      keepPitch: v.keepPitch,
+      bass: v.bass,
+      treble: v.treble,
+    }
+    localStorage.setItem(`${KEY}stream.${stream}`, JSON.stringify(kept))
+  } catch {
+    // Without storage the playlist is only forgotten when the page closes.
+  }
+}
+
+/** The id this browser keeps as a speaker: the same device of Breezone from one visit to the next. */
+function playerId(): string {
+  try {
+    const known = localStorage.getItem(`${KEY}id`)
+    if (known && /^[A-Za-z0-9-]{8,64}$/.test(known)) return known
+    const id = crypto.randomUUID()
+    localStorage.setItem(`${KEY}id`, id)
+    return id
+  } catch {
+    return crypto.randomUUID()
+  }
+}
+
+/** A name telling this browser among the speakers: « Navigateur · Mac ». */
+function playerName(): string {
+  const ua = navigator.userAgent
+  const os = /iPhone/.test(ua)
+    ? "iPhone"
+    : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+      ? "iPad"
+      : /Android/.test(ua)
+        ? "Android"
+        : /Mac/.test(ua)
+          ? "Mac"
+          : /Windows/.test(ua)
+            ? "Windows"
+            : /Linux/.test(ua)
+              ? "Linux"
+              : ""
+  return os ? `Navigateur · ${os}` : "Navigateur"
+}
+
+/* ---------- The playlist of a stream: what each command does to it ---------- */
+
+/** A playlist and the title in it, as commands change them (the player follows). */
+export type Playlist = { queue: Song[]; track: number | null }
+
+/** Where a command leaves the playlist, and the title to start (from 1), if any. */
+export type Change = Playlist & { start?: number; stop?: boolean }
+
+export function edit(
+  p: Playlist,
+  action: string,
+  params: Record<string, unknown>,
+  playing: boolean
+): Change | null {
+  const n = (k: string) =>
+    typeof params[k] === "number" ? Math.round(params[k]) : 0
+  const song = (): Song | null =>
+    typeof params.url === "string" && params.url
+      ? {
+          url: params.url,
+          title:
+            typeof params.title === "string" && params.title
+              ? params.title
+              : (params.url.split("/").pop() ?? params.url),
+        }
+      : null
+  switch (action) {
+    case "play_url": {
+      const s = song()
+      return s ? { queue: [s], track: 1, start: 1 } : null
+    }
+    case "queue_url": {
+      const s = song()
+      if (!s) return null
+      const queue = [...p.queue, s]
+      // Played at once when nothing plays.
+      return playing
+        ? { queue, track: p.track }
+        : { queue, track: queue.length, start: queue.length }
+    }
+    case "insert_url": {
+      const s = song()
+      if (!s) return null
+      const at = Math.min(Math.max(1, n("position")), p.queue.length + 1)
+      const queue = [...p.queue]
+      queue.splice(at - 1, 0, s)
+      const track = p.track && p.track >= at ? p.track + 1 : p.track
+      return playing ? { queue, track } : { queue, track: at, start: at }
+    }
+    case "play_track": {
+      const t = n("track")
+      return t >= 1 && t <= p.queue.length
+        ? { queue: p.queue, track: t, start: t }
+        : null
+    }
+    case "next":
+      return p.track && p.track < p.queue.length
+        ? { queue: p.queue, track: p.track + 1, start: p.track + 1 }
+        : null
+    case "remove_track": {
+      const t = n("track")
+      if (t < 1 || t > p.queue.length) return null
+      const queue = p.queue.filter((_, i) => i !== t - 1)
+      if (p.track === t) return { queue, track: null, stop: true }
+      return { queue, track: p.track && p.track > t ? p.track - 1 : p.track }
+    }
+    case "move_track": {
+      const t = n("track")
+      const to = n("to")
+      if (t < 1 || t > p.queue.length || to < 1 || to > p.queue.length)
+        return null
+      const queue = [...p.queue]
+      const [moved] = queue.splice(t - 1, 1)
+      queue.splice(to - 1, 0, moved)
+      let current = p.track
+      if (current === t) current = to
+      else if (current) {
+        if (t < current && to >= current) current -= 1
+        else if (t > current && to <= current) current += 1
+      }
+      return { queue, track: current }
+    }
+    case "clear_queue":
+      return { queue: [], track: null, stop: true }
+    default:
+      return null
+  }
+}
+
+/* ---------- The players: one audio element per stream, mixed here ---------- */
+
+type Player = {
+  audio: HTMLAudioElement
+  gain: GainNode | null
+  bass: BiquadFilterNode | null
+  treble: BiquadFilterNode | null
+  view: StreamView
+}
+
+let context: AudioContext | null = null
+let mix: GainNode | null = null
+/** The mix of the streams, heard: the spectrum shown over the speakers. */
+let analyser: AnalyserNode | null = null
+const players: Player[] = []
+const listeners = new Set<() => void>()
+let connected = false
+/** A command came while the browser refused to start the sound (no gesture on the page yet). */
+let blocked = false
+
+function emit() {
+  for (const l of listeners) l()
+}
+
+/** The sound of a source on the page: a path of the server under the app's path. */
+const source = (url: string) => (url.startsWith("/") ? appUrl(url) : url)
+
+const DB = 1.2
+
+function level(p: Player) {
+  return p.view.muted ? 0 : p.view.volume / 100
+}
+
+function apply(p: Player) {
+  p.audio.defaultPlaybackRate = p.view.rate
+  p.audio.playbackRate = p.view.rate
+  p.audio.preservesPitch = p.view.keepPitch
+  if (p.bass) p.bass.gain.value = p.view.bass * DB
+  if (p.treble) p.treble.gain.value = p.view.treble * DB
+  if (p.gain && context)
+    p.gain.gain.setTargetAtTime(level(p), context.currentTime, 0.05)
+  else if (!p.gain) p.audio.volume = Math.min(1, level(p))
+}
+
+/** The audio graph of a stream, made when it first plays: filters, its gain, then the mix. */
+function connect(p: Player) {
+  if (p.gain) return
+  const Ctx =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext
+  if (!Ctx) return
+  context ??= new Ctx()
+  if (!mix) {
+    mix = context.createGain()
+    analyser = context.createAnalyser()
+    analyser.fftSize = 512
+    analyser.smoothingTimeConstant = 0.75
+    mix.connect(analyser).connect(context.destination)
+  }
+  const node = context.createMediaElementSource(p.audio)
+  p.bass = context.createBiquadFilter()
+  p.bass.type = "lowshelf"
+  p.bass.frequency.value = 200
+  p.treble = context.createBiquadFilter()
+  p.treble.type = "highshelf"
+  p.treble.frequency.value = 3000
+  p.gain = context.createGain()
+  p.gain.gain.value = level(p)
+  // The gain alone sets the level from now on.
+  p.audio.volume = 1
+  node.connect(p.bass).connect(p.treble).connect(p.gain).connect(mix)
+  apply(p)
+}
+
+function wake(p: Player) {
+  connect(p)
+  if (context?.state === "suspended") void context.resume()
+}
+
+function update(i: number, patch: Partial<StreamView>, store = true) {
+  const p = player(i)
+  p.view = { ...p.view, ...patch }
+  if (store) keep(i, p.view)
+  emit()
+  tell()
+}
+
+function play(i: number) {
+  const p = player(i)
+  wake(p)
+  p.audio.play().then(
+    () => {
+      if (blocked) {
+        blocked = false
+        emit()
+      }
+    },
+    (e: unknown) => {
+      update(i, { playing: false }, false)
+      if (e instanceof DOMException && e.name === "NotAllowedError") {
+        blocked = true
+        emit()
+      }
+    }
+  )
+}
+
+/** Plays a title of the playlist (from 1) from its start. */
+function start(i: number, track: number) {
+  const p = player(i)
+  const song = p.view.queue[track - 1]
+  if (!song) return
+  p.audio.src = source(song.url)
+  apply(p)
+  update(i, { track, position: 0, duration: null, error: null })
+  play(i)
+}
+
+/** The title chosen is loaded (a page opened again has it, paused, at its start). */
+function loaded(p: Player) {
+  const song = p.view.track ? p.view.queue[p.view.track - 1] : null
+  return !!song && p.audio.src !== "" && p.audio.src.endsWith(source(song.url))
+}
+
+function player(i: number): Player {
+  const known = players[i]
+  if (known) return known
+  const audio = new Audio()
+  audio.preload = "auto"
+  const p: Player = {
+    audio,
+    gain: null,
+    bass: null,
+    treble: null,
+    view: { ...EMPTY, ...stored(i) },
+  }
+  players[i] = p
+  apply(p)
+  const set = (patch: Partial<StreamView>) => update(i, patch, false)
+  audio.addEventListener("play", () => set({ playing: true, error: null }))
+  audio.addEventListener("pause", () => set({ playing: false }))
+  audio.addEventListener("timeupdate", () => {
+    p.view = { ...p.view, position: audio.currentTime }
+    emit()
+  })
+  audio.addEventListener("durationchange", () =>
+    set({ duration: Number.isFinite(audio.duration) ? audio.duration : null })
+  )
+  audio.addEventListener("ended", () => {
+    const v = p.view
+    if (v.track && v.track < v.queue.length) start(i, v.track + 1)
+    else set({ playing: false })
+  })
+  audio.addEventListener("error", () => {
+    const v = p.view
+    const title = v.track ? v.queue[v.track - 1]?.title : null
+    set({ playing: false, error: title ?? "?" })
+  })
+  return p
+}
+
+/** A command of the server for a stream. */
+export function command(action: string, params: Record<string, unknown>) {
+  const i = typeof params.stream === "number" ? params.stream : 0
+  if (i < 0 || i >= STREAMS) return
+  const p = player(i)
+  const v = p.view
+  switch (action) {
+    case "set": {
+      const patch: Partial<StreamView> = {}
+      if (typeof params.volume === "number")
+        patch.volume = within(params.volume, 0, 100, v.volume)
+      if (typeof params.muted === "boolean") patch.muted = params.muted
+      if (Object.keys(patch).length) {
+        p.view = { ...v, ...patch }
+        apply(p)
+        update(i, {})
+      }
+      if (params.playing === true) {
+        if (v.playing) return
+        if (!v.queue.length) return
+        if (!v.track) return start(i, 1)
+        if (!loaded(p)) return start(i, v.track)
+        play(i)
+      } else if (params.playing === false) p.audio.pause()
+      return
+    }
+    case "previous":
+      if (!v.track) return
+      if ((v.position ?? 0) > 3 || v.track === 1) {
+        p.audio.currentTime = 0
+        return
+      }
+      return start(i, v.track - 1)
+    case "seek":
+      if (loaded(p) && typeof params.position === "number")
+        p.audio.currentTime = Math.max(0, params.position)
+      return
+    case "tone":
+      p.view = {
+        ...v,
+        bass: within(params.bass, -10, 10, v.bass),
+        treble: within(params.treble, -10, 10, v.treble),
+      }
+      apply(p)
+      update(i, {})
+      return
+  }
+  const change = edit(
+    { queue: v.queue, track: v.track },
+    action,
+    params,
+    v.playing
+  )
+  if (!change) return
+  if (change.stop) {
+    p.audio.pause()
+    p.audio.removeAttribute("src")
+  }
+  update(i, {
+    queue: change.queue,
+    track: change.track,
+    ...(change.stop ? { position: null, duration: null } : {}),
+  })
+  if (change.start) start(i, change.start)
+}
+
+/* ---------- The link with the server ---------- */
+
+const id = playerId()
+let socket: WebSocket | null = null
+let started = false
+let told = ""
+let telling: ReturnType<typeof setTimeout> | undefined
+
+/** The state of a stream, as a speaker tells it. */
+function streamState(v: StreamView) {
+  const song = v.track ? v.queue[v.track - 1] : null
+  return {
+    playing: v.playing,
+    volume: v.volume,
+    muted: v.muted,
+    source: "music",
+    title: song?.title ?? null,
+    track_url: song?.url ?? null,
+    queue: v.queue.map((s) => s.title),
+    track: v.track,
+    track_position: v.position !== null ? Math.floor(v.position) : null,
+    track_duration: v.duration !== null ? Math.round(v.duration) : null,
+    bass: v.bass,
+    treble: v.treble,
+  }
+}
+
+/** What this browser plays, told to the server (at most every half second, and only what changed;
+ * every few seconds while it plays, so that the position follows). */
+function tell() {
+  if (telling) return
+  telling = setTimeout(() => {
+    telling = undefined
+    if (socket?.readyState !== WebSocket.OPEN) return
+    const streams = Array.from({ length: STREAMS }, (_, i) =>
+      streamState(player(i).view)
+    )
+    const on = streams.find((s) => s.playing) ?? streams[0]
+    const state = {
+      playing: streams.some((s) => s.playing),
+      volume: Math.max(...streams.map((s) => s.volume)),
+      source: "music",
+      title: on.title,
+      track_url: on.track_url,
+      stream_states: streams,
+    }
+    const text = JSON.stringify(state)
+    if (text === told) return
+    told = text
+    socket.send(JSON.stringify({ type: "player_state", id, state }))
+  }, 500)
+}
+
+function link() {
+  if (socket) return
+  let attempt = 0
+  const open = async () => {
+    const token = await getAccessToken()
+    if (!token) return retry()
+    const proto = location.protocol === "https:" ? "wss" : "ws"
+    const ws = new WebSocket(`${proto}://${location.host}${appUrl("/api/ws")}`)
+    socket = ws
+    ws.onopen = () =>
+      ws.send(JSON.stringify({ type: "auth", token, lang: lang() }))
+    ws.onmessage = (e) => {
+      if (typeof e.data !== "string" || e.data === "pong") return
+      const msg = JSON.parse(e.data) as {
+        type: string
+        player?: string
+        action?: string
+        params?: Record<string, unknown>
+      }
+      if (msg.type === "hello") {
+        attempt = 0
+        ws.send(
+          JSON.stringify({
+            type: "player",
+            id,
+            name: playerName(),
+            streams: STREAMS,
+          })
+        )
+        connected = true
+        told = ""
+        emit()
+        tell()
+      } else if (msg.type === "player_act" && msg.player === id && msg.action)
+        command(msg.action, msg.params ?? {})
+    }
+    ws.onclose = () => {
+      socket = null
+      connected = false
+      emit()
+      retry()
+    }
+    ws.onerror = () => ws.close()
+  }
+  const retry = () => {
+    setTimeout(open, Math.min(30_000, 1000 * 2 ** attempt++))
+  }
+  void open()
+  // The position follows on the other screens.
+  setInterval(() => {
+    if (players.some((p) => p.view.playing)) tell()
+  }, 3000)
+}
+
+/** A gesture on the page lets the browser start the sound that commands ask for. */
+function unlockOnGesture() {
+  const unlock = () => {
+    if (context?.state === "suspended") void context.resume()
+    if (blocked) {
+      blocked = false
+      emit()
+    }
+  }
+  window.addEventListener("pointerdown", unlock, { capture: true })
+  window.addEventListener("keydown", unlock, { capture: true })
+}
+
+export const webPlayer = {
+  id,
+  /** Offers this browser as a speaker (once; it stays while the page is open). */
+  start() {
+    if (started || typeof window === "undefined") return
+    started = true
+    for (let i = 0; i < STREAMS; i++) player(i)
+    unlockOnGesture()
+    link()
+  },
+  subscribe(l: () => void) {
+    listeners.add(l)
+    return () => listeners.delete(l)
+  },
+  stream(i: number): StreamView {
+    return player(i).view
+  },
+  /** The speed of playing (1 as recorded), and whether the pitch stays: set here only. */
+  setSpeed(i: number, change: { rate?: number; keepPitch?: boolean }) {
+    const p = player(i)
+    p.view = {
+      ...p.view,
+      rate: within(change.rate, RATE_MIN, RATE_MAX, p.view.rate),
+      keepPitch: change.keepPitch ?? p.view.keepPitch,
+    }
+    apply(p)
+    update(i, {})
+  },
+}
+
+let bins: Uint8Array<ArrayBuffer> | null = null
+
+/** The mix of the streams playing here, in `columns` bands from the bass to the treble (0 to 1);
+ * null when none plays. */
+export function localSpectrum(columns: number): number[] | null {
+  if (!analyser || !players.some((p) => p.view.playing)) return null
+  const a = analyser
+  if (bins?.length !== a.frequencyBinCount)
+    bins = new Uint8Array(a.frequencyBinCount)
+  a.getByteFrequencyData(bins)
+  // Bands spread as the ear hears, about 40 Hz to 16 kHz.
+  const hz = a.context.sampleRate / a.fftSize
+  const low = Math.max(1, 40 / hz)
+  const high = Math.min(bins.length - 1, 16000 / hz)
+  const out = new Array<number>(columns).fill(0)
+  for (let i = 0; i < columns; i++) {
+    const from = Math.floor(low * (high / low) ** (i / columns))
+    const to = Math.max(
+      from + 1,
+      Math.floor(low * (high / low) ** ((i + 1) / columns))
+    )
+    let peak = 0
+    for (let b = from; b < to; b++) peak = Math.max(peak, bins[b])
+    out[i] = peak / 255
+  }
+  return out
+}
+
+/** A stream of this browser, followed. */
+export function useStream(i: number): StreamView {
+  return useSyncExternalStore(webPlayer.subscribe, () => webPlayer.stream(i))
+}
+
+/** Whether this browser is offered as a speaker now, and whether a gesture is awaited to sound. */
+export function usePlayerLink(): { connected: boolean; blocked: boolean } {
+  const key = useSyncExternalStore(
+    webPlayer.subscribe,
+    () => `${connected ? 1 : 0}${blocked ? 1 : 0}`
+  )
+  return { connected: key[0] === "1", blocked: key[1] === "1" }
+}
+
+/** The source of the browsers that play, on the server. */
+export const PLAYER_SOURCE = "breezone.player"

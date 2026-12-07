@@ -11,7 +11,7 @@ import kotlinx.serialization.json.doubleOrNull
 @Serializable
 data class CatalogField(
     val name: String,
-    /** "bool" | "integer" | "number" | "string" | "enum" | "list" */
+    /** "bool" | "integer" | "number" | "string" | "enum" | "list" | "objects" */
     val type: String = "string",
     val unit: String? = null,
     val values: List<String> = emptyList(),

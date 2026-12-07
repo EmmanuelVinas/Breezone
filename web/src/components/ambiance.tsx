@@ -25,6 +25,7 @@ import {
   MoreHorizontal,
   Pencil,
   Music,
+  Radio,
   Pause,
   Play,
   RefreshCw,
@@ -49,14 +50,14 @@ import { t, tn } from "@/lib/i18n"
 import { glow, type LightLook } from "@/lib/light-color"
 import { deckLook, useLiveLight } from "@/lib/live-light"
 import {
-  deckShare,
-  localDecks,
   localSpectrum,
+  PLAYER_SOURCE,
   RATE_MAX,
   RATE_MIN,
-  useLocalDeck,
-  useLocalOn,
-} from "@/lib/local-deck"
+  usePlayerLink,
+  useStream,
+  webPlayer,
+} from "@/lib/web-player"
 import { cn } from "@/lib/utils"
 import { LIGHT_COLORS, LIGHT_EFFECTS, LIGHT_SPEEDS } from "@/lib/ambiance-looks"
 import { Confirm } from "@/components/confirm"
@@ -112,20 +113,17 @@ type Song = { url: string; title: string }
 
 /** Songs at the end of a deck's playlist: played at once when the deck plays nothing. */
 async function addSongs(d: DeviceView, songs: Song[]) {
-  if (localDecks.isOn(d.id)) return localDecks.add(d.id, songs)
   for (const song of songs) await api.act(d.id, "audio.deck", "queue_url", song)
 }
 
 /** Songs played now: the playlist of the deck becomes them. */
 async function playSongs(d: DeviceView, songs: Song[]) {
-  if (localDecks.isOn(d.id)) return localDecks.playNow(d.id, songs)
   for (const [i, song] of songs.entries())
     await api.act(d.id, "audio.deck", i === 0 ? "play_url" : "queue_url", song)
 }
 
 /** Songs put in a deck's playlist from a place (1, 2…). */
 async function insertSongs(d: DeviceView, songs: Song[], at: number) {
-  if (localDecks.isOn(d.id)) return localDecks.insert(d.id, songs, at)
   for (const [i, song] of songs.entries())
     await api.act(d.id, "audio.deck", "insert_url", {
       ...song,
@@ -133,52 +131,12 @@ async function insertSongs(d: DeviceView, songs: Song[], at: number) {
     })
 }
 
-/** An action of a deck that plays in this browser, done here: false for those the server keeps
- * (its volume, its speakers, its lights, its pads). */
-function actHere(id: number, action: string, params: Record<string, unknown>) {
-  const n = (k: string) => (typeof params[k] === "number" ? params[k] : 0)
-  switch (action) {
-    case "set":
-      if (typeof params.playing !== "boolean" || "volume" in params)
-        return false
-      if (params.playing) localDecks.toggle(id)
-      else localDecks.pause(id)
-      return true
-    case "previous":
-      localDecks.previous(id)
-      return true
-    case "next":
-      localDecks.next(id)
-      return true
-    case "seek":
-      localDecks.seek(id, n("position"))
-      return true
-    case "play_track":
-      localDecks.playTrack(id, n("track"))
-      return true
-    case "remove_track":
-      localDecks.remove(id, n("track"))
-      return true
-    case "move_track":
-      localDecks.move(id, n("track"), n("to"))
-      return true
-    case "clear_queue":
-      localDecks.clear(id)
-      return true
-    case "play_favorite":
-      toast.error(
-        t("Un favori se joue sur des enceintes, pas sur cet appareil.")
-      )
-      return true
-    case "tone":
-      localDecks.setTone(id, {
-        bass: typeof params.bass === "number" ? params.bass : undefined,
-        treble: typeof params.treble === "number" ? params.treble : undefined,
-      })
-      return true
-    default:
-      return false
-  }
+/** This browser as a speaker of the home: its device, once the server has it. */
+function useMyPlayer(): DeviceView | undefined {
+  const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
+  return devices.data?.find(
+    (d) => d.source === PLAYER_SOURCE && d.reference === webPlayer.id
+  )
 }
 
 /** The songs of a folder of the library, then those of its folders (in their order). */
@@ -2228,14 +2186,18 @@ function Deck({
   const picker = useRef<HTMLInputElement>(null)
   const st = stateOf(d)
   const heard = usePosition(num(st.track_position), st.playing === true)
-  const local = useLocalDeck(d?.id)
+  /* This browser as a speaker: the deck plays here when it is among its speakers (on the stream
+   * of the deck: A on the first, B on the second). */
+  const me = useMyPlayer()
+  const local = useStream(index)
+  const link = usePlayerLink()
+  const zoneNames = words(st.zone_speakers)
+  const here = !!me && zoneNames.includes(me.name)
   useEffect(() => {
-    if (local.error)
+    if (here && local.error)
       toast.error(t("Lecture impossible : « {title} »", { title: local.error }))
-  }, [local.error])
+  }, [here, local.error])
   if (!d) return null
-  /* The deck plays in this browser: what it plays is here, not on the server. */
-  const here = local.on
   /* Songs dropped or picked: kept a day by Breezone, then played at once (the first, when the
    * deck plays nothing) or added to its queue. */
   const sendFiles = async (list: File[]) => {
@@ -2251,16 +2213,12 @@ function Deck({
       for (const f of files) {
         setSending(f.name)
         const media = await api.uploadMedia(f)
-        if (here) {
-          if (first) localDecks.playNow(d.id, [media])
-          else localDecks.add(d.id, [media])
-        } else
-          await api.act(
-            d.id,
-            "audio.deck",
-            first ? "play_url" : "queue_url",
-            media
-          )
+        await api.act(
+          d.id,
+          "audio.deck",
+          first ? "play_url" : "queue_url",
+          media
+        )
         first = false
       }
       onQueue(true)
@@ -2274,43 +2232,24 @@ function Deck({
   const color = DECK_COLOR[index]
   const letter = index === 0 ? "A" : "B"
   const s = stateOf(d)
+  /* Played here, what the player of this browser says is fresher than the server's reading. */
   const playing = here ? local.playing : s.playing === true
   const duration = here ? local.duration : num(s.track_duration)
   const position = here ? local.position : heard
-  const zone = words(s.zone_speakers)
-  /* It plays somewhere: on speakers, or here. */
-  const heardSomewhere = here || zone.length > 0
+  const zone = zoneNames
+  const heardSomewhere = zone.length > 0
+  /* Played here but not heard: the crossfader, the deck's volume or the main one is at nothing. */
+  const silent = here && playing && (local.volume === 0 || local.muted)
   const usable = d.can_control && d.available
-  const send = (action: string, params: Record<string, unknown> = {}) => {
-    if (here && actHere(d.id, action, params)) return
+  const send = (action: string, params: Record<string, unknown> = {}) =>
     act.mutate({ d, trait: "audio.deck", action, params })
-  }
-  /* Played here: its speakers leave it (stopped first), then the player of this browser takes it. */
-  const playHere = async () => {
-    if (here) return localDecks.setOn(d.id, false)
-    try {
-      if (s.playing === true)
-        await api.act(d.id, "audio.deck", "set", { playing: false })
-      for (const name of zone)
-        await api.act(d.id, "audio.deck", "toggle_speaker", { speaker: name })
-    } catch (e) {
-      toast.error(errorText(e))
-    } finally {
-      qc.invalidateQueries({ queryKey: ["devices"] })
-    }
-    localDecks.setOn(d.id, true)
-  }
-  const song = here && local.track ? local.queue[local.track - 1] : null
-  const title = here
-    ? (song?.title.replace(AUDIO_EXT, "") ?? t("Rien en lecture"))
-    : (text(s.title) ??
-      text(s.station) ??
-      (zone.length ? t("Rien en lecture") : t("Aucune enceinte")))
-  const subtitle = here
-    ? ""
-    : [text(s.artist), text(s.title) ? text(s.station) : null]
-        .filter(Boolean)
-        .join(" · ")
+  const title =
+    text(s.title)?.replace(AUDIO_EXT, "") ??
+    text(s.station) ??
+    (zone.length ? t("Rien en lecture") : t("Aucune enceinte"))
+  const subtitle = [text(s.artist), text(s.title) ? text(s.station) : null]
+    .filter(Boolean)
+    .join(" · ")
   const side = (
     <div className="flex flex-col gap-2">
       <SideButton
@@ -2357,8 +2296,8 @@ function Deck({
       )}
     </div>
   )
-  const queue = here ? local.queue.map((x) => x.title) : words(s.queue)
-  const track = here ? local.track : num(s.track)
+  const queue = words(s.queue)
+  const track = num(s.track)
   const queueHead = (
     <div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground">
       <ListMusic className="size-4 shrink-0" style={{ color }} />
@@ -2529,7 +2468,7 @@ function Deck({
                     {title.replace(AUDIO_EXT, "") || t("Sans titre")}
                   </span>
                 </button>
-                {s.sync !== undefined && !here && (
+                {s.sync !== undefined && (
                   <TrackColor
                     title={title}
                     color={words(s.track_colors)[i] ?? ""}
@@ -2639,12 +2578,12 @@ function Deck({
                 reset={100}
                 color={color}
                 disabled={!usable}
-                onCommit={(v) => localDecks.setSpeed(d.id, { rate: v / 100 })}
+                onCommit={(v) => webPlayer.setSpeed(index, { rate: v / 100 })}
               />
             )}
             <Knob
               label={t("Graves")}
-              value={here ? local.bass : (num(s.bass) ?? 0)}
+              value={num(s.bass) ?? 0}
               min={-10}
               max={10}
               signed
@@ -2654,7 +2593,7 @@ function Deck({
             />
             <Knob
               label={t("Aigus")}
-              value={here ? local.treble : (num(s.treble) ?? 0)}
+              value={num(s.treble) ?? 0}
               min={-10}
               max={10}
               signed
@@ -2668,7 +2607,7 @@ function Deck({
                 on={local.keepPitch}
                 color={color}
                 disabled={!usable}
-                onChange={(on) => localDecks.setSpeed(d.id, { keepPitch: on })}
+                onChange={(on) => webPlayer.setSpeed(index, { keepPitch: on })}
               />
             ) : (
               <Switch
@@ -2681,22 +2620,28 @@ function Deck({
             )}
           </div>
         ) : panel === "lights" ? (
-          <>
-            {here && (
-              <p className="mb-2 text-xs text-muted-foreground">
-                {t(
-                  "Pendant la lecture sur cet appareil, les lumières ne suivent pas la musique : Breezone ne sait pas ce qu'il joue."
-                )}
-              </p>
-            )}
-            <DeckLights d={d} color={color} usable={usable} send={send} />
-          </>
+          <DeckLights d={d} color={color} usable={usable} send={send} />
         ) : (
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              disabled={!usable}
-              onClick={() => void playHere()}
+              disabled={!usable || !me}
+              title={
+                me
+                  ? undefined
+                  : link.connected
+                    ? t("Breezone prépare cet appareil…")
+                    : t("Cet appareil n'est pas relié à Breezone.")
+              }
+              onClick={() =>
+                me &&
+                act.mutate({
+                  d,
+                  trait: "audio.deck",
+                  action: "toggle_speaker",
+                  params: { speaker: me.name },
+                })
+              }
               aria-pressed={here}
               className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs disabled:opacity-50"
               style={
@@ -2714,39 +2659,40 @@ function Deck({
               {t("Cet appareil")}
             </button>
             <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
-            {speakers.length ? (
-              speakers.map((name) => {
-                const mine = zone.includes(name)
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    disabled={!usable}
-                    onClick={() => {
-                      if (here) localDecks.setOn(d.id, false)
-                      act.mutate({
-                        d,
-                        trait: "audio.deck",
-                        action: "toggle_speaker",
-                        params: { speaker: name },
-                      })
-                    }}
-                    className="rounded-full border px-2.5 py-1 text-xs disabled:opacity-50"
-                    style={
-                      mine
-                        ? {
-                            background: color,
-                            borderColor: "transparent",
-                            color: "var(--color-primary-foreground)",
-                            fontWeight: 600,
-                          }
-                        : undefined
-                    }
-                  >
-                    {name}
-                  </button>
-                )
-              })
+            {speakers.filter((name) => name !== me?.name).length ? (
+              speakers
+                .filter((name) => name !== me?.name)
+                .map((name) => {
+                  const mine = zone.includes(name)
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      disabled={!usable}
+                      onClick={() => {
+                        act.mutate({
+                          d,
+                          trait: "audio.deck",
+                          action: "toggle_speaker",
+                          params: { speaker: name },
+                        })
+                      }}
+                      className="rounded-full border px-2.5 py-1 text-xs disabled:opacity-50"
+                      style={
+                        mine
+                          ? {
+                              background: color,
+                              borderColor: "transparent",
+                              color: "var(--color-primary-foreground)",
+                              fontWeight: 600,
+                            }
+                          : undefined
+                      }
+                    >
+                      {name}
+                    </button>
+                  )
+                })
             ) : (
               <span className="text-xs text-muted-foreground">
                 {t("Aucune enceinte.")}
@@ -2822,8 +2768,22 @@ function Deck({
           <div className="flex items-start gap-2">
             <div className="min-w-0 flex-1">
               <div className="truncate text-lg font-semibold">{title}</div>
-              <div className="truncate text-xs text-muted-foreground">
-                {subtitle || " "}
+              <div
+                className={cn(
+                  "truncate text-xs",
+                  silent || (here && link.blocked)
+                    ? "font-medium text-warning"
+                    : "text-muted-foreground"
+                )}
+              >
+                {here && link.blocked
+                  ? t("Touchez la page pour laisser jouer cet appareil")
+                  : silent
+                    ? t(
+                        "Muette : poussez le crossfader vers {deck} ou montez son volume",
+                        { deck: letter }
+                      )
+                    : subtitle || " "}
               </div>
             </div>
             {here ? (
@@ -2995,7 +2955,6 @@ function Mixer({
           onClick={() =>
             decks.forEach((d) => {
               if (!d) return
-              if (localDecks.isOn(d.id)) return localDecks.pause(d.id)
               act.mutate({
                 d,
                 trait: "audio.deck",
@@ -3121,27 +3080,15 @@ export function AmbianceConsole({
   const mixer = parts.find((p) => p.block === "mixer")
   const deckDevices = decks.map((p) => of(String(p.reference)))
   const speakers = words(stateOf(deckDevices[0] ?? deckDevices[1]).speakers)
-  /* The decks played here: the level of each, as the table sets its speakers'. */
-  const tableState = stateOf(mixer ? of(String(mixer.reference)) : undefined)
-  const crossfader = useCrossfader(num(tableState.crossfader) ?? 50)
-  const master = num(tableState.master) ?? 100
-  const levels = deckDevices.map(
-    (d) => [d?.id, num(stateOf(d).volume) ?? 100] as const
-  )
-  const levelKey = JSON.stringify(levels)
-  useEffect(() => {
-    levels.forEach(([id, volume], i) => {
-      if (id !== undefined)
-        localDecks.setLevel(
-          id,
-          (volume / 100) *
-            deckShare(i === 0 ? 0 : 1, crossfader) *
-            (master / 100)
-        )
-    })
-    // `levels` is read through its key.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [levelKey, crossfader, master])
+  /* This browser offers itself as a speaker as soon as the console shows: any screen may then
+   * make it play. */
+  useEffect(() => webPlayer.start(), [])
+  /* What plays follows here as it changes on other screens, or on this browser told by them. */
+  useQuery({
+    queryKey: ["devices"],
+    queryFn: api.devices,
+    refetchInterval: 3000,
+  })
   // The console's padding (2 × 14 px) and border taken off.
   const inner = width - 30
   const row = inner >= 2 * DECK_MIN + TABLE_W + 2 * GAP
@@ -3528,6 +3475,69 @@ function RescanButton({ onClick }: { onClick: () => void }) {
   )
 }
 
+type FavoriteItem = { title: string; art: string; service: string }
+
+/** The favourites of the household, as a deck tells them: each with its cover and its service
+ * ("" when unknown), in the order of the Sonos app. */
+function favoritesOf(decks: (DeviceView | undefined)[]): FavoriteItem[] {
+  const seen = new Map<string, FavoriteItem>()
+  for (const d of decks) {
+    const s = stateOf(d)
+    const arts = words(s.favorite_arts)
+    const services = words(s.favorite_services)
+    words(s.favorites).forEach((title, i) => {
+      if (!seen.has(title))
+        seen.set(title, {
+          title,
+          art: arts[i] ?? "",
+          service: services[i] ?? "",
+        })
+    })
+  }
+  return [...seen.values()]
+}
+
+/** The music services by their name in the Sonos app; the household's own, in words. */
+const SERVICES: Record<string, string> = {
+  spotify: "Spotify",
+  deezer: "Deezer",
+  tunein: "TuneIn",
+  apple_music: "Apple Music",
+  amazon_music: "Amazon Music",
+  youtube_music: "YouTube Music",
+  soundcloud: "SoundCloud",
+  sonos_radio: "Sonos Radio",
+}
+
+function serviceName(id: string) {
+  if (id === "library") return t("Bibliothèque")
+  if (id === "radio") return t("Radio")
+  return SERVICES[id] ?? t("Autre")
+}
+
+/** The cover of a favourite, or the sign of what it is when it has none (or it cannot be shown:
+ * a cover of the speaker on a page served in HTTPS). */
+function FavoriteCover({ art, service }: { art: string; service: string }) {
+  const [broken, setBroken] = useState(false)
+  if (art && !broken)
+    return (
+      <img
+        src={art}
+        alt=""
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setBroken(true)}
+        className="size-10 shrink-0 rounded-md bg-muted object-cover"
+      />
+    )
+  const Icon = service === "radio" || service === "tunein" ? Radio : Music
+  return (
+    <span className="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
+      <Icon className="size-4" />
+    </span>
+  )
+}
+
 /** The music to load on the decks: the favourites of the speakers and the albums of the folder
  * the module offers (dragged on a wheel, or « A » / « B »). */
 export function MusicLibrary({
@@ -3557,13 +3567,17 @@ export function MusicLibrary({
   // The table of the same module keeps the scenarios (a tab of its own when it has them).
   const table = of("table")
   const scenarios = scenariosOf(table) !== null
-  const favorites = [
-    ...new Set(devices.flatMap((d) => words(stateOf(d).favorites))),
-  ].filter((f) => f.toLowerCase().includes(search.trim().toLowerCase()))
+  const [service, setService] = useState<string | null>(null)
+  const all = favoritesOf(devices)
+  const services = [...new Set(all.map((f) => f.service))]
+  const favorites = all.filter(
+    (f) =>
+      (service === null || f.service === service) &&
+      f.title.toLowerCase().includes(search.trim().toLowerCase())
+  )
   const hasZone = devices.map((d) => words(stateOf(d).zone_speakers).length > 0)
-  const playsHere = useLocalOn(devices.map((d) => d?.id))
-  /* The songs go to a deck with speakers or played here; the favourites, to speakers only. */
-  const hasSpeaker = hasZone.map((z, i) => z || playsHere[i])
+  /* The songs and the favourites go to a deck with speakers (this browser among them). */
+  const hasSpeaker = hasZone
   const tabButton = (
     id: "favorites" | "folder" | "scenarios",
     label: string
@@ -3669,31 +3683,62 @@ export function MusicLibrary({
           {t("Aucun favori.")}
         </p>
       ) : (
-        <div className="mt-3 grid gap-x-6 md:grid-cols-2">
-          {favorites.map((f) => (
-            <div
-              key={f}
-              draggable
-              onDragStart={(e) => e.dataTransfer.setData(FAVORITE_TYPE, f)}
-              className="flex cursor-grab items-center gap-3 border-t px-1.5 py-2 text-sm first:border-t-0 hover:bg-muted/50 md:[&:nth-child(2)]:border-t-0"
-            >
-              <span className="min-w-0 flex-1 truncate">{f}</span>
-              <DeckButtons
-                devices={devices}
-                hasSpeaker={hasZone}
-                focus={focus}
-                onLoad={(d) =>
-                  act.mutate({
-                    d,
-                    trait: "audio.deck",
-                    action: "play_favorite",
-                    params: { favorite: f },
-                  })
-                }
-              />
+        <>
+          {services.length > 1 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {[null, ...services].map((id) => (
+                <button
+                  key={id ?? ""}
+                  type="button"
+                  onClick={() => setService(id)}
+                  aria-pressed={service === id}
+                  className={cn(
+                    "rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                    service === id
+                      ? "border-foreground text-foreground"
+                      : "text-muted-foreground"
+                  )}
+                >
+                  {id === null ? t("Tout") : serviceName(id)}
+                </button>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+          <div className="mt-2 grid gap-x-6 md:grid-cols-2">
+            {favorites.map(({ title: f, art, service: from }) => (
+              <div
+                key={f}
+                draggable
+                onDragStart={(e) => e.dataTransfer.setData(FAVORITE_TYPE, f)}
+                title={t("Glisser sur une platine")}
+                className="flex cursor-grab items-center gap-3 border-t px-1.5 py-2 text-sm first:border-t-0 hover:bg-muted/50 md:[&:nth-child(2)]:border-t-0"
+              >
+                <FavoriteCover art={art} service={from} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{f}</span>
+                  {from && (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {serviceName(from)}
+                    </span>
+                  )}
+                </span>
+                <DeckButtons
+                  devices={devices}
+                  hasSpeaker={hasZone}
+                  focus={focus}
+                  onLoad={(d) =>
+                    act.mutate({
+                      d,
+                      trait: "audio.deck",
+                      action: "play_favorite",
+                      params: { favorite: f },
+                    })
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        </>
       )}
     </div>
   )

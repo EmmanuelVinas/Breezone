@@ -1,6 +1,6 @@
 {
   "id": "sonos",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "name": {
     "en": "Sonos",
     "es": "Sonos",
@@ -19,7 +19,7 @@
   },
   "provides": {
     "traits": [
-      "media.player@1.4"
+      "media.player@1.6"
     ]
   },
   "models": [

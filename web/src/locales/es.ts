@@ -173,6 +173,14 @@ const es: Record<string, string> = {
   "Ces réglages sont propres à Breezone. Nom Airzone d'origine : « {name} ».":
     "Estos ajustes son propios de Breezone. Nombre original de Airzone: «{name}».",
   "Cet appareil": "Este dispositivo",
+  "Breezone prépare cet appareil…":
+    "Breezone está preparando este dispositivo…",
+  "Cet appareil n'est pas relié à Breezone.":
+    "Este dispositivo no está conectado a Breezone.",
+  "Touchez la page pour laisser jouer cet appareil":
+    "Toque la página para dejar sonar este dispositivo",
+  "Muette : poussez le crossfader vers {deck} ou montez son volume":
+    "Sin sonido: lleve el crossfader hacia {deck} o suba su volumen",
   "Ce serveur Breezone ne joint pas le WebServer de cette installation à l'adresse indiquée ({address}). Vérifiez qu'il est allumé et sur le même réseau, ou corrigez son adresse.":
     "Este servidor Breezone no llega al WebServer de esta instalación en la dirección indicada ({address}). Compruebe que está encendido y en la misma red, o corrija su dirección.",
   "Cette scène ne pourra plus être lancée.":
@@ -2004,11 +2012,7 @@ const es: Record<string, string> = {
   "charger sur la platine A ou B": "cargar en el plato A o B",
   "charger sur la platine {deck}": "cargar en el plato {deck}",
   Favoris: "Favoritos",
-  "Un favori se joue sur des enceintes, pas sur cet appareil.":
-    "Un favorito suena en altavoces, no en este dispositivo.",
   "Lecture impossible : « {title} »": "No se puede reproducir « {title} »",
-  "Pendant la lecture sur cet appareil, les lumières ne suivent pas la musique : Breezone ne sait pas ce qu'il joue.":
-    "Mientras suena en este dispositivo, las luces no siguen la música: Breezone no sabe lo que reproduce.",
   "Chercher un favori…": "Buscar un favorito…",
   "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s'affichent ici.":
     "Primero dé un altavoz a un plato (botón ALTAVOCES): sus favoritos aparecen aquí.",
@@ -2228,6 +2232,9 @@ const es: Record<string, string> = {
     "El paquete (.bzm) y su firma (.bzm.sig): un módulo que Breezone no firmó se rechaza.",
   Paquet: "Paquete",
   Signature: "Firma",
+  Radio: "Radio",
+  Autre: "Otro",
+  "Glisser sur une platine": "Arrastrar a un plato",
   Bibliothèque: "Biblioteca",
   "Des modules installés sont concernés":
     "Algunos módulos instalados se ven afectados",
