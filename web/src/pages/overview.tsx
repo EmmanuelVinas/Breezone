@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react"
+import { hasLiveFigure } from "@/lib/api"
 import { t, tn } from "@/lib/i18n"
 import { Board } from "@/components/overview/board"
 import { useHomeData } from "@/components/overview/home-data"
@@ -47,6 +48,7 @@ export function OverviewPage() {
           worthShowing(b, {
             flows: measuredFlows(roles),
             surplus: surplusHere,
+            live: !!page.live && hasLiveFigure(page.live),
           }))
       }
       actions={(source) =>

@@ -163,7 +163,11 @@ export function EnergyPage() {
         // The parts of the page show this server's energy, whatever the installation (or none).
         data={{ ...home.page, live: e.live, energy: true }}
         generated={generated}
-        shows={(b) => b.type !== "price" || home.priced}
+        shows={(b) =>
+          (b.type !== "price" || home.priced) &&
+          // Linky alone gives no live figure: nothing to show there.
+          (b.type !== "energy_flow" || (!!live && hasLiveFigure(live)))
+        }
         actions={() => (
           <>
             <ToggleGroup

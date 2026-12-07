@@ -303,9 +303,11 @@ export function measuredFlows(
 /** Whether a block has something to show here: an energy measure the home has, a steered surplus. */
 export function worthShowing(
   b: DashboardBlock,
-  home: { flows: EnergyFlow[]; surplus: boolean }
+  home: { flows: EnergyFlow[]; surplus: boolean; live: boolean }
 ) {
   if (b.type === "surplus") return home.surplus
+  // Linky alone gives no live figure: nothing to show there.
+  if (b.type === "energy_flow") return home.live
   if (b.type !== "energy") return true
   const flows = Array.isArray(b.config.flows)
     ? (b.config.flows as EnergyFlow[])

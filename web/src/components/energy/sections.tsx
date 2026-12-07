@@ -853,6 +853,8 @@ export function DayCurve({
                 />
               )}
               <ChartTooltip
+                // Points far apart: the tooltip jumps to the next at once instead of sliding behind the pointer.
+                isAnimationActive={false}
                 content={
                   <ChartTooltipContent
                     labelFormatter={(_, p) =>
@@ -1008,12 +1010,13 @@ export function PeriodCurve({
       homeLinky: filled || edge ? kw(p.home) : null,
       grid: !filled || edge ? kw(p.grid) : null,
       gridLinky: filled || edge ? kw(p.grid) : null,
-      linky: kw(p.linky),
+      // Linky beside the meter's measure only: where it fills the grid, it is the grid itself.
+      linky: p.filled ? null : kw(p.linky),
       peak: weekly ? kw(p.peak) : null,
     }
   })
   const anyFilled = raw.some((p) => p.filled)
-  const anyLinky = raw.some((p) => p.linky != null)
+  const anyLinky = points.some((p) => p.linky != null)
   const label = (ts: number) =>
     new Date(ts * 1000).toLocaleDateString(
       locale(),
@@ -1083,6 +1086,8 @@ export function PeriodCurve({
               />
               <ReferenceLine y={0} stroke="var(--border)" />
               <ChartTooltip
+                // Points far apart: the tooltip jumps to the next at once instead of sliding behind the pointer.
+                isAnimationActive={false}
                 content={
                   <ChartTooltipContent
                     labelFormatter={(_, p) =>
@@ -1313,7 +1318,7 @@ export function DayBars({
   const data = rows.map((d) => ({
     day: d.day,
     fromLinky: d.source === "linky",
-    linky: rows === days ? (d.linky ?? null) : null,
+    linky: rows === days && d.source !== "linky" ? (d.linky ?? null) : null,
     self_consumed: roles.solar ? (d.self_consumed ?? 0) : null,
     discharged: null as number | null,
     from_grid: null as number | null,
@@ -1366,6 +1371,8 @@ export function DayBars({
               tickFormatter={(v: number) => `${number(v, digits)} kWh`}
             />
             <ChartTooltip
+              // Points far apart: the tooltip jumps to the next at once instead of sliding behind the pointer.
+              isAnimationActive={false}
               content={
                 <ChartTooltipContent
                   labelFormatter={(d) => barLabel(String(d), "long")}
