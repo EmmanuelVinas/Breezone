@@ -62,11 +62,11 @@ describe("a deck played in the browser", () => {
   })
 
   it("keeps its speed and tone, within their range, through the next title", () => {
-    localDecks.setSpeed(4, { rate: 3 })
+    localDecks.setSpeed(4, { rate: 5 })
     localDecks.setSpeed(4, { keepPitch: false })
     localDecks.setTone(4, { bass: 4, treble: -20 })
     expect(localDecks.view(4)).toMatchObject({
-      rate: 1.5,
+      rate: 3,
       keepPitch: false,
       bass: 4,
       treble: -10,
@@ -75,7 +75,7 @@ describe("a deck played in the browser", () => {
     localDecks.next(4)
     expect(
       JSON.parse(localStorage.getItem("breezone.local-deck.4") ?? "{}")
-    ).toMatchObject({ rate: 1.5, keepPitch: false, bass: 4, treble: -10 })
+    ).toMatchObject({ rate: 3, keepPitch: false, bass: 4, treble: -10 })
   })
 
   it("mixes as the table does: full until the middle of the crossfader", () => {

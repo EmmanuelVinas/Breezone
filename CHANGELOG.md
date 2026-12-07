@@ -6,11 +6,18 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0-beta.4] - 2026-12-07
+
 ### Added
 
 - A whole folder can be dropped on a deck of the ambience page: an album of the library, dragged
   on its wheel or its playlist (its songs, then those of its folders), or a folder of the computer
   (its audio files sent, in the order of their names) (web).
+
+### Changed
+
+- The speed knob of a deck played on this device goes from 25 to 300 %, finer around 100 % (its
+  turn follows ratios), and a double click on it gives back 100 % (web).
 
 ## [0.16.0-beta.3] - 2026-12-07
 
@@ -2272,7 +2279,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.3...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.4...HEAD
+[0.16.0-beta.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.3...v0.16.0-beta.4
 [0.16.0-beta.3]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.2...v0.16.0-beta.3
 [0.16.0-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.1...v0.16.0-beta.2
 [0.16.0-beta.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.1...v0.16.0-beta.1

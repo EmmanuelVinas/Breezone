@@ -51,8 +51,9 @@ const OFF: LocalDeck = {
   treble: 0,
 }
 
-export const RATE_MIN = 0.5
-export const RATE_MAX = 1.5
+/** The range of the speed: from a quarter to three times as recorded (beyond, some browsers mute). */
+export const RATE_MIN = 0.25
+export const RATE_MAX = 3
 
 const KEY = "breezone.local-deck."
 

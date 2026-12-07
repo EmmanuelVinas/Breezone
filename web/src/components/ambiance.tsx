@@ -861,7 +861,9 @@ export function LightSpots({ lights: all }: { lights: DeviceView[] }) {
 // Controls of the console
 // ---------------------------------------------------------------------------------------------
 
-/** A rotary knob: drag up or down; its value is sent when let go. */
+/** A rotary knob: drag up or down; its value is sent when let go. `log`: its turn follows ratios
+ * (as much turn from 50 to 100 as from 100 to 200, fine around the middle); `travel`: the pixels
+ * of a whole turn; `reset`: the value a double click gives back. */
 function Knob({
   label,
   value,
@@ -869,6 +871,9 @@ function Knob({
   max,
   unit = "",
   signed = false,
+  log = false,
+  travel = 120,
+  reset,
   color,
   disabled,
   onCommit,
@@ -879,13 +884,20 @@ function Knob({
   max: number
   unit?: string
   signed?: boolean
+  log?: boolean
+  travel?: number
+  reset?: number
   color: string
   disabled?: boolean
   onCommit: (v: number) => void
 }) {
   const [draft, setDraft] = useState<number | null>(null)
   const v = draft ?? value
-  const angle = ((v - min) / (max - min)) * 270 - 135
+  const turn = (x: number) =>
+    log ? Math.log(x / min) / Math.log(max / min) : (x - min) / (max - min)
+  const valueAt = (k: number) =>
+    log ? min * (max / min) ** k : min + k * (max - min)
+  const angle = turn(v) * 270 - 135
   const shown = `${signed && v > 0 ? "+" : ""}${String(v).replace("-", "−")}${unit}`
   return (
     <div className="flex flex-col items-center gap-1 text-[10px] tracking-wider text-muted-foreground uppercase">
@@ -895,19 +907,23 @@ function Knob({
         disabled={disabled}
         aria-label={`${label} : ${shown}`}
         className="relative size-11 cursor-ns-resize touch-none rounded-full border-2 border-border bg-[radial-gradient(circle_at_40%_35%,oklch(0.32_0.03_262),oklch(0.2_0.02_262))] disabled:opacity-50"
+        onDoubleClick={() => {
+          if (!disabled && reset !== undefined && reset !== value)
+            onCommit(reset)
+        }}
         onPointerDown={(e) => {
           if (disabled) return
           const y0 = e.clientY
+          const k0 = turn(value)
           let next = value
           drag(
             e,
             (ev) => {
-              next = Math.round(
-                Math.max(
-                  min,
-                  Math.min(max, value + ((y0 - ev.clientY) / 120) * (max - min))
-                )
+              const k = Math.max(
+                0,
+                Math.min(1, k0 + (y0 - ev.clientY) / travel)
               )
+              next = Math.max(min, Math.min(max, Math.round(valueAt(k))))
               setDraft(next)
             },
             () => {
@@ -2615,6 +2631,9 @@ function Deck({
                 min={RATE_MIN * 100}
                 max={RATE_MAX * 100}
                 unit=" %"
+                log
+                travel={360}
+                reset={100}
                 color={color}
                 disabled={!usable}
                 onCommit={(v) => localDecks.setSpeed(d.id, { rate: v / 100 })}
