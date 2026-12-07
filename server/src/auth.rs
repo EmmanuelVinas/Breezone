@@ -94,8 +94,8 @@ pub struct AuthService {
 impl AuthService {
     pub fn new(secret: &[u8], access_ttl_secs: i64, refresh_ttl_days: i64) -> Self {
         Self {
-            encoding: EncodingKey::from_secret(secret),
-            decoding: DecodingKey::from_secret(secret),
+            encoding: EncodingKey::from_secret(secret).expect("load_secret never returns an empty secret"),
+            decoding: DecodingKey::from_secret(secret).expect("load_secret never returns an empty secret"),
             access_ttl: access_ttl_secs,
             refresh_ttl: refresh_ttl_days * 86_400,
             failures: Mutex::new(HashMap::new()),
@@ -105,7 +105,7 @@ impl AuthService {
     /// Loads the JWT secret from config, or from `<data_dir>/jwt.secret` (created on first
     /// start) so that restarting the server does not invalidate tokens.
     pub fn load_secret(configured: Option<&str>, data_dir: &Path) -> anyhow::Result<Vec<u8>> {
-        if let Some(s) = configured {
+        if let Some(s) = configured.filter(|s| !s.is_empty()) {
             return Ok(s.as_bytes().to_vec());
         }
         let path = data_dir.join("jwt.secret");

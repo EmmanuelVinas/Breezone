@@ -18,7 +18,7 @@ use crate::AppState;
 use core::pin::pin;
 use rs_matter::crypto::{default_crypto, Crypto};
 use rs_matter::dm::clusters::app::level_control::LevelControlHooks;
-use rs_matter::dm::clusters::app::on_off::{self, OnOffHooks, OutOfBandMessage, StartUpOnOffEnum};
+use rs_matter::dm::clusters::app::on_off::{self, OnOffHooks, OutOfBandMessage};
 use rs_matter::dm::clusters::basic_info::BasicInfoConfig;
 use rs_matter::dm::clusters::decl::bridged_device_basic_information::{self, ClusterHandler as _, KeepActiveRequest};
 use rs_matter::dm::clusters::decl::on_off as on_off_cluster;
@@ -26,18 +26,17 @@ use rs_matter::dm::clusters::desc::{self, ClusterHandler as _};
 use rs_matter::dm::clusters::groups::{self, ClusterHandler as _};
 use rs_matter::dm::devices::test::{DAC_PRIVKEY, TEST_DEV_ATT, TEST_DEV_COMM, TEST_PID, TEST_VID};
 use rs_matter::dm::devices::{DEV_TYPE_AGGREGATOR, DEV_TYPE_BRIDGED_NODE, DEV_TYPE_ON_OFF_LIGHT};
-use rs_matter::dm::networks::eth::EthNetwork;
 use rs_matter::dm::{Async, Cluster, DataModel, Dataver, Endpoint, InvokeContext, Node, ReadContext};
 use rs_matter::error::Error;
-use rs_matter::im::{EthInteractionModelState, InteractionModel};
+use rs_matter::im::{InteractionModel, InteractionModelState};
 use rs_matter::pairing::qr::QrTextType;
 use rs_matter::pairing::DiscoveryCapabilities;
-use rs_matter::persist::DirKvBlobStore;
+use rs_matter::persist::{DirKvBlobStore, VENDOR_KEYS_START};
 use rs_matter::respond::DefaultResponder;
 use rs_matter::sc::pase::MAX_COMM_WINDOW_TIMEOUT_SECS;
-use rs_matter::tlv::{Nullable, TLVBuilderParent, Utf8StrBuilder};
-use rs_matter::transport::exchange::MatterBuffers;
-use rs_matter::utils::select::Coalesce;
+use rs_matter::tlv::{TLVBuilderParent, Utf8StrBuilder};
+use rs_matter::transport::MatterBuffers;
+use rs_matter::utils::futures::{select4, Coalesce};
 use rs_matter::{clusters, devices as matter_devices, root_endpoint, with, Matter};
 use serde_json::{json, Map};
 use std::net::UdpSocket;
@@ -60,13 +59,14 @@ pub struct Light {
     name: Mutex<String>,
     on: AtomicBool,
     reachable: AtomicBool,
-    start_up: Mutex<Option<StartUpOnOffEnum>>,
+    /// Whether the stack has started the light: see [`Light::set_on_off`].
+    started: AtomicBool,
     commands: mpsc::UnboundedSender<(i64, bool)>,
 }
 
 impl Light {
     fn new(commands: mpsc::UnboundedSender<(i64, bool)>) -> Self {
-        Self { device: AtomicI64::new(0), name: Mutex::new(String::new()), on: AtomicBool::new(false), reachable: AtomicBool::new(true), start_up: Mutex::new(None), commands }
+        Self { device: AtomicI64::new(0), name: Mutex::new(String::new()), on: AtomicBool::new(false), reachable: AtomicBool::new(true), started: AtomicBool::new(false), commands }
     }
 }
 
@@ -93,12 +93,12 @@ impl OnOffHooks for &Light {
                 | on_off_cluster::CommandId::OnWithTimedOff
         ));
 
-    fn on_off(&self) -> bool {
-        self.on.load(Ordering::Relaxed)
-    }
-
-    /// A controller switches the light: Breezone does it.
+    /// A controller switches the light: Breezone does it. The first call is the stack's startup,
+    /// with the state it persisted: Breezone, not the stack, knows the light, so it is left as it is.
     fn set_on_off(&self, on: bool) {
+        if !self.started.swap(true, Ordering::Relaxed) {
+            return;
+        }
         self.on.store(on, Ordering::Relaxed);
         let device = self.device.load(Ordering::Relaxed);
         if device != 0 {
@@ -106,30 +106,19 @@ impl OnOffHooks for &Light {
         }
     }
 
-    fn start_up_on_off(&self) -> Nullable<StartUpOnOffEnum> {
-        match *self.start_up.lock().unwrap_or_else(|e| e.into_inner()) {
-            Some(v) => Nullable::some(v),
-            None => Nullable::none(),
-        }
-    }
-
-    fn set_start_up_on_off(&self, value: Nullable<StartUpOnOffEnum>) -> Result<(), Error> {
-        *self.start_up.lock().unwrap_or_else(|e| e.into_inner()) = value.into_option();
-        Ok(())
-    }
-
     async fn handle_off_with_effect(&self, _effect: on_off::EffectVariantEnum) {}
 
     /// The light changed in Breezone (the app, an automation, its own switch): the controllers are
-    /// told, at most half a second later.
+    /// told, at most half a second later; and first of all, the state Breezone has at startup.
     async fn run<F: Fn(OutOfBandMessage)>(&self, notify: F) {
         let mut last = self.on.load(Ordering::Relaxed);
+        notify(OutOfBandMessage::Update(last));
         loop {
             async_io::Timer::after(Duration::from_millis(500)).await;
             let now = self.on.load(Ordering::Relaxed);
             if now != last {
                 last = now;
-                notify(OutOfBandMessage::Update);
+                notify(OutOfBandMessage::Update(now));
             }
         }
     }
@@ -168,11 +157,11 @@ impl bridged_device_basic_information::ClusterHandler for Bridged {
         while !name.is_char_boundary(end) {
             end -= 1;
         }
-        builder.set(&name[..end])
+        Ok(builder.set(&name[..end])?)
     }
 
     fn unique_id<P: TLVBuilderParent>(&self, _ctx: impl ReadContext, builder: Utf8StrBuilder<P>) -> Result<P, Error> {
-        builder.set(&format!("breezone-device-{}", self.light.device.load(Ordering::Relaxed)))
+        Ok(builder.set(&format!("breezone-device-{}", self.light.device.load(Ordering::Relaxed)))?)
     }
 
     fn handle_keep_active(&self, _ctx: impl InvokeContext, _request: KeepActiveRequest<'_>) -> Result<(), Error> {
@@ -296,10 +285,10 @@ pub async fn spawn(state: AppState) {
 /// The Matter node, on the thread of the bridge.
 fn run(lights: &'static [Light; SLOTS], count: usize, dir: std::path::PathBuf, port: u16, interface: Option<String>) -> Result<(), Error> {
     std::fs::create_dir_all(&dir).map_err(|_| rs_matter::error::ErrorCode::StdIoError)?;
-    let matter = Matter::new(&DETAILS, TEST_DEV_COMM, &TEST_DEV_ATT, port);
+    let matter: &'static Matter<'static> = Box::leak(Box::new(Matter::new(&DETAILS, TEST_DEV_COMM, &TEST_DEV_ATT, port)));
     let store = DirKvBlobStore::new(dir);
     let buffers: MatterBuffers = MatterBuffers::new();
-    let state: EthInteractionModelState = EthInteractionModelState::new(EthNetwork::new_default());
+    let state: InteractionModelState = InteractionModelState::new();
     let kv = matter.kv(store);
     matter.startup(&kv)?;
     let crypto = default_crypto(rand::rng(), DAC_PRIVKEY);
@@ -310,17 +299,20 @@ fn run(lights: &'static [Light; SLOTS], count: usize, dir: std::path::PathBuf, p
     endpoints.extend_from_slice(&LIGHT_ENDPOINTS[..count]);
     let node: Node<'static> = Node { endpoints: Box::leak(endpoints.into_boxed_slice()) };
 
-    let handlers: Vec<on_off::OnOffHandler<'static, &'static Light, on_off::NoLevelControl>> =
-        lights.iter().enumerate().map(|(slot, l)| on_off::OnOffHandler::new_standalone(Dataver::new_rand(&mut rand), FIRST_ENDPOINT + slot as u16, l)).collect();
+    let handlers: Vec<on_off::OnOffHandler<'static, &'static Light, on_off::NoLevelControl>> = lights
+        .iter()
+        .enumerate()
+        .map(|(slot, l)| on_off::OnOffHandler::new_standalone(Dataver::new_rand(&mut rand), FIRST_ENDPOINT + slot as u16, VENDOR_KEYS_START + slot as u16, l))
+        .collect();
     let handlers: &'static [on_off::OnOffHandler<'static, &'static Light, on_off::NoLevelControl>] = Box::leak(handlers.into_boxed_slice());
 
-    let im = InteractionModel::new(&matter, &crypto, &buffers, data_model(node, rand, lights, handlers), &kv, &state);
+    let im = InteractionModel::new(matter, &crypto, &buffers, data_model(matter, node, rand, lights, handlers), &kv, &state);
     futures_lite::future::block_on(im.startup())?;
     let responder = DefaultResponder::new(&im);
     let mut respond = pin!(responder.run::<4, 4>());
     let mut im_job = pin!(im.run());
     let socket = async_io::Async::<UdpSocket>::bind(std::net::SocketAddr::from((std::net::Ipv6Addr::UNSPECIFIED, port)))?;
-    let mut mdns = pin!(mdns::run(&matter, &crypto, interface.as_deref()));
+    let mut mdns = pin!(mdns::run(matter, &crypto, interface.as_deref()));
     let mut transport = pin!(matter.run(&crypto, &socket, &socket, &socket));
 
     if !matter.has_fabrics() {
@@ -329,12 +321,13 @@ fn run(lights: &'static [Light; SLOTS], count: usize, dir: std::path::PathBuf, p
         matter.print_standard_qr_code(QrTextType::Unicode, DiscoveryCapabilities::IP)?;
         matter.open_basic_comm_window(MAX_COMM_WINDOW_TIMEOUT_SECS, &crypto, &())?;
     }
-    let all = embassy_futures::select::select4(&mut transport, &mut mdns, &mut respond, &mut im_job).coalesce();
+    let all = select4(&mut transport, &mut mdns, &mut respond, &mut im_job).coalesce();
     futures_lite::future::block_on(all)
 }
 
 /// The handlers of the node: those of the root, of the aggregator, and of each light slot.
 fn data_model<'a, H: OnOffHooks, L: LevelControlHooks>(
+    matter: &'a Matter<'a>,
     node: Node<'static>,
     mut rand: impl rand::Rng + Copy,
     lights: &'static [Light; SLOTS],
@@ -345,8 +338,8 @@ fn data_model<'a, H: OnOffHooks, L: LevelControlHooks>(
         ($chain:expr, $i:expr, $ep:literal) => {{
             $chain
                 .chain(|e, c| e == $ep && c == desc::DescHandler::CLUSTER.id, Async(desc::DescHandler::new(Dataver::new_rand(&mut rand)).adapt()))
-                .chain(|e, c| e == $ep && c == groups::GroupsHandler::CLUSTER.id, Async(groups::GroupsHandler::new(Dataver::new_rand(&mut rand)).adapt()))
-                .chain(|e, c| e == $ep && c == <H as OnOffHooks>::CLUSTER.id, on_off::HandlerAsyncAdaptor(&on_off[$i]))
+                .chain(|e, c| e == $ep && c == groups::GroupsHandler::CLUSTER.id, Async(groups::GroupsHandler::new(Dataver::new_rand(&mut rand), matter).adapt()))
+                .chain(|e, c| e == $ep && c == <H as OnOffHooks>::CLUSTER.id, Async(on_off::HandlerAdaptor(&on_off[$i])))
                 .chain(
                     |e, c| e == $ep && c == Bridged::CLUSTER.id,
                     Async(bridged_device_basic_information::HandlerAdaptor(Bridged { dataver: Dataver::new_rand(&mut rand), light: &lights[$i] })),
@@ -355,7 +348,7 @@ fn data_model<'a, H: OnOffHooks, L: LevelControlHooks>(
     }
     let chain = rs_matter::dm::endpoints::EthSysHandlerBuilder::new()
         .netif_diag(&rs_matter::dm::networks::SysNetifs)
-        .build(rand)
+        .build(matter, rand)
         .chain(|e, c| e == 1 && c == desc::DescHandler::CLUSTER.id, Async(desc::DescHandler::new_aggregator(Dataver::new_rand(&mut rand)).adapt()));
     let chain = slot!(chain, 0, 2);
     let chain = slot!(chain, 1, 3);

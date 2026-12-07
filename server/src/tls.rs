@@ -246,7 +246,11 @@ fn legacy_rsa(message: &[u8], cert: &CertificateDer<'_>, scheme: SignatureScheme
     };
     let Ok((_, parsed)) = x509_parser::parse_x509_certificate(cert) else { return false };
     let Ok(PublicKey::RSA(key)) = parsed.public_key().parsed() else { return false };
-    let Ok(key) = rsa::RsaPublicKey::new(rsa::BigUint::from_bytes_be(key.modulus), rsa::BigUint::from_bytes_be(key.exponent)) else { return false };
+    // Without its DER leading zeros, so that the key size matches the signature length.
+    let modulus = rsa::BoxedUint::from_be_slice_vartime(key.modulus.strip_prefix(&[0]).unwrap_or(key.modulus));
+    let exponent = rsa::BoxedUint::from_be_slice_vartime(key.exponent);
+    // Down to 512 bits, the size of the Tydom 1.0 key; rsa refuses below 1024 by default.
+    let Ok(key) = rsa::PublicKey::new_with_size_limits(modulus, exponent, 512..=rsa::PublicKey::MAX_SIZE) else { return false };
     let hashed = digest::digest(algorithm, message);
     key.verify(rsa::Pkcs1v15Sign { hash_len: Some(hashed.as_ref().len()), prefix: prefix.into() }, hashed.as_ref(), sig).is_ok()
 }
