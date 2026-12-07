@@ -6,6 +6,19 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-07
+
+### Changed
+
+- The « Device » widget of the Android home screen shows what is chosen for it among everything:
+  a device, a room, a measure and its curve, a card or a scene; every widget can be chosen again
+  and resized (app).
+
+### Fixed
+
+- The energy page no longer shows the live flow block nor the Linky comparison curve when Linky is
+  the only measure, and the tooltip of its charts follows the pointer at once (web).
+
 ## [0.15.0] - 2026-12-07
 
 The first stable release of 0.15: everything of its betas below, above all cameras (a « Generic
