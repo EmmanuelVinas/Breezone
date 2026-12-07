@@ -1991,6 +1991,7 @@ const es: Record<string, string> = {
   Graves: "Graves",
   Aigus: "Agudos",
   Loudness: "Loudness",
+  "Ton fixe": "Tono fijo",
   "Aller à": "Ir a",
   Table: "Mesa",
   "Couper tout": "Parar todo",

@@ -22,7 +22,20 @@ export type LocalDeck = {
   duration: number | null
   /** The last title that could not be read. */
   error: string | null
+  /** The speed of playing: 1 as recorded. */
+  rate: number
+  /** The pitch kept whatever the speed (else it follows, as a record). */
+  keepPitch: boolean
+  /** Bass and treble, -10 to 10 as on speakers. */
+  bass: number
+  treble: number
 }
+
+/** What a deck keeps in the browser. */
+type Kept = Pick<
+  LocalDeck,
+  "on" | "queue" | "track" | "rate" | "keepPitch" | "bass" | "treble"
+>
 
 const OFF: LocalDeck = {
   on: false,
@@ -32,13 +45,22 @@ const OFF: LocalDeck = {
   position: null,
   duration: null,
   error: null,
+  rate: 1,
+  keepPitch: true,
+  bass: 0,
+  treble: 0,
 }
+
+export const RATE_MIN = 0.5
+export const RATE_MAX = 1.5
 
 const KEY = "breezone.local-deck."
 
 type Player = {
   audio: HTMLAudioElement
   gain: GainNode | null
+  bass: BiquadFilterNode | null
+  treble: BiquadFilterNode | null
   /** The gain wanted, kept until the audio graph exists. */
   level: number
   view: LocalDeck
@@ -52,10 +74,25 @@ function emit() {
   for (const l of listeners) l()
 }
 
-function stored(id: number): Pick<LocalDeck, "on" | "queue" | "track"> {
+const NOTHING: Kept = {
+  on: false,
+  queue: [],
+  track: null,
+  rate: 1,
+  keepPitch: true,
+  bass: 0,
+  treble: 0,
+}
+
+const within = (v: unknown, min: number, max: number, or: number) =>
+  typeof v === "number" && Number.isFinite(v)
+    ? Math.min(max, Math.max(min, v))
+    : or
+
+function stored(id: number): Kept {
   try {
     const raw = localStorage.getItem(KEY + id)
-    if (!raw) return { on: false, queue: [], track: null }
+    if (!raw) return NOTHING
     const v = JSON.parse(raw) as Partial<LocalDeck>
     const queue = Array.isArray(v.queue)
       ? v.queue.filter(
@@ -67,20 +104,34 @@ function stored(id: number): Pick<LocalDeck, "on" | "queue" | "track"> {
       typeof v.track === "number" && v.track >= 1 && v.track <= queue.length
         ? v.track
         : null
-    return { on: v.on === true, queue, track }
+    return {
+      on: v.on === true,
+      queue,
+      track,
+      rate: within(v.rate, RATE_MIN, RATE_MAX, 1),
+      keepPitch: v.keepPitch !== false,
+      bass: within(v.bass, -10, 10, 0),
+      treble: within(v.treble, -10, 10, 0),
+    }
   } catch {
-    return { on: false, queue: [], track: null }
+    return NOTHING
   }
 }
 
 function keep(id: number, v: LocalDeck) {
   try {
-    if (!v.on && !v.queue.length) localStorage.removeItem(KEY + id)
-    else
-      localStorage.setItem(
-        KEY + id,
-        JSON.stringify({ on: v.on, queue: v.queue, track: v.track })
-      )
+    const kept: Kept = {
+      on: v.on,
+      queue: v.queue,
+      track: v.track,
+      rate: v.rate,
+      keepPitch: v.keepPitch,
+      bass: v.bass,
+      treble: v.treble,
+    }
+    if (JSON.stringify(kept) === JSON.stringify(NOTHING))
+      localStorage.removeItem(KEY + id)
+    else localStorage.setItem(KEY + id, JSON.stringify(kept))
   } catch {
     // Without storage the deck is only forgotten when the page closes.
   }
@@ -94,8 +145,16 @@ function player(id: number): Player {
   if (p) return p
   const audio = new Audio()
   audio.preload = "auto"
-  p = { audio, gain: null, level: 1, view: { ...OFF, ...stored(id) } }
+  p = {
+    audio,
+    gain: null,
+    bass: null,
+    treble: null,
+    level: 1,
+    view: { ...OFF, ...stored(id) },
+  }
   players.set(id, p)
+  speed(p)
   const set = (patch: Partial<LocalDeck>) => update(id, patch, false)
   audio.addEventListener("play", () => set({ playing: true, error: null }))
   audio.addEventListener("pause", () => set({ playing: false }))
@@ -125,6 +184,21 @@ function update(id: number, patch: Partial<LocalDeck>, store = true) {
   emit()
 }
 
+/** The speed and pitch of the player, as its deck wants. */
+function speed(p: Player) {
+  p.audio.defaultPlaybackRate = p.view.rate
+  p.audio.playbackRate = p.view.rate
+  p.audio.preservesPitch = p.view.keepPitch
+}
+
+/** A step of the tone knobs, in decibels. */
+const DB = 1.2
+
+function tone(p: Player) {
+  if (p.bass) p.bass.gain.value = p.view.bass * DB
+  if (p.treble) p.treble.gain.value = p.view.treble * DB
+}
+
 /** The audio graph, made at the first gesture (a browser starts no sound before one). */
 function connect(p: Player) {
   if (p.gain) return
@@ -138,11 +212,22 @@ function connect(p: Player) {
   }
   context ??= new Ctx()
   const node = context.createMediaElementSource(p.audio)
+  p.bass = context.createBiquadFilter()
+  p.bass.type = "lowshelf"
+  p.bass.frequency.value = 200
+  p.treble = context.createBiquadFilter()
+  p.treble.type = "highshelf"
+  p.treble.frequency.value = 3000
+  tone(p)
   p.gain = context.createGain()
   p.gain.gain.value = p.level
   // The gain alone sets the level from now on.
   p.audio.volume = 1
-  node.connect(p.gain).connect(context.destination)
+  node
+    .connect(p.bass)
+    .connect(p.treble)
+    .connect(p.gain)
+    .connect(context.destination)
 }
 
 function wake(p: Player) {
@@ -157,6 +242,7 @@ function start(id: number, track: number) {
   if (!song) return
   wake(p)
   p.audio.src = source(song.url)
+  speed(p)
   update(id, { track, position: 0, duration: null, error: null })
   void p.audio.play().catch(() => update(id, { playing: false }, false))
 }
@@ -278,6 +364,24 @@ export const localDecks = {
     p.audio.pause()
     p.audio.removeAttribute("src")
     update(id, { queue: [], track: null, position: null, duration: null })
+  },
+  /** The speed of playing (1 as recorded), and whether the pitch stays. */
+  setSpeed(id: number, change: { rate?: number; keepPitch?: boolean }) {
+    const p = player(id)
+    update(id, {
+      rate: within(change.rate, RATE_MIN, RATE_MAX, p.view.rate),
+      keepPitch: change.keepPitch ?? p.view.keepPitch,
+    })
+    speed(p)
+  },
+  /** Bass and treble, -10 to 10 (heard once the audio graph exists, at the first gesture). */
+  setTone(id: number, change: { bass?: number; treble?: number }) {
+    const p = player(id)
+    update(id, {
+      bass: within(change.bass, -10, 10, p.view.bass),
+      treble: within(change.treble, -10, 10, p.view.treble),
+    })
+    tone(p)
   },
   /** The share of the sound (0 to 1): the deck's volume × the crossfader × the main volume. */
   setLevel(id: number, level: number) {

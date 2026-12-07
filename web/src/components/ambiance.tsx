@@ -4,6 +4,7 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
   type DragEvent as ReactDragEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -44,6 +45,8 @@ import { deckLook, useLiveLight } from "@/lib/live-light"
 import {
   deckShare,
   localDecks,
+  RATE_MAX,
+  RATE_MIN,
   useLocalDeck,
   useLocalOn,
 } from "@/lib/local-deck"
@@ -156,6 +159,10 @@ function actHere(id: number, action: string, params: Record<string, unknown>) {
       )
       return true
     case "tone":
+      localDecks.setTone(id, {
+        bass: typeof params.bass === "number" ? params.bass : undefined,
+        treble: typeof params.treble === "number" ? params.treble : undefined,
+      })
       return true
     default:
       return false
@@ -851,6 +858,45 @@ function Knob({
       <b className="text-[11px] font-semibold text-foreground normal-case">
         {shown}
       </b>
+    </div>
+  )
+}
+
+/** A switch under its label, the size of a knob. */
+function Switch({
+  label,
+  on,
+  color,
+  disabled,
+  onChange,
+}: {
+  label: string
+  on: boolean
+  color: string
+  disabled?: boolean
+  onChange: (on: boolean) => void
+}) {
+  return (
+    <div className="flex flex-col items-center gap-1 text-[10px] tracking-wider text-muted-foreground uppercase">
+      <span>{label}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => onChange(!on)}
+        className="relative my-2.5 h-6 w-10 rounded-full border disabled:opacity-50"
+        style={{ background: on ? color : "var(--color-muted)" }}
+      >
+        <i
+          className={cn(
+            "absolute top-0.5 size-4 rounded-full bg-background transition-all",
+            on ? "left-5" : "left-0.5"
+          )}
+        />
+      </button>
+      <b className="text-[11px]">&nbsp;</b>
     </div>
   )
 }
@@ -2490,50 +2536,55 @@ function Deck({
       <div className="rounded-xl bg-background/60 p-2.5">
         {panel === "sound" ? (
           <div className="flex flex-wrap items-end justify-around gap-x-1 gap-y-2">
+            {here && (
+              <Knob
+                label={t("Vitesse")}
+                value={Math.round(local.rate * 100)}
+                min={RATE_MIN * 100}
+                max={RATE_MAX * 100}
+                unit=" %"
+                color={color}
+                disabled={!usable}
+                onCommit={(v) => localDecks.setSpeed(d.id, { rate: v / 100 })}
+              />
+            )}
             <Knob
               label={t("Graves")}
-              value={num(s.bass) ?? 0}
+              value={here ? local.bass : (num(s.bass) ?? 0)}
               min={-10}
               max={10}
               signed
               color={color}
-              disabled={!usable || !zone.length}
+              disabled={!usable || !heardSomewhere}
               onCommit={(v) => send("tone", { bass: v })}
             />
             <Knob
               label={t("Aigus")}
-              value={num(s.treble) ?? 0}
+              value={here ? local.treble : (num(s.treble) ?? 0)}
               min={-10}
               max={10}
               signed
               color={color}
-              disabled={!usable || !zone.length}
+              disabled={!usable || !heardSomewhere}
               onCommit={(v) => send("tone", { treble: v })}
             />
-            <div className="flex flex-col items-center gap-1 text-[10px] tracking-wider text-muted-foreground uppercase">
-              <span>{t("Loudness")}</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={s.loudness === true}
-                aria-label={t("Loudness")}
+            {here ? (
+              <Switch
+                label={t("Ton fixe")}
+                on={local.keepPitch}
+                color={color}
+                disabled={!usable}
+                onChange={(on) => localDecks.setSpeed(d.id, { keepPitch: on })}
+              />
+            ) : (
+              <Switch
+                label={t("Loudness")}
+                on={s.loudness === true}
+                color={color}
                 disabled={!usable || !zone.length}
-                onClick={() => send("tone", { loudness: s.loudness !== true })}
-                className="relative my-2.5 h-6 w-10 rounded-full border disabled:opacity-50"
-                style={{
-                  background:
-                    s.loudness === true ? color : "var(--color-muted)",
-                }}
-              >
-                <i
-                  className={cn(
-                    "absolute top-0.5 size-4 rounded-full bg-background transition-all",
-                    s.loudness === true ? "left-5" : "left-0.5"
-                  )}
-                />
-              </button>
-              <b className="text-[11px]">&nbsp;</b>
-            </div>
+                onChange={(on) => send("tone", { loudness: on })}
+              />
+            )}
           </div>
         ) : panel === "lights" ? (
           <>
@@ -2753,6 +2804,52 @@ function Deck({
   )
 }
 
+/** A fade of the crossfader under way, shown moving here and followed by the decks played here:
+ * the server moves only the speakers' volumes, and tells where the crossfader is once it ends.
+ * Once there, the position stays until the server says the same, or another one is set. */
+const fade = {
+  value: null as number | null,
+  to: 0,
+  timer: 0,
+  listeners: new Set<() => void>(),
+  subscribe(l: () => void) {
+    fade.listeners.add(l)
+    return () => fade.listeners.delete(l)
+  },
+  emit() {
+    for (const l of fade.listeners) l()
+  },
+  start(from: number, to: number, seconds: number) {
+    window.clearInterval(fade.timer)
+    const start = performance.now()
+    const ms = Math.max(0, seconds) * 1000
+    fade.to = to
+    const step = () => {
+      const k = ms ? Math.min(1, (performance.now() - start) / ms) : 1
+      fade.value = Math.round(from + (to - from) * k)
+      if (k >= 1) window.clearInterval(fade.timer)
+      fade.emit()
+    }
+    step()
+    if (ms) fade.timer = window.setInterval(step, 50)
+  },
+  stop() {
+    window.clearInterval(fade.timer)
+    if (fade.value === null) return
+    fade.value = null
+    fade.emit()
+  },
+}
+
+/** Where the crossfader is: moving during a fade, else as the table says. */
+function useCrossfader(told: number) {
+  const moving = useSyncExternalStore(fade.subscribe, () => fade.value)
+  useEffect(() => {
+    if (moving === fade.to && told === fade.to) fade.stop()
+  }, [moving, told])
+  return moving ?? told
+}
+
 /** The table: the volume of each deck, the main volume, the fade, the crossfader. */
 function Mixer({
   table,
@@ -2762,18 +2859,26 @@ function Mixer({
   decks: (DeviceView | undefined)[]
 }) {
   const act = useAct()
-  if (!table) return null
   const s = stateOf(table)
+  const crossfader = useCrossfader(num(s.crossfader) ?? 50)
+  if (!table) return null
   const usable = table.can_control && table.available
-  const set = (params: Record<string, unknown>) =>
+  const set = (params: Record<string, unknown>) => {
+    if ("crossfader" in params) fade.stop()
     act.mutate({ d: table, trait: "audio.mixer", action: "set", params })
-  const fade = (to: number) =>
-    act.mutate({
-      d: table,
-      trait: "audio.mixer",
-      action: "fade",
-      params: { crossfader: to },
-    })
+  }
+  const fadeTo = (to: number) => {
+    fade.start(crossfader, to, num(s.fade_s) ?? 8)
+    act.mutate(
+      {
+        d: table,
+        trait: "audio.mixer",
+        action: "fade",
+        params: { crossfader: to },
+      },
+      { onError: () => fade.stop() }
+    )
+  }
   const volume = (i: 0 | 1, v: number) => {
     const d = decks[i]
     if (d)
@@ -2854,7 +2959,7 @@ function Mixer({
         </div>
       </div>
       <Crossfader
-        value={num(s.crossfader) ?? 50}
+        value={crossfader}
         disabled={!usable}
         onCommit={(v) => set({ crossfader: v })}
       />
@@ -2862,7 +2967,7 @@ function Mixer({
         <button
           type="button"
           disabled={!usable || act.isPending}
-          onClick={() => fade(0)}
+          onClick={() => fadeTo(0)}
           className="rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold disabled:opacity-50"
         >
           {t("← Fondu vers A")}
@@ -2870,7 +2975,7 @@ function Mixer({
         <button
           type="button"
           disabled={!usable || act.isPending}
-          onClick={() => fade(100)}
+          onClick={() => fadeTo(100)}
           className="rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold disabled:opacity-50"
         >
           {t("Fondu vers B →")}
@@ -2922,7 +3027,7 @@ export function AmbianceConsole({
   const speakers = words(stateOf(deckDevices[0] ?? deckDevices[1]).speakers)
   /* The decks played here: the level of each, as the table sets its speakers'. */
   const tableState = stateOf(mixer ? of(String(mixer.reference)) : undefined)
-  const crossfader = num(tableState.crossfader) ?? 50
+  const crossfader = useCrossfader(num(tableState.crossfader) ?? 50)
   const master = num(tableState.master) ?? 100
   const levels = deckDevices.map(
     (d) => [d?.id, num(stateOf(d).volume) ?? 100] as const

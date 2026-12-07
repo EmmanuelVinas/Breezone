@@ -6,6 +6,16 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A deck played on this device has a speed knob (50 to 150 %, the pitch kept or following, as a
+  record), and its bass and treble now work there too (web).
+
+### Fixed
+
+- « Fade to A / B » moves the crossfader on screen while the fade lasts, and the decks played on
+  this device follow it smoothly instead of jumping at its end (web).
+
 ## [0.16.0-beta.2] - 2026-12-07
 
 ### Added

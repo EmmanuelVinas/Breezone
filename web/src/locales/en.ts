@@ -1969,6 +1969,7 @@ const en: Record<string, string> = {
   Graves: "Bass",
   Aigus: "Treble",
   Loudness: "Loudness",
+  "Ton fixe": "Keep pitch",
   "Aller à": "Go to",
   Table: "Table",
   "Couper tout": "Stop all",
