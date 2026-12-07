@@ -298,6 +298,7 @@ enum class DayColor {
 data class PriceAt(
     val price: Double,
     val slot: String = "",
+    val profile: String = "",
     val profileName: String = "",
 )
 

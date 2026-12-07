@@ -842,24 +842,33 @@ fun formatPrice(v: Double, currency: String): String {
     return if (currency == "EUR" || currency.isEmpty()) "$text €" else "$text $currency"
 }
 
+/** The name of a measure kept in history, when the app knows it. */
+fun fieldResource(field: String): StringResource? = when (field) {
+    "power" -> Res.string.field_power
+    "energy", "energy_total", "session_energy" -> Res.string.field_energy
+    "energy_in" -> Res.string.field_energy_in
+    "energy_out" -> Res.string.field_energy_out
+    "room_temp", "temperature" -> Res.string.field_temperature
+    "setpoint" -> Res.string.field_setpoint
+    "humidity" -> Res.string.field_humidity
+    "co2" -> Res.string.field_co2
+    "flow" -> Res.string.field_flow
+    "level", "brightness", "position" -> Res.string.field_level
+    "voltage" -> Res.string.field_voltage
+    "current" -> Res.string.field_current
+    else -> null
+}
+
 /** The name of a measure kept in history. */
 @Composable
-fun fieldLabel(field: String): String = when (field) {
-    "power" -> stringResource(Res.string.field_power)
-    "energy", "energy_total", "session_energy" -> stringResource(Res.string.field_energy)
-    "room_temp", "temperature" -> stringResource(Res.string.field_temperature)
-    "setpoint" -> stringResource(Res.string.field_setpoint)
-    "humidity" -> stringResource(Res.string.field_humidity)
-    "co2" -> stringResource(Res.string.field_co2)
-    "flow" -> stringResource(Res.string.field_flow)
-    "level", "brightness", "position" -> stringResource(Res.string.field_level)
-    else -> field.replace('_', ' ')
-}
+fun fieldLabel(field: String): String = fieldResource(field)?.let { stringResource(it) } ?: field.replace('_', ' ')
 
 /** A value of a measure, with its unit. */
 fun fieldValue(field: String, v: Double): String = when (field) {
     "power" -> formatPower(v)
-    "energy", "energy_total", "session_energy" -> formatEnergy(v)
+    "energy", "energy_total", "session_energy", "energy_in", "energy_out" -> formatEnergy(v)
+    "voltage" -> "${v.roundToInt()} V"
+    "current" -> ((v * 10).roundToInt() / 10.0).toString().replace('.', decimalSeparator()) + " A"
     "room_temp", "temperature", "setpoint" -> formatTemp(v)
     "humidity", "level", "brightness", "position" -> "${v.roundToInt()} %"
     "co2" -> "${v.roundToInt()} ppm"

@@ -116,6 +116,7 @@ object WidgetPalette {
     val export = LightFz.success to DarkFz.success
     val heat = LightFz.heat to DarkFz.heat
     val cool = LightFz.cool to DarkFz.cool
+    val bad = LightScheme.error to DarkScheme.error
 }
 
 object FzShapes {

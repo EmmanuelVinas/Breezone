@@ -4,6 +4,12 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,19 +17,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.glance.currentState
-import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.GlanceId
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.glance.ColorFilter
+import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.actionStartActivity
@@ -31,18 +39,22 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity as startActivityIntent
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
 import androidx.glance.color.ColorProvider
+import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -53,25 +65,11 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import com.breezone.app.data.DayColor
-import com.breezone.app.data.DeviceActionInput
-import com.breezone.app.data.EnergyLive
-import com.breezone.app.data.LightState
-import com.breezone.app.data.PriceView
-import com.breezone.app.data.Routine
-import com.breezone.app.data.Zone
-import com.breezone.app.data.ZoneCommand
+import com.breezone.app.data.FzJson
 import com.breezone.app.shared.R
 import com.breezone.app.ui.theme.WidgetPalette
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonPrimitive
-import kotlin.math.abs
-import kotlin.math.roundToInt
+import kotlin.math.max
 
 private fun color(pair: Pair<Color, Color>): ColorProvider = ColorProvider(day = pair.first, night = pair.second)
 
@@ -82,61 +80,83 @@ private val Primary get() = color(WidgetPalette.primary)
 private val OnPrimary get() = color(WidgetPalette.onPrimary)
 private val Button get() = color(WidgetPalette.button)
 
+private fun WidgetTone.pair(): Pair<Color, Color> = when (this) {
+    WidgetTone.Text, WidgetTone.White -> WidgetPalette.text
+    WidgetTone.Muted -> WidgetPalette.muted
+    WidgetTone.Primary -> WidgetPalette.primary
+    WidgetTone.Solar, WidgetTone.Warning -> WidgetPalette.solar
+    WidgetTone.Export, WidgetTone.Good -> WidgetPalette.export
+    WidgetTone.Heat -> WidgetPalette.heat
+    WidgetTone.Blue -> WidgetPalette.cool
+    WidgetTone.Bad, WidgetTone.Red -> WidgetPalette.bad
+}
+
+private fun WidgetTone.provider() = color(pair())
+
 private fun style(size: TextUnit = 13.sp, color: ColorProvider = TextColor, bold: Boolean = false) =
     TextStyle(color = color, fontSize = size, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
 
-/** "2,3" (one decimal, the separator of the language). */
-private fun decimal(value: Double, digits: Int = 1): String {
-    val factor = if (digits == 2) 100.0 else 10.0
-    val text = ((value * factor).roundToInt() / factor).toString()
-    val separator = java.text.DecimalFormatSymbols.getInstance().decimalSeparator
-    return text.replace('.', separator)
+private fun WidgetIcon.drawable() = when (this) {
+    WidgetIcon.Light -> R.drawable.ic_widget_lightbulb
+    WidgetIcon.Plug -> R.drawable.ic_widget_plug
+    WidgetIcon.Charger -> R.drawable.ic_widget_plug_zap
+    WidgetIcon.Shutter -> R.drawable.ic_widget_blinds
+    WidgetIcon.Thermometer -> R.drawable.ic_widget_thermometer
+    WidgetIcon.Wind -> R.drawable.ic_widget_wind
+    WidgetIcon.Scene -> R.drawable.ic_widget_sparkles
+    WidgetIcon.Euro -> R.drawable.ic_widget_euro
+    WidgetIcon.Zap -> R.drawable.ic_widget_zap
+    WidgetIcon.Sun -> R.drawable.ic_widget_sun
+    WidgetIcon.Chart -> R.drawable.ic_widget_chart_line
 }
 
-private fun kw(watts: Double) = "${decimal(watts / 1000)} kW"
-
-private fun temp(value: Double?) = value?.let { "${decimal(it)}°" } ?: "—"
+private fun WidgetButtonKind.drawable() = when (this) {
+    WidgetButtonKind.Power -> R.drawable.ic_widget_power
+    WidgetButtonKind.Up -> R.drawable.ic_widget_chevron_up
+    WidgetButtonKind.Stop -> R.drawable.ic_widget_square
+    WidgetButtonKind.Down -> R.drawable.ic_widget_chevron_down
+    WidgetButtonKind.Minus -> R.drawable.ic_widget_minus
+    WidgetButtonKind.Plus -> R.drawable.ic_widget_plus
+    WidgetButtonKind.Run -> R.drawable.ic_widget_play
+}
 
 private val ConfigKey = ActionParameters.Key<Int>("widget")
-private val IdKey = ActionParameters.Key<Long>("id")
-private val DeltaKey = ActionParameters.Key<Double>("delta")
-private val OnKey = ActionParameters.Key<Boolean>("on")
-private val TraitKey = ActionParameters.Key<String>("trait")
+private val CommandKey = ActionParameters.Key<String>("command")
+private val VersionKey = longPreferencesKey("version")
 
-/** A widget of Breezone: what it shows is read from the server at each update. */
-abstract class BreezoneWidget(val kind: WidgetKind) : GlanceAppWidget() {
-    /** What the widget shows (`null`: the server cannot be read now). */
-    abstract suspend fun load(context: Context, config: WidgetConfig): Any?
-
-    @Composable
-    abstract fun Content(data: Any, config: WidgetConfig, appWidgetId: Int)
+/**
+ * The widget of the home screen: one element of the app, read from the server at each update and
+ * laid out after the size the launcher gives it.
+ */
+class BreezoneWidget(val kind: WidgetKind) : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         provideContent {
             // Read again whenever the version of the widget changes (a choice, an action).
             val version = currentState(VersionKey) ?: 0L
-            var shown by remember { mutableStateOf<Pair<WidgetConfig?, Any?>?>(null) }
+            var shown by remember { mutableStateOf<Pair<WidgetConfig?, WidgetView?>?>(null) }
             LaunchedEffect(version) {
-                val config = WidgetStore.get(context, appWidgetId)
-                val data = config?.let { c -> withTimeoutOrNull(15_000) { runCatching { load(context, c) }.getOrNull() } }
-                shown = config to data
+                val config = configOf(context, appWidgetId)
+                val view = config?.let { c -> withTimeoutOrNull(15_000) { runCatching { api(c.serverId)?.let { loadWidget(it, c) } }.getOrNull() } }
+                shown = config to view
             }
-            val (config, data) = shown ?: (WidgetStore.get(context, appWidgetId) to null)
+            val (config, view) = shown ?: (configOf(context, appWidgetId) to null)
             Frame(appWidgetId, configured = config != null) {
                 when {
                     config == null -> Message(context.getString(R.string.widget_choose))
                     api(config.serverId) == null -> Message(context.getString(R.string.widget_sign_in))
                     shown == null -> Message(config.title)
-                    data == null -> Message(context.getString(R.string.widget_unreachable, config.title))
-                    else -> Content(data, config, appWidgetId)
+                    view == null -> Message(context.getString(R.string.widget_unreachable, config.title))
+                    else -> Content(view, appWidgetId)
                 }
             }
         }
     }
-}
 
-private val VersionKey = longPreferencesKey("version")
+    private fun configOf(context: Context, appWidgetId: Int) = WidgetStore.get(context, appWidgetId)?.resolved(kind.element)
+}
 
 /** Shows a widget again, read anew from its server. */
 internal suspend fun BreezoneWidget.refresh(context: Context, id: GlanceId) {
@@ -157,301 +177,337 @@ private fun Frame(appWidgetId: Int, configured: Boolean, content: @Composable ()
                 .setData(Uri.parse("breezone-widget://$appWidgetId")),
         )
     }
-    Box(GlanceModifier.fillMaxSize().background(Background).cornerRadius(24.dp).padding(12.dp).clickable(open)) { content() }
+    Box(GlanceModifier.fillMaxSize().background(Background).cornerRadius(22.dp).padding(10.dp).clickable(open)) { content() }
 }
 
 @Composable
 private fun Message(text: String) {
-    Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(text, style = style(color = Muted)) }
+    Box(GlanceModifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(text, style = style(12.sp, Muted)) }
 }
 
-@Composable
-private fun RoundButton(label: String, onClick: androidx.glance.action.Action, highlighted: Boolean = false) {
-    Box(
-        GlanceModifier.size(36.dp).cornerRadius(18.dp).background(if (highlighted) Primary else Button).clickable(onClick),
-        contentAlignment = Alignment.Center,
-    ) { Text(label, style = style(16.sp, if (highlighted) OnPrimary else TextColor, bold = true)) }
-}
+private fun act(appWidgetId: Int, command: WidgetCommand): Action =
+    actionRunCallback<WidgetAction>(actionParametersOf(ConfigKey to appWidgetId, CommandKey to FzJson.encodeToString(WidgetCommand.serializer(), command)))
 
-/** The on/off button. */
 @Composable
-private fun PowerButton(on: Boolean, onClick: androidx.glance.action.Action) {
+private fun RoundButton(button: WidgetButton, appWidgetId: Int, size: Dp = 32.dp) {
+    val highlighted = button.kind == WidgetButtonKind.Power && button.on
     Box(
-        GlanceModifier.size(36.dp).cornerRadius(18.dp).background(if (on) Primary else Button).clickable(onClick),
+        GlanceModifier.size(size).cornerRadius(size / 2).background(if (highlighted) Primary else Button).clickable(act(appWidgetId, button.command)),
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            ImageProvider(R.drawable.ic_widget_power),
-            contentDescription = LocalContext.current.getString(if (on) R.string.widget_on else R.string.widget_off),
-            modifier = GlanceModifier.size(18.dp),
-            colorFilter = ColorFilter.tint(if (on) OnPrimary else TextColor),
+            ImageProvider(button.kind.drawable()),
+            contentDescription = button.label.ifBlank { null },
+            modifier = GlanceModifier.size(size * 0.5f),
+            colorFilter = ColorFilter.tint(if (highlighted) OnPrimary else TextColor),
         )
     }
 }
 
-// ---------------------------------------------------------------------------------------
-// A zone of the air conditioning
-// ---------------------------------------------------------------------------------------
+/** A scene: a pill with its name. */
+@Composable
+private fun RunButton(button: WidgetButton, appWidgetId: Int, modifier: GlanceModifier) {
+    Box(modifier.height(32.dp).cornerRadius(16.dp).background(Button).clickable(act(appWidgetId, button.command)).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+        Text(button.label, style = style(12.sp), maxLines = 1)
+    }
+}
 
-class ZoneWidget : BreezoneWidget(WidgetKind.Zone) {
-    override suspend fun load(context: Context, config: WidgetConfig): Zone? =
-        api(config.serverId)?.status()?.firstOrNull { it.id == config.installationId }?.zones?.firstOrNull { it.systemId == config.systemId && it.zoneId == config.zoneId }
-
-    @Composable
-    override fun Content(data: Any, config: WidgetConfig, appWidgetId: Int) {
-        val zone = data as Zone
-        val context = LocalContext.current
-        val params = { delta: Double?, on: Boolean? ->
-            actionParametersOf(
-                ConfigKey to appWidgetId,
-                *listOfNotNull(delta?.let { DeltaKey to it }, on?.let { OnKey to it }).toTypedArray(),
-            )
+/** A window whose shutter is down [closed] %. */
+@Composable
+private fun Window(closed: Int, size: Dp = 32.dp, h: Dp = size * 0.85f) {
+    Box(GlanceModifier.size(size, h).cornerRadius(6.dp).background(color(WidgetPalette.cool)).padding(2.dp)) {
+        Box(GlanceModifier.fillMaxSize().cornerRadius(4.dp).background(Background)) {
+            Column(GlanceModifier.fillMaxSize()) {
+                if (closed > 0) Box(GlanceModifier.fillMaxWidth().height((h - 4.dp) * (closed.coerceIn(0, 100) / 100f)).background(TextColor)) {}
+            }
         }
-        Column(GlanceModifier.fillMaxSize()) {
-            Text(zone.name, style = style(12.sp, Muted), maxLines = 1)
-            Text(temp(zone.roomTemp), style = style(26.sp, bold = true))
-            Text(
-                if (zone.on) context.getString(R.string.widget_zone_setpoint, temp(zone.setpoint)) else context.getString(R.string.widget_off),
-                style = style(12.sp, Muted),
-                maxLines = 1,
-            )
-            Spacer(GlanceModifier.defaultWeight())
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                RoundButton("−", actionRunCallback<ZoneAction>(params(-zone.step, null)))
-                Spacer(GlanceModifier.width(8.dp))
-                RoundButton("+", actionRunCallback<ZoneAction>(params(zone.step, null)))
+    }
+}
+
+@Composable
+private fun Badge(view: WidgetView, size: Dp = 32.dp) {
+    if (view.closed != null) return Window(view.closed, size)
+    val icon = view.icon ?: return
+    Box(GlanceModifier.size(size).cornerRadius(size / 3).background(Button), contentAlignment = Alignment.Center) {
+        Image(ImageProvider(icon.drawable()), contentDescription = null, modifier = GlanceModifier.size(size * 0.55f), colorFilter = ColorFilter.tint(Primary))
+    }
+}
+
+@Composable
+private fun Caption(text: String) {
+    if (text.isNotBlank()) Text(text, style = style(11.sp, Muted), maxLines = 1)
+}
+
+/** The Tempo colors (today, tomorrow) and their names. */
+@Composable
+private fun Dots(view: WidgetView, withText: Boolean) {
+    if (view.dots.isEmpty()) return
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        view.dots.forEachIndexed { i, tone ->
+            if (i > 0) Text(if (withText) " " else " → ", style = style(11.sp, Muted))
+            Box(GlanceModifier.size(8.dp).cornerRadius(4.dp).background(tone.provider())) {}
+        }
+        if (withText && view.dotsText != null) {
+            Spacer(GlanceModifier.width(4.dp))
+            Text(view.dotsText, style = style(11.sp, Muted), maxLines = 1)
+        }
+    }
+}
+
+/** The day's prices: the cheapest stretches in green, the others in yellow. */
+@Composable
+private fun Strip(view: WidgetView, width: Dp, height: Dp = 6.dp) {
+    if (view.strip.isEmpty()) return
+    val total = view.strip.sumOf { it.weight }.takeIf { it > 0 } ?: return
+    Row(GlanceModifier.fillMaxWidth().height(height).cornerRadius(height / 2)) {
+        view.strip.forEach { p ->
+            Box(GlanceModifier.width(width * (p.weight / total).toFloat()).height(height).background(color(if (p.cheap) WidgetPalette.export else WidgetPalette.solar))) {}
+        }
+    }
+}
+
+/** The curve or the bars of a widget, drawn in a bitmap (Glance draws no shape of its own). */
+@Composable
+private fun Chart(view: WidgetView, width: Dp, height: Dp) {
+    if (view.curve.size < 2 && view.bars.isEmpty()) return
+    val context = LocalContext.current
+    val bitmap = remember(view, width, height) { chartBitmap(context, view, width, height) } ?: return
+    Image(ImageProvider(bitmap), contentDescription = null, modifier = GlanceModifier.size(width, height))
+}
+
+private fun chartBitmap(context: Context, view: WidgetView, width: Dp, height: Dp): Bitmap? {
+    val density = context.resources.displayMetrics.density
+    val w = (width.value * density).toInt().coerceIn(8, 900)
+    val h = (height.value * density).toInt().coerceIn(8, 600)
+    val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    fun argb(tone: WidgetTone) = tone.pair().let { if (night) it.second else it.first }.toArgb()
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bmp)
+    val stroke = 2f * density
+    if (view.bars.isNotEmpty()) {
+        val top = view.bars.maxOrNull()?.takeIf { it > 0 } ?: 1.0
+        val gap = 3f * density
+        val bw = (w - gap * (view.bars.size - 1)) / view.bars.size
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = argb(view.barsTone) }
+        view.bars.forEachIndexed { i, v ->
+            val bh = max(stroke, (v / top * h).toFloat())
+            val x = i * (bw + gap)
+            canvas.drawRoundRect(RectF(x, h - bh, x + bw, h.toFloat() + 4 * density), 2 * density, 2 * density, paint)
+        }
+        return bmp
+    }
+    val all = view.curve + view.curve2
+    val lo = all.min()
+    val hi = all.max().let { if (it - lo < 1e-6) lo + 1 else it }
+    val base = if (view.fromZero) minOf(0.0, lo) else lo - (hi - lo) * 0.15
+    fun path(points: List<Double>): Path = Path().apply {
+        points.forEachIndexed { i, v ->
+            val x = i * (w - 1f) / (points.size - 1)
+            val y = (h - stroke) - ((v - base) / (hi - base) * (h - 2 * stroke)).toFloat()
+            if (i == 0) moveTo(x, y) else lineTo(x, y)
+        }
+    }
+    val tone = argb(view.curveTone)
+    val line = path(view.curve)
+    val area = Path(line).apply { lineTo(w.toFloat(), h.toFloat()); lineTo(0f, h.toFloat()); close() }
+    canvas.drawPath(area, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tone; alpha = 50 })
+    canvas.drawPath(line, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tone; style = Paint.Style.STROKE; strokeWidth = stroke; strokeJoin = Paint.Join.ROUND })
+    if (view.curve2.size >= 2) {
+        canvas.drawPath(path(view.curve2), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = argb(WidgetTone.Primary); style = Paint.Style.STROKE; strokeWidth = stroke; strokeJoin = Paint.Join.ROUND })
+    }
+    return bmp
+}
+
+/** The figures of the energy now, side by side. */
+@Composable
+private fun Cells(view: WidgetView, max: Int) {
+    Row(GlanceModifier.fillMaxWidth()) {
+        view.cells.take(max).forEach { c ->
+            Column(GlanceModifier.defaultWeight()) {
+                Text(c.label, style = style(11.sp, Muted), maxLines = 1)
+                Text(c.value, style = style(15.sp, c.tone.provider(), bold = true), maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Buttons(view: WidgetView, appWidgetId: Int, size: Dp = 30.dp) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        view.buttons.forEachIndexed { i, b ->
+            if (i > 0) Spacer(GlanceModifier.width(5.dp))
+            RoundButton(b, appWidgetId, size)
+        }
+    }
+}
+
+/** The widget, laid out after its size: 1×1, a row (2×1) or a square (2×2 and more). */
+@Composable
+private fun Content(view: WidgetView, appWidgetId: Int) {
+    val size = LocalSize.current
+    val inner = size.width - 20.dp
+    val scenes = view.buttons.isNotEmpty() && view.buttons.all { it.kind == WidgetButtonKind.Run } && view.value == null
+    // A row of cells is 100 to 120 dp high depending on the launcher; two rows are well above.
+    when {
+        scenes -> Scenes(view, appWidgetId, size.height >= 130.dp)
+        size.width < 100.dp -> Tiny(view, appWidgetId)
+        size.height < 130.dp -> Wide(view, appWidgetId, inner)
+        else -> Square(view, appWidgetId, inner, size.height - 20.dp)
+    }
+}
+
+@Composable
+private fun Tiny(view: WidgetView, appWidgetId: Int) {
+    Column(GlanceModifier.fillMaxSize()) {
+        if (view.caption.isNotBlank()) Caption(view.caption) else Badge(view, 24.dp)
+        // Without a caption the value is the name of the device, often longer than a number.
+        Text(view.value ?: view.cells.firstOrNull()?.value ?: "", style = style(if (view.caption.isBlank()) 13.sp else 15.sp, view.valueTone.provider(), bold = true), maxLines = 1)
+        Spacer(GlanceModifier.defaultWeight())
+        when {
+            view.main != null -> RoundButton(view.main, appWidgetId, 28.dp)
+            view.dots.isNotEmpty() -> Dots(view, withText = false)
+            view.sub != null -> Text(view.sub, style = style(11.sp, view.subTone.provider()), maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun Wide(view: WidgetView, appWidgetId: Int, inner: Dp) {
+    Column(GlanceModifier.fillMaxSize()) {
+        when {
+            view.cells.isNotEmpty() -> {
+                Caption(view.caption)
                 Spacer(GlanceModifier.defaultWeight())
-                PowerButton(zone.on, actionRunCallback<ZoneAction>(params(null, !zone.on)))
+                Cells(view, if (inner < 200.dp) 3 else 4)
             }
-        }
-    }
-}
-
-class ZoneAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val config = WidgetStore.get(context, parameters[ConfigKey] ?: return) ?: return
-        val api = api(config.serverId) ?: return
-        val zone = runCatching { ZoneWidget().load(context, config) }.getOrNull() ?: return
-        val cmd = parameters[OnKey]?.let { ZoneCommand(on = it) } ?: parameters[DeltaKey]?.let { d ->
-            val now = zone.setpoint ?: return@let null
-            val lo = zone.minTemp ?: 15.0
-            val hi = zone.maxTemp ?: 30.0
-            ZoneCommand(setpoint = (now + d).coerceIn(lo, hi))
-        } ?: return
-        val _ = runCatching { api.control(zone, cmd) }
-        ZoneWidget().refresh(context, glanceId)
-    }
-}
-
-// ---------------------------------------------------------------------------------------
-// Energy now
-// ---------------------------------------------------------------------------------------
-
-class EnergyWidget : BreezoneWidget(WidgetKind.Energy) {
-    override suspend fun load(context: Context, config: WidgetConfig): EnergyLive? = api(config.serverId)?.energyLive()
-
-    @Composable
-    override fun Content(data: Any, config: WidgetConfig, appWidgetId: Int) {
-        val live = data as EnergyLive
-        val context = LocalContext.current
-        val cells = listOfNotNull(
-            live.solar?.takeIf { live.roles.solar }?.let { Triple(context.getString(R.string.widget_solar), kw(it), color(WidgetPalette.solar)) },
-            live.home?.let { Triple(context.getString(R.string.widget_home), kw(it), TextColor) },
-            live.grid?.takeIf { live.roles.grid }?.let { g -> Triple(context.getString(R.string.widget_grid), kw(g), if (g < 0) color(WidgetPalette.export) else TextColor) },
-            live.battery?.takeIf { live.roles.battery }?.let { Triple(context.getString(R.string.widget_battery), kw(it), TextColor) },
-        )
-        Column(GlanceModifier.fillMaxSize()) {
-            Text(context.getString(R.string.widget_energy_title, config.title), style = style(12.sp, Muted), maxLines = 1)
-            Spacer(GlanceModifier.height(6.dp))
-            if (cells.isEmpty()) Text(context.getString(R.string.widget_no_measure), style = style(color = Muted))
-            Row(GlanceModifier.fillMaxWidth()) {
-                cells.forEach { (label, value, tone) ->
+            view.strip.isNotEmpty() || view.dots.isNotEmpty() -> {
+                Caption(view.caption)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(view.value ?: "", style = style(16.sp, bold = true), maxLines = 1)
+                    view.sub?.let { Text("  $it", style = style(11.sp, Muted), maxLines = 1) }
+                }
+                Dots(view, withText = true)
+                Spacer(GlanceModifier.defaultWeight())
+                Strip(view, inner)
+            }
+            view.bars.isNotEmpty() -> {
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(GlanceModifier.defaultWeight()) { Caption(view.caption) }
+                    Text(view.value ?: "", style = style(12.sp, view.valueTone.provider(), bold = true), maxLines = 1)
+                }
+                Spacer(GlanceModifier.height(4.dp))
+                Chart(view, inner, 34.dp)
+            }
+            view.curve.size >= 2 && view.buttons.isEmpty() -> {
+                Caption(view.caption)
+                Row(GlanceModifier.fillMaxWidth().defaultWeight(), verticalAlignment = Alignment.Bottom) {
+                    Text(view.value ?: "", style = style(17.sp, view.valueTone.provider(), bold = true), maxLines = 1)
+                    Spacer(GlanceModifier.width(8.dp))
+                    Chart(view, (inner - 70.dp).coerceAtLeast(30.dp), 30.dp)
+                }
+            }
+            // A narrow row keeps all the buttons of a shutter on a line of their own.
+            view.buttons.size > 1 && inner < 200.dp -> {
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(GlanceModifier.defaultWeight()) {
-                        Text(label, style = style(11.sp, Muted))
-                        Text(value, style = style(18.sp, tone, bold = true), maxLines = 1)
+                        Caption(view.caption)
+                        Text(listOfNotNull(view.value, view.sub).joinToString(" · "), style = style(13.sp, view.valueTone.provider(), bold = true), maxLines = 1)
                     }
+                    view.closed?.let { Window(it, 22.dp) }
+                }
+                Spacer(GlanceModifier.defaultWeight())
+                Row(GlanceModifier.fillMaxWidth()) {
+                    Spacer(GlanceModifier.defaultWeight())
+                    Buttons(view, appWidgetId, 30.dp)
                 }
             }
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------------------
-// The price of electricity
-// ---------------------------------------------------------------------------------------
-
-class PriceWidget : BreezoneWidget(WidgetKind.Price) {
-    override suspend fun load(context: Context, config: WidgetConfig): PriceView? = config.installationId?.let { api(config.serverId)?.priceToday(it) }
-
-    @Composable
-    override fun Content(data: Any, config: WidgetConfig, appWidgetId: Int) {
-        val price = data as PriceView
-        val context = LocalContext.current
-        val now = price.now
-        val currency = if (price.currency == "EUR") "€" else price.currency
-        val tempo = price.tempo?.today?.let {
-            context.getString(
-                when (it) {
-                    DayColor.Blue -> R.string.widget_tempo_blue
-                    DayColor.White -> R.string.widget_tempo_white
-                    DayColor.Red -> R.string.widget_tempo_red
-                },
-            )
-        }
-        Column(GlanceModifier.fillMaxSize()) {
-            Text(context.getString(R.string.widget_price_title), style = style(12.sp, Muted), maxLines = 1)
-            if (now == null) {
-                Text(context.getString(R.string.widget_no_tariff), style = style(color = Muted))
-            } else {
-                Text("${decimal(now.price, 2)} $currency", style = style(24.sp, bold = true))
-                Text(listOfNotNull(context.getString(R.string.widget_per_kwh), now.slot.takeIf { it.isNotBlank() }, tempo).joinToString(" · "), style = style(12.sp, Muted), maxLines = 1)
-            }
-            Spacer(GlanceModifier.defaultWeight())
-            // The day: cheaper stretches in green, dearer ones in yellow.
-            val periods = price.periods
-            if (periods.isNotEmpty()) {
-                val low = periods.minOf { it.price }
-                val span = (periods.last().end - periods.first().start).coerceAtLeast(1)
-                Row(GlanceModifier.fillMaxWidth().height(8.dp).cornerRadius(4.dp)) {
-                    periods.forEach { p ->
-                        val cheap = abs(p.price - low) < 1e-6
-                        Box(
-                            GlanceModifier.width((((p.end - p.start).toDouble() / span) * 150).dp).height(8.dp)
-                                .background(color(if (cheap) WidgetPalette.export else WidgetPalette.solar)),
-                        ) {}
-                    }
+            else -> Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Badge(view)
+                Spacer(GlanceModifier.width(8.dp))
+                Column(GlanceModifier.defaultWeight()) {
+                    Caption(view.caption)
+                    Text(view.value ?: "", style = style(13.sp, view.valueTone.provider(), bold = true), maxLines = 1)
+                    view.sub?.let { Text(it, style = style(11.sp, view.subTone.provider()), maxLines = 1) }
                 }
+                // Three buttons need room; a narrow row keeps the main one.
+                if (view.buttons.size > 1 && inner >= 200.dp) Buttons(view, appWidgetId) else view.main?.let { RoundButton(it, appWidgetId) }
             }
         }
     }
 }
 
-// ---------------------------------------------------------------------------------------
-// A device: a light, a plug, a charger
-// ---------------------------------------------------------------------------------------
-
-class DeviceWidget : BreezoneWidget(WidgetKind.Device) {
-    override suspend fun load(context: Context, config: WidgetConfig): Any? {
-        val api = api(config.serverId) ?: return null
-        if (!config.lightGroup) return api.devices().firstOrNull { it.id == config.deviceId }
-        val lights = api.devices().lightsOf(config)
-        val name = config.roomId?.let { id -> runCatching { api.rooms() }.getOrNull()?.firstOrNull { it.id == id }?.name } ?: config.title
-        return LightGroup(name, lights)
-    }
-
-    @Composable
-    override fun Content(data: Any, config: WidgetConfig, appWidgetId: Int) {
-        if (data is LightGroup) return Group(data, appWidgetId)
-        val device = data as com.breezone.app.data.DeviceView
-        val context = LocalContext.current
-        val trait = device.widgetTrait()
-        val state = device.state ?: JsonObject(emptyMap())
-        val on = state["on"]?.jsonPrimitive?.booleanOrNull
-        val subtitle = when {
-            trait == "ev.charger" -> when (state["status"]?.jsonPrimitive?.content) {
-                "charging" -> context.getString(R.string.widget_charger_charging)
-                "plugged" -> context.getString(R.string.widget_charger_plugged)
-                "fault" -> context.getString(R.string.widget_charger_fault)
-                else -> context.getString(R.string.widget_charger_available)
-            }
-            on == true -> context.getString(R.string.widget_on)
-            else -> context.getString(R.string.widget_off)
-        }
-        Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+@Composable
+private fun Square(view: WidgetView, appWidgetId: Int, inner: Dp, innerHeight: Dp) {
+    Column(GlanceModifier.fillMaxSize()) {
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(GlanceModifier.defaultWeight()) {
-                Text(device.name, style = style(14.sp, bold = true), maxLines = 1)
-                Text(subtitle, style = style(12.sp, Muted), maxLines = 1)
+                Caption(view.caption)
+                Text(view.value ?: "", style = style(20.sp, view.valueTone.provider(), bold = true), maxLines = 1)
+                view.sub?.let { Text(it, style = style(11.sp, view.subTone.provider()), maxLines = 2) }
+                Dots(view, withText = true)
             }
-            if (on != null && trait != "ev.charger" && device.canControl != false) {
-                PowerButton(on, actionRunCallback<DeviceAction>(actionParametersOf(ConfigKey to appWidgetId, OnKey to !on, TraitKey to trait!!)))
-            }
+            if (view.closed == null && view.curve.isEmpty() && view.bars.isEmpty() && view.strip.isEmpty() && view.cells.isEmpty()) Badge(view)
         }
-    }
-
-    /** The lights of a room (or of the home): on when any of them is; the button switches them all. */
-    @Composable
-    private fun Group(group: LightGroup, appWidgetId: Int) {
-        val context = LocalContext.current
-        val lit = group.lights.count { it.available && it.stateAs(LightState.serializer())?.on == true }
-        Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            Column(GlanceModifier.defaultWeight()) {
-                Text(group.name, style = style(14.sp, bold = true), maxLines = 1)
-                Text(context.resources.getQuantityString(R.plurals.widget_lights_on_of, lit, lit, group.lights.size), style = style(12.sp, Muted), maxLines = 1)
-            }
-            if (group.lights.any { it.switchable() }) {
-                PowerButton(lit > 0, actionRunCallback<DeviceAction>(actionParametersOf(ConfigKey to appWidgetId, OnKey to (lit == 0), TraitKey to "light")))
-            }
-        }
-    }
-}
-
-private fun com.breezone.app.data.DeviceView.switchable() = usable && stateAs(LightState.serializer())?.reachable != false
-
-class DeviceAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val config = WidgetStore.get(context, parameters[ConfigKey] ?: return) ?: return
-        val api = api(config.serverId) ?: return
-        val on = parameters[OnKey] ?: return
-        val trait = parameters[TraitKey] ?: return
-        val set = DeviceActionInput(trait, "set", JsonObject(mapOf("on" to JsonPrimitive(on))))
-        if (config.lightGroup) {
-            val lights = runCatching { api.devices().lightsOf(config) }.getOrDefault(emptyList()).filter { it.switchable() }
-            coroutineScope { lights.forEach { d -> launch { val _ = runCatching { api.act(d.id, set) } } } }
-        } else {
-            val id = config.deviceId ?: return
-            val _ = runCatching { api.act(id, set) }
-        }
-        DeviceWidget().refresh(context, glanceId)
-    }
-}
-
-// ---------------------------------------------------------------------------------------
-// Scenes (routines)
-// ---------------------------------------------------------------------------------------
-
-class ScenesWidget : BreezoneWidget(WidgetKind.Scenes) {
-    override suspend fun load(context: Context, config: WidgetConfig): List<Routine>? = api(config.serverId)?.routines()?.filter { it.enabled }?.take(4)
-
-    @Composable
-    override fun Content(data: Any, config: WidgetConfig, appWidgetId: Int) {
-        @Suppress("UNCHECKED_CAST")
-        val routines = data as List<Routine>
-        val context = LocalContext.current
-        Column(GlanceModifier.fillMaxSize()) {
-            Text(context.getString(R.string.widget_scenes_title), style = style(12.sp, Muted))
+        // The window of a shutter takes the room between its name and its buttons.
+        view.closed?.let {
             Spacer(GlanceModifier.height(6.dp))
-            if (routines.isEmpty()) Text(context.getString(R.string.widget_no_scene), style = style(color = Muted))
-            routines.chunked(2).forEach { row ->
-                Row(GlanceModifier.fillMaxWidth().padding(bottom = 6.dp)) {
-                    row.forEachIndexed { i, r ->
-                        if (i > 0) Spacer(GlanceModifier.width(6.dp))
-                        Box(
-                            GlanceModifier.defaultWeight().height(36.dp).cornerRadius(18.dp).background(Button)
-                                .clickable(actionRunCallback<SceneAction>(actionParametersOf(ConfigKey to appWidgetId, IdKey to r.id))),
-                            contentAlignment = Alignment.Center,
-                        ) { Text(r.name, style = style(13.sp), maxLines = 1) }
-                    }
+            Window(it, inner, (innerHeight - 110.dp).coerceAtLeast(20.dp))
+        }
+        if (view.cells.isNotEmpty()) {
+            Spacer(GlanceModifier.height(6.dp))
+            Cells(view, 2)
+            if (view.cells.size > 2) Cells(view.copy(cells = view.cells.drop(2)), 2)
+        }
+        Spacer(GlanceModifier.defaultWeight())
+        val chartHeight = (innerHeight - 70.dp).coerceIn(24.dp, 120.dp)
+        Chart(view, inner, chartHeight)
+        Strip(view, inner, 8.dp)
+        if (view.buttons.isNotEmpty()) {
+            Spacer(GlanceModifier.height(6.dp))
+            Row(GlanceModifier.fillMaxWidth()) {
+                Spacer(GlanceModifier.defaultWeight())
+                Buttons(view, appWidgetId, 32.dp)
+            }
+        }
+    }
+}
+
+/** Scenes: pills with their names, two by row. */
+@Composable
+private fun Scenes(view: WidgetView, appWidgetId: Int, tall: Boolean) {
+    Column(GlanceModifier.fillMaxSize()) {
+        Caption(view.caption)
+        view.sub?.let { Text(it, style = style(12.sp, Muted)) }
+        Spacer(GlanceModifier.height(4.dp))
+        view.buttons.take(if (tall) 4 else 2).chunked(2).forEach { row ->
+            Row(GlanceModifier.fillMaxWidth().padding(bottom = 5.dp)) {
+                row.forEachIndexed { i, b ->
+                    if (i > 0) Spacer(GlanceModifier.width(5.dp))
+                    RunButton(b, appWidgetId, GlanceModifier.defaultWeight())
                 }
             }
         }
     }
 }
 
-class SceneAction : ActionCallback {
+class WidgetAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val config = WidgetStore.get(context, parameters[ConfigKey] ?: return) ?: return
-        val id = parameters[IdKey] ?: return
-        val _ = runCatching { api(config.serverId)?.runRoutine(id) }
-        ScenesWidget().refresh(context, glanceId)
+        val appWidgetId = parameters[ConfigKey] ?: return
+        val kind = kindOf(context, appWidgetId) ?: return
+        val config = WidgetStore.get(context, appWidgetId)?.resolved(kind.element) ?: return
+        val command = parameters[CommandKey]?.let { runCatching { FzJson.decodeFromString(WidgetCommand.serializer(), it) }.getOrNull() } ?: return
+        val api = api(config.serverId) ?: return
+        val _ = runCatching { command.run(api, config) }
+        BreezoneWidget(kind).refresh(context, glanceId)
     }
 }
 
 // ---------------------------------------------------------------------------------------
-// Receivers
+// Receivers: one per entry of the launcher's list (the widgets already placed keep theirs)
 // ---------------------------------------------------------------------------------------
 
-abstract class BreezoneWidgetReceiver(widget: BreezoneWidget) : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = widget
+abstract class BreezoneWidgetReceiver(kind: WidgetKind) : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = BreezoneWidget(kind)
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
@@ -459,20 +515,11 @@ abstract class BreezoneWidgetReceiver(widget: BreezoneWidget) : GlanceAppWidgetR
     }
 }
 
-class ZoneWidgetReceiver : BreezoneWidgetReceiver(ZoneWidget())
-class EnergyWidgetReceiver : BreezoneWidgetReceiver(EnergyWidget())
-class PriceWidgetReceiver : BreezoneWidgetReceiver(PriceWidget())
-class DeviceWidgetReceiver : BreezoneWidgetReceiver(DeviceWidget())
-class ScenesWidgetReceiver : BreezoneWidgetReceiver(ScenesWidget())
-
-/** The widget of a kind, and the kind of a placed widget (by its receiver). */
-internal fun widgetOf(kind: WidgetKind): BreezoneWidget = when (kind) {
-    WidgetKind.Zone -> ZoneWidget()
-    WidgetKind.Energy -> EnergyWidget()
-    WidgetKind.Price -> PriceWidget()
-    WidgetKind.Device -> DeviceWidget()
-    WidgetKind.Scenes -> ScenesWidget()
-}
+class ZoneWidgetReceiver : BreezoneWidgetReceiver(WidgetKind.Zone)
+class EnergyWidgetReceiver : BreezoneWidgetReceiver(WidgetKind.Energy)
+class PriceWidgetReceiver : BreezoneWidgetReceiver(WidgetKind.Price)
+class DeviceWidgetReceiver : BreezoneWidgetReceiver(WidgetKind.Device)
+class ScenesWidgetReceiver : BreezoneWidgetReceiver(WidgetKind.Scenes)
 
 internal fun kindOf(context: Context, appWidgetId: Int): WidgetKind? = when (AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId)?.provider?.className) {
     ZoneWidgetReceiver::class.java.name -> WidgetKind.Zone
@@ -485,9 +532,19 @@ internal fun kindOf(context: Context, appWidgetId: Int): WidgetKind? = when (App
 
 /** Shows the widgets again after the app changed something (a command, a sign-in). */
 suspend fun refreshWidgets(context: Context) {
-    WidgetKind.entries.forEach { k -> val _ = runCatching { widgetOf(k).updateAll(context) } }
-}
-
-private suspend fun BreezoneWidget.updateAll(context: Context) {
-    GlanceAppWidgetManager(context).getGlanceIds(this::class.java).forEach { refresh(context, it) }
+    val manager = GlanceAppWidgetManager(context)
+    WidgetKind.entries.forEach { k ->
+        val widget = BreezoneWidget(k)
+        val receiver = when (k) {
+            WidgetKind.Zone -> ZoneWidgetReceiver::class.java
+            WidgetKind.Energy -> EnergyWidgetReceiver::class.java
+            WidgetKind.Price -> PriceWidgetReceiver::class.java
+            WidgetKind.Device -> DeviceWidgetReceiver::class.java
+            WidgetKind.Scenes -> ScenesWidgetReceiver::class.java
+        }
+        val _ = runCatching {
+            val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, receiver))
+            ids.forEach { widget.refresh(context, manager.getGlanceIdBy(it)) }
+        }
+    }
 }

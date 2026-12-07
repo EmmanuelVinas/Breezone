@@ -657,6 +657,10 @@
     <string name="field_co2">CO₂</string>
     <string name="field_flow">Caudal</string>
     <string name="field_level">Nivel</string>
+    <string name="field_energy_in">Energía entrante</string>
+    <string name="field_energy_out">Energía saliente</string>
+    <string name="field_voltage">Tensión</string>
+    <string name="field_current">Intensidad</string>
     <string name="home_arrange">Organizar</string>
     <string name="home_arrange_hint">Mueva, amplíe o quite las tarjetas y luego confirme. Esta vista es suya, solo en el teléfono.</string>
     <string name="home_done">Listo</string>
@@ -965,4 +969,75 @@
         <item quantity="other">%1$d cámaras · %2$d en línea</item>
     </plurals>
     <string name="energy_linky_only">Sin medida en directo: Linky da el día anterior, leído cada mañana por Enedis. Los días pasados y sus medias horas vienen de él.</string>
+
+    <!-- Widgets of the phone's home screen -->
+    <string name="widget_all_lights">Todas las luces</string>
+    <string name="widget_all_shutters">Todas las persianas</string>
+    <string name="widget_zone_setpoint">Consigna %1$s</string>
+    <string name="widget_off">Apagado</string>
+    <string name="widget_on">Encendido</string>
+    <string name="widget_on_at">Encendido · %1$d %</string>
+    <string name="widget_last_day">%1$s · 24 h</string>
+    <string name="widget_humidity">Humedad %1$d %</string>
+    <string name="widget_air_of">Calidad del aire · %1$s</string>
+    <string name="widget_measure_of">%1$s · %2$s</string>
+    <string name="widget_energy_now">Energía ahora</string>
+    <string name="widget_solar">Solar</string>
+    <string name="widget_home">Casa</string>
+    <string name="widget_grid">Red</string>
+    <string name="widget_battery">Batería</string>
+    <string name="widget_no_measure">Ninguna medida de energía</string>
+    <string name="widget_energy_today">Energía hoy</string>
+    <string name="widget_energy_produced_consumed">producidos · %1$s consumidos</string>
+    <string name="widget_energy_consumed">consumidos</string>
+    <string name="widget_solar_days">Solar · 7 días</string>
+    <string name="widget_scene">Escena</string>
+    <string name="widget_scenes">Escenas</string>
+    <string name="widget_no_scene">Ninguna escena</string>
+    <string name="widget_price">Precio</string>
+    <string name="widget_no_tariff">Ninguna tarifa indicada</string>
+    <string name="widget_price_until">%1$s hasta las %2$s</string>
+    <string name="widget_per_kwh">por kWh</string>
+    <string name="widget_tempo_today_tomorrow">%1$s · mañana %2$s</string>
+    <string name="widget_charger_charging">Cargando</string>
+    <string name="widget_charger_plugged">Coche enchufado</string>
+    <string name="widget_charger_fault">Fallo</string>
+    <string name="widget_charger_available">Disponible</string>
+    <string name="widget_choice_light">Luz · encender, apagar</string>
+    <string name="widget_choice_shutter">Persiana · subir, parar, bajar</string>
+    <string name="widget_choice_charger">Cargador · estado y potencia</string>
+    <string name="widget_choice_plug">Enchufe · encender, apagar</string>
+    <string name="widget_choice_zone">Climatización · consigna y marcha</string>
+    <string name="widget_choice_lights">Encender o apagar todas</string>
+    <string name="widget_choice_shutters">Abrir o cerrar todas</string>
+    <string name="widget_choice_measure">Valor y curva de 24 h</string>
+    <string name="widget_choice_price">Precio ahora, Tempo hoy y mañana, franjas del día</string>
+    <string name="widget_choice_energy_now">Solar, casa, red</string>
+    <string name="widget_choice_energy_today">Producción y consumo del día</string>
+    <string name="widget_choice_solar_days">La producción de los últimos 7 días</string>
+    <string name="widget_choice_scene">Lanzarla con un toque</string>
+    <string name="widget_lights_of">Luces · %1$s</string>
+    <string name="widget_shutters_of">Persianas · %1$s</string>
+    <string name="widget_price_of">Precio de la electricidad · %1$s</string>
+    <string name="widget_price_title">Precio de la electricidad</string>
+    <string name="widget_picker_title">Añadir un widget</string>
+    <string name="widget_picker_search">Buscar un aparato, una estancia, una medida…</string>
+    <string name="widget_picker_none">Nada coincide.</string>
+    <string name="widget_picker_sign_in">Conéctese primero a un servidor en la app Breezone.</string>
+    <string name="widget_group_devices">Aparatos</string>
+    <string name="widget_group_groups">Grupos</string>
+    <string name="widget_group_measures">Medidas y curvas</string>
+    <string name="widget_group_cards">Tarjetas</string>
+    <string name="widget_group_scenes">Escenas</string>
+    <string name="widget_filter_all">Todo</string>
+    <plurals name="widget_lights_on">
+        <item quantity="one">%1$d encendida de %2$d</item>
+        <item quantity="many">%1$d encendidas de %2$d</item>
+        <item quantity="other">%1$d encendidas de %2$d</item>
+    </plurals>
+    <plurals name="widget_shutters_open">
+        <item quantity="one">%1$d abierta de %2$d</item>
+        <item quantity="many">%1$d abiertas de %2$d</item>
+        <item quantity="other">%1$d abiertas de %2$d</item>
+    </plurals>
 </resources>

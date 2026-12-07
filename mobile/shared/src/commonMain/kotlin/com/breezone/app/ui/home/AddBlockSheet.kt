@@ -98,7 +98,7 @@ private val ACCENTS = mapOf('à' to 'a', 'â' to 'a', 'ä' to 'a', 'á' to 'a', 
 private fun folded(text: String) = text.lowercase().map { ACCENTS[it] ?: it }.joinToString("")
 
 /** Every word of the search is in the text. */
-private fun matches(query: String, vararg texts: String?): Boolean {
+internal fun matches(query: String, vararg texts: String?): Boolean {
     val words = folded(query).split(' ').filter { it.isNotBlank() }
     val hay = texts.filterNotNull().joinToString(" ") { folded(it) }
     return words.all { it in hay }
@@ -106,7 +106,7 @@ private fun matches(query: String, vararg texts: String?): Boolean {
 
 /** The text with the words of the search highlighted. */
 @Composable
-private fun highlighted(text: String, query: String): AnnotatedString {
+internal fun highlighted(text: String, query: String): AnnotatedString {
     val words = folded(query).split(' ').filter { it.isNotBlank() }
     if (words.isEmpty()) return AnnotatedString(text)
     val hay = folded(text)
