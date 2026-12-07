@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0-beta.7] - 2026-12-07
+
 ### Added
 
 - Scenarios mix like a DJ: a step's track may start further in (`start_s`, on a downbeat) and at
@@ -2328,7 +2330,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.6...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.7...HEAD
+[0.16.0-beta.7]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.6...v0.16.0-beta.7
 [0.16.0-beta.6]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.5...v0.16.0-beta.6
 [0.16.0-beta.5]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.4...v0.16.0-beta.5
 [0.16.0-beta.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.3...v0.16.0-beta.4
