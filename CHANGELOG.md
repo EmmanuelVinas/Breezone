@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0-beta.8] - 2026-12-07
+
 ### Changed
 
 - « With the music » on a Hue entertainment area lights the room as in a club: it never goes dark
@@ -2342,7 +2344,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.7...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.8...HEAD
+[0.16.0-beta.8]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.7...v0.16.0-beta.8
 [0.16.0-beta.7]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.6...v0.16.0-beta.7
 [0.16.0-beta.6]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.5...v0.16.0-beta.6
 [0.16.0-beta.5]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.4...v0.16.0-beta.5
