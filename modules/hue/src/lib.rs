@@ -631,6 +631,28 @@ mod tests {
         hue.on_message(2, &(at + 4000).to_be_bytes()).unwrap();
         let loud = red(&frame_of(&testing::sent()));
         assert!(quiet < 10_000 && loud > 60_000, "quiet {quiet}, loud {loud}");
+        // Fast, a sudden rise is a hit: a loud one flashes white, then the colours move on.
+        let at = at + 10_000;
+        hue.act("area:200", "light.show", "show", &p(json!({"color": "#ff0000", "brightness": 100, "effect": "beat", "speed": "fast", "url": url, "position_ms": 0, "at_ms": at})))
+            .unwrap();
+        let frames: Vec<Vec<u8>> = (0..12)
+            .map(|k| {
+                hue.on_message(2, &(at + 2880 + 40 * k).to_be_bytes()).unwrap();
+                frame_of(&testing::sent())
+            })
+            .collect();
+        let white = |f: &[u8]| (0..3).all(|c| u16::from_be_bytes([f[19 + 2 * c], f[20 + 2 * c]]) > 60_000);
+        assert!(frames.iter().any(|f| white(f)), "a flash");
+        let last = frames.last().unwrap();
+        assert!(!white(last) && red(last) < 60_000, "light 1 took another colour of the palette");
+        // A path of the server is a song too (a browser plays it).
+        hue.act("area:200", "light.show", "show", &p(json!({"color": "#ff0000", "brightness": 100, "effect": "beat", "speed": "fast", "url": "/media/folder/abc/x.mp3"}))).unwrap();
+        // Several colours: the lamps share them.
+        hue.act("area:200", "light.show", "show", &p(json!({"color": "#ff0000", "colors": ["#0000ff"], "brightness": 100, "effect": "fixed"}))).unwrap();
+        hue.on_message(2, &(at + 20_000).to_be_bytes()).unwrap();
+        let f = frame_of(&testing::sent());
+        let blue = |lamp: usize| u16::from_be_bytes([f[16 + 9 * lamp + 7], f[16 + 9 * lamp + 8]]);
+        assert_eq!((red(&f), blue(0), blue(1)), (65535, 0, 65535), "red, then blue");
         // A beat of another subscription is not a frame.
         let before = testing::sent().len();
         hue.on_message(9, &at.to_be_bytes()).unwrap();

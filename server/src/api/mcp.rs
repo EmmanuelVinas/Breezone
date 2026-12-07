@@ -358,11 +358,13 @@ the ambience table is the module `ambiance`), each song with its `url` (its sign
 `device_id`: the table (trait audio.mixer, see list_devices; its state lists the scenarios). `scenario`: {name (≤ 60 characters), \
 steps: [1 … 20 steps]}; a step: {deck: \"a\" | \"b\" | \"both\" (both decks play the same music), favorite?: the name of a Sonos \
 favourite (see the `favorites` of a deck, trait audio.deck), songs?: [{url, title}] (from media_folder, up to 200) — a favourite or \
-songs —, color: \"#rrggbb\" (the lights of the deck), effect?: \"fixed\" | \"breathe\" | \"cycle\" | \"beat\" (default fixed), \
+songs —, color: \"#rrggbb\" (the lights of the deck), colors?: up to 3 more \"#rrggbb\", mixed over its lights, effect?: \"fixed\" | \"breathe\" | \"cycle\" | \"beat\" (default fixed), \
 speed?: \"slow\" | \"medium\" | \"fast\" (default medium), fade_s?: the crossfade to the step, 0 … 30 s (default 8), crossfader?: \
 where it stops, 0 (A) … 100 (B), 50 to hear both decks at full volume (default: all to the step's deck), next?: \
-\"manual\" | \"after\" | \"end\" (by hand, after `after_s`, at the end of the track; default manual), after_s?: 5 … 10800 \
-(default 180)}. Run it with device_action {trait: \"audio.mixer\", action: \"run_scenario\", params: {scenario: name}} (administrators).",
+\"manual\" | \"after\" | \"end\" | \"at\" (by hand, after `after_s`, at the end of the track, when the track reaches `at_s`; \
+default manual), after_s?: 5 … 10800 (default 180), at_s?: the point of the track (s, decimals) where the next step comes in, \
+start_s?: where the track starts (s, decimals: a downbeat), rate?: its speed, 25 … 300 % (default 100)}. Mixed like a DJ: a step \
+`at` a point followed by one on the other deck of a browser playing both decks starts that track exactly on the point. Run it with device_action {trait: \"audio.mixer\", action: \"run_scenario\", params: {scenario: name}} (administrators).",
             effect: Write,
             params: || {
                 (

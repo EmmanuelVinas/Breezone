@@ -1,7 +1,7 @@
 {
   "trait": "light.show",
   "version": 1,
-  "revision": 0,
+  "revision": 1,
   "since": {},
   "label": {"fr": "Zone de divertissement", "en": "Entertainment area", "es": "Zona de entretenimiento"},
   "state": [
@@ -17,6 +17,7 @@
       {"name": "brightness", "type": "integer", "unit": "%", "min": 1, "max": 100, "label": {"fr": "Intensité", "en": "Brightness", "es": "Intensidad"}},
       {"name": "effect", "type": "enum", "values": ["fixed", "breathe", "cycle", "beat"], "value_labels": {"fixed": {"fr": "Fixe", "en": "Fixed", "es": "Fijo"}, "breathe": {"fr": "Respiration", "en": "Breathing", "es": "Respiración"}, "cycle": {"fr": "Nuances", "en": "Shades", "es": "Matices"}, "beat": {"fr": "Au rythme", "en": "With the music", "es": "Al ritmo"}}, "label": {"fr": "Effet", "en": "Effect", "es": "Efecto"}},
       {"name": "speed", "type": "enum", "optional": true, "values": ["slow", "medium", "fast"], "value_labels": {"slow": {"fr": "Lent", "en": "Slow", "es": "Lento"}, "medium": {"fr": "Moyen", "en": "Medium", "es": "Medio"}, "fast": {"fr": "Rapide", "en": "Fast", "es": "Rápido"}}, "label": {"fr": "Vitesse", "en": "Speed", "es": "Velocidad"}},
+      {"name": "colors", "type": "list", "history": false, "optional": true, "label": {"fr": "Autres couleurs, mêlées sur les lampes", "en": "Other colours, mixed over the lamps", "es": "Otros colores, mezclados en las lámparas"}},
       {"name": "url", "type": "string", "optional": true, "label": {"fr": "Adresse du morceau", "en": "Address of the track", "es": "Dirección de la pista"}},
       {"name": "position_ms", "type": "integer", "min": 0, "optional": true, "label": {"fr": "Position du morceau", "en": "Position in the track", "es": "Posición en la pista"}},
       {"name": "at_ms", "type": "integer", "min": 0, "optional": true, "label": {"fr": "À l'instant (ms)", "en": "At the time (ms)", "es": "En el instante (ms)"}},

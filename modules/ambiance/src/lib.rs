@@ -21,7 +21,11 @@
 //! An entertainment area (`light.show@1`, a Hue one) taken by a deck streams in real time instead:
 //! the deck tells it what to show (colour, brightness, effect, the song and where it is), the
 //! module of the area works out 25 frames a second, and the lamps of the area take no other
-//! command meanwhile.
+//! command meanwhile. Told to the millisecond where its song is (a browser), it follows it as
+//! closely.
+//!
+//! The lights follow the mix: those of a deck show the other deck when that one has none of its
+//! own and is the one heard (playing alone, or the crossfader on its side).
 
 use breezone_module_sdk::{device, host, json, module, Described, Driver, Error, Map, Result, State, Value};
 pub mod scenario;
@@ -49,6 +53,8 @@ pub struct Deck {
     /// Its lights follow what it plays.
     pub sync: bool,
     pub light_color: String,
+    /// Other colours, mixed over its lights with the first (a scenario's step gives them).
+    pub light_colors: Vec<String>,
     pub light_brightness: i64,
     /// The colour of a track, by its title.
     pub track_colors: BTreeMap<String, String>,
@@ -60,6 +66,9 @@ pub struct Deck {
     /// late), in milliseconds: -1000 to 1000.
     pub light_offset_ms: i64,
 }
+
+/// The most other colours a deck's lights mix with the first.
+pub const MAX_COLORS: usize = 3;
 
 pub const EFFECTS: [&str; 4] = ["fixed", "breathe", "cycle", "beat"];
 pub const SPEEDS: [&str; 3] = ["slow", "medium", "fast"];
@@ -83,6 +92,7 @@ impl Default for Deck {
             lights: vec![],
             sync: false,
             light_color: LIGHT_COLOR.to_string(),
+            light_colors: vec![],
             light_brightness: 70,
             track_colors: BTreeMap::new(),
             light_effect: "fixed".to_string(),
@@ -130,6 +140,7 @@ impl Table {
                 lights: ids("lights"),
                 sync: d["sync"].as_bool().unwrap_or(false),
                 light_color: d["light_color"].as_str().filter(|c| hex_color(c) && !c.is_empty()).unwrap_or(LIGHT_COLOR).to_string(),
+                light_colors: strings(&d["light_colors"]).into_iter().filter(|c| hex_color(c) && !c.is_empty()).take(MAX_COLORS).collect(),
                 light_brightness: d["light_brightness"].as_i64().unwrap_or(70).clamp(1, 100),
                 track_colors: d["track_colors"]
                     .as_object()
@@ -152,7 +163,7 @@ impl Table {
             .iter()
             .map(|d| {
                 json!({"zone": d.zone, "volume": d.volume, "pads": d.pads, "colors": d.colors, "lights": d.lights, "sync": d.sync,
-                    "light_color": d.light_color, "light_brightness": d.light_brightness, "track_colors": d.track_colors,
+                    "light_color": d.light_color, "light_colors": d.light_colors, "light_brightness": d.light_brightness, "track_colors": d.track_colors,
                     "light_effect": d.light_effect, "light_speed": d.light_speed, "light_offset_ms": d.light_offset_ms})
             })
             .collect();
@@ -257,6 +268,18 @@ impl Speaker {
         self.state.get("volume").and_then(Value::as_i64)
     }
 
+    /// Where its song is at `now_ms`, extrapolated at its speed: to the millisecond when it tells
+    /// so (a browser), else from its position in seconds.
+    pub fn position_at(&self, now_ms: i64) -> Option<i64> {
+        let int = |k: &str| self.state.get(k).and_then(Value::as_i64);
+        let rate = int("rate").unwrap_or(100);
+        let playing = self.state.get("playing").and_then(Value::as_bool) == Some(true);
+        match (int("track_position_ms"), int("track_position_at")) {
+            (Some(p), Some(at)) => Some(p + if playing { (now_ms - at).max(0) * rate / 100 } else { 0 }),
+            _ => int("track_position").map(|s| s * 1000),
+        }
+    }
+
     /// The names of the speakers it plays with now.
     fn group(&self) -> Vec<&str> {
         self.state.get("group").and_then(Value::as_str).map(|g| g.split(" + ").collect()).unwrap_or_default()
@@ -281,19 +304,35 @@ impl Light {
     }
 }
 
-/// What a deck last told its real-time areas: which, what (all but where the song is), and where
-/// the song was then (ms, at that second).
+/// What a deck last told its real-time areas: which, what (all but where the song is), and when
+/// the song began, as told then (ms since 1970).
 #[derive(Debug, Clone, PartialEq)]
 struct Shown {
     areas: Vec<i64>,
     what: Value,
-    position_ms: Option<i64>,
-    at: i64,
+    origin_ms: Option<i64>,
+}
+
+/// Where a song is: its position (ms) at a time (ms since 1970), told to the millisecond by the
+/// speaker (a browser), or else by the second.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Position {
+    pub ms: i64,
+    pub at_ms: i64,
+    pub precise: bool,
+}
+
+impl Position {
+    /// When the song began (at its speed).
+    fn origin_ms(&self) -> i64 {
+        self.at_ms - self.ms
+    }
 }
 
 /// The song may be that far from where the areas think it is before they are told again (a seek,
-/// the speaker's clock).
+/// the speaker's clock): told by the second, or to the millisecond (a speed other than 100 %).
 const DRIFT_MS: i64 = 1500;
+const PRECISE_DRIFT_MS: i64 = 60;
 
 const DECKS: [&str; 2] = ["deck_a", "deck_b"];
 const PADS_OF: [&str; 2] = ["pads_a", "pads_b"];
@@ -413,8 +452,8 @@ pub(crate) fn send(speaker: &Speaker, deck: usize, action: &str, params: Value) 
     host::act(speaker.id, PLAYER, action, &params)
 }
 
-/// What a deck's lights were last set to: the lights, the colour, the brightness.
-type Applied = (Vec<i64>, String, i64);
+/// What a deck's lights were last set to: the lights, the colour of each, the brightness.
+type Applied = (Vec<i64>, Vec<String>, i64);
 
 pub struct Ambiance {
     /// Per deck, what its lights were last set to (set again only when it changes).
@@ -448,10 +487,10 @@ impl Ambiance {
 
     /// In sync, while the deck plays: what its lights should show now (the colour of the track
     /// playing, else the deck's, brought to life by its effect), and the fade to get there.
-    fn wanted(&self, t: &Table, deck: usize, leader: &Speaker, now: i64) -> (String, i64, i64) {
-        let d = &t.decks[deck];
+    fn wanted(&self, t: &Table, src: usize, deck: usize, leader: &Speaker, now: i64) -> (String, i64, i64) {
+        let d = &t.decks[src];
         let title = leader.state.get("title").and_then(Value::as_str);
-        let color = t.look(deck, title).to_string();
+        let color = t.look(src, title).to_string();
         let full = d.light_brightness;
         let p = period(&d.light_speed);
         let step = now.div_euclid(p);
@@ -495,16 +534,19 @@ impl Ambiance {
     /// Sets a deck's lights to what they should show, when that changed since they were last set;
     /// its real-time areas are told what to stream.
     fn apply_lights(&self, t: &Table, deck: usize, speakers: &[Speaker], lights: &[Light]) {
-        let d = &t.decks[deck];
-        let leader = d.zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id)).map(|s| s.on(deck));
+        let own = &t.decks[deck];
+        // What they show: this deck, or the other when it has no lights of its own and is heard more.
+        let src = Ambiance::shown_deck(t, deck, speakers);
+        let d = &t.decks[src];
+        let leader = d.zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id)).map(|s| s.on(src));
         let leader = leader.as_ref();
         let playing = leader.and_then(|l| l.state.get("playing")?.as_bool()) == Some(true);
         // The sound of a TV or of a line-in going through the speakers is no music of the deck.
         let music = leader.and_then(|l| l.state.get("source")?.as_str()).is_none_or(|s| !matches!(s, "tv" | "line_in"));
         let playing = playing && music;
-        let mine: Vec<&Light> = d.lights.iter().filter_map(|id| lights.iter().find(|l| l.id == *id && l.available)).collect();
-        let areas: Vec<i64> = if d.sync && playing { mine.iter().filter(|l| l.area.is_some()).map(|l| l.id).collect() } else { vec![] };
-        let (Some(leader), true, true) = (leader, d.sync, playing) else {
+        let mine: Vec<&Light> = own.lights.iter().filter_map(|id| lights.iter().find(|l| l.id == *id && l.available)).collect();
+        let areas: Vec<i64> = if own.sync && playing { mine.iter().filter(|l| l.area.is_some()).map(|l| l.id).collect() } else { vec![] };
+        let (Some(leader), true, true) = (leader, own.sync, playing) else {
             self.applied.borrow_mut()[deck] = None;
             self.heard.borrow_mut()[deck] = None;
             self.show_areas(deck, &[], Value::Null, None);
@@ -517,20 +559,31 @@ impl Ambiance {
         if !areas.is_empty() {
             let title = leader.state.get("title").and_then(Value::as_str);
             let url = leader.state.get("track_url").and_then(Value::as_str);
-            let position = leader.state.get("track_position").and_then(Value::as_i64).map(|p| self.song_second(deck, p, now) * 1000 + 500);
-            let what = json!({"color": t.look(deck, title), "brightness": d.light_brightness, "effect": d.light_effect, "speed": d.light_speed, "url": url, "offset_ms": d.light_offset_ms});
+            let int = |k: &str| leader.state.get(k).and_then(Value::as_i64);
+            let position = match (int("track_position_ms"), int("track_position_at")) {
+                (Some(ms), Some(at_ms)) => Some(Position { ms, at_ms, precise: true }),
+                _ => int("track_position").map(|p| Position { ms: self.song_second(deck, p, now) * 1000 + 500, at_ms: now * 1000, precise: false }),
+            };
+            let mut what = json!({"color": t.look(src, title), "brightness": d.light_brightness, "effect": d.light_effect, "speed": d.light_speed, "url": url, "offset_ms": own.light_offset_ms});
+            if !d.light_colors.is_empty() {
+                what["colors"] = json!(d.light_colors);
+            }
             self.show_areas(deck, &areas, what, position.filter(|_| url.is_some()));
         } else {
             self.show_areas(deck, &[], Value::Null, None);
         }
-        let (color, brightness, fade) = self.wanted(t, deck, leader, now);
-        let want: Applied = (ids, color, brightness);
+        let (color, brightness, fade) = self.wanted(t, src, deck, leader, now);
+        // Several colours: each lamp takes one, and but fixed, they move on at the pace of the effect.
+        let palette: Vec<&str> = std::iter::once(color.as_str()).chain(d.light_colors.iter().map(String::as_str)).collect();
+        let turn = if d.light_effect == "fixed" { 0 } else { now.div_euclid(period(&d.light_speed)) as usize };
+        let colors: Vec<String> = (0..ids.len()).map(|k| palette[(k + turn) % palette.len()].to_string()).collect();
+        let want: Applied = (ids, colors, brightness);
         if self.applied.borrow()[deck].as_ref() == Some(&want) {
             return;
         }
-        for id in &want.0 {
+        for (id, color) in want.0.iter().zip(&want.1) {
             // A light that refuses is not worth stopping the others.
-            let _ = host::act(*id, "light", "set", &json!({"on": true, "color": want.1, "brightness": want.2, "transition_ms": fade}));
+            let _ = host::act(*id, "light", "set", &json!({"on": true, "color": color, "brightness": want.2, "transition_ms": fade}));
         }
         self.applied.borrow_mut()[deck] = Some(want);
     }
@@ -551,8 +604,7 @@ impl Ambiance {
 
     /// Tells a deck's real-time areas what to stream (`what`, and where the song is), when that
     /// changed or the song is no longer where they think; the areas it no longer streams to stop.
-    fn show_areas(&self, deck: usize, areas: &[i64], what: Value, position_ms: Option<i64>) {
-        let now = host::now();
+    fn show_areas(&self, deck: usize, areas: &[i64], what: Value, position: Option<Position>) {
         let mut shown = self.shown.borrow_mut();
         let before = shown[deck].take();
         if let Some(b) = &before {
@@ -563,8 +615,9 @@ impl Ambiance {
         if areas.is_empty() {
             return;
         }
-        let drifted = |b: &Shown| match (b.position_ms, position_ms) {
-            (Some(p0), Some(p)) => (p - (p0 + (now - b.at) * 1000)).abs() > DRIFT_MS,
+        let drift = if position.is_some_and(|p| p.precise) { PRECISE_DRIFT_MS } else { DRIFT_MS };
+        let drifted = |b: &Shown| match (b.origin_ms, position) {
+            (Some(o), Some(p)) => (p.origin_ms() - o).abs() > drift,
             (None, None) => false,
             _ => true,
         };
@@ -574,8 +627,12 @@ impl Ambiance {
             return;
         }
         let mut params = what.clone();
-        if let Some(p) = position_ms {
-            params["position_ms"] = json!(p);
+        if let Some(p) = position {
+            params["position_ms"] = json!(p.ms);
+            // Told to the millisecond: when, on the server's clock; else, the time it is asked.
+            if p.precise {
+                params["at_ms"] = json!(p.at_ms);
+            }
         }
         if params["url"].is_null() {
             params.as_object_mut().map(|o| o.remove("url"));
@@ -586,7 +643,31 @@ impl Ambiance {
                 host::log("warn", &format!("real-time area {id}: {e}"));
             }
         }
-        shown[deck] = Some(Shown { areas: areas.to_vec(), what, position_ms, at: now });
+        shown[deck] = Some(Shown { areas: areas.to_vec(), what, origin_ms: position.map(|p| p.origin_ms()) });
+    }
+
+    /// The deck heard: the one playing, or of the two, the one the crossfader favours (A in the
+    /// middle). None when neither plays.
+    pub(crate) fn heard_deck(t: &Table, speakers: &[Speaker]) -> Option<usize> {
+        let playing =
+            |deck: usize| t.decks[deck].zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id)).and_then(|s| s.on(deck).state.get("playing")?.as_bool()) == Some(true);
+        match (playing(0), playing(1)) {
+            (true, true) => Some(if t.crossfader > 50 { 1 } else { 0 }),
+            (true, false) => Some(0),
+            (false, true) => Some(1),
+            _ => None,
+        }
+    }
+
+    /// The deck a deck's lights show: its own, or the other when that one has no lights and is
+    /// the one heard (the lights follow the mix).
+    fn shown_deck(t: &Table, deck: usize, speakers: &[Speaker]) -> usize {
+        let other = 1 - deck;
+        if t.decks[other].lights.is_empty() && Ambiance::heard_deck(t, speakers) == Some(other) {
+            other
+        } else {
+            deck
+        }
     }
 
     /// Sets the volume of each speaker of the decks, those that differ only.
@@ -732,6 +813,7 @@ impl Ambiance {
                         return Err(Error::Invalid("`color`: #rrggbb".into()));
                     }
                     t.decks[deck].light_color = color.to_lowercase();
+                    t.decks[deck].light_colors.clear();
                 }
                 if let Some(b) = params.get("brightness").and_then(Value::as_i64) {
                     t.decks[deck].light_brightness = b.clamp(1, 100);
@@ -820,9 +902,14 @@ impl Ambiance {
             }
             "scenario_next" => scenario::go(&mut t, 1, &speakers),
             "scenario_previous" => scenario::go(&mut t, -1, &speakers),
-            // The music goes on: only the steps stop.
+            // The steps stop, and the decks with them.
             "stop_scenario" => {
                 scenario::set_running(None);
+                for (deck, d) in t.decks.iter().enumerate() {
+                    if let Some(leader) = d.zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id && s.available)) {
+                        send(&leader.on(deck), deck, "set", json!({"playing": false}))?;
+                    }
+                }
                 Ok(())
             }
             other => Err(Error::Unsupported(format!("audio.mixer.{other}"))),
@@ -865,7 +952,7 @@ impl Driver for Ambiance {
         table.insert("crossfader".into(), json!(t.crossfader));
         table.insert("master".into(), json!(t.master));
         table.insert("fade_s".into(), json!(t.fade_s));
-        scenario::state(&mut table, now);
+        scenario::state(&mut table, now, scenario::position(&t, &speakers, now));
         out.push(("table".into(), table));
         Ok(out)
     }

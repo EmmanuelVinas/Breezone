@@ -6,6 +6,27 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Scenarios mix like a DJ: a step's track may start further in (`start_s`, on a downbeat) and at
+  its own speed (`rate`), and the next step may come when the track reaches a point (`at_s`).
+  When both decks play on this device, the next track is loaded ahead and starts exactly on that
+  point, the browser fading from one deck to the other itself, on the beat (ambiance module 1.9.0).
+- A scenario step may mix several colours over the lights at once (`colors`): each lamp takes one,
+  and they move with the effect (ambiance module 1.9.0, Hue module 1.4.0).
+- « With the music » on a Hue entertainment area varies much more: medium, the lamps move through
+  a palette with the hits of the song; fast, every hit, the lamps take turns and the loudest hits
+  flash white (Hue module 1.4.0).
+
+### Changed
+
+- The lights follow the mix: those of a deck show the other deck when that one has no lights of
+  its own and is the one heard.
+- This device tells where its song is to the millisecond, and the lights of a Hue entertainment area
+  follow it as closely; « with the music » now also works on the songs played in a browser.
+- Stopping a scenario stops the decks too, and « Stop all » stops the scenario playing (web).
+- The bar of the scenario playing shows under the decks (web).
+
 ## [0.16.0-beta.6] - 2026-12-07
 
 ### Added

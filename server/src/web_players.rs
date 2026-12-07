@@ -63,9 +63,17 @@ impl WebPlayers {
     }
 
     /// What the page plays now (`media.player` fields; `streams` and `stream_states` are set here).
-    pub async fn told(&self, id: &str, connection: u64, state: State) -> bool {
+    /// A precise position is dated here, on the server's clock, as it comes.
+    pub async fn told(&self, id: &str, connection: u64, mut state: State) -> bool {
         let mut players = self.players.write().await;
         let Some(p) = players.get_mut(id).filter(|p| p.connection == connection) else { return false };
+        let now_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+        date_position(&mut state, now_ms);
+        if let Some(Value::Array(streams)) = state.get_mut("stream_states") {
+            for s in streams.iter_mut().filter_map(Value::as_object_mut) {
+                date_position(s, now_ms);
+            }
+        }
         p.state = state;
         true
     }
@@ -117,6 +125,15 @@ impl WebPlayers {
     }
 }
 
+/// `track_position_at`: when `track_position_ms` was told (none told, none dated).
+fn date_position(state: &mut State, now_ms: i64) {
+    if state.get("track_position_ms").is_some_and(Value::is_i64) {
+        state.insert("track_position_at".into(), json!(now_ms));
+    } else {
+        state.remove("track_position_at");
+    }
+}
+
 /// The driver of the source of the browsers.
 pub struct WebPlayerDriver {
     pub players: std::sync::Arc<WebPlayers>,
@@ -164,11 +181,15 @@ mod tests {
 
         let mut state = State::new();
         state.insert("playing".into(), json!(true));
+        state.insert("stream_states".into(), json!([{"track_position_ms": 1234}, {"playing": false}]));
         assert!(players.told("browser-0001", c, state).await);
         assert!(!players.told("browser-0001", c + 7, State::new()).await, "another connection");
         let states = players.states().await;
         assert_eq!((states["browser-0001"]["playing"].clone(), states["browser-0001"]["streams"].clone()), (json!(true), json!(2)));
         assert_eq!(states["browser-0002"]["streams"], json!(MAX_STREAMS));
+        let streams = &states["browser-0001"]["stream_states"];
+        assert!(streams[0]["track_position_at"].as_i64().is_some_and(|t| t > 1_700_000_000_000), "dated on the server's clock");
+        assert!(streams[1].get("track_position_at").is_none());
 
         let driver = WebPlayerDriver { players: std::sync::Arc::new(players) };
         let mut params = State::new();

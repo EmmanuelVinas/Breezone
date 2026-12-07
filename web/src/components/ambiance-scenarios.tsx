@@ -58,8 +58,16 @@ export type ScenarioStep = {
   fade_s: number
   /** Where the crossfader stops, 0 (A) … 100 (B); none: all to the step's deck. */
   crossfader?: number | null
-  next: "manual" | "after" | "end"
+  next: "manual" | "after" | "end" | "at"
   after_s: number
+  /** Where its track starts (s), on a downbeat. */
+  start_s?: number
+  /** `at`: the point of its track where the next step comes in (s). */
+  at_s?: number
+  /** The speed of its track (%). */
+  rate?: number
+  /** Other colours, mixed over the lights with the first (up to three). */
+  colors?: string[]
 }
 export type Scenario = { name: string; steps: ScenarioStep[] }
 
@@ -119,10 +127,12 @@ function nextOf(s: ScenarioStep) {
     ? t("suite après {time}", { time: clock(s.after_s) })
     : s.next === "end"
       ? t("suite à la fin du titre")
-      : t("suite à la main")
+      : s.next === "at"
+        ? t("suite à {time} du titre", { time: clock(s.at_s ?? 0) })
+        : t("suite à la main")
 }
 
-/** Above the console, while a scenario plays: its steps, what plays, previous, next, stop. */
+/** Under the console, while a scenario plays: its steps, what plays, previous, next, stop. */
 export function ScenarioBar({ table }: { table: DeviceView | undefined }) {
   const qc = useQueryClient()
   const act = useMutation({
@@ -143,7 +153,7 @@ export function ScenarioBar({ table }: { table: DeviceView | undefined }) {
   if (!playing || !current) return null
   return (
     <section
-      className="mb-3.5 flex flex-wrap items-center gap-3 rounded-[22px] border border-warning/45 bg-card p-3"
+      className="mt-3.5 flex flex-wrap items-center gap-3 rounded-[22px] border border-warning/45 bg-card p-3"
       aria-label={t("Scénarios")}
     >
       <div className="min-w-0">
@@ -665,7 +675,12 @@ function StepEditor({
               type="button"
               aria-label={c}
               aria-pressed={step.color === c}
-              onClick={() => onChange({ color: c })}
+              onClick={() =>
+                onChange({
+                  color: c,
+                  colors: (step.colors ?? []).filter((x) => x !== c),
+                })
+              }
               className={cn(
                 "size-6 rounded-full border border-white/15",
                 step.color === c &&
@@ -702,6 +717,37 @@ function StepEditor({
               }))}
             />
           )}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-xs text-muted-foreground">
+            {t("Mêlée avec")}
+          </span>
+          {LIGHT_COLORS.filter((c) => c !== step.color).map((c) => {
+            const on = (step.colors ?? []).includes(c)
+            const full = (step.colors ?? []).length >= 3
+            return (
+              <button
+                key={c}
+                type="button"
+                aria-label={c}
+                aria-pressed={on}
+                disabled={!on && full}
+                onClick={() =>
+                  onChange({
+                    colors: on
+                      ? (step.colors ?? []).filter((x) => x !== c)
+                      : [...(step.colors ?? []), c],
+                  })
+                }
+                className={cn(
+                  "size-5 rounded-full border border-white/15 disabled:opacity-30",
+                  on &&
+                    "ring-2 ring-foreground ring-offset-1 ring-offset-background"
+                )}
+                style={{ background: c }}
+              />
+            )
+          })}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -754,18 +800,72 @@ function StepEditor({
           </Button>
         )}
       </div>
+      {!step.favorite && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground">{t("Départ à")}</span>
+          <Input
+            type="number"
+            min={0}
+            step={0.1}
+            className="h-8 w-20"
+            aria-label={t("Départ dans le titre (s)")}
+            value={step.start_s ?? 0}
+            onChange={(e) =>
+              onChange({ start_s: Math.max(0, Number(e.target.value)) })
+            }
+          />
+          s<span className="ml-2 text-muted-foreground">{t("Vitesse")}</span>
+          <Input
+            type="number"
+            min={25}
+            max={300}
+            className="h-8 w-20"
+            aria-label={t("Vitesse du titre (%)")}
+            value={step.rate ?? 100}
+            onChange={(e) =>
+              onChange({
+                rate: Math.min(300, Math.max(25, Number(e.target.value))),
+              })
+            }
+          />
+          %
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground">{t("Puis")}</span>
         <Seg
           label={t("Passer à la suite")}
           value={step.next}
-          onChange={(next) => onChange({ next })}
+          onChange={(next) =>
+            onChange(
+              next === "at" && !step.at_s
+                ? { next, at_s: (step.start_s ?? 0) + 60 }
+                : { next }
+            )
+          }
           options={[
             { id: "end", label: t("À la fin du titre") },
+            { id: "at", label: t("À un point du titre") },
             { id: "after", label: t("Après une durée") },
             { id: "manual", label: t("À la main") },
           ]}
         />
+        {step.next === "at" && (
+          <span className="flex items-center gap-1">
+            <Input
+              type="number"
+              min={0}
+              step={0.1}
+              className="h-8 w-20"
+              aria-label={t("Point du titre (s)")}
+              value={step.at_s ?? 0}
+              onChange={(e) =>
+                onChange({ at_s: Math.max(0, Number(e.target.value)) })
+              }
+            />
+            s
+          </span>
+        )}
         {step.next === "after" && (
           <span className="flex items-center gap-1">
             <Input

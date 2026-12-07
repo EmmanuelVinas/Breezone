@@ -1,9 +1,15 @@
 //! Scenarios: steps played one after the other on the decks. Each step says where (deck A, B, or
-//! both with the same music), what (a Sonos favourite, or songs Breezone serves), the colour and the
-//! effect of the lights, the crossfade to it, where the crossfader stops (all to its deck by default,
-//! the middle to keep the other deck heard), and when the next step comes (by hand, after a time, at
-//! the end of the track). The table plays them itself, page closed: its reading, every second,
-//! moves the crossfader and moves on.
+//! both with the same music), what (a Sonos favourite, or songs Breezone serves), the colours of
+//! the lights (one, or several mixed over them) and their effect, the crossfade to it, where the
+//! crossfader stops (all to its deck by default, the middle to keep the other deck heard), and when the next step comes (by hand, after a time, at
+//! the end of the track, or when the track reaches a point: `at`). A step's track may start further
+//! in (`start_s`, on a downbeat) and at its own speed (`rate`). The table plays them itself, page
+//! closed: its reading, every second, moves the crossfader and moves on.
+//!
+//! Mixed like a DJ: when a step comes `at` a point of its track and the next one plays on the other
+//! deck of the same speaker of several streams (a browser), that track is sent ahead, once the
+//! crossfade is over, to start exactly when the other reaches the point, the browser fading from
+//! one to the other itself: both run on the beat.
 
 use super::*;
 
@@ -13,6 +19,8 @@ pub const MAX_STEPS: usize = 20;
 /// A step that ends with its track waits this long before listening for the end: the speaker may
 /// still tell the track before.
 const SETTLE_S: i64 = 8;
+/// A track sent ahead that has not started that long after its point is played again.
+const LATE_MS: i64 = 3000;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Song {
@@ -27,15 +35,23 @@ pub struct Step {
     pub favorite: Option<String>,
     pub songs: Vec<Song>,
     pub color: String,
+    /// Other colours, mixed over the lights with the first.
+    pub colors: Vec<String>,
     pub effect: String,
     pub speed: String,
     /// The crossfade to this step, in seconds.
     pub fade_s: i64,
     /// Where the crossfader stops, 0 (A) … 100 (B); none: all to the step's deck.
     pub crossfader: Option<i64>,
-    /// "manual" | "after" | "end"
+    /// "manual" | "after" | "end" | "at"
     pub next: String,
     pub after_s: i64,
+    /// Where its track starts (ms).
+    pub start_ms: i64,
+    /// The speed of its track (%): none, as it is.
+    pub rate: Option<i64>,
+    /// `at`: the point of its track where the next step comes in (ms).
+    pub at_ms: i64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -74,25 +90,61 @@ impl Step {
         if color.is_empty() || !hex_color(&color) {
             return Err(invalid("`color`: #rrggbb"));
         }
+        let colors: Vec<String> = v["colors"].as_array().into_iter().flatten().filter_map(|c| c.as_str()).map(|c| c.trim().to_lowercase()).collect();
+        if colors.len() > MAX_COLORS || colors.iter().any(|c| c.is_empty() || !hex_color(c)) {
+            return Err(invalid(format!("`colors`: up to {MAX_COLORS} more #rrggbb")));
+        }
         let effect = Some(text("effect")).filter(|e| !e.is_empty()).unwrap_or_else(|| "fixed".into());
         let speed = Some(text("speed")).filter(|e| !e.is_empty()).unwrap_or_else(|| "medium".into());
         if !EFFECTS.contains(&effect.as_str()) || !SPEEDS.contains(&speed.as_str()) {
             return Err(invalid("`effect` or `speed`: unknown"));
         }
         let next = Some(text("next")).filter(|e| !e.is_empty()).unwrap_or_else(|| "manual".into());
-        if !["manual", "after", "end"].contains(&next.as_str()) {
-            return Err(invalid("`next`: manual, after or end"));
+        if !["manual", "after", "end", "at"].contains(&next.as_str()) {
+            return Err(invalid("`next`: manual, after, end or at"));
         }
         let after_s = v["after_s"].as_i64().unwrap_or(180).clamp(5, 3 * 3600);
         let fade_s = v["fade_s"].as_i64().unwrap_or(8).clamp(0, 30);
         let crossfader = v["crossfader"].as_i64().map(|c| c.clamp(0, 100));
-        Ok(Step { deck, favorite, songs, color, effect, speed, fade_s, crossfader, next, after_s })
+        let ms = |k: &str| v[k].as_f64().map_or(0, |s| (s * 1000.0).round() as i64).clamp(0, 3 * 3600 * 1000);
+        let (start_ms, at_ms) = (ms("start_s"), ms("at_s"));
+        if next == "at" && at_ms <= start_ms {
+            return Err(invalid("`at_s`: a point of the track after `start_s`"));
+        }
+        let rate = v["rate"].as_i64().map(|r| r.clamp(25, 300)).filter(|r| *r != 100);
+        Ok(Step { deck, favorite, songs, color, colors, effect, speed, fade_s, crossfader, next, after_s, start_ms, rate, at_ms })
     }
 
     pub fn to_json(&self) -> Value {
         let songs: Vec<Value> = self.songs.iter().map(|s| json!({"url": s.url, "title": s.title})).collect();
-        json!({"deck": self.deck, "favorite": self.favorite, "songs": songs, "color": self.color, "effect": self.effect, "speed": self.speed,
-            "fade_s": self.fade_s, "crossfader": self.crossfader, "next": self.next, "after_s": self.after_s})
+        let mut v = json!({"deck": self.deck, "favorite": self.favorite, "songs": songs, "color": self.color, "effect": self.effect, "speed": self.speed,
+            "fade_s": self.fade_s, "crossfader": self.crossfader, "next": self.next, "after_s": self.after_s});
+        if self.start_ms > 0 {
+            v["start_s"] = json!(self.start_ms as f64 / 1000.0);
+        }
+        if self.next == "at" {
+            v["at_s"] = json!(self.at_ms as f64 / 1000.0);
+        }
+        if let Some(r) = self.rate {
+            v["rate"] = json!(r);
+        }
+        if !self.colors.is_empty() {
+            v["colors"] = json!(self.colors);
+        }
+        v
+    }
+
+    /// How its first song is played: from where, at what speed (a speaker of several streams; any
+    /// other is sent to the point after).
+    fn play_params(&self, song: &Song, shared: bool) -> Value {
+        let mut p = json!({"url": song.url, "title": song.title});
+        if shared {
+            p["rate"] = json!(self.rate.unwrap_or(100));
+            if self.start_ms > 0 {
+                p["start_ms"] = json!(self.start_ms);
+            }
+        }
+        p
     }
 
     /// The decks it plays on.
@@ -185,6 +237,8 @@ pub struct Running {
     pub from: i64,
     pub target: i64,
     pub heard: Option<String>,
+    /// The next step's track is sent ahead, to start on the point of this one.
+    pub armed: bool,
 }
 
 pub fn running() -> Option<Running> {
@@ -196,21 +250,24 @@ pub fn running() -> Option<Running> {
         from: v["from"].as_i64().unwrap_or(50),
         target: v["target"].as_i64().unwrap_or(50),
         heard: v["heard"].as_str().map(str::to_string),
+        armed: v["armed"].as_bool().unwrap_or(false),
     })
 }
 
 pub fn set_running(r: Option<&Running>) {
-    let v = r.map(|r| json!({"name": r.name, "step": r.step, "started": r.started, "from": r.from, "target": r.target, "heard": r.heard}).to_string());
+    let v = r.map(|r| json!({"name": r.name, "step": r.step, "started": r.started, "from": r.from, "target": r.target, "heard": r.heard, "armed": r.armed}).to_string());
     host::store_set("running", v.as_deref().map(str::as_bytes));
 }
 
-/// Starts a step: its decks take its lights and its music, the crossfade toward them begins.
-pub fn enter(t: &mut Table, sc: &Scenario, step: usize, speakers: &[Speaker]) -> Result<Running> {
+/// Starts a step: its decks take its lights and its music (but the track sent ahead: `armed`,
+/// only the rest is queued), the crossfade toward them begins.
+pub fn enter(t: &mut Table, sc: &Scenario, step: usize, speakers: &[Speaker], armed: bool) -> Result<Running> {
     let s = sc.steps.get(step).ok_or_else(|| invalid(format!("no step {}", step + 1)))?;
     for deck in s.decks() {
         let d = &mut t.decks[deck];
         d.sync = true;
         d.light_color = s.color.clone();
+        d.light_colors = s.colors.clone();
         d.light_effect = s.effect.clone();
         d.light_speed = s.speed.clone();
     }
@@ -221,20 +278,62 @@ pub fn enter(t: &mut Table, sc: &Scenario, step: usize, speakers: &[Speaker]) ->
             Some(f) => send(&leader, deck, "play_favorite", json!({"favorite": f}))?,
             None => {
                 for (i, song) in s.songs.iter().enumerate() {
-                    send(&leader, deck, if i == 0 { "play_url" } else { "queue_url" }, json!({"url": song.url, "title": song.title}))?;
+                    if i == 0 && armed {
+                        continue;
+                    }
+                    if i == 0 {
+                        send(&leader, deck, "play_url", s.play_params(song, leader.shared()))?;
+                        if !leader.shared() && s.start_ms > 0 {
+                            let _ = send(&leader, deck, "seek", json!({"position": s.start_ms / 1000}));
+                        }
+                    } else {
+                        send(&leader, deck, "queue_url", json!({"url": song.url, "title": song.title}))?;
+                    }
                 }
             }
         }
     }
-    let r = Running { name: sc.name.clone(), step, started: host::now(), from: t.crossfader, target: s.crossfader(), heard: None };
+    // A track sent ahead faded in on its own: the crossfader is already where the step leaves it.
+    if armed {
+        t.crossfader = s.crossfader();
+        Ambiance::save(t);
+    }
+    let r = Running { name: sc.name.clone(), step, started: host::now(), from: t.crossfader, target: s.crossfader(), heard: None, armed: false };
     set_running(Some(&r));
     Ok(r)
+}
+
+/// Sends the next step's track ahead, when it can start on the point of this one: this step comes
+/// `at` a point, the next plays songs on the other deck only, and both decks play on the same
+/// speaker of several streams. True when sent.
+fn arm(t: &Table, step: &Step, next: Option<&Step>, speakers: &[Speaker]) -> bool {
+    let (decks, next_decks) = (step.decks(), next.map(Step::decks).unwrap_or_default());
+    let (Some(next), [from], [to]) = (next, decks.as_slice(), next_decks.as_slice()) else { return false };
+    let Some(song) = next.songs.first().filter(|_| next.favorite.is_none()) else { return false };
+    let leader = |deck: usize| t.decks[deck].zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id && s.available));
+    let (Some(a), Some(b)) = (leader(*from), leader(*to)) else { return false };
+    if step.next != "at" || from == to || a.id != b.id || !a.shared() {
+        return false;
+    }
+    let mut p = next.play_params(song, true);
+    p["sync_stream"] = json!(from);
+    p["sync_at_ms"] = json!(step.at_ms);
+    // The browser fades from one to the other itself, on the point, to where the next step leaves
+    // the crossfader.
+    let volumes = t.volumes(next.crossfader());
+    let volume = |deck: usize| volumes.iter().find(|(id, d, _)| *id == a.id && *d == deck).map(|(_, _, v)| *v);
+    if let (Some(to_v), Some(from_v)) = (volume(*to), volume(*from)) {
+        p["fade_ms"] = json!(next.fade_s * 1000);
+        p["volume"] = json!(to_v);
+        p["other_volume"] = json!(from_v);
+    }
+    send(&b.on(*to), *to, "play_url", p).inspect_err(|e| host::log("warn", &format!("the next track, sent ahead: {e:?}"))).is_ok()
 }
 
 /// Starts a scenario by its name, from a step (the first: 0).
 pub fn run(t: &mut Table, name: &str, step: usize, speakers: &[Speaker]) -> Result<()> {
     let sc = book().into_iter().find(|s| s.name == name).ok_or_else(|| invalid(format!("no scenario « {name} »")))?;
-    enter(t, &sc, step.min(sc.steps.len() - 1), speakers).map(|_| ())
+    enter(t, &sc, step.min(sc.steps.len() - 1), speakers, false).map(|_| ())
 }
 
 /// Moves the scenario playing one step on (`1`) or back (`-1`); past its last step, it ends.
@@ -249,7 +348,7 @@ pub fn go(t: &mut Table, by: i64, speakers: &[Speaker]) -> Result<()> {
         set_running(None);
         return Ok(());
     }
-    enter(t, &sc, to.max(0) as usize, speakers).map(|_| ())
+    enter(t, &sc, to.max(0) as usize, speakers, false).map(|_| ())
 }
 
 /// At each reading: the crossfade of the step goes on, and the step moves on when its time came.
@@ -270,8 +369,34 @@ pub fn tick(t: &mut Table, speakers: &[Speaker], now: i64) {
         Ambiance::save(t);
         let _ = Ambiance::apply_volumes(t, at, speakers, &mut HashMap::new());
     }
+    let next = sc.steps.get(r.step + 1);
+    // Sent ahead once the crossfade to this step is over (the other deck is no longer heard).
+    if step.next == "at" && !r.armed && elapsed > step.fade_s && arm(t, step, next, speakers) {
+        r.armed = true;
+        set_running(Some(&r));
+    }
     let done = match step.next.as_str() {
         "after" => elapsed >= step.after_s,
+        "at" => {
+            let on = |deck: usize| t.decks[deck].zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id)).map(|s| s.on(deck));
+            let leader = on(step.decks()[0]);
+            let at = leader.as_ref().and_then(|l| l.position_at(now * 1000));
+            let stopped = elapsed >= SETTLE_S && leader.as_ref().and_then(|l| l.state.get("playing")?.as_bool()) != Some(true);
+            if r.armed {
+                // The track sent ahead started: the next step is there (else, a little after the
+                // point, it is played as any other).
+                let started = next.and_then(|n| Some((n.decks()[0], n.songs.first()?))).is_some_and(|(d, song)| {
+                    on(d)
+                        .is_some_and(|l| l.state.get("playing").and_then(Value::as_bool) == Some(true) && l.state.get("title").and_then(Value::as_str) == Some(song.title.as_str()))
+                });
+                if !started && at.is_some_and(|p| p >= step.at_ms + LATE_MS) {
+                    r.armed = false;
+                }
+                started || stopped || !r.armed
+            } else {
+                stopped || at.is_some_and(|p| p >= step.at_ms)
+            }
+        }
         "end" => {
             let deck = step.decks()[0];
             let leader = t.decks[deck].zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id)).map(|s| s.on(deck));
@@ -297,14 +422,23 @@ pub fn tick(t: &mut Table, speakers: &[Speaker], now: i64) {
     }
     if r.step + 1 >= sc.steps.len() {
         set_running(None);
-    } else if let Err(e) = enter(t, &sc, r.step + 1, speakers) {
+    } else if let Err(e) = enter(t, &sc, r.step + 1, speakers, r.armed) {
         host::log("warn", &format!("scenario « {} », step {}: {e:?}", sc.name, r.step + 2));
         set_running(None);
     }
 }
 
-/// What the table tells of its scenarios.
-pub fn state(s: &mut Map<String, Value>, now: i64) {
+/// Where the track of the step playing is now (ms), for a step that comes `at` a point.
+pub fn position(t: &Table, speakers: &[Speaker], now: i64) -> Option<i64> {
+    let r = running()?;
+    let step = book().into_iter().find(|s| s.name == r.name)?.steps.into_iter().nth(r.step)?;
+    let deck = step.decks()[0];
+    let leader = t.decks[deck].zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id))?.on(deck);
+    leader.position_at(now * 1000)
+}
+
+/// What the table tells of its scenarios (`position`: where the track of the step playing is, ms).
+pub fn state(s: &mut Map<String, Value>, now: i64, position: Option<i64>) {
     let list = book();
     s.insert("scenarios".into(), json!(list.iter().map(|x| x.name.as_str()).collect::<Vec<_>>()));
     s.insert("scenario_book".into(), json!(Value::Array(list.iter().map(Scenario::to_json).collect()).to_string()));
@@ -315,6 +449,9 @@ pub fn state(s: &mut Map<String, Value>, now: i64) {
             s.insert("scenario_steps".into(), json!(sc.steps.len()));
             if let Some(step) = sc.steps.get(r.step).filter(|st| st.next == "after") {
                 s.insert("scenario_next_in".into(), json!((step.after_s - (now - r.started)).max(0)));
+            }
+            if let (Some(step), Some(p)) = (sc.steps.get(r.step).filter(|st| st.next == "at"), position) {
+                s.insert("scenario_next_in".into(), json!(((step.at_ms - p) / 1000).max(0)));
             }
         }
     }

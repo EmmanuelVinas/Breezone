@@ -6,6 +6,9 @@
  * spectrum of the mix is shown over the speakers.
  *
  * What it tells back is a `media.player` state: the server and every screen see what it plays.
+ * A title may start at a point of it, at a speed, and on the point of the other stream: a scenario
+ * then mixes like a DJ, on the beat.
+ *
  * Kept in the browser: its id, and per stream the playlist, the title, the volume, the sound and
  * the speed; a page opened again finds them paused.
  */
@@ -244,6 +247,35 @@ type Player = {
   bass: BiquadFilterNode | null
   treble: BiquadFilterNode | null
   view: StreamView
+  /** A title waiting, ready, to start when another stream reaches a point. */
+  cue: ReturnType<typeof setInterval> | null
+}
+
+/** Where a title starts (s), and the point of another stream it starts on, if any. */
+type Start = {
+  from?: number
+  sync?: {
+    stream: number
+    atMs: number
+    /** Once started, it fades to its volume, the other stream to its own, over `fadeMs`. */
+    fadeMs?: number
+    volume?: number
+    otherVolume?: number
+  }
+}
+
+/** Takes a stream to a volume over a time (s), on the clock of the sound. */
+function fadeTo(i: number, volume: number, seconds: number) {
+  const p = player(i)
+  p.view = { ...p.view, volume: within(volume, 0, 100, p.view.volume) }
+  if (p.gain && context && seconds > 0) {
+    const g = p.gain.gain
+    const now = context.currentTime
+    g.cancelScheduledValues(now)
+    g.setValueAtTime(g.value, now)
+    g.linearRampToValueAtTime(level(p), now + seconds)
+  } else apply(p)
+  update(i, {})
 }
 
 let context: AudioContext | null = null
@@ -344,15 +376,70 @@ function play(i: number) {
   )
 }
 
-/** Plays a title of the playlist (from 1) from its start. */
-function start(i: number, track: number) {
+/** A title sent ahead that has not started that long after its point starts where it is due;
+ * later still, from its start point (the other stream jumped). */
+const LATE_S = 4
+
+function uncue(p: Player) {
+  if (p.cue) clearInterval(p.cue)
+  p.cue = null
+}
+
+/** Plays a title of the playlist (from 1), from its start or a point of it; or loads it, paused
+ * there, to start exactly when another stream reaches a point (both then run on the beat). */
+function start(i: number, track: number, at: Start = {}) {
   const p = player(i)
   const song = p.view.queue[track - 1]
   if (!song) return
+  uncue(p)
   p.audio.src = source(song.url)
+  const from = Math.max(0, at.from ?? 0)
+  p.audio.currentTime = from
+  // Some browsers forget a position given before the title is known.
+  if (from > 0)
+    p.audio.addEventListener(
+      "loadedmetadata",
+      () => {
+        if (p.audio.currentTime < from - 0.05) p.audio.currentTime = from
+      },
+      { once: true }
+    )
   apply(p)
-  update(i, { track, position: 0, duration: null, error: null })
-  play(i)
+  update(i, { track, position: from, duration: null, error: null })
+  const sync = at.sync
+  if (!sync || sync.stream === i || sync.stream < 0 || sync.stream >= STREAMS)
+    return play(i)
+  wake(p)
+  p.audio.load()
+  p.audio.currentTime = from
+  const other = player(sync.stream)
+  const fading = sync.volume !== undefined
+  // Silent until its point, when it fades in.
+  if (fading && p.gain) p.gain.gain.value = 0
+  const go = (late: number) => {
+    uncue(p)
+    // Late, it starts where it would be by now, so as to stay on the beat.
+    if (late > 0 && late < LATE_S)
+      p.audio.currentTime = from + late * p.view.rate
+    play(i)
+    if (fading) {
+      const seconds = (sync.fadeMs ?? 0) / 1000
+      fadeTo(i, sync.volume!, seconds)
+      if (sync.otherVolume !== undefined)
+        fadeTo(sync.stream, sync.otherVolume, seconds)
+    }
+  }
+  p.cue = setInterval(() => {
+    if (!other.view.playing) return
+    const left = (sync.atMs / 1000 - other.audio.currentTime) / other.view.rate
+    if (left <= 0) go(-left)
+    else if (left < 0.05) {
+      uncue(p)
+      p.cue = setTimeout(() => go(0), left * 1000) as unknown as ReturnType<
+        typeof setInterval
+      >
+    }
+  }, 20)
 }
 
 /** The title chosen is loaded (a page opened again has it, paused, at its start). */
@@ -372,6 +459,7 @@ function player(i: number): Player {
     bass: null,
     treble: null,
     view: { ...EMPTY, ...stored(i) },
+    cue: null,
   }
   players[i] = p
   apply(p)
@@ -403,6 +491,16 @@ export function command(action: string, params: Record<string, unknown>) {
   const i = typeof params.stream === "number" ? params.stream : 0
   if (i < 0 || i >= STREAMS) return
   const p = player(i)
+  // Any command but the volume cancels a title waiting for its point.
+  if (action !== "set" || params.playing !== undefined) uncue(p)
+  if (typeof params.rate === "number") {
+    p.view = {
+      ...p.view,
+      rate: within(params.rate / 100, RATE_MIN, RATE_MAX, 1),
+    }
+    apply(p)
+    update(i, {})
+  }
   const v = p.view
   switch (action) {
     case "set": {
@@ -461,7 +559,25 @@ export function command(action: string, params: Record<string, unknown>) {
     track: change.track,
     ...(change.stop ? { position: null, duration: null } : {}),
   })
-  if (change.start) start(i, change.start)
+  if (!change.start) return
+  const ms = (k: string) =>
+    typeof params[k] === "number" ? (params[k] as number) : null
+  const from = action === "play_url" ? (ms("start_ms") ?? 0) / 1000 : 0
+  const stream = ms("sync_stream")
+  const atMs = ms("sync_at_ms")
+  start(i, change.start, {
+    from,
+    sync:
+      action === "play_url" && stream !== null && atMs !== null
+        ? {
+            stream,
+            atMs,
+            fadeMs: ms("fade_ms") ?? undefined,
+            volume: ms("volume") ?? undefined,
+            otherVolume: ms("other_volume") ?? undefined,
+          }
+        : undefined,
+  })
 }
 
 /* ---------- The link with the server ---------- */
@@ -472,9 +588,12 @@ let started = false
 let told = ""
 let telling: ReturnType<typeof setTimeout> | undefined
 
-/** The state of a stream, as a speaker tells it. */
-function streamState(v: StreamView) {
+/** The state of a stream, as a speaker tells it: its position to the millisecond, as it is sent
+ * (the server dates it). */
+function streamState(p: Player) {
+  const v = p.view
   const song = v.track ? v.queue[v.track - 1] : null
+  const loadedNow = v.position !== null && p.audio.src !== ""
   return {
     playing: v.playing,
     volume: v.volume,
@@ -486,20 +605,24 @@ function streamState(v: StreamView) {
     track: v.track,
     track_position: v.position !== null ? Math.floor(v.position) : null,
     track_duration: v.duration !== null ? Math.round(v.duration) : null,
+    track_position_ms: loadedNow
+      ? Math.round(p.audio.currentTime * 1000)
+      : null,
+    rate: Math.round(v.rate * 100),
     bass: v.bass,
     treble: v.treble,
   }
 }
 
 /** What this browser plays, told to the server (at most every half second, and only what changed;
- * every few seconds while it plays, so that the position follows). */
+ * every second while it plays, so that the position follows). */
 function tell() {
   if (telling) return
   telling = setTimeout(() => {
     telling = undefined
     if (socket?.readyState !== WebSocket.OPEN) return
     const streams = Array.from({ length: STREAMS }, (_, i) =>
-      streamState(player(i).view)
+      streamState(player(i))
     )
     const on = streams.find((s) => s.playing) ?? streams[0]
     const state = {
@@ -565,10 +688,10 @@ function link() {
     setTimeout(open, Math.min(30_000, 1000 * 2 ** attempt++))
   }
   void open()
-  // The position follows on the other screens.
+  // The position follows on the other screens, and the lights on the beat.
   setInterval(() => {
     if (players.some((p) => p.view.playing)) tell()
-  }, 3000)
+  }, 1000)
 }
 
 /** A gesture on the page lets the browser start the sound that commands ask for. */

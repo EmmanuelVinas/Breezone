@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it, vi } from "vitest"
 import { command, edit, webPlayer } from "@/lib/web-player"
 
 const song = (title: string) => ({
@@ -87,5 +87,51 @@ describe("this browser as a speaker", () => {
       localStorage.getItem("breezone.player.stream.1") ?? "{}"
     )
     expect(kept).toMatchObject({ track: 2, bass: 4, rate: 3 })
+  })
+})
+
+describe("a title sent ahead", () => {
+  it("starts on the point of the other stream, where it is due", () => {
+    vi.useFakeTimers()
+    const at = new Map<HTMLMediaElement, number>()
+    Object.defineProperty(HTMLMediaElement.prototype, "currentTime", {
+      configurable: true,
+      get() {
+        return at.get(this) ?? 0
+      },
+      set(v: number) {
+        at.set(this, v)
+      },
+    })
+    HTMLMediaElement.prototype.load = () => {}
+    command("play_url", { ...song("uptown"), stream: 0, rate: 100 })
+    command("play_url", {
+      ...song("celebration"),
+      stream: 1,
+      start_ms: 32_900,
+      rate: 100,
+      sync_stream: 0,
+      sync_at_ms: 60_800,
+      fade_ms: 4000,
+      volume: 80,
+      other_volume: 0,
+    })
+    expect(webPlayer.stream(1)).toMatchObject({ track: 1, playing: false })
+    const el = (title: string) =>
+      [...at.keys()].find((e) => e.src.includes(title))!
+    at.set(el("uptown"), 50)
+    vi.advanceTimersByTime(200)
+    expect(webPlayer.stream(1).playing).toBe(false)
+    // A is a little past the point when seen: B starts that much further in.
+    at.set(el("uptown"), 60.9)
+    vi.advanceTimersByTime(40)
+    expect(webPlayer.stream(1).playing).toBe(true)
+    expect(el("celebration").currentTime).toBeCloseTo(33.0, 3)
+    expect([webPlayer.stream(1).volume, webPlayer.stream(0).volume]).toEqual([
+      80, 0,
+    ])
+    command("set", { rate: 104, stream: 1 })
+    expect(webPlayer.stream(1).rate).toBe(1.04)
+    vi.useRealTimers()
   })
 })

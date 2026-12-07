@@ -2,7 +2,10 @@
 //! second over DTLS (its Entertainment API, version 1: the area is a group of `/groups`, its lights
 //! addressed by their number). The frames are worked out here, at each beat of a `tick://`
 //! subscription, from what the area was asked to show: a colour, a brightness, an effect, and for
-//! « with the music » the loudness profile of the song a speaker plays, followed along its position.
+//! « with the music » the loudness profile of the song a speaker plays, followed along its position:
+//! slow, the lamps pulse with it; medium and fast, its hits move the lamps through the colours of a
+//! palette (the colours asked, else around the colour), and fast, the lamps take turns and the
+//! loudest hits flash white. Several colours asked, the lamps share them in any effect.
 //!
 //! The stream needs a key of its own (`clientkey`), which the bridge gives only to an app that
 //! asks for it when its button is pressed: the action `link`. It is kept in the store.
@@ -59,6 +62,8 @@ pub fn link(host_: &str) -> Result<()> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Show {
     pub rgb: [f64; 3],
+    /// Other colours, mixed over the lamps with the first (none: the colour alone).
+    pub others: Vec<[f64; 3]>,
     /// 0 to 1.
     pub brightness: f64,
     pub effect: String,
@@ -80,12 +85,15 @@ impl Show {
         let effect = text("effect")
             .filter(|e| ["fixed", "breathe", "cycle", "beat"].contains(&e.as_str()))
             .ok_or_else(|| Error::Invalid("`effect`: fixed, breathe, cycle or beat".into()))?;
+        let others = params.get("colors").and_then(Value::as_array).map(|a| a.iter().filter_map(|c| rgb_of(c.as_str()?)).take(7).collect()).unwrap_or_default();
         Ok(Show {
             rgb,
+            others,
             brightness: int("brightness").unwrap_or(100).clamp(1, 100) as f64 / 100.0,
             effect,
             speed: text("speed").unwrap_or_else(|| "medium".into()),
-            url: text("url").filter(|u| u.starts_with("http")),
+            // A song this server serves: its address, or its path (a browser plays it).
+            url: text("url").filter(|u| u.starts_with("http") || u.starts_with("/media/")),
             position_ms: int("position_ms").unwrap_or(0).max(0),
             at_ms: int("at_ms").unwrap_or(0),
             offset_ms: int("offset_ms").unwrap_or(0).clamp(-1000, 1000),
@@ -190,6 +198,29 @@ pub struct Live {
     /// « With the music »: the brightness of the last frame, from which the light falls back.
     level: f64,
     last_ms: i64,
+    /// « With the music »: the hits heard so far (each moves the colours on), the time of the last,
+    /// and until when a loud one flashes white.
+    hits: u64,
+    hit_ms: i64,
+    flash_until: i64,
+}
+
+/// A hit: the song gets that much louder within [`HIT_WINDOW_MS`], loud enough, at most every
+/// [`HIT_GAP_MS`]; that much more, it flashes.
+const HIT_RISE: f64 = 0.25;
+const FLASH_RISE: f64 = 0.55;
+const HIT_WINDOW_MS: i64 = 150;
+const HIT_GAP_MS: i64 = 250;
+const FLASH_MS: i64 = 70;
+
+/// The colours the lamps take with the music: those asked, else the colour, its opposite, and the
+/// two between.
+fn palette(s: &Show) -> Vec<[f64; 3]> {
+    if s.others.is_empty() {
+        vec![s.rgb, turn(s.rgb, 180.0), turn(s.rgb, 90.0), turn(s.rgb, -90.0)]
+    } else {
+        std::iter::once(s.rgb).chain(s.others.iter().copied()).collect()
+    }
 }
 
 impl Live {
@@ -202,7 +233,7 @@ impl Live {
             let _ = put_stream(host_, key, area, false);
         })?;
         let ticks = host::ticks(FRAME_MS).inspect_err(|_| host::unsubscribe(dtls))?;
-        Ok(Live { area: area.into(), lights, dtls, ticks, show, profile: None, asked_at: 0, seq: 0, level: 0.0, last_ms: 0 })
+        Ok(Live { area: area.into(), lights, dtls, ticks, show, profile: None, asked_at: 0, seq: 0, level: 0.0, last_ms: 0, hits: 0, hit_ms: 0, flash_until: 0 })
     }
 
     pub fn stop(self, host_: &str, key: Option<&StreamKey>) {
@@ -247,14 +278,25 @@ impl Live {
     }
 
     /// « With the music »: the brightness follows how loud the song is where it plays, rising at
-    /// once and falling back at the pace of the speed. None without the song's profile (yet).
+    /// once and falling back at the pace of the speed; a sudden rise is a hit. None without the
+    /// song's profile (yet).
     fn beat(&mut self, now_ms: i64) -> Option<f64> {
         let url = self.show.url.clone()?;
         if self.profile.is_none() && now_ms - self.asked_at >= 1000 {
             self.asked_at = now_ms;
             self.profile = host::media_profile(&url);
         }
-        let loud = loudness_at(self.profile.as_deref()?, self.show.song_ms(now_ms))?;
+        let song = self.show.song_ms(now_ms);
+        let profile = self.profile.as_deref()?;
+        let loud = loudness_at(profile, song)?;
+        let rise = loud - loudness_at(profile, song - HIT_WINDOW_MS).unwrap_or(loud);
+        if rise >= HIT_RISE && loud >= 0.5 && now_ms - self.hit_ms >= HIT_GAP_MS {
+            self.hits += 1;
+            self.hit_ms = now_ms;
+            if rise >= FLASH_RISE {
+                self.flash_until = now_ms + FLASH_MS;
+            }
+        }
         let (floor, fall_ms) = beat_shape(&self.show.speed);
         let dt = if self.last_ms > 0 { (now_ms - self.last_ms).clamp(0, 500) as f64 } else { 0.0 };
         let target = loud.powf(1.4);
@@ -262,19 +304,57 @@ impl Live {
         Some(floor + (1.0 - floor) * self.level)
     }
 
+    /// What each lamp shows at `now_ms`: its brightness factor and its colour. With the music, slow,
+    /// they all pulse in the colour; medium, they take the colours of its palette, which move on
+    /// every four hits; fast, every hit, the lamps take turns and a loud hit flashes white.
+    pub fn lamps(&mut self, now_ms: i64) -> Vec<(f64, [f64; 3])> {
+        let n = self.lights.len();
+        // Several colours asked: each lamp takes one, the effect on top; with the music, they move.
+        let mixed = |look: (f64, [f64; 3]), s: &Show| -> Vec<(f64, [f64; 3])> {
+            if s.others.is_empty() {
+                return vec![look; n];
+            }
+            let pal = palette(s);
+            (0..n).map(|i| if i % pal.len() == 0 { look } else { (look.0, pal[i % pal.len()]) }).collect()
+        };
+        if self.show.effect != "beat" || self.show.speed == "slow" {
+            let look = self.look(now_ms);
+            return mixed(look, &self.show);
+        }
+        let Some(level) = self.beat(now_ms) else {
+            let look = self.look(now_ms);
+            return mixed(look, &self.show);
+        };
+        self.last_ms = now_ms;
+        let pal = palette(&self.show);
+        let fast = self.show.speed == "fast";
+        let step = if fast { self.hits } else { self.hits / 4 } as usize;
+        if fast && now_ms < self.flash_until {
+            return vec![(1.0 / self.show.brightness.max(0.01), [1.0, 1.0, 1.0]); n];
+        }
+        (0..n)
+            .map(|i| {
+                let rgb = pal[(i + step) % pal.len()];
+                let dimmed = fast && n > 1 && (i + step) % 2 == 1;
+                (if dimmed { level * 0.2 } else { level }, rgb)
+            })
+            .collect()
+    }
+
     /// The frame at `now_ms` (HueStream, version 1: each light by its number, in 16-bit RGB).
     pub fn frame(&mut self, now_ms: i64) -> Vec<u8> {
-        let (factor, rgb) = self.look(now_ms);
-        let scale = |c: f64| ((c * factor * self.show.brightness).clamp(0.0, 1.0) * 65535.0).round() as u16;
+        let lamps = self.lamps(now_ms);
+        let brightness = self.show.brightness;
+        let scale = |c: f64, factor: f64| ((c * factor * brightness).clamp(0.0, 1.0) * 65535.0).round() as u16;
         let mut m = Vec::with_capacity(16 + 9 * self.lights.len());
         m.extend_from_slice(b"HueStream");
         m.extend_from_slice(&[0x01, 0x00, self.seq, 0x00, 0x00, 0x00, 0x00]);
         self.seq = self.seq.wrapping_add(1);
-        for id in &self.lights {
+        for (id, (factor, rgb)) in self.lights.iter().zip(lamps) {
             m.push(0x00);
             m.extend_from_slice(&id.to_be_bytes());
             for c in rgb {
-                m.extend_from_slice(&scale(c).to_be_bytes());
+                m.extend_from_slice(&scale(c, factor).to_be_bytes());
             }
         }
         m

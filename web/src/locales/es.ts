@@ -2728,6 +2728,13 @@ const es: Record<string, string> = {
   "Relier le pont pour le temps réel": "Vincular el puente para el tiempo real",
   "Appuyez sur le gros bouton rond du pont Hue. Breezone attend {n} secondes.":
     "Pulse el botón redondo grande del puente Hue. Breezone espera {n} segundos.",
+  "suite à {time} du titre": "sigue en {time} de la pista",
+  "Mêlée avec": "Mezclado con",
+  "Départ à": "Empieza en",
+  "Départ dans le titre (s)": "Inicio en la pista (s)",
+  "Vitesse du titre (%)": "Velocidad de la pista (%)",
+  "À un point du titre": "En un punto de la pista",
+  "Point du titre (s)": "Punto de la pista (s)",
 }
 
 export default es

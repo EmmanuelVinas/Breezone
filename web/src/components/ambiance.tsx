@@ -2953,15 +2953,23 @@ function Mixer({
           type="button"
           disabled={!usable}
           onClick={() =>
-            decks.forEach((d) => {
-              if (!d) return
-              act.mutate({
-                d,
-                trait: "audio.deck",
-                action: "set",
-                params: { playing: false },
-              })
-            })
+            // A scenario playing stops with the decks (else its next step plays again).
+            typeof s.scenario === "string"
+              ? act.mutate({
+                  d: table,
+                  trait: "audio.mixer",
+                  action: "stop_scenario",
+                  params: {},
+                })
+              : decks.forEach((d) => {
+                  if (!d) return
+                  act.mutate({
+                    d,
+                    trait: "audio.deck",
+                    action: "set",
+                    params: { playing: false },
+                  })
+                })
           }
           className="rounded-full border px-2.5 py-1 text-[11px] font-medium"
         >
@@ -3120,7 +3128,6 @@ export function AmbianceConsole({
     .join(" ")
   return (
     <div ref={ref}>
-      <ScenarioBar table={mixer ? of(String(mixer.reference)) : undefined} />
       <div
         className="grid items-stretch gap-3.5 rounded-[26px] border bg-background/70 p-3.5"
         style={row ? { gridTemplateColumns: columns } : undefined}
@@ -3151,6 +3158,7 @@ export function AmbianceConsole({
           />
         )}
       </div>
+      <ScenarioBar table={mixer ? of(String(mixer.reference)) : undefined} />
     </div>
   )
 }

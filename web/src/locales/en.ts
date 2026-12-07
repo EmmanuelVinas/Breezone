@@ -2698,6 +2698,13 @@ const en: Record<string, string> = {
   "Relier le pont pour le temps réel": "Link the bridge for real time",
   "Appuyez sur le gros bouton rond du pont Hue. Breezone attend {n} secondes.":
     "Press the big round button of the Hue bridge. Breezone waits {n} seconds.",
+  "suite à {time} du titre": "next at {time} of the track",
+  "Mêlée avec": "Mixed with",
+  "Départ à": "Starts at",
+  "Départ dans le titre (s)": "Start in the track (s)",
+  "Vitesse du titre (%)": "Speed of the track (%)",
+  "À un point du titre": "At a point of the track",
+  "Point du titre (s)": "Point of the track (s)",
 }
 
 export default en
