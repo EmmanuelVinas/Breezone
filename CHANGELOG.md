@@ -6,6 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A whole folder can be dropped on a deck of the ambience page: an album of the library, dragged
+  on its wheel or its playlist (its songs, then those of its folders), or a folder of the computer
+  (its audio files sent, in the order of their names) (web).
+
 ## [0.16.0-beta.3] - 2026-12-07
 
 ### Added

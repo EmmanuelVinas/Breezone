@@ -100,6 +100,11 @@ const isAudio = (f: File) => AUDIO_EXT.test(f.name)
 /** What a line of the library carries when dragged on a wheel: a favourite, or songs of the folder. */
 const FAVORITE_TYPE = "text/x-breezone-favorite"
 const SONGS_TYPE = "text/x-breezone-songs"
+/** A folder of the library dragged whole: its module and its path. */
+const FOLDER_TYPE = "text/x-breezone-folder"
+/** What a dragged folder brings at most: its songs, then those of its folders, so deep. */
+const FOLDER_SONGS = 500
+const FOLDER_DEPTH = 3
 /** A title of a playlist dragged to another place of it: its deck and its number. */
 const TRACK_TYPE = "text/x-breezone-track"
 type Song = { url: string; title: string }
@@ -175,15 +180,75 @@ function actHere(id: number, action: string, params: Record<string, unknown>) {
   }
 }
 
-const songsOf = (e: ReactDragEvent): Song[] => {
+/** The songs of a folder of the library, then those of its folders (in their order). */
+async function folderSongs(module: string, path: string, depth = 0) {
+  const songs: Song[] = []
+  const folder = await api.mediaFolder(module, path)
+  songs.push(...folder.tracks.map((s) => ({ url: s.url, title: s.title })))
+  if (depth < FOLDER_DEPTH)
+    for (const f of folder.folders) {
+      if (songs.length >= FOLDER_SONGS) break
+      const inner = path ? `${path}/${f}` : f
+      songs.push(...(await folderSongs(module, inner, depth + 1)))
+    }
+  return songs.slice(0, FOLDER_SONGS)
+}
+
+/** Whether a drag brings songs: some of the library, or a folder of it. */
+const bringsSongs = (types: readonly string[]) =>
+  types.includes(SONGS_TYPE) || types.includes(FOLDER_TYPE)
+
+/** The songs dropped: read at once (the drop's data is gone after), a folder's then fetched. */
+function songsOf(e: ReactDragEvent): Promise<Song[]> {
   try {
+    const folder = e.dataTransfer.getData(FOLDER_TYPE)
+    if (folder) {
+      const { module, path } = JSON.parse(folder) as {
+        module: string
+        path: string
+      }
+      return folderSongs(module, path)
+    }
     const songs: unknown = JSON.parse(
       e.dataTransfer.getData(SONGS_TYPE) || "[]"
     )
-    return Array.isArray(songs) ? (songs as Song[]) : []
+    return Promise.resolve(Array.isArray(songs) ? (songs as Song[]) : [])
   } catch {
-    return []
+    return Promise.resolve([])
   }
+}
+
+/** The files dropped from the computer, those of the folders dropped too (read at once: the
+ * drop's items are gone after). */
+function filesOf(e: ReactDragEvent): Promise<File[]> {
+  const entries = [...e.dataTransfer.items]
+    .map((i) => (i.kind === "file" ? i.webkitGetAsEntry?.() : null))
+    .filter((x): x is FileSystemEntry => !!x)
+  if (!entries.some((x) => x.isDirectory))
+    return Promise.resolve([...e.dataTransfer.files])
+  const read = async (entry: FileSystemEntry): Promise<File[]> => {
+    if (entry.isFile)
+      return [
+        await new Promise<File>((ok, ko) =>
+          (entry as FileSystemFileEntry).file(ok, ko)
+        ),
+      ]
+    const reader = (entry as FileSystemDirectoryEntry).createReader()
+    const inner: FileSystemEntry[] = []
+    // A directory is read by batches, until one comes back empty.
+    for (;;) {
+      const batch = await new Promise<FileSystemEntry[]>((ok, ko) =>
+        reader.readEntries(ok, ko)
+      )
+      if (!batch.length) break
+      inner.push(...batch)
+    }
+    inner.sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { numeric: true })
+    )
+    return (await Promise.all(inner.map(read))).flat()
+  }
+  return Promise.all(entries.map(read)).then((all) => all.flat())
 }
 
 /** The colour of each deck, as in the mockups. */
@@ -1135,8 +1200,7 @@ function Jog({
       }}
       onDragOver={(e) => {
         const types = e.dataTransfer.types
-        if (!types.includes(FAVORITE_TYPE) && !types.includes(SONGS_TYPE))
-          return
+        if (!types.includes(FAVORITE_TYPE) && !bringsSongs(types)) return
         e.preventDefault()
         setOver(true)
       }}
@@ -1146,8 +1210,9 @@ function Jog({
         setOver(false)
         const f = e.dataTransfer.getData(FAVORITE_TYPE)
         if (f) return onDrop(f)
-        const songs = songsOf(e)
-        if (songs.length) onSongs(songs)
+        void songsOf(e)
+          .then((songs) => songs.length && onSongs(songs))
+          .catch((err) => toast.error(errorText(err)))
       }}
       onPointerDown={(e) => {
         const r = e.currentTarget.getBoundingClientRect()
@@ -2346,16 +2411,17 @@ function Deck({
       if (to !== from) send("move_track", { track: from, to })
       return
     }
-    const songs = songsOf(e)
-    if (!songs.length) return
-    insertSongs(d, songs, slot + 1)
+    songsOf(e)
+      .then((songs) => {
+        if (songs.length) return insertSongs(d, songs, slot + 1)
+      })
       .catch((err) => toast.error(errorText(err)))
       .finally(() => qc.invalidateQueries({ queryKey: ["devices"] }))
   }
   const accepts = (e: ReactDragEvent) =>
     usable &&
     (e.dataTransfer.types.includes(TRACK_TYPE) ||
-      e.dataTransfer.types.includes(SONGS_TYPE))
+      bringsSongs(e.dataTransfer.types))
   const line = (
     <li aria-hidden className="relative mx-2 h-0">
       <span
@@ -2717,7 +2783,9 @@ function Deck({
             )
             return
           }
-          void sendFiles([...e.dataTransfer.files])
+          void filesOf(e)
+            .then(sendFiles)
+            .catch((err) => toast.error(errorText(err)))
         }}
       >
         {(dropping || sending) && (
@@ -3348,8 +3416,15 @@ function FolderBrowser({
             <button
               key={`d-${f}`}
               type="button"
+              draggable
+              onDragStart={(e) =>
+                e.dataTransfer.setData(
+                  FOLDER_TYPE,
+                  JSON.stringify({ module, path: path ? `${path}/${f}` : f })
+                )
+              }
               onClick={() => onPath(path ? `${path}/${f}` : f)}
-              className="flex items-center gap-3 border-t px-1.5 py-2 text-left text-sm first:border-t-0 hover:bg-muted/50 md:[&:nth-child(2)]:border-t-0"
+              className="flex cursor-grab items-center gap-3 border-t px-1.5 py-2 text-left text-sm first:border-t-0 hover:bg-muted/50 md:[&:nth-child(2)]:border-t-0"
             >
               <Folder className="size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">{f}</span>
