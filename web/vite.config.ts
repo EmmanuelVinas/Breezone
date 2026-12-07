@@ -23,6 +23,8 @@ export default defineConfig({
       "/health": { target: server },
       // The live view of a camera: its playlist and segments, read by their token.
       "/live": { target: server },
+      // The songs of the table of ambience a deck plays in this browser.
+      "/media": { target: server },
     },
   },
 })

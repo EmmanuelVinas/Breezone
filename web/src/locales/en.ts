@@ -1981,6 +1981,11 @@ const en: Record<string, string> = {
   "charger sur la platine A ou B": "load on deck A or B",
   "charger sur la platine {deck}": "load on deck {deck}",
   Favoris: "Favourites",
+  "Un favori se joue sur des enceintes, pas sur cet appareil.":
+    "A favourite plays on speakers, not on this device.",
+  "Lecture impossible : « {title} »": "Cannot play « {title} »",
+  "Pendant la lecture sur cet appareil, les lumières ne suivent pas la musique : Breezone ne sait pas ce qu'il joue.":
+    "While this device plays, the lights do not follow the music: Breezone does not know what it plays.",
   "Chercher un favori…": "Search a favourite…",
   "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s'affichent ici.":
     "First give a deck a speaker (SPEAKERS button): its favourites show here.",

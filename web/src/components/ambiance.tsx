@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Folder,
   GripVertical,
+  Laptop,
   Lightbulb,
   ListMusic,
   MoreHorizontal,
@@ -40,6 +41,12 @@ import { errorText } from "@/lib/format"
 import { t, tn } from "@/lib/i18n"
 import { glow, type LightLook } from "@/lib/light-color"
 import { deckLook, useLiveLight } from "@/lib/live-light"
+import {
+  deckShare,
+  localDecks,
+  useLocalDeck,
+  useLocalOn,
+} from "@/lib/local-deck"
 import { cn } from "@/lib/utils"
 import { LIGHT_COLORS, LIGHT_EFFECTS, LIGHT_SPEEDS } from "@/lib/ambiance-looks"
 import { Confirm } from "@/components/confirm"
@@ -90,22 +97,69 @@ type Song = { url: string; title: string }
 
 /** Songs at the end of a deck's playlist: played at once when the deck plays nothing. */
 async function addSongs(d: DeviceView, songs: Song[]) {
+  if (localDecks.isOn(d.id)) return localDecks.add(d.id, songs)
   for (const song of songs) await api.act(d.id, "audio.deck", "queue_url", song)
 }
 
 /** Songs played now: the playlist of the deck becomes them. */
 async function playSongs(d: DeviceView, songs: Song[]) {
+  if (localDecks.isOn(d.id)) return localDecks.playNow(d.id, songs)
   for (const [i, song] of songs.entries())
     await api.act(d.id, "audio.deck", i === 0 ? "play_url" : "queue_url", song)
 }
 
 /** Songs put in a deck's playlist from a place (1, 2…). */
 async function insertSongs(d: DeviceView, songs: Song[], at: number) {
+  if (localDecks.isOn(d.id)) return localDecks.insert(d.id, songs, at)
   for (const [i, song] of songs.entries())
     await api.act(d.id, "audio.deck", "insert_url", {
       ...song,
       position: at + i,
     })
+}
+
+/** An action of a deck that plays in this browser, done here: false for those the server keeps
+ * (its volume, its speakers, its lights, its pads). */
+function actHere(id: number, action: string, params: Record<string, unknown>) {
+  const n = (k: string) => (typeof params[k] === "number" ? params[k] : 0)
+  switch (action) {
+    case "set":
+      if (typeof params.playing !== "boolean" || "volume" in params)
+        return false
+      if (params.playing) localDecks.toggle(id)
+      else localDecks.pause(id)
+      return true
+    case "previous":
+      localDecks.previous(id)
+      return true
+    case "next":
+      localDecks.next(id)
+      return true
+    case "seek":
+      localDecks.seek(id, n("position"))
+      return true
+    case "play_track":
+      localDecks.playTrack(id, n("track"))
+      return true
+    case "remove_track":
+      localDecks.remove(id, n("track"))
+      return true
+    case "move_track":
+      localDecks.move(id, n("track"), n("to"))
+      return true
+    case "clear_queue":
+      localDecks.clear(id)
+      return true
+    case "play_favorite":
+      toast.error(
+        t("Un favori se joue sur des enceintes, pas sur cet appareil.")
+      )
+      return true
+    case "tone":
+      return true
+    default:
+      return false
+  }
 }
 
 const songsOf = (e: ReactDragEvent): Song[] => {
@@ -2037,8 +2091,15 @@ function Deck({
   const [dropAt, setDropAt] = useState<number | null>(null)
   const picker = useRef<HTMLInputElement>(null)
   const st = stateOf(d)
-  const position = usePosition(num(st.track_position), st.playing === true)
+  const heard = usePosition(num(st.track_position), st.playing === true)
+  const local = useLocalDeck(d?.id)
+  useEffect(() => {
+    if (local.error)
+      toast.error(t("Lecture impossible : « {title} »", { title: local.error }))
+  }, [local.error])
   if (!d) return null
+  /* The deck plays in this browser: what it plays is here, not on the server. */
+  const here = local.on
   /* Songs dropped or picked: kept a day by Breezone, then played at once (the first, when the
    * deck plays nothing) or added to its queue. */
   const sendFiles = async (list: File[]) => {
@@ -2049,17 +2110,21 @@ function Deck({
       )
       return
     }
-    let first = stateOf(d).playing !== true
+    let first = !playing
     try {
       for (const f of files) {
         setSending(f.name)
         const media = await api.uploadMedia(f)
-        await api.act(
-          d.id,
-          "audio.deck",
-          first ? "play_url" : "queue_url",
-          media
-        )
+        if (here) {
+          if (first) localDecks.playNow(d.id, [media])
+          else localDecks.add(d.id, [media])
+        } else
+          await api.act(
+            d.id,
+            "audio.deck",
+            first ? "play_url" : "queue_url",
+            media
+          )
         first = false
       }
       onQueue(true)
@@ -2073,19 +2138,43 @@ function Deck({
   const color = DECK_COLOR[index]
   const letter = index === 0 ? "A" : "B"
   const s = stateOf(d)
-  const playing = s.playing === true
-  const duration = num(s.track_duration)
+  const playing = here ? local.playing : s.playing === true
+  const duration = here ? local.duration : num(s.track_duration)
+  const position = here ? local.position : heard
   const zone = words(s.zone_speakers)
+  /* It plays somewhere: on speakers, or here. */
+  const heardSomewhere = here || zone.length > 0
   const usable = d.can_control && d.available
-  const send = (action: string, params: Record<string, unknown> = {}) =>
+  const send = (action: string, params: Record<string, unknown> = {}) => {
+    if (here && actHere(d.id, action, params)) return
     act.mutate({ d, trait: "audio.deck", action, params })
-  const title =
-    text(s.title) ??
-    text(s.station) ??
-    (zone.length ? t("Rien en lecture") : t("Aucune enceinte"))
-  const subtitle = [text(s.artist), text(s.title) ? text(s.station) : null]
-    .filter(Boolean)
-    .join(" · ")
+  }
+  /* Played here: its speakers leave it (stopped first), then the player of this browser takes it. */
+  const playHere = async () => {
+    if (here) return localDecks.setOn(d.id, false)
+    try {
+      if (s.playing === true)
+        await api.act(d.id, "audio.deck", "set", { playing: false })
+      for (const name of zone)
+        await api.act(d.id, "audio.deck", "toggle_speaker", { speaker: name })
+    } catch (e) {
+      toast.error(errorText(e))
+    } finally {
+      qc.invalidateQueries({ queryKey: ["devices"] })
+    }
+    localDecks.setOn(d.id, true)
+  }
+  const song = here && local.track ? local.queue[local.track - 1] : null
+  const title = here
+    ? (song?.title.replace(AUDIO_EXT, "") ?? t("Rien en lecture"))
+    : (text(s.title) ??
+      text(s.station) ??
+      (zone.length ? t("Rien en lecture") : t("Aucune enceinte")))
+  const subtitle = here
+    ? ""
+    : [text(s.artist), text(s.title) ? text(s.station) : null]
+        .filter(Boolean)
+        .join(" · ")
   const side = (
     <div className="flex flex-col gap-2">
       <SideButton
@@ -2132,8 +2221,8 @@ function Deck({
       )}
     </div>
   )
-  const queue = words(s.queue)
-  const track = num(s.track)
+  const queue = here ? local.queue.map((x) => x.title) : words(s.queue)
+  const track = here ? local.track : num(s.track)
   const queueHead = (
     <div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground">
       <ListMusic className="size-4 shrink-0" style={{ color }} />
@@ -2161,7 +2250,7 @@ function Deck({
       )}
       <button
         type="button"
-        disabled={!usable || !zone.length || sending !== null}
+        disabled={!usable || !heardSomewhere || sending !== null}
         onClick={() => picker.current?.click()}
         title={t("Ajouter des fichiers")}
         aria-label={t("Ajouter des fichiers")}
@@ -2303,7 +2392,7 @@ function Deck({
                     {title.replace(AUDIO_EXT, "") || t("Sans titre")}
                   </span>
                 </button>
-                {s.sync !== undefined && (
+                {s.sync !== undefined && !here && (
                   <TrackColor
                     title={title}
                     color={words(s.track_colors)[i] ?? ""}
@@ -2376,7 +2465,7 @@ function Deck({
         </button>
         <button
           type="button"
-          disabled={!usable || !zone.length}
+          disabled={!usable || !heardSomewhere}
           onClick={() => send("set", { playing: !playing })}
           aria-label={playing ? t("Pause") : t("Lecture")}
           className="grid size-15 place-items-center rounded-2xl text-primary-foreground disabled:opacity-50"
@@ -2447,9 +2536,39 @@ function Deck({
             </div>
           </div>
         ) : panel === "lights" ? (
-          <DeckLights d={d} color={color} usable={usable} send={send} />
+          <>
+            {here && (
+              <p className="mb-2 text-xs text-muted-foreground">
+                {t(
+                  "Pendant la lecture sur cet appareil, les lumières ne suivent pas la musique : Breezone ne sait pas ce qu'il joue."
+                )}
+              </p>
+            )}
+            <DeckLights d={d} color={color} usable={usable} send={send} />
+          </>
         ) : (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              disabled={!usable}
+              onClick={() => void playHere()}
+              aria-pressed={here}
+              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs disabled:opacity-50"
+              style={
+                here
+                  ? {
+                      background: color,
+                      borderColor: "transparent",
+                      color: "var(--color-primary-foreground)",
+                      fontWeight: 600,
+                    }
+                  : undefined
+              }
+            >
+              <Laptop className="size-3.5" />
+              {t("Cet appareil")}
+            </button>
+            <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
             {speakers.length ? (
               speakers.map((name) => {
                 const mine = zone.includes(name)
@@ -2458,7 +2577,15 @@ function Deck({
                     key={name}
                     type="button"
                     disabled={!usable}
-                    onClick={() => send("toggle_speaker", { speaker: name })}
+                    onClick={() => {
+                      if (here) localDecks.setOn(d.id, false)
+                      act.mutate({
+                        d,
+                        trait: "audio.deck",
+                        action: "toggle_speaker",
+                        params: { speaker: name },
+                      })
+                    }}
                     className="rounded-full border px-2.5 py-1 text-xs disabled:opacity-50"
                     style={
                       mine
@@ -2527,7 +2654,7 @@ function Deck({
           if (!e.dataTransfer.files.length) return
           e.preventDefault()
           setDropping(false)
-          if (!zone.length) {
+          if (!heardSomewhere) {
             toast.error(
               t("Donnez d'abord une enceinte à la platine (bouton ENCEINTES).")
             )
@@ -2552,10 +2679,17 @@ function Deck({
                 {subtitle || " "}
               </div>
             </div>
-            {!!zone.length && (
-              <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-                {zone.join(" + ")}
+            {here ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                <Laptop className="size-3" />
+                {t("Cet appareil")}
               </span>
+            ) : (
+              !!zone.length && (
+                <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                  {zone.join(" + ")}
+                </span>
+              )
             )}
           </div>
           <div className="mt-2 flex justify-between text-[11px] text-muted-foreground tabular-nums">
@@ -2658,16 +2792,16 @@ function Mixer({
           type="button"
           disabled={!usable}
           onClick={() =>
-            decks.forEach(
-              (d) =>
-                d &&
-                act.mutate({
-                  d,
-                  trait: "audio.deck",
-                  action: "set",
-                  params: { playing: false },
-                })
-            )
+            decks.forEach((d) => {
+              if (!d) return
+              if (localDecks.isOn(d.id)) return localDecks.pause(d.id)
+              act.mutate({
+                d,
+                trait: "audio.deck",
+                action: "set",
+                params: { playing: false },
+              })
+            })
           }
           className="rounded-full border px-2.5 py-1 text-[11px] font-medium"
         >
@@ -2786,6 +2920,27 @@ export function AmbianceConsole({
   const mixer = parts.find((p) => p.block === "mixer")
   const deckDevices = decks.map((p) => of(String(p.reference)))
   const speakers = words(stateOf(deckDevices[0] ?? deckDevices[1]).speakers)
+  /* The decks played here: the level of each, as the table sets its speakers'. */
+  const tableState = stateOf(mixer ? of(String(mixer.reference)) : undefined)
+  const crossfader = num(tableState.crossfader) ?? 50
+  const master = num(tableState.master) ?? 100
+  const levels = deckDevices.map(
+    (d) => [d?.id, num(stateOf(d).volume) ?? 100] as const
+  )
+  const levelKey = JSON.stringify(levels)
+  useEffect(() => {
+    levels.forEach(([id, volume], i) => {
+      if (id !== undefined)
+        localDecks.setLevel(
+          id,
+          (volume / 100) *
+            deckShare(i === 0 ? 0 : 1, crossfader) *
+            (master / 100)
+        )
+    })
+    // `levels` is read through its key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [levelKey, crossfader, master])
   // The console's padding (2 × 14 px) and border taken off.
   const inner = width - 30
   const row = inner >= 2 * DECK_MIN + TABLE_W + 2 * GAP
@@ -3179,9 +3334,10 @@ export function MusicLibrary({
   const favorites = [
     ...new Set(devices.flatMap((d) => words(stateOf(d).favorites))),
   ].filter((f) => f.toLowerCase().includes(search.trim().toLowerCase()))
-  const hasSpeaker = devices.map(
-    (d) => words(stateOf(d).zone_speakers).length > 0
-  )
+  const hasZone = devices.map((d) => words(stateOf(d).zone_speakers).length > 0)
+  const playsHere = useLocalOn(devices.map((d) => d?.id))
+  /* The songs go to a deck with speakers or played here; the favourites, to speakers only. */
+  const hasSpeaker = hasZone.map((z, i) => z || playsHere[i])
   const tabButton = (
     id: "favorites" | "folder" | "scenarios",
     label: string
@@ -3290,7 +3446,7 @@ export function MusicLibrary({
               <span className="min-w-0 flex-1 truncate">{f}</span>
               <DeckButtons
                 devices={devices}
-                hasSpeaker={hasSpeaker}
+                hasSpeaker={hasZone}
                 focus={focus}
                 onLoad={(d) =>
                   act.mutate({

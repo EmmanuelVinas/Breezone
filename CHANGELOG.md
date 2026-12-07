@@ -6,6 +6,13 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A deck of the ambience page can play on this device instead of speakers (« This device » in its
+  speakers panel): the browser plays its playlist, and when both decks play here the crossfader,
+  their volumes and the main volume mix them on the spot. Only the songs Breezone serves (albums,
+  files dropped), not the favourites of the speakers; the lights do not follow it (web).
+
 ## [0.16.0-beta.1] - 2026-12-07
 
 ### Changed

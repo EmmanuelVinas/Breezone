@@ -2003,6 +2003,11 @@ const es: Record<string, string> = {
   "charger sur la platine A ou B": "cargar en el plato A o B",
   "charger sur la platine {deck}": "cargar en el plato {deck}",
   Favoris: "Favoritos",
+  "Un favori se joue sur des enceintes, pas sur cet appareil.":
+    "Un favorito suena en altavoces, no en este dispositivo.",
+  "Lecture impossible : « {title} »": "No se puede reproducir « {title} »",
+  "Pendant la lecture sur cet appareil, les lumières ne suivent pas la musique : Breezone ne sait pas ce qu'il joue.":
+    "Mientras suena en este dispositivo, las luces no siguen la música: Breezone no sabe lo que reproduce.",
   "Chercher un favori…": "Buscar un favorito…",
   "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s'affichent ici.":
     "Primero dé un altavoz a un plato (botón ALTAVOCES): sus favoritos aparecen aquí.",
