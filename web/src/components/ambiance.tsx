@@ -9,7 +9,12 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  useIsFetching,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import {
   ChevronRight,
   Folder,
@@ -22,6 +27,7 @@ import {
   Music,
   Pause,
   Play,
+  RefreshCw,
   SkipBack,
   SkipForward,
   Speaker,
@@ -3408,6 +3414,23 @@ function FolderBrowser({
   )
 }
 
+/** Reads the folder of the library again, turning while the folders come back. */
+function RescanButton({ onClick }: { onClick: () => void }) {
+  const reading = useIsFetching({ queryKey: ["media-folder"] }) > 0
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={reading}
+      aria-label={t("Actualiser")}
+      title={t("Actualiser")}
+      className="grid size-9 place-items-center rounded-xl border text-muted-foreground hover:text-foreground disabled:opacity-70"
+    >
+      <RefreshCw className={cn("size-4", reading && "animate-spin")} />
+    </button>
+  )
+}
+
 /** The music to load on the decks: the favourites of the speakers and the albums of the folder
  * the module offers (dragged on a wheel, or « A » / « B »). */
 export function MusicLibrary({
@@ -3421,6 +3444,7 @@ export function MusicLibrary({
 }) {
   const { of } = useTable(module)
   const act = useAct()
+  const qc = useQueryClient()
   const [search, setSearch] = useState("")
   const [chosen, setChosen] = useState<
     "favorites" | "folder" | "scenarios" | null
@@ -3499,6 +3523,14 @@ export function MusicLibrary({
           }
           className="h-9 w-64 max-w-full rounded-xl border bg-transparent px-3 text-sm"
         />
+        {/* The folder read again: albums added since. */}
+        {tab === "folder" && (
+          <RescanButton
+            onClick={() =>
+              qc.invalidateQueries({ queryKey: ["media-folder", module] })
+            }
+          />
+        )}
       </div>
       <LanAddress />
       {tab === "scenarios" ? (

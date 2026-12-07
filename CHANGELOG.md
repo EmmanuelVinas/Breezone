@@ -10,6 +10,8 @@ All notable changes are documented here. The format follows
 
 - A deck played on this device has a speed knob (50 to 150 %, the pitch kept or following, as a
   record), and its bass and treble now work there too (web).
+- A refresh button in the albums of the ambience library reads the folder again, to see the
+  albums added since (web).
 
 ### Fixed
 
