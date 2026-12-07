@@ -6,6 +6,16 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-07
+
+The first stable release of 0.15: everything of its betas below, above all cameras (a « Generic
+camera » module for any camera with a still image or an RTSP stream, their live view on the web and
+in the app, a camera as a block of a home page); Linky read again through the new routes of Enedis,
+its history imported from a CSV file and shared between servers with the price of the electricity;
+an energy page that offers only the periods with data; scenarios of the ambience page whose
+crossfader may stop in the middle; the app on Firebase, Kotlin 2.5 and Compose Multiplatform 1.13;
+and what follows.
+
 ## [0.15.0-beta.10] - 2026-12-06
 
 ### Added
