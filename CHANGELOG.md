@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0-beta.3] - 2026-12-07
+
 ### Added
 
 - A deck played on this device has a speed knob (50 to 150 %, the pitch kept or following, as a
@@ -2264,7 +2266,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.2...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.3...HEAD
+[0.16.0-beta.3]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.2...v0.16.0-beta.3
 [0.16.0-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.1...v0.16.0-beta.2
 [0.16.0-beta.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.1...v0.16.0-beta.1
 [0.15.0-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.9...v0.15.0-beta.10
