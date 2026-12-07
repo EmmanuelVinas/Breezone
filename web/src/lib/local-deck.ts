@@ -62,6 +62,8 @@ type Player = {
   gain: GainNode | null
   bass: BiquadFilterNode | null
   treble: BiquadFilterNode | null
+  /** What it plays, heard after its level: the spectrum shown over the speakers. */
+  analyser: AnalyserNode | null
   /** The gain wanted, kept until the audio graph exists. */
   level: number
   view: LocalDeck
@@ -151,6 +153,7 @@ function player(id: number): Player {
     gain: null,
     bass: null,
     treble: null,
+    analyser: null,
     level: 1,
     view: { ...OFF, ...stored(id) },
   }
@@ -222,12 +225,16 @@ function connect(p: Player) {
   tone(p)
   p.gain = context.createGain()
   p.gain.gain.value = p.level
+  p.analyser = context.createAnalyser()
+  p.analyser.fftSize = 512
+  p.analyser.smoothingTimeConstant = 0.75
   // The gain alone sets the level from now on.
   p.audio.volume = 1
   node
     .connect(p.bass)
     .connect(p.treble)
     .connect(p.gain)
+    .connect(p.analyser)
     .connect(context.destination)
 }
 
@@ -392,6 +399,39 @@ export const localDecks = {
       p.gain.gain.setTargetAtTime(p.level, context.currentTime, 0.05)
     else if (!p.gain) p.audio.volume = Math.min(1, p.level)
   },
+}
+
+let bins: Uint8Array<ArrayBuffer> | null = null
+
+/** The sound of the decks playing here, in `columns` bands from the bass to the treble (0 to 1,
+ * the loudest deck in each); null when none plays here. */
+export function localSpectrum(columns: number): number[] | null {
+  const playing = [...players.values()].filter(
+    (p) => p.view.on && p.view.playing && p.analyser
+  )
+  if (!playing.length) return null
+  const out = new Array<number>(columns).fill(0)
+  for (const p of playing) {
+    const a = p.analyser!
+    if (bins?.length !== a.frequencyBinCount)
+      bins = new Uint8Array(a.frequencyBinCount)
+    a.getByteFrequencyData(bins)
+    // Bands spread as the ear hears, about 40 Hz to 16 kHz.
+    const hz = a.context.sampleRate / a.fftSize
+    const low = Math.max(1, 40 / hz)
+    const high = Math.min(bins.length - 1, 16000 / hz)
+    for (let i = 0; i < columns; i++) {
+      const from = Math.floor(low * (high / low) ** (i / columns))
+      const to = Math.max(
+        from + 1,
+        Math.floor(low * (high / low) ** ((i + 1) / columns))
+      )
+      let peak = 0
+      for (let b = from; b < to; b++) peak = Math.max(peak, bins[b])
+      out[i] = Math.max(out[i], peak / 255)
+    }
+  }
+  return out
 }
 
 /** What a deck plays here, followed. */

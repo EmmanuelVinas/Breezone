@@ -18,6 +18,8 @@ All notable changes are documented here. The format follows
 
 - The speed knob of a deck played on this device goes from 25 to 300 %, finer around 100 % (its
   turn follows ratios), and a double click on it gives back 100 % (web).
+- The equalizer over the speakers moves while a deck plays on this device too, and then shows the
+  real spectrum of what plays (the speakers keep an animation: Sonos does not give the sound) (web).
 
 ## [0.16.0-beta.3] - 2026-12-07
 

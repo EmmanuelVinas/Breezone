@@ -51,6 +51,7 @@ import { deckLook, useLiveLight } from "@/lib/live-light"
 import {
   deckShare,
   localDecks,
+  localSpectrum,
   RATE_MAX,
   RATE_MIN,
   useLocalDeck,
@@ -457,7 +458,7 @@ function DeckTag({ deck }: { deck: 0 | 1 | null }) {
 
 /** Columns of coloured cells and their reflection behind the speakers, moving while one plays
  * (higher as its volume rises), dying down when all stop. Sonos does not give the sound itself:
- * an animation, not the spectrum of the track. */
+ * for speakers, an animation; for the decks played in this browser, the spectrum of what plays. */
 function Equalizer({ level }: { level: number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const target = useRef(level)
@@ -485,20 +486,22 @@ function Equalizer({ level }: { level: number }) {
       const w = c.width
       const h = c.height
       g.clearRect(0, 0, w, h)
-      shown += (target.current - shown) * 0.04
+      const live = localSpectrum(columns)
+      shown += ((live ? 1 : target.current) - shown) * 0.04
       t += still ? 0 : 0.016
       if (shown > 0.01) {
         const cw = w / columns
         const base = h * 0.72
         const cell = h * 0.035
         for (let i = 0; i < columns; i++) {
-          const wave =
-            0.25 +
-            0.55 *
-              Math.abs(
-                Math.sin(t * 1.7 + i * 0.55) * Math.cos(t * 0.9 + i * 0.23)
-              ) +
-            (still ? 0 : 0.2 * Math.random())
+          const wave = live
+            ? live[i]
+            : 0.25 +
+              0.55 *
+                Math.abs(
+                  Math.sin(t * 1.7 + i * 0.55) * Math.cos(t * 0.9 + i * 0.23)
+                ) +
+              (still ? 0 : 0.2 * Math.random())
           heights[i] += (wave * shown - heights[i]) * 0.25
           const cells = Math.round(heights[i] * 14)
           const hue = 280 - i * (300 / columns)
