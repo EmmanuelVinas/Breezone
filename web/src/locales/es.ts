@@ -2002,7 +2002,7 @@ const es: Record<string, string> = {
   "Fondu vers B →": "Fundido hacia B →",
   "charger sur la platine A ou B": "cargar en el plato A o B",
   "charger sur la platine {deck}": "cargar en el plato {deck}",
-  "Favoris Sonos": "Favoritos de Sonos",
+  Favoris: "Favoritos",
   "Chercher un favori…": "Buscar un favorito…",
   "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s'affichent ici.":
     "Primero dé un altavoz a un plato (botón ALTAVOCES): sus favoritos aparecen aquí.",
@@ -2665,7 +2665,7 @@ const es: Record<string, string> = {
   "Platine A": "Plato A",
   "Platine B": "Plato B",
   "A + B · même musique": "A + B · misma música",
-  "Favori Sonos": "Favorito de Sonos",
+  Favori: "Favorito",
   "Choisir un favori": "Elegir un favorito",
   "Lumières de la platine": "Luces del plato",
   "Fondu au départ": "Fundido al inicio",

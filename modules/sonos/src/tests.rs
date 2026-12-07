@@ -384,9 +384,24 @@ fn files_go_through_the_queue() {
     household();
     sonos.act("RINCON_BBB01400", "media.player", "play_track", &p(json!({"track": 3}))).unwrap();
     assert!(did("192.168.1.29", "Seek").unwrap().contains("<Target>3</Target>"));
-    for bad in [json!({"url": "file:///etc/passwd"}), json!({"url": "https://x/y.mp3"}), json!({})] {
+    for bad in [json!({"url": "file:///etc/passwd"}), json!({"url": "https://x/y.mp3"}), json!({"url": "/api/devices"}), json!({})] {
         assert!(sonos.act("RINCON_BBB01400", "media.player", "play_url", &p(bad.clone())).is_err(), "{bad}");
     }
+}
+
+#[test]
+fn a_song_of_breezone_comes_as_its_path() {
+    household();
+    let sonos: Sonos = testing::open(json!({"host": "192.168.1.27"}), None);
+    let path = "/media/folder/abc/ambiance/Jazz/01%20-%20So%20What.mp3";
+    // While Breezone does not know its address on the local network, the speakers could not fetch it.
+    let refused = sonos.act("RINCON_BBB01400", "media.player", "play_url", &p(json!({"url": path}))).unwrap_err();
+    assert!(refused.to_string().contains("local network"), "{refused}");
+    testing::set_lan_base("http://192.168.1.10:8427");
+    sonos.act("RINCON_BBB01400", "media.player", "play_url", &p(json!({"url": path}))).unwrap();
+    let add = did("192.168.1.29", "AddURIToQueue").unwrap();
+    assert!(add.contains(&format!("<EnqueuedURI>http://192.168.1.10:8427{path}</EnqueuedURI>")), "{add}");
+    assert!(add.contains("01%20-%20So%20What.mp3"), "named after its file: {add}");
 }
 
 #[test]

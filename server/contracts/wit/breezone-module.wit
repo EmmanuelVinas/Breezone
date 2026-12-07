@@ -21,7 +21,8 @@
 // song Breezone serves is along its length). Version 1.7: two kinds of subscriptions, `tick://<ms>`
 // (a beat: `on-message` every `ms`, its data the time in milliseconds) and `dtls://host:port` (DTLS
 // keyed by a shared secret, the headers `psk-identity` and `psk` in hexadecimal: a stream of
-// frames to a bridge of lights).
+// frames to a bridge of lights). Version 1.8: `host.lan-url` (the address at which a device of the
+// local network reaches a file Breezone serves).
 package breezone:module@1.0.0;
 
 interface types {
@@ -257,6 +258,12 @@ interface host {
     /// values a second, 0 to 255, worked out once. The first ask answers "pending" while it is
     /// worked out; a link of anything else is refused (1.6).
     media-profile: func(url: string) -> result<list<u8>, string>;
+
+    /// The address at which a device of the local network (a speaker) reaches what Breezone
+    /// serves at `path` (`/media/…`, as the server gives its songs): `http://<address>:<port>` and
+    /// the path. Refused while that address is unknown (a container whose address nobody gave)
+    /// and for any other path (1.8).
+    lan-url: func(path: string) -> result<string, string>;
 }
 
 interface driver {

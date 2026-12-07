@@ -34,7 +34,7 @@ import {
 import { Link } from "react-router"
 import { toast } from "sonner"
 import type { Automation, AutomationInput, DeviceView } from "@/lib/api"
-import { api, ApiError, currentUser } from "@/lib/api"
+import { api, currentUser } from "@/lib/api"
 import { deviceType } from "@/lib/device-icons"
 import { errorText } from "@/lib/format"
 import { t, tn } from "@/lib/i18n"
@@ -2064,8 +2064,6 @@ function Deck({
       }
       onQueue(true)
     } catch (e) {
-      if (e instanceof ApiError && e.data.code === "lan_url")
-        qc.invalidateQueries({ queryKey: ["media-settings"] })
       toast.error(errorText(e))
     } finally {
       setSending(null)
@@ -3002,9 +3000,10 @@ function FolderBrowser({
     queryFn: () => api.mediaFolder(module, path),
   })
   const [loading, setLoading] = useState(false)
-  const songs = (folder.data?.tracks ?? []).flatMap((s) =>
-    s.url ? [{ url: s.url, title: s.title }] : []
-  )
+  const songs = (folder.data?.tracks ?? []).map((s) => ({
+    url: s.url,
+    title: s.title,
+  }))
   /* « A » / « B » add to the end of the playlist; replacing what plays is asked in the menu of a
    * title (play now, or after the title playing). */
   const load = async (task: () => Promise<void>) => {
@@ -3219,12 +3218,12 @@ export function MusicLibrary({
         {hasFolder || scenarios ? (
           <>
             {hasFolder && tabButton("folder", t("Albums"))}
-            {tabButton("favorites", t("Favoris Sonos"))}
+            {tabButton("favorites", t("Favoris"))}
             {scenarios && tabButton("scenarios", t("Scénarios"))}
           </>
         ) : (
           <span className="rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
-            {t("Favoris Sonos")}
+            {t("Favoris")}
           </span>
         )}
         <input

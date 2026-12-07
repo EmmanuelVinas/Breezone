@@ -1075,8 +1075,9 @@ export type MediaFolder = {
   configured: boolean
   path: string
   folders: string[]
-  /** `url`: the link the speakers play, none while Breezone's address on the local network is unknown. */
-  tracks: { name: string; title: string; url: string | null }[]
+  /** `url`: its signed path on the server (`/media/folder/…`), played as it is by a browser; the
+   * module of a speaker makes it an address of the local network. */
+  tracks: { name: string; title: string; url: string }[]
   truncated: boolean
   /** Why the folder set cannot be shown (missing, not readable). */
   problem?: string | null
@@ -1760,7 +1761,7 @@ export const api = {
   surplus: () => request<SurplusView>("GET", "/api/surplus"),
   traits: () => request<TraitInfo[]>("GET", "/api/traits"),
   uiPages: () => request<UiPage[]>("GET", "/api/ui/pages"),
-  /** A song dropped on a deck: kept a day by the server, the link the speakers play. */
+  /** A song dropped on a deck: kept a day by the server, its signed path there (`/media/…`). */
   uploadMedia: (file: File) =>
     request<{ url: string; title: string }>(
       "POST",

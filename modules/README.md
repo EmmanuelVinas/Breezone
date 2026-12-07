@@ -140,8 +140,14 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
 - A folder of the server to offer, read only (the albums of a table of ambience):
   `permissions.folder` names the environment variable an administrator sets to it, always one of
   the module's own (`BREEZONE_<ID>_…`: `"BREEZONE_AMBIANCE_MUSIC"`). The module never opens it:
-  Breezone lists it (`GET /api/media/folder?module=<id>&path=…`) and serves its audio files to the
-  speakers through signed links, which the page then plays with the module's actions (`play_url`).
+  Breezone lists it (`GET /api/media/folder?module=<id>&path=…`) and serves its audio files
+  through signed paths (`/media/…`), which the page then plays with the module's actions
+  (`play_url`).
+- The address of a file Breezone serves on the local network (interface 1.8: `"api": "^1.8"`):
+  `host::lan_url(path)` makes a signed path (`/media/…`) the address a device of the local network
+  fetches (`http://<address>:<port>/media/…`), refused while Breezone does not know its address
+  there. The Sonos module gives its speakers the songs so; a browser plays the path as it is. The
+  bench sets that address with `testing::set_lan_base`.
 - A page of its own in the web and the app: `pages` of its manifest, made of the blocks of
   `contracts/ui.json` (`devices`, `console`, `deck`, `mixer`, `pads`, `library`), which each client
   draws with its own components (`GET /api/ui/pages`). No HTML, no code of interface: a client that

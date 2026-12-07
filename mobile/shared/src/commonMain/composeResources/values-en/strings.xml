@@ -586,7 +586,7 @@
     <string name="ambiance_crossfader">Crossfader</string>
     <string name="ambiance_deck">Deck %1$s</string>
     <string name="ambiance_library">Library</string>
-    <string name="ambiance_favorites">Sonos favourites</string>
+    <string name="ambiance_favorites">Favourites</string>
     <string name="ambiance_library_empty">First give a deck a speaker (SPEAKERS button): its favourites show here.</string>
     <string name="ambiance_albums">Albums</string>
     <string name="ambiance_play_all">Play all</string>

@@ -600,7 +600,7 @@
     <string name="ambiance_crossfader">Crossfader</string>
     <string name="ambiance_deck">Platine %1$s</string>
     <string name="ambiance_library">Bibliothèque</string>
-    <string name="ambiance_favorites">Favoris Sonos</string>
+    <string name="ambiance_favorites">Favoris</string>
     <string name="ambiance_library_empty">Donnez d’abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s’affichent ici.</string>
     <string name="ambiance_albums">Albums</string>
     <string name="ambiance_play_all">Tout jouer</string>

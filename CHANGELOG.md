@@ -6,6 +6,13 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The songs of the music library and the files dropped on a deck now travel as paths of the server
+  (`/media/…`): the Sonos module (1.5.0) makes them the address its speakers fetch on the local
+  network, through the new module interface 1.8 (`host::lan_url`). Update the Sonos module with the
+  server. The ambience page says « Favourites » instead of « Sonos favourites » (web, app).
+
 ## [0.15.1] - 2026-12-07
 
 ### Changed

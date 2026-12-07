@@ -279,7 +279,7 @@ fn the_effects_bring_the_colour_to_life() {
 
 fn basque() -> Value {
     json!({"name": "Soirée basque", "steps": [
-        {"deck": "a", "songs": [{"url": "http://192.168.1.10:8427/media/s1/a.mp3", "title": "Lapitxuri"}], "color": "#3366ff", "effect": "fixed", "fade_s": 10, "next": "after", "after_s": 60},
+        {"deck": "a", "songs": [{"url": "/media/folder/s1/ambiance/a.mp3", "title": "Lapitxuri"}], "color": "#3366ff", "effect": "fixed", "fade_s": 10, "next": "after", "after_s": 60},
         {"deck": "b", "favorite": "Calme", "color": "#ff0000", "effect": "beat", "fade_s": 0, "next": "end"},
         {"deck": "both", "favorite": "Radio Jazz", "color": "#00ff00", "effect": "cycle", "next": "manual"}
     ]})

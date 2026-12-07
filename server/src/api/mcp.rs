@@ -342,7 +342,7 @@ fn tools() -> Vec<Tool> {
         Tool {
             name: "media_folder",
             description: "The sub-folders and songs of a folder of the music library a module offers (`module`: its id, see list_modules; \
-the ambience table is the module `ambiance`), each song with the `url` the speakers play. `path` is relative to the library \
+the ambience table is the module `ambiance`), each song with its `url` (its signed path on the server, to give as it is to play_url or a scenario). `path` is relative to the library \
 (\"Jazz/Kind of Blue\"), empty for its root.",
             effect: Read,
             params: || (json!({"module": {"type": "string"}, "path": {"type": "string"}}), &["module"]),

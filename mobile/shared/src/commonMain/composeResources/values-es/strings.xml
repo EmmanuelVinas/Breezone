@@ -582,7 +582,7 @@
     <string name="ambiance_crossfader">Crossfader</string>
     <string name="ambiance_deck">Plato %1$s</string>
     <string name="ambiance_library">Biblioteca</string>
-    <string name="ambiance_favorites">Favoritos de Sonos</string>
+    <string name="ambiance_favorites">Favoritos</string>
     <string name="ambiance_library_empty">Primero dé un altavoz a un plato (botón ALTAVOCES): sus favoritos aparecen aquí.</string>
     <string name="ambiance_albums">Álbumes</string>
     <string name="ambiance_play_all">Reproducir todo</string>

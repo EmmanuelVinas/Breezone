@@ -629,7 +629,7 @@ function StepEditor({
           }}
           options={[
             { id: "songs", label: t("Albums") },
-            { id: "favorite", label: t("Favori Sonos") },
+            { id: "favorite", label: t("Favori") },
           ]}
         />
         {source === "favorite" ? (
@@ -637,7 +637,7 @@ function StepEditor({
             value={step.favorite ?? ""}
             onValueChange={(favorite) => onChange({ favorite })}
           >
-            <SelectTrigger className="w-72" aria-label={t("Favori Sonos")}>
+            <SelectTrigger className="w-72" aria-label={t("Favori")}>
               <SelectValue placeholder={t("Choisir un favori")} />
             </SelectTrigger>
             <SelectContent>
@@ -825,9 +825,10 @@ function SongPicker({
     queryKey: ["media-folder", module, path],
     queryFn: () => api.mediaFolder(module, path),
   })
-  const playable = (folder.data?.tracks ?? []).flatMap((s) =>
-    s.url ? [{ url: s.url, title: s.title }] : []
-  )
+  const playable = (folder.data?.tracks ?? []).map((s) => ({
+    url: s.url,
+    title: s.title,
+  }))
   const crumbs = path ? path.split("/") : []
   return (
     <div className="grid gap-2">
@@ -904,9 +905,8 @@ function SongPicker({
               <button
                 key={`t-${s.name}`}
                 type="button"
-                disabled={!s.url}
                 onClick={() =>
-                  s.url && onChange([...songs, { url: s.url, title: s.title }])
+                  onChange([...songs, { url: s.url, title: s.title }])
                 }
                 className="flex items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted disabled:opacity-50"
               >

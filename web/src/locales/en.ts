@@ -1980,7 +1980,7 @@ const en: Record<string, string> = {
   "Fondu vers B →": "Fade to B →",
   "charger sur la platine A ou B": "load on deck A or B",
   "charger sur la platine {deck}": "load on deck {deck}",
-  "Favoris Sonos": "Sonos favourites",
+  Favoris: "Favourites",
   "Chercher un favori…": "Search a favourite…",
   "Donnez d'abord une enceinte à une platine (bouton ENCEINTES) : ses favoris s'affichent ici.":
     "First give a deck a speaker (SPEAKERS button): its favourites show here.",
@@ -2638,7 +2638,7 @@ const en: Record<string, string> = {
   "Platine A": "Deck A",
   "Platine B": "Deck B",
   "A + B · même musique": "A + B · same music",
-  "Favori Sonos": "Sonos favourite",
+  Favori: "Favourite",
   "Choisir un favori": "Choose a favourite",
   "Lumières de la platine": "Lights of the deck",
   "Fondu au départ": "Fade at the start",

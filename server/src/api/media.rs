@@ -1,8 +1,10 @@
 //! Audio files dropped from the browser onto a deck of the table of ambience: kept for a day on
-//! the server, and served to the speakers of the local network through a signed link (a speaker
-//! has no session). The same for the albums of the folder a module offers (`permissions.folder`
-//! of its manifest, set by a variable of the server): listed and served read only. Where the speakers reach Breezone is its address on the local network: found
-//! by itself outside a container, given once by an administrator inside one.
+//! the server, and served through a signed link (`/media/…`: a speaker has no session). The same
+//! for the albums of the folder a module offers (`permissions.folder` of its manifest, set by a
+//! variable of the server): listed and served read only. The links are paths of this server, which
+//! a browser plays as they are; a module that hands one to a device of the local network makes it
+//! an address there with `host::lan_url` (`lan_address`): Breezone's own on the local network,
+//! found by itself outside a container, given once by an administrator inside one.
 
 use crate::auth::{AdminUser, AuthUser};
 use crate::error::{ApiError, ApiResult};
@@ -102,6 +104,18 @@ async fn lan_url(state: &AppState) -> (Option<String>, bool) {
         }
     }
     (crate::db::get_setting(&state.db, FOUND_SETTING).await.ok().flatten(), true)
+}
+
+/// The address at which a device of the local network reaches what this server serves at `path`
+/// (`/media/…`), for the modules (`host::lan_url`): the reason in English when it cannot be told.
+pub async fn lan_address(state: &AppState, path: &str) -> Result<String, String> {
+    if !path.starts_with("/media/") || path.contains(char::is_whitespace) {
+        return Err(format!("{path}: not a path of what Breezone serves (/media/…)"));
+    }
+    match lan_url(state).await {
+        (Some(base), _) => Ok(format!("{base}{path}")),
+        (None, _) => Err("the address of Breezone on the local network is unknown: give it in Settings › Servers".into()),
+    }
 }
 
 /// "192.168.1.20" in "192.168.1.0/24".
@@ -217,7 +231,7 @@ pub struct UploadQuery {
 
 #[derive(Serialize)]
 pub struct Uploaded {
-    /// The link the speakers play.
+    /// Its signed path on this server (`/media/…`).
     pub url: String,
     /// Its name without the extension.
     pub title: String,
@@ -226,17 +240,6 @@ pub struct Uploaded {
 /// Keeps a file dropped on a deck for a day (written as it comes: never whole in memory).
 pub async fn upload(State(state): State<AppState>, _user: AuthUser, Query(q): Query<UploadQuery>, request: Request) -> ApiResult<(StatusCode, Json<Uploaded>)> {
     learn(&state, request.headers()).await;
-    let (Some(base), _) = lan_url(&state).await else {
-        return Err(ApiError::new(
-            StatusCode::CONFLICT,
-            crate::text!(
-                "Indiquez d'abord l'adresse de Breezone sur le réseau local : les enceintes y prennent les fichiers",
-                "First give the address of Breezone on the local network: the speakers take the files there",
-                "Indique primero la dirección de Breezone en la red local: los altavoces toman los archivos allí"
-            ),
-        )
-        .with_detail("code", "lan_url"));
-    };
     let ext = q.name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
     if !KINDS.iter().any(|(k, _)| *k == ext) {
         return Err(ApiError::bad_request(crate::text!(
@@ -275,7 +278,7 @@ pub async fn upload(State(state): State<AppState>, _user: AuthUser, Query(q): Qu
     let sig = signature(&state.data_key, &file);
     // Its name at the end of the link: what a speaker shows until it has read the tags of the file.
     let shown = if title.is_empty() { String::new() } else { format!("/{}.{ext}", encode(&title)) };
-    Ok((StatusCode::CREATED, Json(Uploaded { url: format!("{base}/media/{sig}/{file}{shown}"), title })))
+    Ok((StatusCode::CREATED, Json(Uploaded { url: format!("/media/{sig}/{file}{shown}"), title })))
 }
 
 /// The same with the name of the file after it (`/media/{sig}/{file}/Minor%20Swing.mp3`): only
@@ -393,8 +396,8 @@ pub struct Track {
     /// Its name in the folder ("01 - Minor Swing.mp3").
     pub name: String,
     pub title: String,
-    /// The link the speakers play (none while the address of Breezone on the local network is unknown).
-    pub url: Option<String>,
+    /// Its signed path on this server (`/media/folder/…`).
+    pub url: String,
 }
 
 #[derive(Serialize)]
@@ -423,7 +426,6 @@ pub async fn folder(State(state): State<AppState>, _user: AuthUser, headers: Hea
     let here = inside(&root, &parts).await.filter(|p| p.is_dir()).ok_or_else(not_found)?;
     let path = parts.join("/");
     learn(&state, &headers).await;
-    let (base, _) = lan_url(&state).await;
     let mut entries = match tokio::fs::read_dir(&here).await {
         Ok(entries) => entries,
         Err(e) => return Ok(Json(Folder { path, ..empty(true, Some(folder_problem(&here, Some(&e)))).0 })),
@@ -450,11 +452,9 @@ pub async fn folder(State(state): State<AppState>, _user: AuthUser, headers: Hea
         .into_iter()
         .map(|name| {
             let file = if path.is_empty() { name.clone() } else { format!("{path}/{name}") };
-            let url = base.as_ref().map(|base| {
-                let sig = folder_signature(&state.data_key, &q.module, &file);
-                let encoded: Vec<String> = file.split('/').map(encode).collect();
-                format!("{base}/media/folder/{sig}/{}/{}", q.module, encoded.join("/"))
-            });
+            let sig = folder_signature(&state.data_key, &q.module, &file);
+            let encoded: Vec<String> = file.split('/').map(encode).collect();
+            let url = format!("/media/folder/{sig}/{}/{}", q.module, encoded.join("/"));
             Track { title: title_of(&name), name, url }
         })
         .collect();

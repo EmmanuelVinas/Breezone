@@ -62,7 +62,8 @@ impl Step {
             .flatten()
             .filter_map(|s| {
                 let url = s["url"].as_str()?.trim();
-                url.starts_with("http").then(|| Song { url: url.to_string(), title: s["title"].as_str().unwrap_or_default().trim().to_string() })
+                // A song Breezone serves comes as its path on the server; saved earlier, as an address.
+                (url.starts_with("/media/") || url.starts_with("http")).then(|| Song { url: url.to_string(), title: s["title"].as_str().unwrap_or_default().trim().to_string() })
             })
             .take(200)
             .collect();

@@ -895,12 +895,12 @@ visible des administrateurs seulement. On ne crée pas ce type de minuterie par 
 
 | Méthode | Chemin | Description |
 |---------|--------|-------------|
-| POST 🔒 | `/api/media?name=…` | Un fichier audio (le corps tel quel, 500 Mo au plus), gardé un jour : `{url, title}`, le lien que jouent les enceintes. `409` (`code: "lan_url"`) tant que l'adresse de Breezone sur le réseau local est inconnue |
+| POST 🔒 | `/api/media?name=…` | Un fichier audio (le corps tel quel, 500 Mo au plus), gardé un jour : `{url, title}`, `url` son chemin signé sur le serveur (`/media/…`), qu'un navigateur lit tel quel et que le module d'une enceinte change en adresse du réseau local |
 | GET 🔒 | `/api/media/settings` | `{lan_url, guessed, in_container}` : où les enceintes joignent Breezone |
 | PUT 👑 | `/api/media/settings` | `{lan_url}` (null : trouvée seule), vérifiée avant d'être gardée |
-| GET 🔒 | `/api/media/folder?module=…&path=…` | Le dossier qu'offre un module (`permissions.folder` de son manifeste, la variable réglée sur le serveur, ex. `BREEZONE_AMBIANCE_MUSIC`), en lecture seule : `{configured, path, folders: [nom], tracks: [{name, title, url}], truncated}`. `url` vaut `null` tant que l'adresse sur le réseau local est inconnue ; `configured: false` sans dossier |
+| GET 🔒 | `/api/media/folder?module=…&path=…` | Le dossier qu'offre un module (`permissions.folder` de son manifeste, la variable réglée sur le serveur, ex. `BREEZONE_AMBIANCE_MUSIC`), en lecture seule : `{configured, path, folders: [nom], tracks: [{name, title, url}], truncated}`. `url` : le chemin signé du morceau sur le serveur (`/media/folder/…`) ; `configured: false` sans dossier |
 | GET 🔒 | `/api/media/profile?url=…` | Le profil sonore d'un morceau que sert ce serveur (son lien, `track_url` d'une enceinte) : dix valeurs par seconde, 0 à 255, en octets (`application/octet-stream`). `202` le temps du calcul, la première fois ; `404` pour un autre lien. La page Ambiance en anime ses spots en temps réel |
-| GET | `/media/{sig}/{fichier}`, `/media/folder/{sig}/{module}/{chemin}` | Le fichier pour une enceinte (lien signé, sans session, requêtes partielles) |
+| GET | `/media/{sig}/{fichier}`, `/media/folder/{sig}/{module}/{chemin}` | Le fichier, pour une enceinte ou un navigateur (lien signé, sans session, requêtes partielles) |
 
 ## Programmations Airzone (miroir d'Airzone Cloud)
 

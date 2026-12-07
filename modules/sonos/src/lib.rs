@@ -244,23 +244,30 @@ pub fn seconds(hms: &str) -> Option<i64> {
     (parts >= 2).then_some(total)
 }
 
-/// The address and the title of a file to play (`play_url`, `queue_url`): an address of the local
-/// network over HTTP only (the speakers fetch it).
+/// The address and the title of a file to play (`play_url`, `queue_url`). The speakers fetch it
+/// themselves, over HTTP on the local network: a song Breezone serves comes as its path on the
+/// server (`/media/…`), made the address Breezone answers at on the local network; an address
+/// `http://…` is taken as it is.
 fn file_of(params: &State) -> Result<(String, String)> {
-    let url = params
+    let given = params
         .get("url")
         .and_then(Value::as_str)
         .map(str::trim)
-        .filter(|u| u.starts_with("http://") && !u.contains(char::is_whitespace))
-        .ok_or_else(|| Error::Invalid("`url`: http://…".into()))?;
+        .filter(|u| (u.starts_with("http://") || u.starts_with("/media/")) && !u.contains(char::is_whitespace))
+        .ok_or_else(|| Error::Invalid("`url`: /media/… or http://…".into()))?;
+    let url = if given.starts_with('/') {
+        host::lan_url(given).map_err(|e| Error::Invalid(format!("the speakers fetch the files from Breezone on the local network: {e}")))?
+    } else {
+        given.to_string()
+    };
     let title = params
         .get("title")
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|t| !t.is_empty())
         .map(str::to_string)
-        .unwrap_or_else(|| url.rsplit('/').next().unwrap_or(url).to_string());
-    Ok((url.to_string(), title))
+        .unwrap_or_else(|| given.rsplit('/').next().unwrap_or(given).to_string());
+    Ok((url, title))
 }
 
 /// 102 seconds → "0:01:42", as `Seek` takes it.

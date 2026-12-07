@@ -569,6 +569,14 @@ pub mod host {
         imp::media_profile(url).ok()
     }
 
+    /// The address at which a device of the local network (a speaker) reaches a file Breezone
+    /// serves, from its path (`/media/…`, as the server lists its songs): `http://<address>:<port>`
+    /// and the path. Refused while Breezone does not know its address on the local network.
+    /// Interface 1.8: `"requires": {"api": "^1.8"}`.
+    pub fn lan_url(path: &str) -> Result<String> {
+        imp::lan_url(path).map_err(Error::Invalid)
+    }
+
     #[cfg(target_arch = "wasm32")]
     mod imp {
         use crate::bindings::breezone::module::host as h;
@@ -662,6 +670,10 @@ pub mod host {
         pub fn media_profile(url: &str) -> Result<Vec<u8>, String> {
             h::media_profile(url)
         }
+
+        pub fn lan_url(path: &str) -> Result<String, String> {
+            h::lan_url(path)
+        }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -707,6 +719,8 @@ pub mod testing {
         acted: Vec<(i64, String, String, Value)>,
         /// The profiles `host::media_profile` gives, by link, and the time `host::now` gives.
         profiles: HashMap<String, Vec<u8>>,
+        /// Where Breezone answers on the local network (`host::lan_url`), when known.
+        lan_base: Option<String>,
         now: Option<i64>,
     }
 
@@ -798,6 +812,11 @@ pub mod testing {
     /// How loud a song is, as `host::media_profile` gives it for this link.
     pub fn profile(url: &str, values: Vec<u8>) {
         with(|b| b.profiles.insert(url.to_string(), values));
+    }
+
+    /// Where Breezone answers on the local network (`http://192.168.1.10:8427`), for `host::lan_url`.
+    pub fn set_lan_base(base: &str) {
+        with(|b| b.lan_base = Some(base.to_string()));
     }
 
     /// The time `host::now` gives (unix seconds), instead of the clock.
@@ -912,6 +931,13 @@ pub mod testing {
 
         pub fn media_profile(url: &str) -> Result<Vec<u8>, String> {
             with(|b| b.profiles.get(url).cloned()).ok_or_else(|| "pending".to_string())
+        }
+
+        pub fn lan_url(path: &str) -> Result<String, String> {
+            if !path.starts_with("/media/") {
+                return Err(format!("{path}: not a path of what Breezone serves (/media/…)"));
+            }
+            with(|b| b.lan_base.clone()).map(|base| format!("{base}{path}")).ok_or_else(|| "the address of Breezone on the local network is unknown".to_string())
         }
 
         /// The bench does not wait: it counts.
