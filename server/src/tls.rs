@@ -30,7 +30,9 @@ pub fn normalize_fingerprint(s: &str) -> Option<String> {
     (hex.len() == 64).then_some(hex)
 }
 
-fn provider() -> Arc<CryptoProvider> {
+/// The ring provider: aws-lc-rs would bring post-quantum key exchange, at the cost of a C build for every target.
+#[allow(deprecated)]
+pub fn provider() -> Arc<CryptoProvider> {
     Arc::new(rustls::crypto::ring::default_provider())
 }
 

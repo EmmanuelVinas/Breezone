@@ -22,7 +22,7 @@ async fn tls_proxy(backend: u16, name: &str) -> (u16, String) {
     let der = cert.cert.der().to_vec();
     let fingerprint = breezone_server::tls::fingerprint(&der);
     let key = rustls::pki_types::PrivateKeyDer::Pkcs8(cert.signing_key.serialize_der().into());
-    let config = rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+    let config = rustls::ServerConfig::builder_with_provider(breezone_server::tls::provider())
         .with_safe_default_protocol_versions()
         .unwrap()
         .with_no_client_auth()
