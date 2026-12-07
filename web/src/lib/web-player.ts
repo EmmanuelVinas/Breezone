@@ -264,16 +264,68 @@ type Start = {
   }
 }
 
-/** Takes a stream to a volume over a time (s), on the clock of the sound. */
-function fadeTo(i: number, volume: number, seconds: number) {
+/** How a stream's level goes from where it is to where it is asked, along the time (0 → 1). */
+type Shape = "line" | "in" | "out" | "blendIn" | "blendOut"
+
+const SHAPES: Record<Exclude<Shape, "line">, (x: number) => number> = {
+  // A short crossfade: a quarter of a sine each, the two together keep the loudness.
+  in: (x) => Math.sin((x * Math.PI) / 2),
+  out: (x) => 1 - Math.cos((x * Math.PI) / 2),
+  // A DJ's blend: the stream coming rises to a part of its level in the first phrase and stays
+  // there, under the other, both playing together; it takes the rest after the swap of the basses,
+  // halfway…
+  blendIn: (x) =>
+    x < 0.3
+      ? BLEND_HOLD * Math.sin((x / 0.3) * (Math.PI / 2))
+      : x < 0.5
+        ? BLEND_HOLD
+        : BLEND_HOLD +
+          (1 - BLEND_HOLD) *
+            Math.sin((Math.min(1, (x - 0.5) / 0.15) * Math.PI) / 2),
+  // …while the one going stays whole until the swap, then steps back as the other steps up, lower
+  // still than that one held (two kicks on the beat add up), and goes in the last phrase.
+  blendOut: (x) =>
+    x < 0.5
+      ? 0
+      : x < 0.65
+        ? (1 - BLEND_TAIL) * Math.sin(((x - 0.5) / 0.15) * (Math.PI / 2))
+        : x < 0.85
+          ? 1 - BLEND_TAIL
+          : 1 -
+            BLEND_TAIL +
+            BLEND_TAIL * Math.sin(((x - 0.85) / 0.15) * (Math.PI / 2)),
+}
+/** Where the stream coming holds under the other, before the swap (about -6 dB). */
+const BLEND_HOLD = 0.5
+/** Where the stream going stays under the other, after the swap (about -12 dB). */
+const BLEND_TAIL = 0.25
+/** From that long, a crossfade is a DJ's blend (and its basses and trebles swap halfway). */
+const BLEND_S = 6
+
+/** Takes a stream to a volume over a time (s), on the clock of the sound, along a shape. */
+function fadeTo(
+  i: number,
+  volume: number,
+  seconds: number,
+  shape: Shape = "line"
+) {
   const p = player(i)
   p.view = { ...p.view, volume: within(volume, 0, 100, p.view.volume) }
   if (p.gain && context && seconds > 0) {
     const g = p.gain.gain
     const now = context.currentTime
+    const [from, to] = [g.value, level(p)]
     g.cancelScheduledValues(now)
-    g.setValueAtTime(g.value, now)
-    g.linearRampToValueAtTime(level(p), now + seconds)
+    if (shape === "line") {
+      g.setValueAtTime(from, now)
+      g.linearRampToValueAtTime(to, now + seconds)
+    } else {
+      const f = SHAPES[shape]
+      const curve = new Float32Array(64).map(
+        (_, k) => from + (to - from) * f(k / 63)
+      )
+      g.setValueCurveAtTime(curve, now, seconds)
+    }
   } else apply(p)
   update(i, {})
 }
@@ -383,6 +435,7 @@ const LATE_S = 4
 function uncue(p: Player) {
   if (p.cue) clearInterval(p.cue)
   p.cue = null
+  if (p.audio.playbackRate !== p.view.rate) p.audio.playbackRate = p.view.rate
 }
 
 /** Plays a title of the playlist (from 1), from its start or a point of it; or loads it, paused
@@ -410,36 +463,123 @@ function start(i: number, track: number, at: Start = {}) {
   if (!sync || sync.stream === i || sync.stream < 0 || sync.stream >= STREAMS)
     return play(i)
   wake(p)
+  // A new source pauses the title it replaces without telling: told here, or the server would
+  // take the title waiting for one playing.
+  p.audio.pause()
+  update(i, { playing: false })
   p.audio.load()
   p.audio.currentTime = from
   const other = player(sync.stream)
   const fading = sync.volume !== undefined
   // Silent until its point, when it fades in.
   if (fading && p.gain) p.gain.gain.value = 0
-  const go = (late: number) => {
+  const late = () =>
+    (other.audio.currentTime - sync.atMs / 1000) / other.view.rate
+  const go = () => {
     uncue(p)
-    // Late, it starts where it would be by now, so as to stay on the beat.
-    if (late > 0 && late < LATE_S)
-      p.audio.currentTime = from + late * p.view.rate
+    // Asked a little before its point, by the time it takes to sound; late, where it would be by
+    // now: on the beat either way.
+    const behind = late() + startDelay
+    const set = Math.max(0, from + behind * p.view.rate)
+    if (behind < LATE_S) p.audio.currentTime = set
     play(i)
+    const seconds = fading ? (sync.fadeMs ?? 0) / 1000 : 0
     if (fading) {
-      const seconds = (sync.fadeMs ?? 0) / 1000
-      fadeTo(i, sync.volume!, seconds)
-      if (sync.otherVolume !== undefined)
-        fadeTo(sync.stream, sync.otherVolume, seconds)
+      const blend = seconds >= BLEND_S
+      fadeTo(i, sync.volume!, seconds, blend ? "blendIn" : "in")
+      if (sync.otherVolume !== undefined) {
+        fadeTo(
+          sync.stream,
+          sync.otherVolume,
+          seconds,
+          blend ? "blendOut" : "out"
+        )
+        if (blend) swapEq(p, other, seconds)
+      }
     }
+    // Locked on the other all along the mix, both playing together.
+    if (behind < LATE_S)
+      lock(p, other, set, () => from + late() * p.view.rate, seconds)
   }
   p.cue = setInterval(() => {
     if (!other.view.playing) return
-    const left = (sync.atMs / 1000 - other.audio.currentTime) / other.view.rate
-    if (left <= 0) go(-left)
+    const left = -late() - startDelay
+    if (left <= 0) go()
     else if (left < 0.05) {
       uncue(p)
-      p.cue = setTimeout(() => go(0), left * 1000) as unknown as ReturnType<
+      p.cue = setTimeout(go, left * 1000) as unknown as ReturnType<
         typeof setInterval
       >
     }
   }, 20)
+}
+
+/** Below that, the basses of the other stream go: two basslines together only blur. */
+const BASS_CUT_DB = -18
+/** The trebles of the stream not leading, softened: it stays behind the other, not over it. */
+const TREBLE_CUT_DB = -6
+
+/** The basses and trebles swapped halfway through a long mix, as a DJ does with the EQ: the
+ * stream coming plays without its basses, its trebles softened, until then; the one going loses
+ * its basses then, and its trebles little by little until it is out. */
+function swapEq(p: Player, other: Player, seconds: number) {
+  if (!context || !p.bass || !other.bass || !p.treble || !other.treble) return
+  const now = context.currentTime
+  const half = now + seconds / 2
+  const end = now + seconds
+  const b = p.bass.gain
+  b.cancelScheduledValues(now)
+  b.setValueAtTime(BASS_CUT_DB, now)
+  b.setValueAtTime(BASS_CUT_DB, half)
+  b.linearRampToValueAtTime(p.view.bass * DB, half + 0.25)
+  const t = p.treble.gain
+  t.cancelScheduledValues(now)
+  t.setValueAtTime(p.view.treble * DB + TREBLE_CUT_DB, now)
+  t.setValueAtTime(p.view.treble * DB + TREBLE_CUT_DB, now + seconds * 0.35)
+  t.linearRampToValueAtTime(p.view.treble * DB, half)
+  const o = other.bass.gain
+  o.cancelScheduledValues(now)
+  o.setValueAtTime(other.view.bass * DB, half)
+  o.linearRampToValueAtTime(BASS_CUT_DB, half + 0.25)
+  const ot = other.treble.gain
+  ot.cancelScheduledValues(now)
+  ot.setValueAtTime(other.view.treble * DB, half)
+  ot.linearRampToValueAtTime(other.view.treble * DB + TREBLE_CUT_DB, end)
+  // Its basses and trebles back once out of the mix, for what it plays next.
+  o.setValueAtTime(other.view.bass * DB, end + 0.5)
+  ot.setValueAtTime(other.view.treble * DB, end + 0.5)
+}
+
+/** How long a title takes to sound once asked to play (s), learnt from the starts before. */
+let startDelay = 0.04
+/** How long a title sent ahead stays locked on the other stream once started (ms). */
+const LOCK_MS = 3000
+
+/** Keeps a title just started on the beat of the other stream: a lead or a lag is caught up by
+ * playing it a little slower or faster for a moment (unheard), not by a jump. `due`: where it
+ * should be now. */
+function lock(
+  p: Player,
+  other: Player,
+  set: number,
+  due: () => number,
+  mixing: number
+) {
+  const until = performance.now() + Math.max(LOCK_MS, mixing * 1000 + 1000)
+  let learnt = false
+  p.cue = setInterval(() => {
+    if (p.audio.paused || !other.view.playing || performance.now() > until)
+      return uncue(p)
+    if (p.audio.currentTime <= set) return
+    const behind = (due() - p.audio.currentTime) / p.view.rate
+    if (!learnt) {
+      learnt = true
+      startDelay = Math.min(0.25, Math.max(0, startDelay + behind / 2))
+    }
+    const nudge = Math.max(-0.04, Math.min(0.04, behind / 0.5))
+    p.audio.playbackRate =
+      p.view.rate * (1 + (Math.abs(behind) > 0.005 ? nudge : 0))
+  }, 100)
 }
 
 /** The title chosen is loaded (a page opened again has it, paused, at its start). */

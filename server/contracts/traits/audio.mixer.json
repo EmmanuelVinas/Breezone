@@ -1,8 +1,8 @@
 {
   "trait": "audio.mixer",
   "version": 1,
-  "revision": 1,
-  "since": {"scenarios": 1, "scenario_book": 1, "scenario": 1, "scenario_step": 1, "scenario_steps": 1, "scenario_next_in": 1, "save_scenario": 1, "delete_scenario": 1, "run_scenario": 1, "scenario_next": 1, "scenario_previous": 1, "stop_scenario": 1},
+  "revision": 2,
+  "since": {"scenarios": 1, "scenario_book": 1, "scenario": 1, "scenario_step": 1, "scenario_steps": 1, "scenario_next_in": 1, "save_scenario": 1, "delete_scenario": 1, "run_scenario": 1, "scenario_next": 1, "scenario_previous": 1, "stop_scenario": 1, "scenario_paused": 2, "pause_scenario": 2, "resume_scenario": 2},
   "label": { "fr": "Table de mixage", "en": "Mixing desk", "es": "Mesa de mezclas" },
   "state": [
     { "name": "crossfader", "type": "integer", "unit": "%", "min": 0, "max": 100, "label": { "fr": "Crossfader (A → B)", "en": "Crossfader (A → B)", "es": "Crossfader (A → B)" } },
@@ -13,7 +13,8 @@
     {"name": "scenario", "type": "string", "history": false, "optional": true, "label": {"fr": "Scénario en cours", "en": "Scenario playing", "es": "Escenario en curso"}},
     {"name": "scenario_step", "type": "integer", "history": false, "min": 1, "optional": true, "label": {"fr": "Étape en cours", "en": "Step playing", "es": "Paso en curso"}},
     {"name": "scenario_steps", "type": "integer", "history": false, "min": 1, "optional": true, "label": {"fr": "Étapes", "en": "Steps", "es": "Pasos"}},
-    {"name": "scenario_next_in", "type": "integer", "history": false, "unit": "s", "min": 0, "optional": true, "label": {"fr": "Étape suivante dans", "en": "Next step in", "es": "Paso siguiente en"}}
+    {"name": "scenario_next_in", "type": "integer", "history": false, "unit": "s", "min": 0, "optional": true, "label": {"fr": "Étape suivante dans", "en": "Next step in", "es": "Paso siguiente en"}},
+    {"name": "scenario_paused", "type": "bool", "history": false, "optional": true, "label": {"fr": "Scénario en pause", "en": "Scenario paused", "es": "Escenario en pausa"}}
   ],
   "actions": [
     {
@@ -37,7 +38,9 @@
     {"name": "run_scenario", "label": {"fr": "Lancer un scénario", "en": "Run a scenario", "es": "Iniciar un escenario"}, "params": [{"name": "scenario", "type": "string", "values_from": "scenarios", "label": {"fr": "Scénario", "en": "Scenario", "es": "Escenario"}}, {"name": "step", "type": "integer", "min": 1, "optional": true, "label": {"fr": "À partir de l'étape", "en": "From step", "es": "Desde el paso"}}]},
     {"name": "scenario_next", "label": {"fr": "Étape suivante", "en": "Next step", "es": "Paso siguiente"}, "params": []},
     {"name": "scenario_previous", "label": {"fr": "Étape précédente", "en": "Previous step", "es": "Paso anterior"}, "params": []},
-    {"name": "stop_scenario", "label": {"fr": "Arrêter le scénario", "en": "Stop the scenario", "es": "Detener el escenario"}, "params": []}
+    {"name": "stop_scenario", "label": {"fr": "Arrêter le scénario", "en": "Stop the scenario", "es": "Detener el escenario"}, "params": []},
+    {"name": "pause_scenario", "label": {"fr": "Mettre le scénario en pause", "en": "Pause the scenario", "es": "Pausar el escenario"}, "params": []},
+    {"name": "resume_scenario", "label": {"fr": "Reprendre le scénario", "en": "Resume the scenario", "es": "Reanudar el escenario"}, "params": []}
   ],
   "ui": {
     "kind": "other",

@@ -6,6 +6,42 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A scenario can be paused and resumed from its bar, and started over from its first step. A deck
+  paused by hand during a scenario pauses the whole scenario, which no longer moves on to the next
+  step and starts playing again (ambiance module 1.10.0).
+- A scenario step may set the volume of its decks (`volume`), to even out tracks mastered louder or
+  softer than the others (ambiance module 1.10.0).
+- A pad's sheet can take the pad off any automation that listens to it, not only the one the page
+  made (web).
+
+### Changed
+
+- The browser crossfades the two decks along an equal-power curve: the mix no longer dips in the
+  middle of a transition (web).
+- The track sent ahead starts on the beat to within a few milliseconds: the browser starts it a
+  little early, by the time it takes to sound, then keeps it locked on the other track all along
+  the mix by nudging its speed (web).
+- During a long DJ mix, the browser works the EQ as a DJ does: the track coming in plays without
+  its basses and with softened trebles, and takes them back halfway, when the one going out loses
+  its basses, then its trebles little by little until it is gone (web).
+- A long DJ mix is no longer a straight crossfade: the track coming in rises to about half its
+  level in the first phrase and stays there, under the other, both playing together; after the
+  swap of the basses it takes the lead while the one going out steps back to a quarter, then
+  leaves in the last phrase: the mix stays about as loud as the tracks alone (web).
+- A scenario's crossfade may last up to 60 s, enough for a DJ mix of 16 bars; a speaker takes a
+  fade of up to 60 s at the start of a file (server, ambiance module 1.10.0). Against an older
+  server, the mix lasts 30 s.
+
+### Fixed
+
+- The lights of the ambience table no longer stay off when a step mixes several colours: the server
+  refused any list in a device action (server). Against an older server, the lamps take the main
+  colour alone (ambiance module 1.10.0).
+- From the second DJ transition on, a scenario no longer skips a step and cuts a track short: the
+  browser told the track waiting for its point as already playing (web, ambiance module 1.10.0).
+
 ## [0.16.0-beta.8] - 2026-12-07
 
 ### Changed

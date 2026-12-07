@@ -7,9 +7,11 @@ import {
   Folder,
   Loader2,
   Music,
+  Pause,
   Pencil,
   Play,
   Plus,
+  RotateCcw,
   SkipBack,
   SkipForward,
   Square,
@@ -66,6 +68,8 @@ export type ScenarioStep = {
   at_s?: number
   /** The speed of its track (%). */
   rate?: number
+  /** The volume of its decks (%), to even out tracks louder or softer than the others. */
+  volume?: number
   /** Other colours, mixed over the lights with the first (up to three). */
   colors?: string[]
 }
@@ -150,6 +154,7 @@ export function ScenarioBar({ table }: { table: DeviceView | undefined }) {
   const nextIn =
     typeof s.scenario_next_in === "number" ? s.scenario_next_in : null
   const current = playing?.steps[at]
+  const paused = s.scenario_paused === true
   if (!playing || !current) return null
   return (
     <section
@@ -196,12 +201,29 @@ export function ScenarioBar({ table }: { table: DeviceView | undefined }) {
         <span className="truncate">{playsOf(current)}</span>
         <span className="text-muted-foreground">
           {" · "}
-          {nextIn !== null
-            ? t("suite dans {time}", { time: clock(nextIn) })
-            : nextOf(current)}
+          {paused
+            ? t("en pause")
+            : nextIn !== null
+              ? t("suite dans {time}", { time: clock(nextIn) })
+              : nextOf(current)}
         </span>
       </div>
       <div className="flex gap-1.5">
+        <Button
+          size="icon"
+          variant="outline"
+          disabled={!usable}
+          aria-label={t("Recommencer le scénario")}
+          title={t("Recommencer le scénario")}
+          onClick={() =>
+            act.mutate({
+              action: "run_scenario",
+              params: { scenario: playing.name, step: 1 },
+            })
+          }
+        >
+          <RotateCcw />
+        </Button>
         <Button
           size="icon"
           variant="outline"
@@ -219,6 +241,23 @@ export function ScenarioBar({ table }: { table: DeviceView | undefined }) {
           onClick={() => act.mutate({ action: "scenario_next" })}
         >
           <SkipForward />
+        </Button>
+        <Button
+          size="icon"
+          variant={paused ? "default" : "outline"}
+          disabled={!usable}
+          aria-label={
+            paused
+              ? t("Reprendre le scénario")
+              : t("Mettre le scénario en pause")
+          }
+          onClick={() =>
+            act.mutate({
+              action: paused ? "resume_scenario" : "pause_scenario",
+            })
+          }
+        >
+          {paused ? <Play /> : <Pause />}
         </Button>
         <Button
           size="icon"
@@ -758,7 +797,7 @@ function StepEditor({
           <input
             type="range"
             min={0}
-            max={30}
+            max={60}
             value={step.fade_s}
             onChange={(e) => onChange({ fade_s: Number(e.target.value) })}
           />
@@ -831,6 +870,27 @@ function StepEditor({
           %
         </div>
       )}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-muted-foreground">{t("Volume")}</span>
+        <Input
+          type="number"
+          min={0}
+          max={100}
+          className="h-8 w-20"
+          aria-label={t("Volume des platines pendant l'étape (%)")}
+          placeholder={t("Inchangé")}
+          value={step.volume ?? ""}
+          onChange={(e) =>
+            onChange({
+              volume:
+                e.target.value === ""
+                  ? undefined
+                  : Math.min(100, Math.max(0, Number(e.target.value))),
+            })
+          }
+        />
+        %
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-muted-foreground">{t("Puis")}</span>
         <Seg

@@ -487,7 +487,7 @@ fn a_dj_scenario_starts_the_next_track_on_the_point_of_the_one_playing() {
     table.act("deck_b", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Navigateur · Mac"}))).unwrap();
     let v = json!({"name": "Mix", "steps": [
         {"deck": "a", "songs": [song("uptown")], "color": "#ff0000", "fade_s": 0, "next": "at", "start_s": 1.314, "at_s": 60.8, "rate": 104},
-        {"deck": "b", "songs": [song("celebration"), song("encore")], "color": "#00ff00", "fade_s": 4, "next": "manual", "start_s": 32.9},
+        {"deck": "b", "songs": [song("celebration"), song("encore")], "color": "#00ff00", "fade_s": 4, "next": "manual", "start_s": 32.9, "volume": 70},
     ]});
     table.act("table", "audio.mixer", "save_scenario", &p(json!({"definition": v.to_string()}))).unwrap();
     let book: Value = breezone_module_sdk::serde_json::from_str(testing::check(&table, MANIFEST)["table"]["scenario_book"].as_str().unwrap()).unwrap();
@@ -508,14 +508,29 @@ fn a_dj_scenario_starts_the_next_track_on_the_point_of_the_one_playing() {
         (ahead[0]["stream"].clone(), ahead[0]["sync_stream"].clone(), ahead[0]["sync_at_ms"].clone(), ahead[0]["start_ms"].clone()),
         (json!(1), json!(0), json!(60_800), json!(32_900))
     );
-    assert_eq!((ahead[0]["fade_ms"].clone(), ahead[0]["volume"].clone(), ahead[0]["other_volume"].clone()), (json!(4000), json!(50), json!(0)), "faded by the browser");
+    assert_eq!(
+        (ahead[0]["fade_ms"].clone(), ahead[0]["volume"].clone(), ahead[0]["other_volume"].clone()),
+        (json!(4000), json!(70), json!(0)),
+        "faded by the browser, to the step's volume"
+    );
     let state = testing::check(&table, MANIFEST);
     assert_eq!((state["table"]["scenario_step"].clone(), state["table"]["scenario_next_in"].clone()), (json!(1), json!(57)), "57.8 s to the point");
 
     // B started on the point: the next step is there, its track not sent again, the rest queued.
     testing::set_now(1_000_060);
     let before = testing::acted().len();
-    testing::devices(vec![browser(a(60_900, 1_000_060_000), json!({"playing": true, "volume": 0, "title": "celebration"}))]);
+    // Told playing while it still waits on its start point: not yet there.
+    testing::set_now(1_000_030);
+    testing::devices(vec![browser(
+        a(31_000, 1_000_030_000),
+        json!({"playing": true, "volume": 0, "title": "celebration", "track_position_ms": 32_900, "track_position_at": 1_000_030_000}),
+    )]);
+    assert_eq!(testing::check(&table, MANIFEST)["table"]["scenario_step"], 1, "waiting is not playing");
+    testing::set_now(1_000_060);
+    testing::devices(vec![browser(
+        a(60_900, 1_000_060_000),
+        json!({"playing": true, "volume": 0, "title": "celebration", "track_position_ms": 33_200, "track_position_at": 1_000_060_000}),
+    )]);
     let state = testing::check(&table, MANIFEST);
     assert_eq!(state["table"]["scenario_step"], 2);
     let then: Vec<(i64, String, Value)> = acted()[before..].to_vec();
@@ -555,6 +570,85 @@ fn a_track_sent_ahead_that_does_not_start_is_played_again() {
     assert_eq!(state["table"]["scenario_step"], 2);
     let sent = acted().into_iter().filter(|(_, a, p)| a == "play_url" && p["title"] == "celebration").count();
     assert_eq!(sent, 2, "ahead, then again");
+}
+
+#[test]
+fn a_scenario_paused_holds_its_decks_and_its_steps() {
+    testing::reset();
+    let idle = || json!({"playing": false, "volume": 0, "title": null});
+    testing::devices(vec![browser(idle(), idle())]);
+    testing::set_now(1_000_000);
+    let table: Ambiance = testing::open(json!({}), None);
+    table.act("deck_a", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Navigateur · Mac"}))).unwrap();
+    table.act("deck_b", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Navigateur · Mac"}))).unwrap();
+    let v = json!({"name": "Mix", "steps": [
+        {"deck": "a", "songs": [song("uptown")], "color": "#ff0000", "fade_s": 0, "next": "at", "at_s": 60},
+        {"deck": "b", "songs": [song("celebration")], "color": "#00ff00", "next": "manual"},
+    ]});
+    table.act("table", "audio.mixer", "save_scenario", &p(json!({"definition": v.to_string()}))).unwrap();
+    table.act("table", "audio.mixer", "run_scenario", &p(json!({"scenario": "Mix"}))).unwrap();
+    let a =
+        |playing: bool, ms: i64, at: i64| json!({"playing": playing, "volume": 100, "title": "uptown", "track_position_ms": ms, "track_position_at": at, "track_duration": 270});
+    testing::set_now(1_000_010);
+    testing::devices(vec![browser(a(true, 10_000, 1_000_010_000), idle())]);
+    testing::check(&table, MANIFEST);
+
+    // Deck A paused by hand: the scenario pauses, both streams with it, the step stays.
+    table.act("deck_a", "audio.deck", "set", &p(json!({"playing": false}))).unwrap();
+    let paused: Vec<Value> = acted().into_iter().rev().take(2).filter(|(_, a, p)| a == "set" && p["playing"] == false).map(|(_, _, p)| p["stream"].clone()).collect();
+    assert_eq!(paused.len(), 2, "both streams");
+    testing::set_now(1_000_100);
+    testing::devices(vec![browser(a(false, 10_000, 1_000_010_000), idle())]);
+    let state = testing::check(&table, MANIFEST);
+    assert_eq!((state["table"]["scenario_step"].clone(), state["table"]["scenario_paused"].clone()), (json!(1), json!(true)));
+
+    // Played again from the bar: A plays on, still at step 1.
+    table.act("table", "audio.mixer", "resume_scenario", &p(json!({}))).unwrap();
+    let (_, _, last) = acted().into_iter().last().unwrap();
+    assert_eq!((last["playing"].clone(), last["stream"].clone()), (json!(true), json!(0)));
+    // The speaker has not told it plays yet: no pause again.
+    testing::set_now(1_000_101);
+    let state = testing::check(&table, MANIFEST);
+    assert_eq!(state["table"]["scenario_paused"], false, "a moment to tell it");
+    testing::devices(vec![browser(a(true, 10_000, 1_000_100_000), idle())]);
+    let state = testing::check(&table, MANIFEST);
+    assert_eq!((state["table"]["scenario_step"].clone(), state["table"]["scenario_paused"].clone()), (json!(1), json!(false)));
+
+    // Paused from elsewhere (the speaker itself), before the point: paused too, not moved on.
+    testing::set_now(1_000_120);
+    testing::devices(vec![browser(a(false, 30_000, 1_000_120_000), idle())]);
+    let state = testing::check(&table, MANIFEST);
+    assert_eq!((state["table"]["scenario_step"].clone(), state["table"]["scenario_paused"].clone()), (json!(1), json!(true)));
+}
+
+#[test]
+fn a_pause_just_after_the_track_sent_ahead_came_in_resumes_on_its_step() {
+    testing::reset();
+    let idle = || json!({"playing": false, "volume": 0, "title": null});
+    testing::devices(vec![browser(idle(), idle())]);
+    testing::set_now(1_000_000);
+    let table: Ambiance = testing::open(json!({}), None);
+    table.act("deck_a", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Navigateur · Mac"}))).unwrap();
+    table.act("deck_b", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Navigateur · Mac"}))).unwrap();
+    let v = json!({"name": "Mix", "steps": [
+        {"deck": "a", "songs": [song("uptown")], "color": "#ff0000", "fade_s": 0, "next": "at", "at_s": 20},
+        {"deck": "b", "songs": [song("celebration")], "color": "#00ff00", "fade_s": 4, "next": "manual", "start_s": 10},
+    ]});
+    table.act("table", "audio.mixer", "save_scenario", &p(json!({"definition": v.to_string()}))).unwrap();
+    table.act("table", "audio.mixer", "run_scenario", &p(json!({"scenario": "Mix"}))).unwrap();
+    let a = |ms: i64, at: i64| json!({"playing": true, "volume": 100, "title": "uptown", "track_position_ms": ms, "track_position_at": at});
+    testing::set_now(1_000_002);
+    testing::devices(vec![browser(a(2000, 1_000_002_000), idle())]);
+    testing::check(&table, MANIFEST);
+    // B came in on the point, the table not read since: paused now, it is on step 2.
+    testing::set_now(1_000_021);
+    let b = json!({"playing": true, "volume": 50, "title": "celebration", "track_position_ms": 11_000, "track_position_at": 1_000_021_000});
+    testing::devices(vec![browser(a(21_000, 1_000_021_000), b)]);
+    table.act("table", "audio.mixer", "pause_scenario", &p(json!({}))).unwrap();
+    let state = testing::check(&table, MANIFEST);
+    assert_eq!((state["table"]["scenario_step"].clone(), state["table"]["scenario_paused"].clone()), (json!(2), json!(true)));
+    let sent = acted().into_iter().filter(|(_, a, p)| a == "play_url" && p["title"] == "celebration").count();
+    assert_eq!(sent, 1, "not played again");
 }
 
 #[test]

@@ -637,9 +637,21 @@ impl Ambiance {
         if params["url"].is_null() {
             params.as_object_mut().map(|o| o.remove("url"));
         }
+        if params["colors"].as_array().is_none_or(Vec::is_empty) {
+            params.as_object_mut().map(|o| o.remove("colors"));
+        }
         for id in areas {
+            // A server before 0.16.0-beta.9 refuses any list: the lamps then take the colour alone.
+            let told = host::act(*id, "light.show", "show", &params).or_else(|e| match params.as_object() {
+                Some(o) if o.contains_key("colors") && e.to_string().contains("colors") => {
+                    let mut alone = o.clone();
+                    alone.remove("colors");
+                    host::act(*id, "light.show", "show", &Value::Object(alone))
+                }
+                _ => Err(e),
+            });
             // An area that refuses (its bridge not linked) is not worth stopping the others.
-            if let Err(e) = host::act(*id, "light.show", "show", &params) {
+            if let Err(e) = told {
                 host::log("warn", &format!("real-time area {id}: {e}"));
             }
         }
@@ -711,6 +723,12 @@ impl Ambiance {
                     Ambiance::apply_volumes(&t, t.crossfader, &speakers, &mut HashMap::new())?;
                 }
                 if let Some(on) = params.get("playing").and_then(Value::as_bool) {
+                    // During a scenario, a deck paused pauses it all, and played, plays it on.
+                    match scenario::running().map(|r| r.paused.is_some()) {
+                        Some(false) if !on => return scenario::pause(&mut t, &speakers, None),
+                        Some(true) if on => return scenario::resume(&t, &speakers),
+                        _ => {}
+                    }
                     let leader = Ambiance::group(&t, deck, &speakers)?;
                     send(&leader, deck, "set", json!({"playing": on}))?;
                 }
@@ -905,13 +923,11 @@ impl Ambiance {
             // The steps stop, and the decks with them.
             "stop_scenario" => {
                 scenario::set_running(None);
-                for (deck, d) in t.decks.iter().enumerate() {
-                    if let Some(leader) = d.zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id && s.available)) {
-                        send(&leader.on(deck), deck, "set", json!({"playing": false}))?;
-                    }
-                }
+                scenario::stop_decks(&t, &speakers);
                 Ok(())
             }
+            "pause_scenario" => scenario::pause(&mut t, &speakers, None),
+            "resume_scenario" => scenario::resume(&t, &speakers),
             other => Err(Error::Unsupported(format!("audio.mixer.{other}"))),
         }
     }

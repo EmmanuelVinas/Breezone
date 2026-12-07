@@ -38,6 +38,7 @@ import {
   Upload,
   Volume2,
   Zap,
+  Undo2,
   X,
 } from "lucide-react"
 import { Link } from "react-router"
@@ -1457,6 +1458,32 @@ function Pads({
   )
 }
 
+/** Takes a pad off an automation that listens to it: its triggers on that pad go, and the
+ * automation with them when it had no other. */
+async function detach(a: Automation, pads: DeviceView, pad: number) {
+  const triggers = a.triggers.filter(
+    (tr) =>
+      !(
+        tr.kind === "button" &&
+        tr.device_id === pads.id &&
+        (tr.button == null || tr.button === pad)
+      )
+  )
+  if (triggers.length === 0) return api.deleteAutomation(a.id)
+  const input: AutomationInput = {
+    name: a.name,
+    enabled: a.enabled,
+    triggers,
+    match: a.match,
+    conditions: a.conditions,
+    actions: a.actions,
+    else: a.else,
+    mode: a.mode,
+    over: a.over,
+  }
+  await api.updateAutomation(a.id, input)
+}
+
 /** A pad's sheet: its name, its colour and what it does (a routine, or anything through an
  * automation that listens to it). */
 function PadSheet({
@@ -1496,6 +1523,7 @@ function PadSheet({
   const [target, setTarget] = useState<PadTarget | null>(
     mine ? padTarget(mine, pads, pad) : null
   )
+  const [detached, setDetached] = useState<number[]>([])
   const save = useMutation({
     mutationFn: async (clear: boolean) => {
       await api.act(deck.id, "audio.deck", "set_pad", {
@@ -1503,6 +1531,8 @@ function PadSheet({
         name: clear ? "" : name.trim(),
         color: clear ? "" : hue,
       })
+      for (const a of others.filter((a) => clear || detached.includes(a.id)))
+        await detach(a, pads, pad)
       const chosen = clear ? null : target
       if (chosen === null || (chosen.kind === "scenario" && !table)) {
         if (mine) await api.deleteAutomation(mine.id)
@@ -1664,17 +1694,46 @@ function PadSheet({
             {others.length > 0 && (
               <p className="text-muted-foreground">
                 {t("Aussi déclenché par ce pad :")}{" "}
-                {others.map((a, i) => (
-                  <span key={a.id}>
-                    {i > 0 && ", "}
-                    <Link
-                      className="underline"
-                      to={`/programmations?automation=${a.id}`}
-                    >
-                      {a.name}
-                    </Link>
-                  </span>
-                ))}
+                {others.map((a, i) => {
+                  const off = detached.includes(a.id)
+                  return (
+                    <span key={a.id} className="whitespace-nowrap">
+                      {i > 0 && ", "}
+                      <Link
+                        className={cn("underline", off && "line-through")}
+                        to={`/programmations?automation=${a.id}`}
+                      >
+                        {a.name}
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDetached((l) =>
+                            off ? l.filter((x) => x !== a.id) : [...l, a.id]
+                          )
+                        }
+                        aria-pressed={off}
+                        aria-label={
+                          off
+                            ? t("Garder « {name} » sur ce pad", {
+                                name: a.name,
+                              })
+                            : t("Retirer « {name} » de ce pad", {
+                                name: a.name,
+                              })
+                        }
+                        title={off ? t("Garder") : t("Retirer de ce pad")}
+                        className="ml-0.5 inline-flex size-4 items-center justify-center rounded align-middle hover:text-destructive"
+                      >
+                        {off ? (
+                          <Undo2 className="size-3" />
+                        ) : (
+                          <X className="size-3" />
+                        )}
+                      </button>
+                    </span>
+                  )
+                })}
               </p>
             )}
             <Link
@@ -1688,7 +1747,7 @@ function PadSheet({
           </div>
         </div>
         <DialogFooter className="sm:justify-between">
-          {label || color || mine ? (
+          {label || color || mine || others.length > 0 ? (
             <Button
               variant="ghost"
               className="text-destructive"

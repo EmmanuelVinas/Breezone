@@ -122,11 +122,12 @@ describe("a title sent ahead", () => {
     at.set(el("uptown"), 50)
     vi.advanceTimersByTime(200)
     expect(webPlayer.stream(1).playing).toBe(false)
-    // A is a little past the point when seen: B starts that much further in.
+    // A is a little past the point when seen: B starts that much further in, and further by the
+    // time it takes to sound.
     at.set(el("uptown"), 60.9)
     vi.advanceTimersByTime(40)
     expect(webPlayer.stream(1).playing).toBe(true)
-    expect(el("celebration").currentTime).toBeCloseTo(33.0, 3)
+    expect(el("celebration").currentTime).toBeCloseTo(33.04, 3)
     expect([webPlayer.stream(1).volume, webPlayer.stream(0).volume]).toEqual([
       80, 0,
     ])

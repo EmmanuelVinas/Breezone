@@ -313,6 +313,8 @@ fn check_params(action: &crate::traits::Action, params: &Map<String, Value>, sta
                     "integer" => v.is_i64() || v.is_u64(),
                     "number" => v.is_number(),
                     "enum" => v.as_str().is_some_and(|s| p.values.iter().any(|x| x == s)),
+                    "list" => v.as_array().is_some_and(|a| a.iter().all(Value::is_string)),
+                    "objects" => v.as_array().is_some_and(|a| a.iter().all(Value::is_object)),
                     _ => v.is_string(),
                 };
                 let told = |from: &Option<String>| from.as_ref().and_then(|f| state.get(f)).filter(|v| !v.is_null());
@@ -391,5 +393,15 @@ mod tests {
         let state = json!({"value": "eco", "options": ["eco", "confort"]});
         assert!(check_params(select, &params(json!({"value": "confort"})), &state).is_ok());
         assert!(check_params(select, &params(json!({"value": "turbo"})), &state).is_err());
+    }
+
+    #[test]
+    fn a_list_parameter_is_a_list_of_strings() {
+        let show = crate::traits::get("light.show", 1).unwrap().action("show").unwrap();
+        let ok = json!({"effect": "beat", "color": "#ff0000", "brightness": 80, "colors": ["#00ff00", "#0000ff"]});
+        assert!(check_params(show, &params(ok), &json!({})).is_ok());
+        assert!(check_params(show, &params(json!({"effect": "beat", "color": "#ff0000", "brightness": 80, "colors": []})), &json!({})).is_ok());
+        assert!(check_params(show, &params(json!({"effect": "beat", "color": "#ff0000", "brightness": 80, "colors": "#00ff00"})), &json!({})).is_err());
+        assert!(check_params(show, &params(json!({"effect": "beat", "color": "#ff0000", "brightness": 80, "colors": [1]})), &json!({})).is_err());
     }
 }
