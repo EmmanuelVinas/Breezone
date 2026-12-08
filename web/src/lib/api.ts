@@ -1777,6 +1777,14 @@ export type ChargeSolar = {
 /** "Charge now": up to `kw` (the charger's maximum without), until a time or `kwh` more. */
 export type ChargeNowInput = { kw?: number; until?: number; kwh?: number }
 
+export type ZigbeeSetup = {
+  available: boolean
+  configured: boolean
+  host: string
+  token: string | null
+  coordinators: { name: string; address: string }[]
+}
+
 export const api = {
   chargeProfiles: () =>
     request<ChargeProfileView[]>("GET", "/api/charging/profiles"),
@@ -2091,6 +2099,10 @@ export const api = {
       `/api/modules/next?version=${encodeURIComponent(version)}`
     ),
   sources: () => request<SourceView[]>("GET", "/api/sources"),
+  /** The Zigbee container of the installation, to turn it on from the settings. */
+  zigbeeSetup: () => request<ZigbeeSetup>("GET", "/api/zigbee/setup"),
+  startZigbee: (coordinator: string) =>
+    request<ZigbeeSetup>("POST", "/api/zigbee/setup", { coordinator }),
   createSource: (input: SourceInput) =>
     request<SourceView>("POST", "/api/sources", input),
   updateSource: (id: number, input: SourceInput) =>

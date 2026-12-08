@@ -1,5 +1,47 @@
 // English texts of the web UI, keyed by the French text (src/lib/i18n.ts).
 const en: Record<string, string> = {
+  "Activer le Zigbee": "Turn Zigbee on",
+  "Démarrage du Zigbee… cela peut prendre une minute.":
+    "Starting Zigbee… this may take a minute.",
+  "Le coordinateur ne répond pas. Vérifiez son adresse et qu'aucun autre logiciel ne l'utilise.":
+    "The coordinator does not answer. Check its address and that no other software is using it.",
+  "Coordinateur (la radio Zigbee)": "Coordinator (the Zigbee radio)",
+  "Adresse du coordinateur": "Address of the coordinator",
+  "Appareil ajouté": "Device added",
+  "Ajouter un appareil": "Add a device",
+  "Ajouter un appareil Matter": "Add a Matter device",
+  "Ajout en cours… cela peut prendre jusqu'à trois minutes. Laissez l'appareil allumé.":
+    "Adding… this may take up to three minutes. Leave the device on.",
+  "L'appareil doit déjà être sur votre réseau. Ajoutez-le d'abord avec l'application de sa marque, puis choisissez « Partager » ou « Lier à un autre service ».":
+    "The device must already be on your network. Add it first with its maker's app, then choose “Share” or “Link another service”.",
+  "L'appareil n'a pas été ajouté. Vérifiez qu'il est sur le même réseau et que le partage est encore ouvert.":
+    "The device was not added. Check that it is on the same network and that sharing is still open.",
+  "Code d'appairage": "Pairing code",
+  "Les 11 chiffres donnés par l'application, ou le texte du QR code (MT:…).":
+    "The 11 digits given by the app, or the text of the QR code (MT:…).",
+  "Bon signal": "Good signal",
+  "Signal moyen": "Fair signal",
+  "Signal faible": "Weak signal",
+  "Signal inconnu": "Unknown signal",
+  Coordinateur: "Coordinator",
+  "Routeur de bordure Thread": "Thread border router",
+  "Point d'accès Wi-Fi": "Wi-Fi access point",
+  "Autre appareil": "Other device",
+  relais: "relay",
+  injoignable: "unreachable",
+  Maillage: "Mesh",
+  "Interrogation du réseau… cela peut prendre une minute.":
+    "Surveying the network… this may take a minute.",
+  "Relevé {when}": "Surveyed {when}",
+  "Pas encore de relevé.": "Not surveyed yet.",
+  "Trait plein : bon signal. Tirets : moyen. Pointillés : faible. Cercle coloré : relaie le réseau.":
+    "Solid line: good signal. Dashes: fair. Dots: weak. Coloured circle: relays the network.",
+  "passe par {name}": "through {name}",
+  "Tester la connexion": "Test the connection",
+  "Retirer « {name} » de Matter ?": "Remove “{name}” from Matter?",
+  "L'appareil quitte le réseau Matter de Breezone. Pour le retrouver, il faudra l'ajouter de nouveau avec un code.":
+    "The device leaves Breezone's Matter network. To get it back, add it again with a code.",
+  "Retirer de Matter": "Remove from Matter",
   "Application Android sur Google Play": "Android app on Google Play",
   "Application Android": "Android app",
   " · dont certaines différées": " · some of them delayed",
@@ -2128,7 +2170,7 @@ const en: Record<string, string> = {
   "Aucune présence": "No presence",
   "Aucun mouvement": "No motion",
   "Fuite d'eau": "Water leak",
-  "Sec": "Dry",
+  Sec: "Dry",
   "batterie {n} %": "battery {n} %",
   "{value} prévus aujourd'hui": "{value} expected today",
   "{value} restants": "{value} to come",

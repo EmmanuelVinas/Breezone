@@ -1,5 +1,47 @@
 // Spanish texts of the web UI, keyed by the French text (src/lib/i18n.ts).
 const es: Record<string, string> = {
+  "Activer le Zigbee": "Activar Zigbee",
+  "Démarrage du Zigbee… cela peut prendre une minute.":
+    "Arrancando Zigbee… puede tardar un minuto.",
+  "Le coordinateur ne répond pas. Vérifiez son adresse et qu'aucun autre logiciel ne l'utilise.":
+    "El coordinador no responde. Compruebe su dirección y que ningún otro programa lo esté usando.",
+  "Coordinateur (la radio Zigbee)": "Coordinador (la radio Zigbee)",
+  "Adresse du coordinateur": "Dirección del coordinador",
+  "Appareil ajouté": "Dispositivo añadido",
+  "Ajouter un appareil": "Añadir un dispositivo",
+  "Ajouter un appareil Matter": "Añadir un dispositivo Matter",
+  "Ajout en cours… cela peut prendre jusqu'à trois minutes. Laissez l'appareil allumé.":
+    "Añadiendo… puede tardar hasta tres minutos. Deje el dispositivo encendido.",
+  "L'appareil doit déjà être sur votre réseau. Ajoutez-le d'abord avec l'application de sa marque, puis choisissez « Partager » ou « Lier à un autre service ».":
+    "El dispositivo debe estar ya en su red. Añádalo primero con la aplicación de su marca y elija «Compartir» o «Vincular otro servicio».",
+  "L'appareil n'a pas été ajouté. Vérifiez qu'il est sur le même réseau et que le partage est encore ouvert.":
+    "No se ha añadido el dispositivo. Compruebe que está en la misma red y que el uso compartido sigue abierto.",
+  "Code d'appairage": "Código de emparejamiento",
+  "Les 11 chiffres donnés par l'application, ou le texte du QR code (MT:…).":
+    "Las 11 cifras que da la aplicación, o el texto del código QR (MT:…).",
+  "Bon signal": "Buena señal",
+  "Signal moyen": "Señal media",
+  "Signal faible": "Señal débil",
+  "Signal inconnu": "Señal desconocida",
+  Coordinateur: "Coordinador",
+  "Routeur de bordure Thread": "Enrutador de borde Thread",
+  "Point d'accès Wi-Fi": "Punto de acceso Wi-Fi",
+  "Autre appareil": "Otro dispositivo",
+  relais: "repetidor",
+  injoignable: "inaccesible",
+  Maillage: "Malla",
+  "Interrogation du réseau… cela peut prendre une minute.":
+    "Consultando la red… puede tardar un minuto.",
+  "Relevé {when}": "Leído {when}",
+  "Pas encore de relevé.": "Aún sin lectura.",
+  "Trait plein : bon signal. Tirets : moyen. Pointillés : faible. Cercle coloré : relaie le réseau.":
+    "Línea continua: buena señal. Guiones: media. Puntos: débil. Círculo de color: repite la red.",
+  "passe par {name}": "pasa por {name}",
+  "Tester la connexion": "Probar la conexión",
+  "Retirer « {name} » de Matter ?": "¿Quitar «{name}» de Matter?",
+  "L'appareil quitte le réseau Matter de Breezone. Pour le retrouver, il faudra l'ajouter de nouveau avec un code.":
+    "El dispositivo sale de la red Matter de Breezone. Para recuperarlo habrá que añadirlo de nuevo con un código.",
+  "Retirer de Matter": "Quitar de Matter",
   "Application Android sur Google Play": "Aplicación Android en Google Play",
   "Application Android": "Aplicación Android",
   " · dont certaines différées": " · algunas diferidas",
@@ -2153,7 +2195,7 @@ const es: Record<string, string> = {
   "Aucune présence": "Sin presencia",
   "Aucun mouvement": "Sin movimiento",
   "Fuite d'eau": "Fuga de agua",
-  "Sec": "Seco",
+  Sec: "Seco",
   "batterie {n} %": "batería {n} %",
   "{value} prévus aujourd'hui": "{value} previstos hoy",
   "{value} restants": "{value} restantes",

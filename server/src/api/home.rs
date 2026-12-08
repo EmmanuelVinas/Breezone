@@ -249,6 +249,10 @@ pub async fn act(State(state): State<AppState>, user: AuthUser, Path(id): Path<i
         None => {}
     }
     devices::check_action(&view, &input)?;
+    // Adding or removing devices of a network is more than driving them.
+    if input.trait_name == "network.mesh" && !access.is_admin() {
+        return Err(ApiError::forbidden("administrators only"));
+    }
     match view.installation_id {
         Some(inst) => access.control(inst)?,
         // A device of a module: given to the user by itself, its room or its type.

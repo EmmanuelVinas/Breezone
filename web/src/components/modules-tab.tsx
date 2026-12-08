@@ -59,6 +59,9 @@ import { traitOf } from "@/lib/generic-device"
 import { deviceType } from "@/lib/device-icons"
 import { GenericControls } from "@/components/generic-controls"
 import { Confirm } from "@/components/confirm"
+import { ZigbeeSetupCard } from "@/components/zigbee-setup"
+import { AddNetworkDevice, NetworkView } from "@/components/network-view"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   AddWithConfig,
   ModuleSettingsCard,
@@ -299,7 +302,7 @@ function DeviceRow({
           .filter(Boolean)
           .join(" · ")
       : null,
-    device.traits.some((x) => /^(environment\.)?sensor\./.test(x))
+    device.traits.some((x) => /^(environment\.sensor@|sensor\.)/.test(x))
       ? sensorText(s)
       : null,
     wattsOf(s.power),
@@ -1163,6 +1166,34 @@ function CurrentOwner({ charger }: { charger: DeviceView }) {
   )
 }
 
+/** The devices of a source, and the map of its network when it has one. */
+function WithNetwork({
+  gateway,
+  devices,
+  children,
+}: {
+  gateway?: DeviceView
+  devices: DeviceView[]
+  children: ReactNode
+}) {
+  if (!gateway) return children
+  return (
+    <Tabs defaultValue="devices" className="gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <TabsList>
+          <TabsTrigger value="devices">{t("Appareils")}</TabsTrigger>
+          <TabsTrigger value="network">{t("Réseau")}</TabsTrigger>
+        </TabsList>
+        <AddNetworkDevice gateway={gateway} />
+      </div>
+      <TabsContent value="devices">{children}</TabsContent>
+      <TabsContent value="network">
+        <NetworkView gateway={gateway} devices={devices} />
+      </TabsContent>
+    </Tabs>
+  )
+}
+
 function SourceDetail({
   source,
   devices,
@@ -1276,6 +1307,7 @@ function SourceDetail({
   const manifest = manifestOf(source.driver)
   const cloud = withAccount(manifest)
   const charger = devices.find((x) => x.traits.includes("ev.charger@1"))
+  const mesh = devices.find((x) => x.traits.includes("network.mesh@1"))
   // A module that reaches no address of its own (a camera by its URLs, a table of ambience).
   const addressed =
     cloud || (manifest?.config ?? []).some((f) => f.name === "host")
@@ -1417,46 +1449,48 @@ function SourceDetail({
           unlocked={devices.some((x) => x.state?.sensors === true)}
         />
       )}
-      <Card className="rounded-3xl">
-        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
-          <div className="grid gap-1.5">
-            <CardTitle>{t("Appareils")}</CardTitle>
-            <CardDescription>
-              {devices.some((x) => x.traits.includes("energy.power@1"))
-                ? t(
-                    "Nommez chaque appareil et dites ce que mesure chaque voie : la page Énergie s'en sert."
-                  )
-                : t("Nommez chaque appareil et choisissez sa pièce.")}
-            </CardDescription>
-          </div>
-          {has(manifest, "rooms") && devices.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={takeRooms.isPending}
-              onClick={() => takeRooms.mutate()}
-            >
-              {takeRooms.isPending ? (
-                <Loader2 className="animate-spin" />
-              ) : (
-                <House />
-              )}
-              {t("Reprendre les pièces de son application")}
-            </Button>
-          )}
-        </CardHeader>
-        <CardContent className="grid gap-2">
-          {devices.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t("Aucun appareil lu pour l'instant.")}
-            </p>
-          ) : (
-            devices.map((x) => (
-              <DeviceRow key={x.id} device={x} devices={all} rooms={rooms} />
-            ))
-          )}
-        </CardContent>
-      </Card>
+      <WithNetwork gateway={mesh} devices={devices}>
+        <Card className="rounded-3xl">
+          <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+            <div className="grid gap-1.5">
+              <CardTitle>{t("Appareils")}</CardTitle>
+              <CardDescription>
+                {devices.some((x) => x.traits.includes("energy.power@1"))
+                  ? t(
+                      "Nommez chaque appareil et dites ce que mesure chaque voie : la page Énergie s'en sert."
+                    )
+                  : t("Nommez chaque appareil et choisissez sa pièce.")}
+              </CardDescription>
+            </div>
+            {has(manifest, "rooms") && devices.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={takeRooms.isPending}
+                onClick={() => takeRooms.mutate()}
+              >
+                {takeRooms.isPending ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <House />
+                )}
+                {t("Reprendre les pièces de son application")}
+              </Button>
+            )}
+          </CardHeader>
+          <CardContent className="grid gap-2">
+            {devices.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t("Aucun appareil lu pour l'instant.")}
+              </p>
+            ) : (
+              devices.map((x) => (
+                <DeviceRow key={x.id} device={x} devices={all} rooms={rooms} />
+              ))
+            )}
+          </CardContent>
+        </Card>
+      </WithNetwork>
       {d && (
         <Card className="rounded-3xl">
           <CardHeader>
@@ -1821,6 +1855,10 @@ function AddModuleDialog({
               {action(p)}
             </div>
           ))}
+          {driver === "zigbee2mqtt" &&
+            !existing.data?.some((x) => x.driver === "zigbee2mqtt") && (
+              <ZigbeeSetupCard onDone={added} />
+            )}
           {configuring && configuringInfo && (
             <AddWithConfig
               key={`${configuring.driver}-${configuring.host ?? ""}`}

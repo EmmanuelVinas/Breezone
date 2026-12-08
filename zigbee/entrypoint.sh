@@ -5,6 +5,30 @@
 set -eu
 data=${ZIGBEE_DATA:-/app/data}
 config=$data/configuration.yaml
+# Shared with Breezone, which leaves there which coordinator to use (settings › Zigbee).
+setup=${ZIGBEE_SETUP:-/app/setup}
+mkdir -p "$setup"
+chown 10001 "$setup" 2>/dev/null || true
+touch "$setup/ready"
+rm -f "$setup/configured"
+if [ ! -f "$config" ] && [ -z "${ZIGBEE_COORDINATOR:-}" ]; then
+    echo "Zigbee: waiting for a coordinator (from Breezone or ZIGBEE_COORDINATOR) or for $config."
+    trap 'exit 0' TERM INT
+    while [ ! -f "$config" ] && [ ! -f "$setup/request" ]; do
+        sleep 2 &
+        wait $!
+    done
+    if [ ! -f "$config" ]; then
+        # Read line by line, never run: the values are checked below.
+        while IFS='=' read -r key value; do
+            case $key in
+                COORDINATOR) ZIGBEE_COORDINATOR=$value ;;
+                CHANNEL) ZIGBEE_CHANNEL=$value ;;
+                TOKEN) ZIGBEE_TOKEN=$value ;;
+            esac
+        done < "$setup/request"
+    fi
+fi
 
 if [ ! -f "$config" ] && [ -n "${ZIGBEE_COORDINATOR:-}" ]; then
     coordinator=$ZIGBEE_COORDINATOR
@@ -37,13 +61,6 @@ YAML
     echo "Zigbee: configuration written. Token of the web interface (to give Breezone): $token"
 fi
 
-if [ ! -f "$config" ]; then
-    echo "Zigbee: waiting for $config (or set ZIGBEE_COORDINATOR)."
-    trap 'exit 0' TERM INT
-    while [ ! -f "$config" ]; do
-        sleep 5 &
-        wait $!
-    done
-fi
+touch "$setup/configured"
 
 exec /app/zigbee2mqtt-rs --data "$data" --external-devices "$data/external"

@@ -8,6 +8,7 @@
 #
 # Profiles:
 #   demo   → fake Airzone WebServer + fake Airzone Cloud, to try Breezone without hardware
+#   matter → Matter server, to control Matter devices (alpha)
 #   tunnel → Cloudflare Tunnel, to reach Breezone from outside without VPN nor open port
 
 name: breezone
@@ -30,6 +31,8 @@ services:
       - "${BREEZONE_HTTP_PORT:-8427}:8427"
     volumes:
       - breezone_data:/data
+      # To turn Zigbee on from the settings (see the zigbee service).
+      - zigbee_setup:/zigbee-setup
       # Albums for the « Ambience » page, read only (with BREEZONE_AMBIANCE_MUSIC=/music in .env).
       # - /path/to/music:/music:ro
     # The NAS budget is 300 MB for server + web UI; Breezone uses a few MB.
@@ -41,7 +44,7 @@ services:
   # Alpha: Zigbee through zigbee2mqtt-rs, apart so that its failures stay its own. It waits, using next to no memory, until it has a
   # configuration or ZIGBEE_COORDINATOR (see zigbee/README.md).
   zigbee:
-    image: ${ZIGBEE_IMAGE:-ghcr.io/emmanuelvinas/breezone-zigbee}:${ZIGBEE_VERSION:-0.8.2-1}
+    image: ${ZIGBEE_IMAGE:-ghcr.io/emmanuelvinas/breezone-zigbee}:${ZIGBEE_VERSION:-0.8.2-2}
     container_name: breezone-zigbee
     restart: unless-stopped
     environment:
@@ -54,7 +57,23 @@ services:
       - "${ZIGBEE_HTTP_PORT:-8088}:8080"
     volumes:
       - zigbee_data:/app/data
+      - zigbee_setup:/app/setup
     mem_limit: 128m
+
+  # Alpha: Matter through the server Home Assistant uses, apart so that its failures stay its own. Off unless asked for
+  # (COMPOSE_PROFILES=matter): it takes about 300 MB. Linux only: Matter needs the network of the host (IPv6, mDNS).
+  # Its port 5580 has no password: keep it on a network you trust.
+  matter:
+    profiles: ["matter"]
+    image: ghcr.io/matter-js/matterjs-server:${MATTER_VERSION:-stable}
+    container_name: breezone-matter
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+    volumes:
+      - matter_data:/data
+    mem_limit: 512m
 
   mock-airzone:
     profiles: ["demo"]
@@ -81,3 +100,5 @@ services:
 volumes:
   breezone_data:
   zigbee_data:
+  zigbee_setup:
+  matter_data:

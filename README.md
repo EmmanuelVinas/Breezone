@@ -125,12 +125,28 @@ backup, every setting, modules. Synology NAS, step by step (in French):
 
 From a clone of the `alpha-gde` branch, with a network coordinator (such as a SMLIGHT SLZB):
 
-1. Set `ZIGBEE_COORDINATOR=<address of the coordinator>` in `.env`.
-2. Run `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
-3. In Breezone, add the Zigbee2MQTT module with the address `zigbee:8080` and the token given by
-   `docker logs breezone-zigbee`.
+1. Run `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
+2. In Breezone, Modules › Add a module, choose Zigbee2MQTT: "Turn Zigbee on" lists the
+   coordinators announced on the network, or asks for the address. The module is added once Zigbee
+   has started.
+
+Coordinators are only found by themselves when Breezone is on the host network
+(`network_mode: host`, then with `BREEZONE_ZIGBEE_HOST=127.0.0.1:8088` in `.env`). For now a wrong
+address is fixed by removing the `zigbee_data` volume. You can also set
+`ZIGBEE_COORDINATOR=<address>` in `.env`; the token is then given by `docker logs breezone-zigbee`.
 
 Not yet tried with a real coordinator. Details in [zigbee/README.md](zigbee/README.md).
+
+### Matter (alpha)
+
+Breezone controls Matter devices the way Home Assistant does: a separate [Matter server](https://github.com/matter-js/matterjs-server) holds the Matter network, and the Matter module connects to it. It needs a Linux host with IPv6 on the local network, and about 300 MB of memory. No certification and no third-party account are needed.
+
+1. Put `COMPOSE_PROFILES=matter` in `.env`.
+2. Run `docker compose up -d`.
+3. Add the Matter module in Breezone with the address of the host (the server listens on port 5580).
+4. Pair devices in the server's own page, `http://<host>:5580`, with their Matter code.
+
+The server has **no password**: anyone on your network can open port 5580 and drive your Matter devices. Never expose it to the Internet. For now the server only adds devices already on the network, for instance shared from another app (no Bluetooth pairing), and Thread devices need a Thread border router.
 
 ## Mobile app
 

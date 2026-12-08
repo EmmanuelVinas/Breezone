@@ -25,6 +25,7 @@ mod timers;
 mod tokens;
 mod weather;
 mod ws;
+mod zigbee;
 
 use crate::AppState;
 use axum::extract::Request;
@@ -193,6 +194,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/modules/{id}/pairing", post(sources::pairing))
         .route("/api/sources", get(sources::list).post(sources::create))
         .route("/api/sources/{id}", put(sources::update).delete(sources::delete))
+        .route("/api/zigbee/setup", get(zigbee::get).post(zigbee::post))
         .route("/api/sources/{id}/refresh", post(sources::refresh))
         .route("/api/sources/{id}/locate", post(sources::locate))
         .route("/api/sources/{id}/rooms", post(sources::take_rooms))
