@@ -1875,6 +1875,7 @@ const es: Record<string, string> = {
   "Pas encore de relevé Linky.": "Aún sin lectura Linky.",
   "Linky · Enedis": "Linky · Enedis",
   "Consommation jour par jour": "Consumo día a día",
+  "Consommation mois par mois": "Consumo mes a mes",
   "Relevé par Enedis, le lendemain. Vos modules en mesurent {n} %.":
     "Leído por Enedis, al día siguiente. Sus módulos miden el {n} %.",
   "Relevé par Enedis, le lendemain.": "Leído por Enedis, al día siguiente.",

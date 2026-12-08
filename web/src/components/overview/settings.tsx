@@ -452,9 +452,20 @@ function Settings({
       return (
         <Field label={t("Période")}>
           <Pick
-            value={String(c.days ?? 30)}
-            onChange={(v) => set({ days: Number(v) })}
+            value={
+              c.days != null
+                ? String(c.days)
+                : page === "energy"
+                  ? "page"
+                  : "30"
+            }
+            onChange={(v) =>
+              set({ days: v === "page" ? undefined : Number(v) })
+            }
             choices={[
+              ...(page === "energy"
+                ? [{ value: "page", label: t("Celle choisie sur la page") }]
+                : []),
               { value: "7", label: t("7 jours") },
               { value: "30", label: t("30 jours") },
               { value: "90", label: t("90 jours") },

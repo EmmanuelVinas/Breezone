@@ -431,7 +431,7 @@ pub async fn view(state: &AppState, n: u64, installation_id: Option<i64>) -> Api
     };
     let tz = state.cfg.timezone;
     let today = crate::rollup::local_day(db::now(), tz);
-    let first = today - Days::new(n.clamp(1, 366));
+    let first = today - Days::new(n.clamp(1, 5 * 365 + 1));
     let label = |d: NaiveDate| d.format("%Y-%m-%d").to_string();
     let rows = db::linky_days(&state.db, &prm, &label(first), &label(today)).await?;
     let tariffs = crate::api::price::tariffs(state, installation_id).await?;

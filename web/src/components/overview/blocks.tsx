@@ -1,3 +1,4 @@
+import { useContext } from "react"
 import { Link } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronRight, Play, Sun } from "lucide-react"
@@ -79,8 +80,10 @@ import {
   EnergyFlowBlock,
   EnergyKpisBlock,
   EnergyMeasuresBlock,
+  EnergyPeriodContext,
   EnergySurplusBlock,
 } from "./energy-blocks"
+import { PERIOD_DAYS } from "@/components/energy/sections"
 import { useOverview } from "./context"
 import type { EnergyFlow, GroupConfig } from "./model"
 import {
@@ -1044,8 +1047,12 @@ function LightScenesBlock({
 }
 
 /** What Enedis measured (Linky) day by day, what it cost, and how much the modules measure of it. */
-function LinkyBlock({ days }: { days: number }) {
+function LinkyBlock({ own }: { own?: number }) {
   const installation = useOverview().installation?.id ?? null
+  // On the energy page it follows the period chosen there, unless set otherwise; Linky has no
+  // today, so the day shows its last week.
+  const page = useContext(EnergyPeriodContext)?.period
+  const days = own ?? (page ? (page === "day" ? 7 : PERIOD_DAYS[page]) : 30)
   const data = useQuery({
     queryKey: ["linky", days, installation],
     queryFn: () => api.linky(days, installation),
@@ -1059,7 +1066,20 @@ function LinkyBlock({ days }: { days: number }) {
   const costs = used.filter((d) => d.cost !== null)
   const cost = costs.reduce((n, d) => n + (d.cost ?? 0), 0)
   const estimated = costs.some((d) => d.estimated)
-  const max = Math.max(...used.map((d) => d.consumption ?? 0), 0.001)
+  // Beyond a quarter, a bar a month: hundreds of thin days say nothing.
+  const monthly = days > 90
+  const bars = monthly
+    ? [
+        ...used
+          .reduce((m, d) => {
+            const k = d.day.slice(0, 7)
+            m.set(k, (m.get(k) ?? 0) + (d.consumption ?? 0))
+            return m
+          }, new Map<string, number>())
+          .entries(),
+      ].map(([day, consumption]) => ({ day, consumption }))
+    : used.map((d) => ({ day: d.day, consumption: d.consumption ?? 0 }))
+  const max = Math.max(...bars.map((d) => d.consumption), 0.001)
   // What the modules measured of what the meter counted, over the days both know.
   const both = used.filter((d) => d.measured !== null)
   const share =
@@ -1092,14 +1112,18 @@ function LinkyBlock({ days }: { days: number }) {
         </div>
         <div
           className="flex h-20 items-end gap-px"
-          aria-label={t("Consommation jour par jour")}
+          aria-label={
+            monthly
+              ? t("Consommation mois par mois")
+              : t("Consommation jour par jour")
+          }
         >
-          {used.map((d) => (
+          {bars.map((d) => (
             <div
               key={d.day}
               title={`${d.day} · ${kwh(d.consumption)}`}
               className="min-w-0 flex-1 rounded-t-sm bg-cool/70"
-              style={{ height: `${((d.consumption ?? 0) / max) * 100}%` }}
+              style={{ height: `${(d.consumption / max) * 100}%` }}
             />
           ))}
         </div>
@@ -1257,7 +1281,7 @@ export function BlockView({
       )
     // An empty cell, to leave room: seen only while arranging.
     case "linky":
-      return <LinkyBlock days={Number(c.days ?? 30)} />
+      return <LinkyBlock own={c.days != null ? Number(c.days) : undefined} />
     case "spacer":
       return editing ? (
         <Placeholder label={t("Espace vide")} />
