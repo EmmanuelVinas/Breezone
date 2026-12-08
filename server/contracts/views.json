@@ -103,7 +103,8 @@
       "doc": "What a \"consumption\" measure measures: a device, or a room.",
       "fields": [
         { "name": "device_id", "type": "number | null" },
-        { "name": "room_id", "type": "number | null" }
+        { "name": "room_id", "type": "number | null" },
+        { "name": "label", "type": "string | null", "doc": "Its name on the energy page, over that of what it measures." }
       ]
     },
     "DeviceView": {

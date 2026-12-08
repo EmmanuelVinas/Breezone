@@ -183,7 +183,7 @@ async fn a_group_drives_every_device_of_a_type() {
 
     let (s, created) = admin.call(Method::POST, "/api/automations", Some(rule(group("switch", None)))).await;
     assert_eq!(s, StatusCode::CREATED, "{created}");
-    assert_eq!(created["summary"]["actions"][0], "Plugs and relays · whole home (1): Switch on");
+    assert_eq!(created["summary"]["actions"][0], "Plugs and buttons · whole home (1): Switch on");
     let id = created["id"].as_i64().unwrap();
     let (s, run) = admin.call(Method::POST, &format!("/api/automations/{id}/run"), None).await;
     assert_eq!((s, &run["results"][0]["ok"]), (StatusCode::OK, &json!(true)), "{run}");

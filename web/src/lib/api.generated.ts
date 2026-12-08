@@ -283,6 +283,8 @@ export type InstallationUserRights = {
 export type Measures = {
   device_id: number | null
   room_id: number | null
+  /** Its name on the energy page, over that of what it measures. */
+  label: string | null
 }
 
 /** The node an installation is reached through. */

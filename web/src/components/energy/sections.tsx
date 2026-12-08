@@ -1,6 +1,12 @@
 // The parts of the energy page, each a block of a dashboard (the energy page, the overview).
 import { BRAND } from "@/lib/brands"
-import { Fragment, useState, type ReactNode } from "react"
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import { Link } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -515,24 +521,108 @@ export function Kpis({
 }
 
 /** A link of the flow diagram; the dots move toward where the energy goes. */
-function FlowLink({
-  power,
-  toward,
-  color,
-}: {
+/** What flows between a box of the card and the home. */
+type Flow = {
+  key: string
   power: number | null
+  /** Where the energy goes on screen. */
   toward: "left" | "right"
   color: string
+}
+
+/**
+ * The curves from each box to the home, drawn over the card once its boxes are laid out: each
+ * leaves the middle of its box and lands on the ring, spread so that they do not meet in one point.
+ * Drawn left to right, so that the dots go forward when the energy goes right.
+ */
+function useFlowCurves(box: React.RefObject<HTMLDivElement | null>) {
+  const [paths, setPaths] = useState<Record<string, string>>({})
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const measure = () => {
+      const hub = el.querySelector<HTMLElement>("[data-flow-hub]")
+      const nodes = [...el.querySelectorAll<HTMLElement>("[data-flow-node]")]
+      const b = el.getBoundingClientRect()
+      const h = hub?.getBoundingClientRect()
+      const next: Record<string, string> = {}
+      // Stacked in one column (narrow screens): no curves.
+      if (
+        h &&
+        nodes.every(
+          (n) =>
+            n.getBoundingClientRect().right <= h.left ||
+            n.getBoundingClientRect().left >= h.right
+        )
+      ) {
+        const cx = h.left + h.width / 2 - b.left
+        const cy = h.top + h.height / 2 - b.top
+        const r = h.width / 2
+        for (const side of ["left", "right"]) {
+          const same = nodes.filter((n) => n.dataset.side === side)
+          same.forEach((n, i) => {
+            const rect = n.getBoundingClientRect()
+            const y = rect.top + rect.height / 2 - b.top
+            const spread =
+              same.length > 1 ? (i / (same.length - 1) - 0.5) * r * 0.5 : 0
+            const reach = Math.sqrt(r * r - spread * spread)
+            const ey = cy + spread
+            const f = (v: number) => v.toFixed(1)
+            if (side === "left") {
+              const sx = rect.right - b.left
+              const ex = cx - reach
+              const mx = (sx + ex) / 2
+              next[n.dataset.flowNode!] =
+                `M${f(sx)},${f(y)} C${f(mx)},${f(y)} ${f(mx)},${f(ey)} ${f(ex)},${f(ey)}`
+            } else {
+              const sx = cx + reach
+              const ex = rect.left - b.left
+              const mx = (sx + ex) / 2
+              next[n.dataset.flowNode!] =
+                `M${f(sx)},${f(ey)} C${f(mx)},${f(ey)} ${f(mx)},${f(y)} ${f(ex)},${f(y)}`
+            }
+          })
+        }
+      }
+      setPaths((was) =>
+        JSON.stringify(was) === JSON.stringify(next) ? was : next
+      )
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  })
+  return paths
+}
+
+function FlowCurves({
+  flows,
+  paths,
+}: {
+  flows: Flow[]
+  paths: Record<string, string>
 }) {
-  const idle = power === null || Math.abs(power) < 5
   return (
-    <div
+    <svg
       aria-hidden
-      className="fz-flow hidden h-2 min-w-10 flex-1 md:block"
-      style={{ color }}
-      data-reverse={toward === "left" ? "" : undefined}
-      data-idle={idle ? "" : undefined}
-    />
+      className="pointer-events-none absolute inset-0 size-full overflow-visible"
+    >
+      {flows.map((f) =>
+        paths[f.key] ? (
+          <path
+            key={f.key}
+            d={paths[f.key]}
+            className="fz-curve"
+            data-reverse={f.toward === "left" ? "" : undefined}
+            data-idle={
+              f.power === null || Math.abs(f.power) < 5 ? "" : undefined
+            }
+            stroke={f.color}
+          />
+        ) : null
+      )}
+    </svg>
   )
 }
 
@@ -591,61 +681,71 @@ export function FlowCard({
   solarSub?: string
 }) {
   const { roles } = live
+  const box = useRef<HTMLDivElement>(null)
+  const paths = useFlowCurves(box)
+  const flows: Flow[] = []
   const sources: ReactNode[] = []
-  if (roles.solar)
+  if (roles.solar) {
+    flows.push({
+      key: "solar",
+      power: live.solar,
+      toward: "right",
+      color: COLOR.solar,
+    })
     sources.push(
-      <div key="solar" className="flex items-center">
-        <FlowNode
-          icon={Sun}
-          label={t("Solaire")}
-          value={watts(live.solar)}
-          sub={solarSub}
-          to={solarSub ? "/solaire" : undefined}
-          color={COLOR.solar}
-        />
-        <FlowLink power={live.solar} toward="right" color={COLOR.solar} />
-      </div>
+      <FlowNode
+        key="solar"
+        icon={Sun}
+        label={t("Solaire")}
+        value={watts(live.solar)}
+        sub={solarSub}
+        to={solarSub ? "/solaire" : undefined}
+        color={COLOR.solar}
+      />
     )
-  if (roles.battery)
+  }
+  if (roles.battery) {
+    flows.push({
+      key: "battery",
+      power: live.battery,
+      toward: (live.battery ?? 0) > 0 ? "left" : "right",
+      color: COLOR.battery,
+    })
     sources.push(
-      <div key="battery" className="flex items-center">
-        <FlowNode
-          icon={BatteryCharging}
-          label={t("Batterie")}
-          value={watts(live.battery)}
-          sub={
-            live.battery === null || Math.abs(live.battery) < 5
-              ? t("au repos")
-              : live.battery > 0
-                ? t("en charge")
-                : t("restitue")
-          }
-          color={COLOR.battery}
-        />
-        <FlowLink
-          power={live.battery}
-          toward={(live.battery ?? 0) > 0 ? "left" : "right"}
-          color={COLOR.battery}
-        />
-      </div>
+      <FlowNode
+        key="battery"
+        icon={BatteryCharging}
+        label={t("Batterie")}
+        value={watts(live.battery)}
+        sub={
+          live.battery === null || Math.abs(live.battery) < 5
+            ? t("au repos")
+            : live.battery > 0
+              ? t("en charge")
+              : t("restitue")
+        }
+        color={COLOR.battery}
+      />
     )
-  if (roles.grid)
+  }
+  if (roles.grid) {
+    flows.push({
+      key: "grid",
+      power: live.grid,
+      toward: (live.grid ?? 0) < 0 ? "left" : "right",
+      color: COLOR.grid,
+    })
     sources.push(
-      <div key="grid" className="flex items-center">
-        <FlowNode
-          icon={UtilityPole}
-          label={t("Réseau électrique")}
-          value={watts(live.grid)}
-          sub={(live.grid ?? 0) < 0 ? t("injectés") : t("tirés du réseau")}
-          color={COLOR.grid}
-        />
-        <FlowLink
-          power={live.grid}
-          toward={(live.grid ?? 0) < 0 ? "left" : "right"}
-          color={COLOR.grid}
-        />
-      </div>
+      <FlowNode
+        key="grid"
+        icon={UtilityPole}
+        label={t("Réseau électrique")}
+        value={watts(live.grid)}
+        sub={(live.grid ?? 0) < 0 ? t("injectés") : t("tirés du réseau")}
+        color={COLOR.grid}
+      />
     )
+  }
   const consumers = [
     ...live.consumers.slice(0, 4).map((c, i) => ({
       key: `${c.name}-${c.device_id}-${c.room_id}`,
@@ -664,6 +764,13 @@ export function FlowCard({
         ]
       : []),
   ]
+  for (const c of consumers)
+    flows.push({
+      key: `use-${c.key}`,
+      power: c.power,
+      toward: "right",
+      color: c.color,
+    })
   const covered =
     live.home && live.grid !== null && (roles.solar || roles.battery)
       ? ratio(live.home - Math.max(0, live.grid), live.home)
@@ -689,9 +796,26 @@ export function FlowCard({
         )}
       </CardHeader>
       <CardContent>
-        <div className="grid items-center gap-4 md:grid-cols-[1fr_auto_1fr] md:gap-0">
-          <div className="flex flex-col gap-3">{sources}</div>
-          <div className="mx-auto grid size-40 place-items-center rounded-full border-8 border-muted bg-card text-center">
+        <div
+          ref={box}
+          className="relative grid items-center gap-4 md:grid-cols-[12rem_minmax(3rem,1fr)_auto_minmax(3rem,1fr)_12rem] md:gap-x-0 md:gap-y-4"
+        >
+          <FlowCurves flows={flows} paths={paths} />
+          <div className="flex flex-col gap-3 md:col-start-1 md:gap-8">
+            {sources.map((node, i) => (
+              <div
+                key={flows[i].key}
+                data-flow-node={flows[i].key}
+                data-side="left"
+              >
+                {node}
+              </div>
+            ))}
+          </div>
+          <div
+            data-flow-hub
+            className="relative mx-auto grid size-40 place-items-center rounded-full border-8 border-muted bg-card text-center md:col-start-3"
+          >
             <div>
               <div className="text-xs text-muted-foreground">{t("Maison")}</div>
               <div className="tabular font-heading text-2xl font-semibold">
@@ -704,10 +828,13 @@ export function FlowCard({
               )}
             </div>
           </div>
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 md:col-start-5">
             {consumers.map((c) => (
-              <div key={c.key} className="flex items-center">
-                <FlowLink power={c.power} toward="right" color={c.color} />
+              <div
+                key={c.key}
+                data-flow-node={`use-${c.key}`}
+                data-side="right"
+              >
                 <FlowNode
                   icon={Plug}
                   label={c.label}

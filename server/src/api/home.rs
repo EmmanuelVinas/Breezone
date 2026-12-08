@@ -92,6 +92,9 @@ pub struct DeviceInput {
     pub measures_device_id: Option<Option<i64>>,
     #[serde(default, deserialize_with = "present")]
     pub measures_room_id: Option<Option<i64>>,
+    /// Its name on the energy page (empty or null: that of what it measures).
+    #[serde(default, deserialize_with = "present")]
+    pub energy_label: Option<Option<String>>,
 }
 
 /// Names a device and puts it in a room: like renaming a zone, it needs the right to edit the zones
@@ -155,6 +158,10 @@ pub async fn update_device(State(state): State<AppState>, user: AuthUser, Path(i
         }
     }
     db::set_device_role(&state.db, id, role, measured_device, measured_room).await?;
+    if let Some(label) = &input.energy_label {
+        let label: Option<String> = label.as_deref().map(str::trim).filter(|l| !l.is_empty()).map(|l| l.chars().take(60).collect());
+        db::set_energy_label(&state.db, id, label.as_deref()).await?;
+    }
     // One grid for the whole home: the one that was becomes what fills its gaps, Linky too.
     if role == Some("grid") {
         db::demote_other_grids(&state.db, id).await?;

@@ -53,6 +53,8 @@ pub struct DeviceView {
 pub struct Measures {
     pub device_id: Option<i64>,
     pub room_id: Option<i64>,
+    /// Its name on the energy page, over that of what it measures.
+    pub label: Option<String>,
 }
 
 impl DeviceView {
@@ -106,7 +108,7 @@ fn view(d: db::Device, zone: Option<&ZoneView>, from_source: Option<&SourceDevic
         node_id: None,
         room_id: d.room_id,
         role: d.role.clone(),
-        measures: Measures { device_id: d.measures_device_id, room_id: d.measures_room_id },
+        measures: Measures { device_id: d.measures_device_id, room_id: d.measures_room_id, label: d.energy_label.clone() },
         position: d.position,
         can_control: true,
         kind: d.kind,

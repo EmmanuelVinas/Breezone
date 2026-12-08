@@ -607,7 +607,7 @@
     <string name="kind_windows">Fenêtres</string>
     <string name="kind_doors">Portes</string>
     <string name="kind_room_air">Ventilation des pièces</string>
-    <string name="kind_switches">Prises et relais</string>
+    <string name="kind_switches">Prises et boutons</string>
     <string name="kind_battery">Batterie</string>
     <string name="kind_speakers">Enceintes</string>
     <string name="module_page_gone">Cette page n’existe plus : son module a été retiré ou désactivé.</string>

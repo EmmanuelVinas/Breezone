@@ -681,6 +681,7 @@ const es: Record<string, string> = {
   Indisponible: "No disponible",
   Mesure: "Mide",
   "Autres usages": "Otros usos",
+  "Libellé dans Énergie": "Nombre en la página Energía",
   "Pièce : {name}": "Habitación: {name}",
   "« {name} » retiré": "«{name}» retirado",
   "Ses appareils disparaissent de Breezone, avec leurs réglages. Le matériel n'est pas modifié.":
@@ -1255,7 +1256,7 @@ const es: Record<string, string> = {
   Fenêtres: "Ventanas",
   Portes: "Puertas",
   "Ventilation des pièces": "Ventilación de las habitaciones",
-  "Prises et relais": "Enchufes y relés",
+  "Prises et boutons": "Enchufes y botones",
   Télécommandes: "Mandos",
   Autres: "Otros",
   Nord: "Norte",

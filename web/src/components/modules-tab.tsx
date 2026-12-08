@@ -214,6 +214,7 @@ function DeviceRow({
   // Draft while typing; otherwise the current name (which may change from elsewhere).
   const [draft, setDraft] = useState<string | null>(null)
   const name = draft ?? device.name
+  const [labelDraft, setLabelDraft] = useState<string | null>(null)
   const save = useMutation({
     mutationFn: (input: Parameters<typeof api.updateDevice>[1]) =>
       api.updateDevice(device.id, input),
@@ -511,6 +512,34 @@ function DeviceRow({
                 ))}
               </SelectContent>
             </Select>
+          )}
+          {(role === "consumption" ||
+            // A charger counts as a consumption without being told.
+            (role === null && device.traits.includes("ev.charger@1"))) && (
+            <Input
+              value={labelDraft ?? device.measures.label ?? ""}
+              aria-label={t("Libellé dans Énergie")}
+              title={t("Libellé dans Énergie")}
+              // What the energy page shows without a label.
+              placeholder={
+                (measuresDevice
+                  ? devices.find((d) => d.id === measuresDevice)?.name
+                  : measuresRoom
+                    ? rooms.find((r) => r.id === measuresRoom)?.name
+                    : undefined) ?? device.name
+              }
+              className="w-48"
+              maxLength={60}
+              onChange={(e) => setLabelDraft(e.target.value)}
+              onBlur={() => {
+                if (
+                  labelDraft !== null &&
+                  labelDraft.trim() !== (device.measures.label ?? "")
+                )
+                  save.mutate({ energy_label: labelDraft.trim() || null })
+                setLabelDraft(null)
+              }}
+            />
           )}
         </div>
       )}

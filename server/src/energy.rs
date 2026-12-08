@@ -402,7 +402,7 @@ pub fn measures(devices: &[DeviceView], rooms: &HashMap<i64, String>) -> Vec<Mea
             let consumer = (role == Role::Consumption).then(|| {
                 let target = d.measures.device_id.and_then(|id| names.get(&id).map(|n| n.to_string()));
                 let room = d.measures.room_id.and_then(|id| rooms.get(&id).cloned());
-                Consumer { name: target.or(room).unwrap_or_else(|| d.name.clone()), device_id: d.measures.device_id, room_id: d.measures.room_id }
+                Consumer { name: d.measures.label.clone().or(target).or(room).unwrap_or_else(|| d.name.clone()), device_id: d.measures.device_id, room_id: d.measures.room_id }
             });
             Some(Measure { device_id: d.id, role, consumer })
         })
@@ -532,6 +532,32 @@ mod tests {
         assert_eq!((d.charged, d.discharged), (None, None), "no battery");
         assert_eq!(days[1].imported, Some(0.4));
         assert_eq!(days[2].consumption, Some(0.0), "a day without readings");
+    }
+
+    #[test]
+    fn a_consumption_is_named_by_its_label_first() {
+        let plug = |id: i64, label: Option<&str>, room_id: Option<i64>| DeviceView {
+            id,
+            kind: "switch.relay".into(),
+            traits: vec!["switch.relay@1".into(), "energy.power@1".into()],
+            source: "shelly".into(),
+            source_id: Some(1),
+            installation_id: None,
+            node_id: None,
+            reference: serde_json::json!("plug"),
+            name: "Shelly Plug S".into(),
+            room_id: None,
+            role: Some("consumption".into()),
+            measures: crate::devices::Measures { device_id: None, room_id, label: label.map(Into::into) },
+            position: 0,
+            available: true,
+            state: serde_json::Value::Null,
+            can_control: true,
+        };
+        let rooms = HashMap::from([(7, "Buanderie".to_string())]);
+        let m = measures(&[plug(1, Some("Lave-linge"), Some(7)), plug(2, None, Some(7)), plug(3, None, None)], &rooms);
+        let names: Vec<&str> = m.iter().map(|m| m.consumer.as_ref().unwrap().name.as_str()).collect();
+        assert_eq!(names, ["Lave-linge", "Buanderie", "Shelly Plug S"]);
     }
 
     #[test]

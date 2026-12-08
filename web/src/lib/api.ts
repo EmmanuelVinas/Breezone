@@ -922,6 +922,8 @@ export type DeviceInput = {
   role?: MeasureRole | null
   measures_device_id?: number | null
   measures_room_id?: number | null
+  /** Its name on the energy page (empty or null: that of what it measures). */
+  energy_label?: string | null
 }
 
 export type DriverInfo = {

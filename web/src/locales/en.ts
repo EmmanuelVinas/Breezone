@@ -674,6 +674,7 @@ const en: Record<string, string> = {
   Indisponible: "Unavailable",
   Mesure: "Measures",
   "Autres usages": "Other uses",
+  "Libellé dans Énergie": "Name on the Energy page",
   "Pièce : {name}": "Room: {name}",
   "« {name} » retiré": "“{name}” removed",
   "Ses appareils disparaissent de Breezone, avec leurs réglages. Le matériel n'est pas modifié.":
@@ -1245,7 +1246,7 @@ const en: Record<string, string> = {
   Fenêtres: "Windows",
   Portes: "Doors",
   "Ventilation des pièces": "Room ventilation",
-  "Prises et relais": "Plugs and relays",
+  "Prises et boutons": "Plugs and buttons",
   Télécommandes: "Remotes",
   Autres: "Others",
   Nord: "North",

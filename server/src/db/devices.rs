@@ -58,6 +58,8 @@ pub struct Device {
     /// What a "consumption" measure measures: a device, or a room.
     pub measures_device_id: Option<i64>,
     pub measures_room_id: Option<i64>,
+    /// The name of a consumption measure on the energy page, when not that of what it measures.
+    pub energy_label: Option<String>,
 }
 
 /// The home has one measure of the whole of it at the grid: the others become what fills its gaps.
@@ -73,6 +75,11 @@ pub async fn has_grid_measure(db: &Db) -> sqlx::Result<bool> {
 
 pub async fn set_device_role(db: &Db, id: i64, role: Option<&str>, device: Option<i64>, room: Option<i64>) -> sqlx::Result<()> {
     sqlx::query("UPDATE devices SET role = ?, measures_device_id = ?, measures_room_id = ? WHERE id = ?").bind(role).bind(device).bind(room).bind(id).execute(db).await?;
+    Ok(())
+}
+
+pub async fn set_energy_label(db: &Db, id: i64, label: Option<&str>) -> sqlx::Result<()> {
+    sqlx::query("UPDATE devices SET energy_label = ? WHERE id = ?").bind(label).bind(id).execute(db).await?;
     Ok(())
 }
 

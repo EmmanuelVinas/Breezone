@@ -9,7 +9,7 @@
     { "id": "door", "icon": "door-open", "page": "shutters", "label": { "fr": "Portes", "en": "Doors", "es": "Puertas" } },
     { "id": "ventilation", "icon": "fan", "page": "ventilation", "label": { "fr": "Ventilation", "en": "Ventilation", "es": "Ventilación" } },
     { "id": "room-air", "icon": "wind", "page": "ventilation", "label": { "fr": "Ventilation des pièces", "en": "Room ventilation", "es": "Ventilación de las habitaciones" } },
-    { "id": "switch", "icon": "power", "label": { "fr": "Prises et relais", "en": "Plugs and relays", "es": "Enchufes y relés" } },
+    { "id": "switch", "icon": "power", "label": { "fr": "Prises et boutons", "en": "Plugs and buttons", "es": "Enchufes y botones" } },
     { "id": "solar", "icon": "solar-panel", "page": "solar", "label": { "fr": "Solaire", "en": "Solar", "es": "Solar" } },
     { "id": "battery", "icon": "battery", "page": "energy", "label": { "fr": "Batterie", "en": "Battery", "es": "Batería" } },
     { "id": "energy", "icon": "zap", "page": "energy", "label": { "fr": "Énergie", "en": "Energy", "es": "Energía" } },

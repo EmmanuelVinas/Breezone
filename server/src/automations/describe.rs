@@ -33,7 +33,7 @@ pub(super) fn type_label(kind: &str) -> Text {
         "door" => crate::text!("Portes", "Doors", "Puertas"),
         "ventilation" => crate::text!("Ventilation", "Ventilation", "Ventilación"),
         "room-air" => crate::text!("Ventilation des pièces", "Room ventilation", "Ventilación de las estancias"),
-        "switch" => crate::text!("Prises et relais", "Plugs and relays", "Enchufes y relés"),
+        "switch" => crate::text!("Prises et boutons", "Plugs and buttons", "Enchufes y botones"),
         "solar" => crate::text!("Solaire", "Solar", "Solar"),
         "battery" => crate::text!("Batterie", "Battery", "Batería"),
         "energy" => crate::text!("Énergie", "Energy", "Energía"),
