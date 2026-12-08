@@ -6,6 +6,32 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0-beta.11] - 2026-12-08
+
+### Added
+
+- Timers start a scene or drive any device, not only the air conditioning: « Sur » offers the
+  scenes first, then the targets of each type of device, and every device of a type in a room or
+  in the whole home (« Volets · Salon »), found when the timer runs. « Action » follows the target
+  (web, server, MCP).
+- A scene card starts it later (a delay, or a time today) or at a set time (a time, sunrise or
+  sunset, on some days: an automation starting the scene), and shows its timers waiting and the
+  times it is started at (web).
+- A day timeline at the top of Schedules: by type of device, what the automations will do (at a
+  time, with the sun, the sun on a façade), what they did, the timers waiting and the Airzone
+  schedules; today, tomorrow or the week (web, `GET /api/agenda`).
+- Timers in the app: the timers waiting, cancelled from there, a new one on a scene or the zones,
+  and an hourglass on each scene to start it once later or every week; the same pills as on the web
+  (app).
+
+### Changed
+
+- The automation editor offers the scenes first among the actions, and an automation starting a
+  scene shows its icon (web).
+- The texts of Routines and Schedules say what runs where, and why an Airzone schedule cannot start
+  a scene (web).
+- Deleting a scene cancels the timers that would start it.
+
 ## [0.16.0-beta.10] - 2026-12-08
 
 ### Added
@@ -2403,7 +2429,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.10...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.11...HEAD
+[0.16.0-beta.11]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.10...v0.16.0-beta.11
 [0.16.0-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.9...v0.16.0-beta.10
 [0.16.0-beta.9]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.8...v0.16.0-beta.9
 [0.16.0-beta.8]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.7...v0.16.0-beta.8
