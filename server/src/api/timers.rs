@@ -29,7 +29,18 @@ fn on_devices(target: &Target) -> bool {
     matches!(target, Target::Device { .. } | Target::Scene { .. })
 }
 
+/// A group of devices, as an access to it is judged (a grant on all devices, the type or the room).
+fn group(target: &Target) -> Option<crate::access::ModuleDevice> {
+    match target {
+        Target::Devices { device_type, room_id, .. } => Some(super::automations::group_scope((device_type, *room_id))),
+        _ => None,
+    }
+}
+
 async fn control(state: &AppState, access: &Access, target: &Target) -> ApiResult<()> {
+    if let Some(g) = group(target) {
+        return access.control_module(&g);
+    }
     if !on_devices(target) {
         return access.control_target(target);
     }
@@ -46,9 +57,12 @@ pub(super) async fn visible(state: &AppState, access: &Access) -> ApiResult<Vec<
     };
     let mut out = Vec::with_capacity(all.len());
     for t in all {
-        let sees = match scopes(state, &t.target, &devices).await? {
-            Some(s) => access.sees_scopes(&s),
-            None => access.sees_target(&t.target),
+        let sees = match (group(&t.target), scopes(state, &t.target, &devices).await?) {
+            (Some(g), _) => access.can_view_module(&g),
+            (None, scopes) => match scopes {
+                Some(s) => access.sees_scopes(&s),
+                None => access.sees_target(&t.target),
+            },
         };
         if sees {
             out.push(t);

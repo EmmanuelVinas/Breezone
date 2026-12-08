@@ -328,6 +328,8 @@ export {
   deviceStep,
   describeDeviceAction,
   drivableDevices,
+  groupOptions,
+  groupStep,
   homeOf,
   newDeviceAction,
 } from "./steps"

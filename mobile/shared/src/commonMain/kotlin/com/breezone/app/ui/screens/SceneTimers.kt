@@ -81,9 +81,9 @@ import org.koin.compose.koinInject
 private val DELAYS = listOf(30L, 60L, 120L, 240L, 480L)
 private val ALL_DAYS = (1..7).toList()
 
-/** The timers of an installation: those on its zones, on every installation, on a device or a scene. */
+/** The timers of an installation: those on its zones, on every installation, on devices or a scene. */
 fun timersOf(timers: List<Timer>, inst: Installation) =
-    timers.filter { it.kind in setOf("all", "device", "scene") || it.installationId == inst.id }
+    timers.filter { it.kind in setOf("all", "device", "devices", "scene") || it.installationId == inst.id }
 
 /** The time or sun trigger of an automation that starts this scene, if it does. */
 fun sceneTrigger(a: Automation, sceneId: Long): JsonObject? {
@@ -148,7 +148,7 @@ fun TimersCard(timers: List<Timer>, onCancel: (Timer) -> Unit, onNew: (() -> Uni
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 val (icon, tint) = when (t.kind) {
                     "scene" -> FzIcons.Sparkles to Fz.colors.fan
-                    "device" -> FzIcons.Power to MaterialTheme.colorScheme.primary
+                    "device", "devices" -> FzIcons.Power to MaterialTheme.colorScheme.primary
                     else -> FzIcons.Thermometer to Fz.colors.heat
                 }
                 Icon(icon, null, Modifier.size(20.dp), tint = tint)

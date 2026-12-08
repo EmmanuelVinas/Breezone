@@ -272,7 +272,7 @@ fn tools() -> Vec<Tool> {
         Tool { name: "list_timers", description: "The timers waiting to run.", effect: Read, params: none, build: |_| Call::get("/api/timers") },
         Tool {
             name: "create_timer",
-            description: "Runs something later, once: a zone command, an action of a device or a scene. `timer`: {delay_minutes (1 … 10080), target: {kind: \"zone\", installation_id, system_id, zone_id} | {kind: \"group\", installation_id, group} | {kind: \"installation\", installation_id} | {kind: \"all\"} (with command: ZoneCommand) | {kind: \"device\", device_id, trait, action, params} | {kind: \"scene\", routine_id}, label?}.",
+            description: "Runs something later, once: a zone command, an action of a device or a scene. `timer`: {delay_minutes (1 … 10080), target: {kind: \"zone\", installation_id, system_id, zone_id} | {kind: \"group\", installation_id, group} | {kind: \"installation\", installation_id} | {kind: \"all\"} (with command: ZoneCommand) | {kind: \"device\", device_id, trait, action, params} | {kind: \"devices\", device_type, room_id?, trait, action, params} (every device of a type, in a room or anywhere) | {kind: \"scene\", routine_id}, label?}.",
             effect: Write,
             params: || (json!({"timer": object("Timer")}), &["timer"]),
             build: |a| Call::with(Method::POST, "/api/timers", obj(a, "timer")?),

@@ -888,9 +888,12 @@ consommateur garde sa propre copie de l'historique. Tant que le partage n'est pa
 `target` : `{kind:"zone", installation_id, system_id, zone_id}` | `{kind:"group", installation_id, group}` |
 `{kind:"installation", installation_id}` | `{kind:"all"}` (avec `command`, résolue au déclenchement) ;
 `{kind:"device", device_id, trait, action, params}` (une action du catalogue, vérifiée à la création) ;
+`{kind:"devices", device_type, room_id?, trait, action, params}` (la même action sur tous les appareils
+d'un type, dans une pièce ou partout, trouvés au déclenchement : « les volets du salon ») ;
 `{kind:"scene", routine_id}` (lance la scène telle qu'elle est au déclenchement). Sans `label`, il est
 écrit d'après la cible (« Lancer la scène « Je pars » »). Une minuterie sur un appareil ou une scène demande
-le droit de piloter l'appareil ou tout ce que la scène pilote ; supprimer une scène annule ses minuteries.
+le droit de piloter l'appareil ou tout ce que la scène pilote (un groupe : le droit sur tous les appareils,
+le type ou la pièce) ; supprimer une scène annule ses minuteries.
 Une action de routine peut avoir `delay_minutes` : lancée avec la routine, elle devient une minuterie.
 
 ## Frise du jour

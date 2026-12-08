@@ -163,6 +163,7 @@ pub async fn day(State(state): State<AppState>, user: AuthUser, Query(q): Query<
         let mut scene = None;
         match &t.target {
             Target::Device { device_id, .. } => push(&mut types, device_type(&ctx, *device_id)),
+            Target::Devices { device_type, .. } => push(&mut types, crate::devices::TYPES.iter().copied().find(|t| t == device_type)),
             Target::Scene { routine_id } => {
                 if let Some((name, actions)) = scenes.get(routine_id) {
                     scene_types(&ctx, actions, &mut types);

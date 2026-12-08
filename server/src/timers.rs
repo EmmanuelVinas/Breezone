@@ -42,6 +42,19 @@ pub enum Target {
         #[serde(default)]
         params: Map<String, Value>,
     },
+    /// The same action on every device of a type, in a room or anywhere ("les volets du salon"):
+    /// found when the timer runs, as a group of an automation (its command is empty).
+    Devices {
+        /// See `devices::TYPES`.
+        device_type: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        room_id: Option<i64>,
+        #[serde(rename = "trait")]
+        trait_name: String,
+        action: String,
+        #[serde(default)]
+        params: Map<String, Value>,
+    },
     /// A scene (its command is empty).
     Scene {
         routine_id: i64,
@@ -53,7 +66,7 @@ impl Target {
     pub fn installation_id(&self) -> Option<i64> {
         match self {
             Target::Zone { installation_id, .. } | Target::Group { installation_id, .. } | Target::Installation { installation_id } => Some(*installation_id),
-            Target::All | Target::Device { .. } | Target::Scene { .. } => None,
+            Target::All | Target::Device { .. } | Target::Devices { .. } | Target::Scene { .. } => None,
         }
     }
 
@@ -67,7 +80,7 @@ impl Target {
                 Target::Group { installation_id, group } => i.id == *installation_id && z.group.as_deref() == Some(group.as_str()),
                 Target::Installation { installation_id } => i.id == *installation_id,
                 Target::All => true,
-                Target::Device { .. } | Target::Scene { .. } => false,
+                Target::Device { .. } | Target::Devices { .. } | Target::Scene { .. } => false,
             })
             .filter(|(i, _)| i.controllable)
             .map(|(i, z)| (i.id, z.system_id, z.zone_id))
@@ -93,6 +106,7 @@ impl Target {
             Target::Installation { installation_id } => Text::plain(inst_name(*installation_id)),
             Target::All => crate::text!("toutes les installations", "all installations", "todas las instalaciones"),
             Target::Device { device_id, .. } => crate::text!("appareil {0}", "device {0}", "dispositivo {0}", device_id),
+            Target::Devices { device_type, .. } => crate::text!("appareils {0}", "devices {0}", "dispositivos {0}", device_type),
             Target::Scene { routine_id } => crate::text!("scène {0}", "scene {0}", "escena {0}", routine_id),
         }
     }
@@ -150,6 +164,20 @@ pub struct TimerInput {
     pub label: Option<String>,
 }
 
+/// The step of an automation that does what a timer on a group of devices does.
+pub fn group_step(target: &Target) -> Option<crate::automations::Step> {
+    match target {
+        Target::Devices { device_type, room_id, trait_name, action, params } => Some(crate::automations::Step::Group {
+            device_type: device_type.clone(),
+            room_id: *room_id,
+            trait_name: trait_name.clone(),
+            action: action.clone(),
+            params: params.clone(),
+        }),
+        _ => None,
+    }
+}
+
 /// Plans an action. Returns the timer.
 pub async fn create(state: &AppState, input: &TimerInput, actor: &str) -> ApiResult<TimerView> {
     let (hub, db) = (&*state.hub, &state.db);
@@ -163,6 +191,14 @@ pub async fn create(state: &AppState, input: &TimerInput, actor: &str) -> ApiRes
             crate::devices::check_action(view, &crate::devices::ActionInput { trait_name: trait_name.clone(), action: action.clone(), params: params.clone() })?;
             let context = crate::automations::Context::load(state).await?;
             (context.describe_device_action(*device_id, trait_name, action, params), ZoneCommand::default())
+        }
+        Target::Devices { device_type, room_id, trait_name, action, params } => {
+            let context = crate::automations::Context::load(state).await?;
+            let members = context.members(device_type, *room_id, trait_name);
+            let first = members.first().ok_or_else(|| ApiError::bad_request("aucun appareil dans ce groupe"))?;
+            crate::devices::check_action(first, &crate::devices::ActionInput { trait_name: trait_name.clone(), action: action.clone(), params: params.clone() })?;
+            let what = group_step(&input.target).map(|step| context.describe_step(&step)).unwrap_or_default();
+            (what, ZoneCommand::default())
         }
         Target::Scene { routine_id } => {
             let row = db::routine_by_id(db, *routine_id).await?.ok_or_else(|| ApiError::bad_request("scène introuvable"))?;
@@ -269,6 +305,23 @@ pub async fn run_due(state: &AppState) {
                 let input = crate::devices::ActionInput { trait_name: trait_name.clone(), action: action.clone(), params: params.clone() };
                 let r = crate::devices::act(state, *device_id, &input, &who).await;
                 vec![ActionResult { ok: r.is_ok(), error: r.err().map(|e| e.message) }]
+            }
+            Target::Devices { device_type, room_id, trait_name, action, params } => {
+                let input = crate::devices::ActionInput { trait_name: trait_name.clone(), action: action.clone(), params: params.clone() };
+                let members: Vec<i64> = match crate::automations::Context::load(state).await {
+                    Ok(ctx) => ctx.members(device_type, *room_id, trait_name).iter().map(|d| d.id).collect(),
+                    Err(_) => vec![],
+                };
+                if members.is_empty() {
+                    vec![ActionResult { ok: false, error: Some(crate::text!("aucun appareil dans ce groupe", "no device in this group", "ningún dispositivo en este grupo")) }]
+                } else {
+                    let mut out = vec![];
+                    for id in members {
+                        let r = crate::devices::act(state, id, &input, &who).await;
+                        out.push(ActionResult { ok: r.is_ok(), error: r.err().map(|e| e.message) });
+                    }
+                    out
+                }
             }
             Target::Scene { routine_id } => {
                 let r = match db::routine_by_id(db, *routine_id).await {

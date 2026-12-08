@@ -321,6 +321,15 @@ export type TimerTarget =
       action: string
       params: Record<string, unknown>
     }
+  /** The same action on every device of a type, in a room or anywhere (found when it runs). */
+  | {
+      kind: "devices"
+      device_type: string
+      room_id: number | null
+      trait: string
+      action: string
+      params: Record<string, unknown>
+    }
   /** Starts a scene, as it is then. */
   | { kind: "scene"; routine_id: number }
 

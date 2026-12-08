@@ -26,6 +26,8 @@ import {
 } from "@/lib/device-icons"
 import {
   deviceStep,
+  groupOptions,
+  groupStep,
   homeOf,
   Pick,
   StepActionEditor,
@@ -135,6 +137,15 @@ function TimerIcon({
     return (
       <DeviceTypeIcon of={SCENE_TYPE} className="size-4 shrink-0 text-fan" />
     )
+  if (target.kind === "devices") {
+    const type = TYPES.find((x) => x.id === target.device_type)
+    return (
+      <DeviceTypeIcon
+        of={type ?? SCENE_TYPE}
+        className="size-4 shrink-0 text-primary"
+      />
+    )
+  }
   if (target.kind === "device") {
     const d = devices.find((x) => x.id === target.device_id)
     return (
@@ -222,31 +233,38 @@ export function TimersSection() {
     staleTime: Infinity,
   })
   const routines = useQuery({ queryKey: ["routines"], queryFn: api.routines })
+  const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
   const goes = useGoesWithChosen()
   const { installations, ids } = useChosenInstallations()
   const allDevices = devicesQ.data ?? []
   // The devices of the modules that go with the installation chosen, with an action this user may run.
-  const home = homeOf({
-    devices: allDevices.filter(
-      (d) => d.installation_id === null && d.can_control && goes(d)
-    ),
-    traits: traits.data ?? [],
-  })
+  const home = {
+    ...homeOf({
+      devices: allDevices.filter(
+        (d) => d.installation_id === null && d.can_control && goes(d)
+      ),
+      traits: traits.data ?? [],
+    }),
+    rooms: rooms.data ?? [],
+  }
   const drivable = home.devices.filter((d) => deviceStep(home, d))
+  // "Tous les volets", "Volets · Salon": every device of a type, in a room or anywhere.
+  const groups = groupOptions(home, drivable)
   const scenes = startableScenes(routines.data ?? [], allDevices, installations)
   const climate = climateTargets(installations)
 
   const options: Option[] = [
     ...scenes.map((r): Option => [`scene:${r.id}`, r.name, SCENE_TYPE]),
     ...climate.map((c): Option => [c.key, c.label, CLIMATE]),
-    ...drivable
-      .map((d) => ({ d, type: deviceType(d) }))
-      .sort(
-        (a, b) =>
-          TYPES.indexOf(a.type) - TYPES.indexOf(b.type) ||
-          a.d.name.localeCompare(b.d.name)
-      )
-      .map(({ d, type }): Option => [`device:${d.id}`, d.name, type]),
+    ...TYPES.flatMap((type) => [
+      ...groups
+        .filter((g) => g.type === type.id)
+        .map((g): Option => [g.key, g.label, type]),
+      ...drivable
+        .filter((d) => deviceType(d) === type)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((d): Option => [`device:${d.id}`, d.name, type]),
+    ]),
   ]
 
   const [delay, setDelay] = useState("120")
@@ -260,18 +278,25 @@ export function TimersSection() {
     : (options.find(([k]) => !k.startsWith("scene:"))?.[0] ??
       options[0]?.[0] ??
       "")
-  const [kind, id] = key.split(":")
+  const [kind, id, room] = key.split(":")
   const zones = climate.find((c) => c.key === key)
   const device =
     kind === "device"
       ? home.devices.find((d) => d.id === Number(id))
       : undefined
-  // The action on the device chosen: the one set, or its first.
-  const deviceAction =
-    device &&
-    (step?.kind === "device" && step.device_id === device.id
+  const roomId = room ? Number(room) : null
+  // The action on the device or the group chosen: the one set, or its first.
+  const deviceAction = device
+    ? step?.kind === "device" && step.device_id === device.id
       ? step
-      : deviceStep(home, device))
+      : deviceStep(home, device)
+    : kind === "group"
+      ? step?.kind === "group" &&
+        step.device_type === id &&
+        (step.room_id ?? null) === roomId
+        ? step
+        : groupStep(home, id, roomId)
+      : null
 
   const create = useMutation({
     mutationFn: () => {
@@ -280,6 +305,18 @@ export function TimersSection() {
         return api.createTimer({
           delay_minutes,
           target: { kind: "scene", routine_id: Number(id) },
+        })
+      if (deviceAction?.kind === "group")
+        return api.createTimer({
+          delay_minutes,
+          target: {
+            kind: "devices",
+            device_type: deviceAction.device_type,
+            room_id: deviceAction.room_id ?? null,
+            trait: deviceAction.trait,
+            action: deviceAction.action,
+            params: deviceAction.params,
+          },
         })
       if (deviceAction?.kind === "device")
         return api.createTimer({
@@ -315,6 +352,7 @@ export function TimersSection() {
       timer.target.kind === "all" ||
       timer.target.kind === "device" ||
       timer.target.kind === "scene" ||
+      timer.target.kind === "devices" ||
       ids.has(timer.target.installation_id)
   )
 
@@ -371,7 +409,7 @@ export function TimersSection() {
                     step={
                       deviceAction as Extract<
                         AutomationStep,
-                        { kind: "device" }
+                        { kind: "device" | "group" }
                       >
                     }
                     onChange={setStep}

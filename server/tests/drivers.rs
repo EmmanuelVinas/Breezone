@@ -935,6 +935,31 @@ async fn a_routine_drives_the_devices_of_the_modules() {
     breezone_server::timers::run_due(&server.state).await;
     assert!(!*relay.lock().unwrap(), "the timer switched the relay off");
 
+    // A timer on every device of a type (here anywhere in the home), found when it runs.
+    let (_, devices) = server.call("GET", "/api/devices", t, None).await;
+    let d = devices.as_array().unwrap().iter().find(|d| d["id"] == relay_id).unwrap();
+    let traits: Vec<String> = serde_json::from_value(d["traits"].clone()).unwrap();
+    let kind = breezone_server::devices::type_of(d["kind"].as_str().unwrap(), &traits);
+    let on_all = json!({"delay_minutes": 10, "target": {"kind": "devices", "device_type": kind, "trait": "switch.relay", "action": "set", "params": {"on": true}}});
+    let (s, _) = server.call("POST", "/api/timers", Some(&bob), Some(on_all.clone())).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "read-only");
+    let (s, timer) = server.call("POST", "/api/timers", t, Some(on_all)).await;
+    assert_eq!(s, StatusCode::CREATED, "{timer}");
+    assert!(timer["label"].as_str().unwrap().contains("(1)"), "{timer}");
+    let (s, _) = server
+        .call(
+            "POST",
+            "/api/timers",
+            t,
+            Some(json!({"delay_minutes": 10, "target": {"kind": "devices", "device_type": "shutter", "room_id": 999, "trait": "cover.position", "action": "set", "params": {}}})),
+        )
+        .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "no device in this group");
+    sqlx::query("UPDATE timers SET run_at = 0").execute(&server.state.db).await.unwrap();
+    breezone_server::timers::run_due(&server.state).await;
+    assert!(*relay.lock().unwrap(), "the timer switched the relays of the group on");
+    *relay.lock().unwrap() = false;
+
     let (s, timer) = server.call("POST", "/api/timers", t, Some(json!({"delay_minutes": 10, "target": {"kind": "scene", "routine_id": id}}))).await;
     assert_eq!(s, StatusCode::CREATED, "{timer}");
     assert_eq!(timer["label"], "Start the scene “Je pars”");

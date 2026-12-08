@@ -112,7 +112,7 @@ const groupKey = (type: string, room: number | null | undefined) =>
  * The groups worth offering: devices of the modules of the same type, two at least, in the same
  * room, and all those of a type in the home.
  */
-function groupOptions(home: Home, devices: DeviceView[]) {
+export function groupOptions(home: Home, devices: DeviceView[]) {
   const modules = devices.filter(
     (d) => d.installation_id === null && home.drivable.has(d.id)
   )
@@ -158,7 +158,7 @@ function groupOptions(home: Home, devices: DeviceView[]) {
   return out
 }
 
-function groupStep(
+export function groupStep(
   home: Home,
   type: string,
   room: number | null

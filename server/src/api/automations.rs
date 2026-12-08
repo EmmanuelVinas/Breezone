@@ -36,7 +36,7 @@ pub(super) async fn sees(state: &AppState, access: &Access, rule: &Automation, c
 
 /// A group as an access to it is judged: the devices of a type in a room (or anywhere), including
 /// those added later — given by a grant on all devices, the type or the room, not device by device.
-fn group_scope((kind, room_id): (&str, Option<i64>)) -> crate::access::ModuleDevice {
+pub(super) fn group_scope((kind, room_id): (&str, Option<i64>)) -> crate::access::ModuleDevice {
     let kind = crate::devices::TYPES.iter().copied().find(|t| *t == kind).unwrap_or("other");
     crate::access::ModuleDevice { id: 0, room_id, kind }
 }
