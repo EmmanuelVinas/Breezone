@@ -374,6 +374,7 @@ pub fn deck_state(table: &Table, deck: usize, speakers: &[Speaker], lights: &[Li
     s.insert("lights".into(), json!(lights.iter().filter(|l| l.available).map(|l| l.name.as_str()).collect::<Vec<_>>()));
     s.insert("sync".into(), json!(d.sync));
     s.insert("light_color".into(), json!(d.light_color));
+    s.insert("light_colors".into(), json!(d.light_colors));
     s.insert("light_brightness".into(), json!(d.light_brightness));
     s.insert("light_effect".into(), json!(d.light_effect));
     s.insert("light_speed".into(), json!(d.light_speed));

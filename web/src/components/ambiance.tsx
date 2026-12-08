@@ -49,7 +49,7 @@ import { deviceType } from "@/lib/device-icons"
 import { errorText } from "@/lib/format"
 import { t, tn } from "@/lib/i18n"
 import { glow, type LightLook } from "@/lib/light-color"
-import { deckLook, useLiveLight } from "@/lib/live-light"
+import { deckLook, useLiveLight, type Lamp } from "@/lib/live-light"
 import {
   localSpectrum,
   PLAYER_SOURCE,
@@ -660,7 +660,8 @@ function SpotDrawing({ lit, color }: { lit: boolean; color: string }) {
         cy="22"
         rx="4"
         ry="15"
-        fill={lit ? color : "oklch(0.3 0.01 262)"}
+        // A style, not the attribute: the colour may be a CSS variable.
+        style={{ fill: lit ? color : "oklch(0.3 0.01 262)" }}
       />
     </svg>
   )
@@ -673,6 +674,7 @@ function Spot({
   top,
   deck,
   stream,
+  lamp,
 }: {
   d: DeviceView
   side: "l" | "r"
@@ -681,13 +683,16 @@ function Spot({
   deck?: 0 | 1
   /** The deck streaming to its entertainment area: the spot moves as the lamp does. */
   stream?: DeviceView
+  /** Its place among the lamps of that area (each takes its own colour). */
+  lamp?: Lamp
 }) {
   const act = useAct()
   const s = stateOf(d)
   const live = stream !== undefined
   const on = s.on === true && d.available
-  const color = live ? deckLook(stream) : glow(s as LightLook)
-  const beam = useLiveLight<HTMLElement>(stream, live)
+  // Streamed, the lamp's colour of the moment (`--lamp`, set as the frames go).
+  const color = live ? `var(--lamp, ${deckLook(stream)})` : glow(s as LightLook)
+  const { beam, root } = useLiveLight<HTMLElement>(stream, live, lamp)
   const [draft, setDraft] = useState<number | null>(null)
   const brightness = draft ?? num(s.brightness) ?? 100
   const usable = d.can_control && d.available
@@ -713,6 +718,7 @@ function Spot({
   const placed = top !== undefined
   return (
     <div
+      ref={root}
       className={cn(
         "pointer-events-none w-24",
         placed && "absolute",
@@ -819,6 +825,14 @@ export function LightSpots({ lights: all }: { lights: DeviceView[] }) {
         words(stateOf(x).deck_lights).includes(area!.name)
     )
   }
+  // Where a lamp sits in its area (the order the module streams them in).
+  const lampOf = (d: DeviceView) => {
+    const names = words(stateOf(areaOf(d)).lights)
+    return {
+      index: Math.max(0, names.indexOf(d.name)),
+      count: names.length || 1,
+    }
+  }
   const scenes = useQuery({
     queryKey: ["scenes"],
     queryFn: api.scenes,
@@ -846,6 +860,7 @@ export function LightSpots({ lights: all }: { lights: DeviceView[] }) {
             top={top}
             deck={deckOf(d)}
             stream={streamOf(d)}
+            lamp={lampOf(d)}
           />
         ))}
       </div>
@@ -858,6 +873,7 @@ export function LightSpots({ lights: all }: { lights: DeviceView[] }) {
               side="l"
               deck={deckOf(d)}
               stream={streamOf(d)}
+              lamp={lampOf(d)}
             />
           ))}
         </div>

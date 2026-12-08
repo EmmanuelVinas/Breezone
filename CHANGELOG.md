@@ -6,6 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The spots of the ambience page show what each lamp of a real-time Hue area shows: its own colour
+  among those of the step, moving on with the hits of the song as on the lamps, instead of the
+  deck's one colour on all of them (ambiance module 1.12.0, web).
+
 ## [0.17.0-beta.1] - 2026-12-08
 
 ### Fixed

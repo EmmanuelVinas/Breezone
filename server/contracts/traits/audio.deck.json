@@ -1,8 +1,8 @@
 {
   "trait": "audio.deck",
   "version": 1,
-  "revision": 6,
-  "since": {"track_position": 1, "track_duration": 1, "bass": 1, "treble": 1, "loudness": 1, "seek": 1, "tone": 1, "queue": 2, "track": 2, "play_url": 2, "queue_url": 2, "play_track": 2, "insert_url": 3, "remove_track": 3, "move_track": 3, "clear_queue": 3, "deck_lights": 4, "lights": 4, "sync": 4, "light_color": 4, "light_brightness": 4, "track_colors": 4, "toggle_light": 4, "set_lights": 4, "set_track_color": 4, "track_url": 4, "light_effect": 4, "light_speed": 4, "light_offset": 5, "favorite_arts": 6, "favorite_services": 6},
+  "revision": 7,
+  "since": {"track_position": 1, "track_duration": 1, "bass": 1, "treble": 1, "loudness": 1, "seek": 1, "tone": 1, "queue": 2, "track": 2, "play_url": 2, "queue_url": 2, "play_track": 2, "insert_url": 3, "remove_track": 3, "move_track": 3, "clear_queue": 3, "deck_lights": 4, "lights": 4, "sync": 4, "light_color": 4, "light_brightness": 4, "track_colors": 4, "toggle_light": 4, "set_lights": 4, "set_track_color": 4, "track_url": 4, "light_effect": 4, "light_speed": 4, "light_offset": 5, "favorite_arts": 6, "favorite_services": 6, "light_colors": 7},
   "label": {"fr": "Platine", "en": "Deck", "es": "Plato"},
   "state": [
     {"name": "playing", "type": "bool", "label": {"fr": "En lecture", "en": "Playing", "es": "Reproduciendo"}},
@@ -35,6 +35,7 @@
     {"name": "track_url", "type": "string", "history": false, "optional": true, "label": {"fr": "Adresse du morceau en cours", "en": "Address of the track playing", "es": "Dirección de la pista en curso"}},
     {"name": "light_effect", "type": "enum", "history": false, "optional": true, "values": ["fixed", "breathe", "cycle", "beat"], "value_labels": {"fixed": {"fr": "Fixe", "en": "Fixed", "es": "Fijo"}, "breathe": {"fr": "Respiration", "en": "Breathing", "es": "Respiración"}, "cycle": {"fr": "Nuances", "en": "Shades", "es": "Matices"}, "beat": {"fr": "Au rythme", "en": "With the music", "es": "Al ritmo"}}, "label": {"fr": "Effet des lumières", "en": "Effect of the lights", "es": "Efecto de las luces"}},
     {"name": "light_speed", "type": "enum", "history": false, "optional": true, "values": ["slow", "medium", "fast"], "value_labels": {"slow": {"fr": "Lent", "en": "Slow", "es": "Lento"}, "medium": {"fr": "Moyen", "en": "Medium", "es": "Medio"}, "fast": {"fr": "Rapide", "en": "Fast", "es": "Rápido"}}, "label": {"fr": "Vitesse de l'effet", "en": "Speed of the effect", "es": "Velocidad del efecto"}},
+    {"name": "light_colors", "type": "list", "history": false, "optional": true, "label": {"fr": "Autres couleurs des lumières", "en": "Other colours of the lights", "es": "Otros colores de las luces"}},
     {"name": "light_offset", "type": "integer", "history": false, "unit": "ms", "min": -1000, "max": 1000, "optional": true, "label": {"fr": "Décalage des lumières en temps réel", "en": "Offset of the real-time lights", "es": "Desfase de las luces en tiempo real"}}
   ],
   "actions": [
