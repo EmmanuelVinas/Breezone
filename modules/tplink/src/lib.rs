@@ -180,13 +180,46 @@ pub struct TpLink {
     link: RefCell<Option<Link>>,
 }
 
-fn post(url: &str, cookie: &str, body: &[u8]) -> Result<host::Answer> {
+/// The steps of a KLAP exchange, to say which one the device refused.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Step {
+    Open,
+    Account,
+    Command,
+}
+
+/// What to tell when the device refuses a step: the step, its HTTP status, and what to check.
+fn refused(step: Step, status: u16) -> Error {
+    let what = match step {
+        Step::Open => "la prise refuse d'ouvrir la session locale",
+        Step::Account => "la prise refuse le compte TP-Link",
+        Step::Command => "la prise refuse les commandes",
+    };
+    let check = match step {
+        Step::Open | Step::Command => "dans l'app Tapo, activez la compatibilité tierce (Moi › Services tiers), mettez le firmware à jour, puis débranchez et rebranchez la prise",
+        Step::Account => "vérifiez l'e-mail et le mot de passe du compte qui a installé la prise dans l'app Tapo, et la compatibilité tierce (Moi › Services tiers)",
+    };
+    Error::Unreachable(format!("TP-Link : {what} (HTTP {status}) ; {check}"))
+}
+
+fn post(url: &str, cookie: &str, body: &[u8], step: Step) -> Result<host::Answer> {
     let headers: Vec<(&str, &str)> = if cookie.is_empty() { vec![] } else { vec![("Cookie", cookie)] };
     let answer = host::request("POST", url, &headers, Some(body), 6000)?;
     if !(200..300).contains(&answer.status) {
-        return Err(unreachable(format!("HTTP {}", answer.status)));
+        return Err(refused(step, answer.status));
     }
     Ok(answer)
+}
+
+/// Whether a device answers the first step of KLAP as a Tapo (or a recent Kasa) does: its seed and
+/// a proof, 48 bytes. Nothing about the account is needed for that.
+fn speaks_klap(host_: &str) -> bool {
+    let mut local = [0u8; 16];
+    if getrandom::fill(&mut local).is_err() {
+        return false;
+    }
+    let base = if host_.starts_with("http") { host_.trim_end_matches('/').to_string() } else { format!("http://{host_}") };
+    host::request("POST", &format!("{base}/app/handshake1"), &[], Some(&local), 2000).is_ok_and(|a| a.status == 200 && a.body.len() == 48)
 }
 
 impl TpLink {
@@ -210,7 +243,7 @@ impl TpLink {
         candidates.push(auth_hash("", "", false));
         let mut local = [0u8; 16];
         getrandom::fill(&mut local).map_err(unreachable)?;
-        let resp = post(&format!("{}/app/handshake1", self.base()), "", &local)?;
+        let resp = post(&format!("{}/app/handshake1", self.base()), "", &local, Step::Open)?;
         let cookie = resp
             .headers
             .iter()
@@ -232,7 +265,7 @@ impl TpLink {
             } else {
                 continue;
             };
-            post(&format!("{}/app/handshake2", self.base()), &cookie, &second)?;
+            post(&format!("{}/app/handshake2", self.base()), &cookie, &second, Step::Account)?;
             return Ok((KlapSession::new(&local, remote, &auth), cookie));
         }
         Err(Error::Invalid("TP-Link : l'e-mail et le mot de passe du compte TP-Link ne correspondent pas à l'appareil".into()))
@@ -267,7 +300,7 @@ impl TpLink {
             Link::Kasa => kasa_call(&self.host, message, 5000),
             Link::Klap { session, cookie, .. } => {
                 let (seq, body) = session.encrypt(message.to_string().as_bytes());
-                let resp = post(&format!("{}/app/request?seq={seq}", self.base()), cookie, &body)?;
+                let resp = post(&format!("{}/app/request?seq={seq}", self.base()), cookie, &body, Step::Command)?;
                 let plain = session.decrypt(seq, &resp.body).map_err(unreachable)?;
                 serde_json::from_slice(&plain).map_err(unreachable)
             }
@@ -564,7 +597,11 @@ impl Driver for TpLink {
         if announced.is_some() {
             return None;
         }
-        let v = kasa_call(host_, &json!({"system": {"get_sysinfo": {}}}), 2000).ok()?;
+        let Ok(v) = kasa_call(host_, &json!({"system": {"get_sysinfo": {}}}), 2000) else {
+            // A Tapo has no port 9999: it is known by its first KLAP step, on port 80. Its model
+            // and name come once the account is given.
+            return speaks_klap(host_).then(|| Found { model: "TP-Link Tapo".into(), note: Some("e-mail et mot de passe du compte TP-Link à donner".into()), ..Found::default() });
+        };
         let info = &v["system"]["get_sysinfo"];
         let model = info["model"].as_str()?;
         let alias = info["alias"].as_str().unwrap_or_default();
@@ -708,6 +745,26 @@ mod tests {
         assert_eq!(handshakes, 1, "the session is kept");
         let diagnostic = plug.diagnostic().unwrap();
         assert!(diagnostic["tapo"].get("mac").is_none() && diagnostic["tapo"].get("nickname").is_none());
+    }
+
+    #[test]
+    fn a_refused_step_is_told_with_what_to_check() {
+        testing::reset();
+        testing::respond("POST", "/app/handshake1", |_, _| breezone_module_sdk::host::Answer { status: 400, headers: vec![], body: vec![] });
+        let plug: TpLink = testing::open(json!({"host": "192.168.1.32", "username": "moi@exemple.fr"}), Some(json!({"password": "secret"})));
+        let Err(Error::Unreachable(m)) = plug.describe() else { panic!("refused") };
+        assert!(m.contains("ouvrir la session locale") && m.contains("HTTP 400") && m.contains("compatibilité tierce"), "{m}");
+    }
+
+    #[test]
+    fn a_tapo_is_found_by_its_first_klap_step() {
+        testing::reset();
+        tapo_plug("moi@exemple.fr", "secret", Rc::new(Cell::new(false)));
+        let found = TpLink::identify("192.168.1.31", None).expect("a Tapo");
+        assert_eq!(found.model, "TP-Link Tapo");
+        testing::reset();
+        testing::respond("POST", "/app/handshake1", |_, _| breezone_module_sdk::host::Answer { status: 404, headers: vec![], body: vec![] });
+        assert!(TpLink::identify("192.168.1.40", None).is_none(), "another web server");
     }
 
     #[test]

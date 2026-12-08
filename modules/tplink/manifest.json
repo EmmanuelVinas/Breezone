@@ -1,6 +1,6 @@
 {
   "id": "tplink",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": {"en": "TP-Link Kasa · Tapo", "es": "TP-Link Kasa · Tapo", "fr": "TP-Link Kasa · Tapo"},
   "roles": ["driver"],
   "requires": {"api": "^1.1"},
@@ -11,7 +11,7 @@
     {"name": "username", "type": "string", "optional": true, "label": {"en": "TP-Link account e-mail (Tapo)", "es": "Correo de la cuenta TP-Link (Tapo)", "fr": "E-mail du compte TP-Link (Tapo)"}},
     {"name": "password", "type": "password", "optional": true, "label": {"en": "TP-Link account password (Tapo)", "es": "Contraseña de la cuenta TP-Link (Tapo)", "fr": "Mot de passe du compte TP-Link (Tapo)"}}
   ],
-  "discovery": {"tcp": [9999]},
+  "discovery": {"tcp": [9999, 80]},
   "permissions": {"network": {"lan": true}},
   "read_every_s": 10,
   "optional_calls": ["identify", "probe", "diagnostic"]
