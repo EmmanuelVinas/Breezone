@@ -6,6 +6,16 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A scenario starting from silence fades its first track in over the step's fade, slow at first,
+  on a deck played by a browser (ambiance module 1.11.0, web).
+
+### Fixed
+
+- The crossfader of the table follows a mix a browser plays by itself, instead of jumping to its
+  end as it starts (web).
+
 ## [0.16.0-beta.11] - 2026-12-08
 
 ### Added
