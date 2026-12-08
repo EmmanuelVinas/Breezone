@@ -53,6 +53,7 @@ import { deckLook, useLiveLight } from "@/lib/live-light"
 import {
   localSpectrum,
   PLAYER_SOURCE,
+  scratch,
   RATE_MAX,
   RATE_MIN,
   usePlayerLink,
@@ -1203,14 +1204,25 @@ function usePosition(position: number | null, playing: boolean) {
   return position === null ? null : position + ticks / 2
 }
 
-/** The wheel of a deck: it turns while the deck plays; turned by hand, it moves within the track
- * (a turn is 20 s), and the speakers go there once it is let go. A favourite dropped on it is loaded. */
+/** A turn of the record under the hand, as a vinyl at 33 rpm (s of the track). */
+const SCRATCH_TURN_S = 1.8
+/** Seconds of the track for a pixel of wheel or trackpad over the record, and how long after the
+ * last move the record is let go (ms). */
+const SCRATCH_WHEEL_S = 0.004
+const SCRATCH_IDLE_MS = 200
+
+/** The wheel of a deck: it turns while the deck plays. Played by this browser, it is a record under
+ * the hand: held and moved (or two fingers over it), the track is heard at the speed and in the
+ * direction of the hand, and runs on from there once let go. Elsewhere, turned by hand, it moves
+ * within the track (a turn is 20 s), and the speakers go there once it is let go. A favourite
+ * dropped on it is loaded. */
 function Jog({
   letter,
   color,
   playing,
   position,
   duration,
+  stream,
   onSeek,
   onDrop,
   onSongs,
@@ -1220,14 +1232,49 @@ function Jog({
   playing: boolean
   position: number | null
   duration: number | null
+  /** The stream of this browser that plays the deck, when it does (it can be scratched). */
+  stream: number | null
   onSeek: (to: number) => void
   onDrop: (favorite: string) => void
   onSongs: (songs: Song[]) => void
 }) {
   const [turned, setTurned] = useState(0)
   const [shift, setShift] = useState<number | null>(null)
+  const [held, setHeld] = useState(false)
   const [over, setOver] = useState(false)
   const center = useRef<[number, number]>([0, 0])
+  const disc = useRef<HTMLDivElement>(null)
+  // Two fingers on a trackpad, or the wheel, scratch the record too (kept from scrolling the page).
+  useEffect(() => {
+    const el = disc.current
+    if (!el || stream === null) return
+    let moved: number | null = null
+    let idle: ReturnType<typeof setTimeout> | null = null
+    const onWheel = (e: WheelEvent) => {
+      if (moved === null) {
+        if (!scratch.begin(stream)) return
+        moved = 0
+        setHeld(true)
+      }
+      e.preventDefault()
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+      moved += d * SCRATCH_WHEEL_S
+      scratch.move(stream, moved)
+      setTurned((x) => x + ((d * SCRATCH_WHEEL_S) / SCRATCH_TURN_S) * 360)
+      if (idle) clearTimeout(idle)
+      idle = setTimeout(() => {
+        moved = null
+        setHeld(false)
+        scratch.end(stream)
+      }, SCRATCH_IDLE_MS)
+    }
+    el.addEventListener("wheel", onWheel, { passive: false })
+    return () => {
+      el.removeEventListener("wheel", onWheel)
+      if (idle) clearTimeout(idle)
+      if (moved !== null) scratch.end(stream)
+    }
+  }, [stream])
   const canSeek = position !== null && duration !== null
   const target =
     shift === null || position === null
@@ -1235,6 +1282,8 @@ function Jog({
       : Math.max(0, Math.min(duration ?? 0, position + shift))
   return (
     <div
+      ref={disc}
+      onPointerEnter={() => stream !== null && scratch.prepare(stream)}
       className={cn(
         "relative aspect-square w-full max-w-60 shrink-0 cursor-grab touch-none rounded-full border-[3px] border-white/10 shadow-[0_0_0_6px_oklch(0.1_0.015_262),0_10px_30px_#0008] active:cursor-grabbing",
         over && "ring-4"
@@ -1272,6 +1321,28 @@ function Jog({
           Math.PI
         let last = angle(e.nativeEvent)
         let total = 0
+        if (stream !== null && scratch.begin(stream)) {
+          setHeld(true)
+          drag(
+            e,
+            (ev) => {
+              const a = angle(ev)
+              let da = a - last
+              if (da > 180) da -= 360
+              if (da < -180) da += 360
+              last = a
+              total += da
+              setTurned((x) => x + da)
+              scratch.move(stream, (total / 360) * SCRATCH_TURN_S)
+            },
+            () => {
+              setHeld(false)
+              scratch.end(stream)
+            }
+          )
+          return
+        }
+        if (stream !== null) scratch.prepare(stream)
         setShift(0)
         drag(
           e,
@@ -1313,7 +1384,10 @@ function Jog({
         <div
           className={cn(
             "absolute inset-0 rounded-full",
-            playing && shift === null && "animate-[spin_1.8s_linear_infinite]"
+            playing &&
+              shift === null &&
+              !held &&
+              "animate-[spin_1.8s_linear_infinite]"
           )}
         >
           <i className="absolute inset-[16%] rounded-full bg-[repeating-radial-gradient(circle,oklch(0.16_0.02_262)_0_2px,oklch(0.19_0.022_262)_2px_4px)]" />
@@ -2839,6 +2913,7 @@ function Deck({
       playing={playing && d.available}
       position={position}
       duration={duration}
+      stream={here ? index : null}
       onSeek={(to) => send("seek", { position: to })}
       onDrop={(favorite) => send("play_favorite", { favorite })}
       onSongs={(songs) => {

@@ -6,6 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Scratching: on a deck played by this browser, the record follows the hand, held and moved (or
+  two fingers on a trackpad, or the wheel, over it), forwards and backwards at the hand's speed,
+  and runs on from there once let go. Elsewhere, turning it still moves within the track (web).
+
 ### Changed
 
 - The crossfader and the volume faders of the ambience table are heard while they move, not only

@@ -243,6 +243,8 @@ export function edit(
 
 type Player = {
   audio: HTMLAudioElement
+  /** The title as the element plays it, silenced while the hand scratches the record. */
+  dry: GainNode | null
   gain: GainNode | null
   bass: BiquadFilterNode | null
   treble: BiquadFilterNode | null
@@ -385,6 +387,7 @@ function connect(p: Player) {
     mix.connect(analyser).connect(context.destination)
   }
   const node = context.createMediaElementSource(p.audio)
+  p.dry = context.createGain()
   p.bass = context.createBiquadFilter()
   p.bass.type = "lowshelf"
   p.bass.frequency.value = 200
@@ -395,7 +398,12 @@ function connect(p: Player) {
   p.gain.gain.value = level(p)
   // The gain alone sets the level from now on.
   p.audio.volume = 1
-  node.connect(p.bass).connect(p.treble).connect(p.gain).connect(mix)
+  node
+    .connect(p.dry)
+    .connect(p.bass)
+    .connect(p.treble)
+    .connect(p.gain)
+    .connect(mix)
   apply(p)
 }
 
@@ -608,6 +616,7 @@ function player(i: number): Player {
     cue: null,
     fadeEnd: 0,
     eqEnd: 0,
+    dry: null,
   }
   players[i] = p
   apply(p)
@@ -931,6 +940,204 @@ export function localSpectrum(columns: number): number[] | null {
 export type Live = { fading: boolean; bass: number; treble: number }
 
 const LIVE_MS = 150
+
+/* ---------- Scratching: the record under the hand ---------- */
+
+/** How fast the record catches the hand up (s): short enough to follow it, long enough not to
+ * crackle. */
+const SCRATCH_FOLLOW_S = 0.03
+/** Once let go, how long the record runs on its own while the element goes where it was left (s). */
+const SCRATCH_LEAD_S = 0.2
+/** How long the voices cross over, on the hand and back (s). */
+const SCRATCH_XFADE_S = 0.02
+
+/** The voice of a record under the hand: it reads the title, decoded, at the speed and in the
+ * direction the hand moves it (towards where it is held, smoothly), or on its own at a speed once
+ * let go, for the time the element takes to go there. */
+const SCRATCH_WORKLET = `
+class Scratch extends AudioWorkletProcessor {
+  constructor() {
+    super()
+    this.data = null
+    this.ratio = 1
+    this.pos = 0
+    this.target = 0
+    this.vel = 0
+    this.run = null
+    this.blocks = 0
+    this.port.onmessage = (e) => {
+      const m = e.data
+      if (m.data) { this.data = m.data; this.src = m.rate; this.ratio = m.rate / sampleRate }
+      if (m.start !== undefined) { this.pos = this.target = m.start * this.src; this.vel = 0; this.run = null }
+      if (m.target !== undefined) this.target = m.target * this.src
+      if (m.run !== undefined) this.run = m.run
+    }
+  }
+  process(_, outputs) {
+    const out = outputs[0]
+    const d = this.data
+    const n = out[0].length
+    for (let k = 0; k < n; k++) {
+      let v = 0
+      if (d) {
+        const want = this.run !== null
+          ? this.run * this.ratio
+          : (this.target - this.pos) / (${SCRATCH_FOLLOW_S} * sampleRate)
+        this.vel += (want - this.vel) * 0.01
+        if (this.vel > 6 * this.ratio) this.vel = 6 * this.ratio
+        if (this.vel < -6 * this.ratio) this.vel = -6 * this.ratio
+        this.pos += this.vel
+        const i = Math.floor(this.pos)
+        if (i >= 0 && i + 1 < d.length) v = d[i] + (d[i + 1] - d[i]) * (this.pos - i)
+      }
+      for (const ch of out) ch[k] = v
+    }
+    if (++this.blocks % 8 === 0) this.port.postMessage(this.pos / (this.src || sampleRate))
+    return true
+  }
+}
+registerProcessor("breezone-scratch", Scratch)
+`
+
+type Scratch = {
+  node: AudioWorkletNode
+  out: GainNode
+  /** The title decoded for it, and where the hand took the record (s of the title). */
+  url: string
+  from: number
+  /** Where the record is under the hand (s), as the voice last said. */
+  at: number
+  playing: boolean
+  active: boolean
+}
+
+let scratchModule: Promise<void> | null = null
+const scratches: (Scratch | null)[] = []
+/** The title of each stream being decoded or decoded for scratching: its address, and the voice
+ * ready once it is. */
+const decoding: ({ url: string; ready: Promise<Scratch | null> } | null)[] = []
+
+function scratchVoice(i: number, url: string): Promise<Scratch | null> {
+  const known = decoding[i]
+  if (known?.url === url) return known.ready
+  const p = player(i)
+  const ctx = context
+  if (!ctx || !p.bass || !ctx.audioWorklet) return Promise.resolve(null)
+  scratchModule ??= ctx.audioWorklet.addModule(
+    URL.createObjectURL(
+      new Blob([SCRATCH_WORKLET], { type: "application/javascript" })
+    )
+  )
+  const ready = (async () => {
+    await scratchModule
+    const bytes = await (await fetch(source(url))).arrayBuffer()
+    const audio = await ctx.decodeAudioData(bytes)
+    // Mono is enough under the hand, and takes half the memory.
+    const data = new Float32Array(audio.length)
+    for (let c = 0; c < audio.numberOfChannels; c++) {
+      const ch = audio.getChannelData(c)
+      for (let k = 0; k < data.length; k++)
+        data[k] += ch[k] / audio.numberOfChannels
+    }
+    const old = scratches[i]
+    old?.node.disconnect()
+    old?.out.disconnect()
+    const node = new AudioWorkletNode(ctx, "breezone-scratch", {
+      numberOfInputs: 0,
+      outputChannelCount: [2],
+    })
+    const out = ctx.createGain()
+    out.gain.value = 0
+    node.connect(out).connect(p.bass!)
+    node.port.postMessage({ data, rate: audio.sampleRate }, [data.buffer])
+    const voice: Scratch = {
+      node,
+      out,
+      url,
+      from: 0,
+      at: 0,
+      playing: false,
+      active: false,
+    }
+    node.port.onmessage = (e) => {
+      voice.at = e.data as number
+    }
+    scratches[i] = voice
+    return voice
+  })().catch(() => null)
+  decoding[i] = { url, ready }
+  return ready
+}
+
+/** The title a stream plays here, when it can be scratched (loaded, not waiting for a point). */
+function scratchable(i: number) {
+  const p = player(i)
+  const song = p.view.track ? p.view.queue[p.view.track - 1] : null
+  return song && loaded(p) && !p.cue && context ? song.url : null
+}
+
+/** The record of a stream of this browser under the hand. */
+export const scratch = {
+  /** Decodes the title beforehand (the hand coming near), so that the first touch is heard. */
+  prepare(i: number) {
+    const url = scratchable(i)
+    if (url) void scratchVoice(i, url)
+  },
+  /** The hand takes the record: true when it is heard (else the deck moves as before). */
+  begin(i: number): boolean {
+    const url = scratchable(i)
+    const voice = scratches[i]
+    const p = player(i)
+    if (!url) return false
+    if (!voice || voice.url !== url || !context || !p.dry) {
+      void scratchVoice(i, url)
+      return false
+    }
+    const now = context.currentTime
+    voice.from = p.audio.currentTime
+    voice.at = voice.from
+    voice.playing = !p.audio.paused
+    voice.active = true
+    voice.node.port.postMessage({ start: voice.from })
+    p.dry.gain.cancelScheduledValues(now)
+    p.dry.gain.setTargetAtTime(0, now, SCRATCH_XFADE_S / 3)
+    voice.out.gain.cancelScheduledValues(now)
+    voice.out.gain.setTargetAtTime(1, now, SCRATCH_XFADE_S / 3)
+    return true
+  },
+  /** The hand moved the record that much from where it took it (s of the title). */
+  move(i: number, seconds: number) {
+    const voice = scratches[i]
+    if (voice?.active)
+      voice.node.port.postMessage({ target: voice.from + seconds })
+  },
+  /** The hand lets the record go: it runs on from there if the deck plays, else stays. */
+  end(i: number) {
+    const voice = scratches[i]
+    const p = player(i)
+    if (!voice?.active || !context || !p.dry) return
+    voice.active = false
+    const at = Math.max(0, voice.at)
+    if (!voice.playing) {
+      p.audio.currentTime = at
+      const now = context.currentTime
+      voice.out.gain.setTargetAtTime(0, now, SCRATCH_XFADE_S / 3)
+      p.dry.gain.setTargetAtTime(1, now, SCRATCH_XFADE_S / 3)
+      update(i, { position: at }, false)
+      return
+    }
+    // The record runs on at the deck's speed while the element goes a little further on, then
+    // the element is heard again from there.
+    voice.node.port.postMessage({ run: p.view.rate })
+    p.audio.currentTime = at + SCRATCH_LEAD_S * p.view.rate
+    setTimeout(() => {
+      if (voice.active || !context || !p.dry) return
+      const now = context.currentTime
+      voice.out.gain.setTargetAtTime(0, now, SCRATCH_XFADE_S / 3)
+      p.dry.gain.setTargetAtTime(1, now, SCRATCH_XFADE_S / 3)
+    }, SCRATCH_LEAD_S * 1000)
+  },
+}
 
 /** A stream of this browser as heard right now, read again while a mix moves it. */
 export function useLive(i: number, on: boolean): Live {
