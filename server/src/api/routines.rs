@@ -78,6 +78,7 @@ pub async fn delete(State(state): State<AppState>, user: AuthUser, Path(id): Pat
     let scopes = DeviceScopes::load(&state).await?;
     Access::of(&state.db, &user).await?.edit_routine(&scopes.of(&routines::to_view(&row).actions))?;
     db::delete_routine(&state.db, id).await?;
+    db::delete_scene_timers(&state.db, id).await?;
     let installation = routines::installation_of(&routines::to_view(&row).actions);
     state
         .hub

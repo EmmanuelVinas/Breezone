@@ -321,8 +321,30 @@ export type TimerTarget =
       action: string
       params: Record<string, unknown>
     }
+  /** Starts a scene, as it is then. */
+  | { kind: "scene"; routine_id: number }
 
-/** "Minuterie": one action planned later on a zone, group, installation or everything. */
+/** One thing of the day's timeline: what an automation, a timer or an Airzone schedule does or did. */
+export type AgendaItem = {
+  source: "automation" | "timer" | "airzone"
+  /** The automation or timer id, or the Airzone schedule id. */
+  id: number | string
+  name: string
+  at: number
+  /** The end of what lasts (the sun on a façade, a long run, a schedule with an end). */
+  until: number | null
+  /** It happened. */
+  done: boolean
+  trigger: "time" | "sun" | "facade" | "event" | "timer" | "airzone"
+  /** Device types it drives ("climate" for the zones). */
+  types: string[]
+  /** The scene it starts. */
+  scene: string | null
+}
+
+export type Agenda = { from: number; to: number; items: AgendaItem[] }
+
+/** "Minuterie": one action planned later, on a zone, group, installation, everything, a device or a scene. */
 export type Timer = {
   id: number
   label: string
@@ -2374,9 +2396,15 @@ export const api = {
   createTimer: (t: {
     delay_minutes: number
     target: TimerTarget
-    command: ZoneCommand
+    /** For the zones, groups, installations and everything. */
+    command?: ZoneCommand
     label?: string
   }) => request<Timer>("POST", "/api/timers", t),
+  agenda: (date?: string, days = 1) =>
+    request<Agenda>(
+      "GET",
+      `/api/agenda?days=${days}${date ? `&date=${date}` : ""}`
+    ),
   cancelTimer: (id: number) => request<void>("DELETE", `/api/timers/${id}`),
   airzoneRoutines: () =>
     request<AirzoneRoutine[]>("GET", "/api/airzone/routines"),

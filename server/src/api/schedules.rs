@@ -11,7 +11,7 @@ use axum::Json;
 use serde::Deserialize;
 
 /// Only the schedules of the installations the user can see.
-fn visible(mut list: SchedulesState, access: &Access) -> SchedulesState {
+pub(super) fn visible(mut list: SchedulesState, access: &Access) -> SchedulesState {
     if !access.is_admin() {
         list.schedules.retain(|s| s.installation_id.is_some_and(|id| access.can_view(id)));
     }

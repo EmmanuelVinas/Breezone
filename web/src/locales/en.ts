@@ -143,8 +143,6 @@ const en: Record<string, string> = {
     "It is an installation already on this server",
   "Ce qu'il voit dans le web et l'application, ce qu'il peut piloter et modifier. Le changement s'applique aussitôt sur ses appareils.":
     "What they see in the web UI and the app, what they may drive and change. The change applies at once on their devices.",
-  "Ce qui se déclenche tout seul : à heure fixe avec les programmations Airzone, ou quand quelque chose se produit avec les automatismes de Breezone.":
-    "What runs by itself: at a fixed time with the Airzone schedules, or when something happens with Breezone's automations.",
   "Ce serveur": "This server",
   "Ce serveur n'est partagé avec aucun autre.":
     "This server is not shared with any other.",
@@ -154,10 +152,6 @@ const en: Record<string, string> = {
     "The one of the web UI and of the server messages. The mobile app follows the phone's language.",
   "Celle du jeton, sinon par ex. http://192.168.1.20:8427":
     "The token's, otherwise e.g. http://192.168.1.20:8427",
-  "Celles de l'application Airzone, exécutées par Airzone. Synchronisées toutes les heures · dernière {when}.":
-    "Those of the Airzone app, run by Airzone. Synchronised every hour · last {when}.",
-  "Celles de l'application Airzone, exécutées par Airzone. Synchronisées toutes les heures.":
-    "Those of the Airzone app, run by Airzone. Synchronised every hour.",
   "Celles de votre compte Airzone. Leur import en scènes Breezone arrive bientôt.":
     "Those of your Airzone account. Importing them as Breezone scenes is coming soon.",
   "Certificat accepté": "Certificate accepted",
@@ -564,8 +558,6 @@ const en: Record<string, string> = {
     "An administrator must first add an installation.",
   "Un administrateur voit et pilote toutes les installations.":
     "An administrator sees and drives every installation.",
-  "Une action plus tard sur une zone, un groupe ou toute une installation.":
-    "An action later on a zone, a group or a whole installation.",
   Utilisateur: "User",
   "Utilisateur créé": "User created",
   "Utilisateur modifié": "User changed",
@@ -1245,10 +1237,6 @@ const en: Record<string, string> = {
   Essayer: "Try",
   "Cet automatisme ne se déclenchera plus.":
     "This automation will no longer run.",
-  "Quand quelque chose se produit, Breezone agit tout seul : surplus solaire, température, heure, soleil.":
-    "When something happens, Breezone acts by itself: solar surplus, temperature, time, sun.",
-  "Ce que vous lancez quand vous voulez : une minuterie (« dans 2 h, éteindre l'étage ») ou une scène de plusieurs actions.":
-    "What you start whenever you want: a timer (“in 2 h, switch the first floor off”) or a scene of several actions.",
   Fenêtres: "Windows",
   Portes: "Doors",
   "Ventilation des pièces": "Room ventilation",
@@ -2716,6 +2704,43 @@ const en: Record<string, string> = {
   "Vitesse du titre (%)": "Speed of the track (%)",
   "À un point du titre": "At a point of the track",
   "Point du titre (s)": "Point of the track (s)",
+  déclenché: "triggered",
+  "Rien de prévu.": "Nothing planned.",
+  Semaine: "Week",
+  "Ce qui est prévu et ce qui s'est déclenché, par type d'appareil":
+    "What is planned and what was triggered, by device type",
+  "à une heure ou au soleil": "at a time or with the sun",
+  "prévu (soleil sur une façade)": "planned (sun on a façade)",
+  "déclenché (événement)": "triggered (event)",
+  minuterie: "timer",
+  "programmation Airzone": "Airzone schedule",
+  "Climatisation seulement. Enregistrées dans votre compte Airzone et exécutées par Airzone, même quand Breezone est arrêté : elles ne peuvent donc pas lancer une scène (créez un automatisme, ou « À heure fixe » sur la carte de la scène). Synchronisées toutes les heures · dernière {when}.":
+    "Climate only. Saved in your Airzone account and run by Airzone, even when Breezone is stopped: so they cannot start a scene (create an automation, or use “At a set time” on the scene's card). Synced every hour · last {when}.",
+  "Climatisation seulement. Enregistrées dans votre compte Airzone et exécutées par Airzone, même quand Breezone est arrêté : elles ne peuvent donc pas lancer une scène (créez un automatisme, ou « À heure fixe » sur la carte de la scène). Synchronisées toutes les heures.":
+    "Climate only. Saved in your Airzone account and run by Airzone, even when Breezone is stopped: so they cannot start a scene (create an automation, or use “At a set time” on the scene's card). Synced every hour.",
+  "Quand quelque chose se produit, Breezone agit tout seul : heure, soleil, surplus solaire, température… Une action peut lancer une scène.":
+    "When something happens, Breezone acts on its own: time, sun, solar surplus, temperature… An action can start a scene.",
+  "{days} au lever du soleil": "{days} at sunrise",
+  "{days} au coucher du soleil": "{days} at sunset",
+  "Lancer « {name} » plus tard": "Start “{name}” later",
+  "Une seule fois. La scène est lue au moment où elle part : si vous la modifiez d'ici là, c'est la nouvelle version qui s'exécute.":
+    "Once. The scene is read when it starts: if you change it in the meantime, the new version runs.",
+  "ou à": "or at",
+  "Automatisme « {name} » créé": "Automation “{name}” created",
+  "Lancer à heure fixe": "Start at a set time",
+  "« {name} » partira tout seul, chaque semaine.":
+    "“{name}” will start on its own, every week.",
+  "Heure fixe": "Set time",
+  "Breezone crée un automatisme « {name} », rangé dans Programmations. Vous pourrez y ajouter une condition (ex. seulement s'il fait jour).":
+    "Breezone creates an automation “{name}”, kept in Schedules. You can add a condition to it (e.g. only in daylight).",
+  "Une scène ou une action, une seule fois, plus tard : sur n'importe quel appareil, pas seulement la climatisation.":
+    "A scene or an action, once, later: on any device, not only the climate.",
+  Programmées: "Planned",
+  "Lancer plus tard": "Start later",
+  "Ce qui se déclenche tout seul : à une heure, au soleil ou quand quelque chose se produit (automatismes de Breezone, pour tous les appareils et les scènes), et le planning de la climatisation enregistré chez Airzone.":
+    "What runs on its own: at a time, with the sun or when something happens (Breezone's automations, for every device and the scenes), and the climate schedule saved at Airzone.",
+  "Une scène regroupe plusieurs actions. Lancez-la tout de suite, plus tard une seule fois (minuterie) ou à heure fixe (programmation).":
+    "A scene groups several actions. Start it now, later just once (timer) or at a set time (schedule).",
 }
 
 export default en

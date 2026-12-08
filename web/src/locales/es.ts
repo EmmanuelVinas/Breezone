@@ -145,8 +145,6 @@ const es: Record<string, string> = {
     "Es una instalación que ya está en este servidor",
   "Ce qu'il voit dans le web et l'application, ce qu'il peut piloter et modifier. Le changement s'applique aussitôt sur ses appareils.":
     "Lo que ve en la web y en la aplicación, lo que puede controlar y modificar. El cambio se aplica de inmediato en sus dispositivos.",
-  "Ce qui se déclenche tout seul : à heure fixe avec les programmations Airzone, ou quand quelque chose se produit avec les automatismes de Breezone.":
-    "Lo que se activa solo: a una hora fija con las programaciones de Airzone, o cuando ocurre algo con los automatismos de Breezone.",
   "Ce serveur": "Este servidor",
   "Ce serveur n'est partagé avec aucun autre.":
     "Este servidor no se comparte con ningún otro.",
@@ -156,10 +154,6 @@ const es: Record<string, string> = {
     "El de la interfaz web y de los mensajes del servidor. La aplicación móvil sigue el idioma del teléfono.",
   "Celle du jeton, sinon par ex. http://192.168.1.20:8427":
     "La del token; si no, p. ej. http://192.168.1.20:8427",
-  "Celles de l'application Airzone, exécutées par Airzone. Synchronisées toutes les heures · dernière {when}.":
-    "Las de la aplicación Airzone, ejecutadas por Airzone. Sincronizadas cada hora · última {when}.",
-  "Celles de l'application Airzone, exécutées par Airzone. Synchronisées toutes les heures.":
-    "Las de la aplicación Airzone, ejecutadas por Airzone. Sincronizadas cada hora.",
   "Celles de votre compte Airzone. Leur import en scènes Breezone arrive bientôt.":
     "Las de su cuenta de Airzone. Su importación como escenas de Breezone llegará pronto.",
   "Certificat accepté": "Certificado aceptado",
@@ -570,8 +564,6 @@ const es: Record<string, string> = {
     "Un administrador debe añadir primero una instalación.",
   "Un administrateur voit et pilote toutes les installations.":
     "Un administrador ve y controla todas las instalaciones.",
-  "Une action plus tard sur une zone, un groupe ou toute une installation.":
-    "Una acción más tarde en una zona, un grupo o toda una instalación.",
   Utilisateur: "Usuario",
   "Utilisateur créé": "Usuario creado",
   "Utilisateur modifié": "Usuario modificado",
@@ -1255,10 +1247,6 @@ const es: Record<string, string> = {
   Essayer: "Probar",
   "Cet automatisme ne se déclenchera plus.":
     "Este automatismo ya no se activará.",
-  "Quand quelque chose se produit, Breezone agit tout seul : surplus solaire, température, heure, soleil.":
-    "Cuando ocurre algo, Breezone actúa solo: excedente solar, temperatura, hora, sol.",
-  "Ce que vous lancez quand vous voulez : une minuterie (« dans 2 h, éteindre l'étage ») ou une scène de plusieurs actions.":
-    "Lo que lanza cuando quiere: un temporizador («en 2 h, apagar la planta») o una escena de varias acciones.",
   Fenêtres: "Ventanas",
   Portes: "Puertas",
   "Ventilation des pièces": "Ventilación de las habitaciones",
@@ -2746,6 +2734,43 @@ const es: Record<string, string> = {
   "Vitesse du titre (%)": "Velocidad de la pista (%)",
   "À un point du titre": "En un punto de la pista",
   "Point du titre (s)": "Punto de la pista (s)",
+  déclenché: "activado",
+  "Rien de prévu.": "Nada previsto.",
+  Semaine: "Semana",
+  "Ce qui est prévu et ce qui s'est déclenché, par type d'appareil":
+    "Lo previsto y lo que se ha activado, por tipo de aparato",
+  "à une heure ou au soleil": "a una hora o con el sol",
+  "prévu (soleil sur une façade)": "previsto (sol en una fachada)",
+  "déclenché (événement)": "activado (evento)",
+  minuterie: "temporizador",
+  "programmation Airzone": "programación Airzone",
+  "Climatisation seulement. Enregistrées dans votre compte Airzone et exécutées par Airzone, même quand Breezone est arrêté : elles ne peuvent donc pas lancer une scène (créez un automatisme, ou « À heure fixe » sur la carte de la scène). Synchronisées toutes les heures · dernière {when}.":
+    "Solo climatización. Guardadas en su cuenta Airzone y ejecutadas por Airzone, incluso con Breezone parado: por eso no pueden lanzar una escena (cree una automatización, o use «A hora fija» en la tarjeta de la escena). Sincronizadas cada hora · última {when}.",
+  "Climatisation seulement. Enregistrées dans votre compte Airzone et exécutées par Airzone, même quand Breezone est arrêté : elles ne peuvent donc pas lancer une scène (créez un automatisme, ou « À heure fixe » sur la carte de la scène). Synchronisées toutes les heures.":
+    "Solo climatización. Guardadas en su cuenta Airzone y ejecutadas por Airzone, incluso con Breezone parado: por eso no pueden lanzar una escena (cree una automatización, o use «A hora fija» en la tarjeta de la escena). Sincronizadas cada hora.",
+  "Quand quelque chose se produit, Breezone agit tout seul : heure, soleil, surplus solaire, température… Une action peut lancer une scène.":
+    "Cuando algo ocurre, Breezone actúa solo: hora, sol, excedente solar, temperatura… Una acción puede lanzar una escena.",
+  "{days} au lever du soleil": "{days} al amanecer",
+  "{days} au coucher du soleil": "{days} al atardecer",
+  "Lancer « {name} » plus tard": "Lanzar «{name}» más tarde",
+  "Une seule fois. La scène est lue au moment où elle part : si vous la modifiez d'ici là, c'est la nouvelle version qui s'exécute.":
+    "Una sola vez. La escena se lee cuando arranca: si la modifica mientras tanto, se ejecuta la nueva versión.",
+  "ou à": "o a las",
+  "Automatisme « {name} » créé": "Automatización «{name}» creada",
+  "Lancer à heure fixe": "Lanzar a hora fija",
+  "« {name} » partira tout seul, chaque semaine.":
+    "«{name}» se lanzará sola, cada semana.",
+  "Heure fixe": "Hora fija",
+  "Breezone crée un automatisme « {name} », rangé dans Programmations. Vous pourrez y ajouter une condition (ex. seulement s'il fait jour).":
+    "Breezone crea una automatización «{name}», guardada en Programaciones. Podrá añadirle una condición (p. ej. solo si es de día).",
+  "Une scène ou une action, une seule fois, plus tard : sur n'importe quel appareil, pas seulement la climatisation.":
+    "Una escena o una acción, una sola vez, más tarde: en cualquier aparato, no solo la climatización.",
+  Programmées: "Programados",
+  "Lancer plus tard": "Lanzar más tarde",
+  "Ce qui se déclenche tout seul : à une heure, au soleil ou quand quelque chose se produit (automatismes de Breezone, pour tous les appareils et les scènes), et le planning de la climatisation enregistré chez Airzone.":
+    "Lo que se activa solo: a una hora, con el sol o cuando algo ocurre (automatizaciones de Breezone, para todos los aparatos y las escenas), y la programación de la climatización guardada en Airzone.",
+  "Une scène regroupe plusieurs actions. Lancez-la tout de suite, plus tard une seule fois (minuterie) ou à heure fixe (programmation).":
+    "Una escena agrupa varias acciones. Lánzela ya, más tarde una sola vez (temporizador) o a hora fija (programación).",
 }
 
 export default es

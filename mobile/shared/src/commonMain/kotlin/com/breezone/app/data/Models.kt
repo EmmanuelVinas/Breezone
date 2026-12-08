@@ -6,6 +6,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNamingStrategy
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 @OptIn(ExperimentalSerializationApi::class)
 val FzJson = Json {
@@ -155,6 +158,28 @@ data class Routine(
     val enabled: Boolean = true,
     val actions: List<Action> = emptyList(),
     val lastRunAt: Long? = null,
+)
+
+/** "Minuterie": one action planned later; `target` as the server writes it (`kind`: zone, group, installation, all, device, scene). */
+@Serializable
+data class Timer(
+    val id: Long,
+    val label: String,
+    val runAt: Long,
+    val target: JsonObject,
+    val createdBy: String? = null,
+) {
+    val kind get() = target["kind"]?.jsonPrimitive?.contentOrNull
+    val sceneId get() = target["routine_id"]?.jsonPrimitive?.longOrNull?.takeIf { kind == "scene" }
+    val installationId get() = target["installation_id"]?.jsonPrimitive?.longOrNull
+}
+
+@Serializable
+data class TimerInput(
+    val delayMinutes: Long,
+    val target: JsonObject,
+    /** For the zones, groups, installations and everything. */
+    val command: ZoneCommand? = null,
 )
 
 @Serializable

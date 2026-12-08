@@ -1,11 +1,36 @@
 import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Cloud, Hourglass, Plus, X } from "lucide-react"
+import { Cloud, Hourglass, Plus, Thermometer, X } from "lucide-react"
 import { toast } from "sonner"
-import type { Installation, Mode, TimerTarget, ZoneCommand } from "@/lib/api"
-import { api } from "@/lib/api"
-import { useChosenInstallations } from "@/lib/selected-installation"
+import type {
+  AutomationStep,
+  DeviceView,
+  Installation,
+  Mode,
+  Routine,
+  Timer,
+  TimerTarget,
+  ZoneCommand,
+} from "@/lib/api"
+import { api, isDeviceAction } from "@/lib/api"
+import {
+  useChosenInstallations,
+  useGoesWithChosen,
+} from "@/lib/selected-installation"
 import { errorText, MODE_LABEL } from "@/lib/format"
+import {
+  deviceType,
+  DeviceTypeIcon,
+  SCENE_TYPE,
+  TYPES,
+} from "@/lib/device-icons"
+import {
+  deviceStep,
+  homeOf,
+  Pick,
+  StepActionEditor,
+} from "@/components/automations"
+import type { Option } from "@/components/automations"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -14,15 +39,13 @@ import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
-  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
 import { locale, t } from "@/lib/i18n"
 
-const DELAYS: [number, string][] = [
+export const TIMER_DELAYS: [number, string][] = [
   [15, t("{n} min", { n: 15 })],
   [30, t("{n} min", { n: 30 })],
   [60, t("{h} h", { h: 1 })],
@@ -34,27 +57,25 @@ const DELAYS: [number, string][] = [
   [720, t("{h} h", { h: 12 })],
 ]
 
-/** Targets: everything, then per installation the installation, its groups and its zones. */
-function targets(installations: Installation[]) {
-  const list: {
-    key: string
-    label: string
-    target: TimerTarget
-    group: string
-  }[] = []
-  if (installations.length > 1)
+const CLIMATE = TYPES.find((x) => x.id === "climate")!
+
+/** The zones' targets: everything, then per installation the installation, its groups and its zones. */
+function climateTargets(installations: Installation[]) {
+  const list: { key: string; label: string; target: TimerTarget }[] = []
+  const many = installations.length > 1
+  const named = (i: Installation, label: string) =>
+    many ? `${i.name} · ${label}` : label
+  if (many)
     list.push({
       key: "all",
       label: t("Toutes les installations"),
       target: { kind: "all" },
-      group: "",
     })
   for (const i of installations.filter((i) => i.controllable)) {
     list.push({
       key: `i-${i.id}`,
       label: t("{name} (toute l'installation)", { name: i.name }),
       target: { kind: "installation", installation_id: i.id },
-      group: i.name,
     })
     const groups = Array.from(
       new Set(i.zones.map((z) => z.group).filter((g): g is string => !!g))
@@ -62,24 +83,68 @@ function targets(installations: Installation[]) {
     for (const g of groups)
       list.push({
         key: `g-${i.id}-${g}`,
-        label: t("Groupe {name}", { name: g }),
+        label: named(i, t("Groupe {name}", { name: g })),
         target: { kind: "group", installation_id: i.id, group: g },
-        group: i.name,
       })
     for (const z of i.zones)
       list.push({
         key: `z-${i.id}-${z.system_id}-${z.zone_id}`,
-        label: z.name,
+        label: named(i, z.name),
         target: {
           kind: "zone",
           installation_id: i.id,
           system_id: z.system_id,
           zone_id: z.zone_id,
         },
-        group: i.name,
       })
   }
   return list
+}
+
+/** The scenes a user may start later: those whose every action they may drive. */
+export function startableScenes(
+  scenes: Routine[],
+  devices: DeviceView[],
+  installations: Installation[]
+) {
+  const controllable = new Set(
+    installations.filter((i) => i.controllable).map((i) => i.id)
+  )
+  return scenes.filter(
+    (r) =>
+      r.enabled &&
+      r.actions.length > 0 &&
+      r.actions.every((a) =>
+        isDeviceAction(a)
+          ? devices.find((d) => d.id === a.device_id)?.can_control
+          : controllable.has(a.installation_id)
+      )
+  )
+}
+
+/** The icon of what a timer drives. */
+function TimerIcon({
+  timer,
+  devices,
+}: {
+  timer: Timer
+  devices: DeviceView[]
+}) {
+  const target = timer.target
+  if (target.kind === "scene")
+    return (
+      <DeviceTypeIcon of={SCENE_TYPE} className="size-4 shrink-0 text-fan" />
+    )
+  if (target.kind === "device") {
+    const d = devices.find((x) => x.id === target.device_id)
+    return (
+      <DeviceTypeIcon
+        of={d ? deviceType(d) : SCENE_TYPE}
+        className="size-4 shrink-0 text-primary"
+      />
+    )
+  }
+  return <Thermometer className="size-4 shrink-0 text-heat" />
 }
 
 /** "dans 1 h 58", refreshed every 30 s. */
@@ -98,39 +163,26 @@ function useCountdown(ts: number) {
     : t("dans {m} min", { m })
 }
 
-function TimerRow({
-  id,
-  label,
-  runAt,
-  by,
-}: {
-  id: number
-  label: string
-  runAt: number
-  by: string | null
-}) {
+function TimerRow({ timer, devices }: { timer: Timer; devices: DeviceView[] }) {
   const qc = useQueryClient()
-  const countdown = useCountdown(runAt)
+  const countdown = useCountdown(timer.run_at)
   const cancel = useMutation({
-    mutationFn: () => api.cancelTimer(id),
+    mutationFn: () => api.cancelTimer(timer.id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["timers"] })
+      qc.invalidateQueries({ queryKey: ["agenda"] })
       toast.success(t("Minuterie annulée"))
     },
     onError: (e) => toast.error(errorText(e)),
   })
-  const at = new Date(runAt * 1000).toLocaleTimeString(locale(), {
-    hour: "2-digit",
-    minute: "2-digit",
-  })
   return (
     <div className="flex items-center gap-3 rounded-2xl border p-3">
-      <Hourglass className="size-4 shrink-0 text-primary" />
+      <TimerIcon timer={timer} devices={devices} />
       <div className="min-w-0 flex-1">
-        <div className="truncate font-medium">{label}</div>
+        <div className="truncate font-medium">{timer.label}</div>
         <div className="text-xs text-muted-foreground">
-          {countdown} · {t("à {time}", { time: at })}
-          {by ? ` · ${by}` : ""}
+          {countdown} · {t("à {time}", { time: clock(timer.run_at) })}
+          {timer.created_by ? ` · ${timer.created_by}` : ""}
         </div>
       </div>
       <Button
@@ -145,7 +197,17 @@ function TimerRow({
   )
 }
 
-/** "Dans 2 h, éteindre l'étage": quick timers on a zone, a group, an installation or everything. */
+/** "16:30". */
+export function clock(ts: number) {
+  return new Date(ts * 1000).toLocaleTimeString(locale(), {
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+}
+
+type ZoneAction = "off" | "on" | "setpoint" | "mode"
+
+/** "Dans 2 h, éteindre l'étage": a scene or one action later, on the zones or any device. */
 export function TimersSection() {
   const qc = useQueryClient()
   const timers = useQuery({
@@ -153,19 +215,83 @@ export function TimersSection() {
     queryFn: api.timers,
     refetchInterval: 30_000,
   })
+  const devicesQ = useQuery({ queryKey: ["devices"], queryFn: api.devices })
+  const traits = useQuery({
+    queryKey: ["traits"],
+    queryFn: api.traits,
+    staleTime: Infinity,
+  })
+  const routines = useQuery({ queryKey: ["routines"], queryFn: api.routines })
+  const goes = useGoesWithChosen()
   const { installations, ids } = useChosenInstallations()
-  const options = targets(installations)
+  const allDevices = devicesQ.data ?? []
+  // The devices of the modules that go with the installation chosen, with an action this user may run.
+  const home = homeOf({
+    devices: allDevices.filter(
+      (d) => d.installation_id === null && d.can_control && goes(d)
+    ),
+    traits: traits.data ?? [],
+  })
+  const drivable = home.devices.filter((d) => deviceStep(home, d))
+  const scenes = startableScenes(routines.data ?? [], allDevices, installations)
+  const climate = climateTargets(installations)
+
+  const options: Option[] = [
+    ...scenes.map((r): Option => [`scene:${r.id}`, r.name, SCENE_TYPE]),
+    ...climate.map((c): Option => [c.key, c.label, CLIMATE]),
+    ...drivable
+      .map((d) => ({ d, type: deviceType(d) }))
+      .sort(
+        (a, b) =>
+          TYPES.indexOf(a.type) - TYPES.indexOf(b.type) ||
+          a.d.name.localeCompare(b.d.name)
+      )
+      .map(({ d, type }): Option => [`device:${d.id}`, d.name, type]),
+  ]
+
   const [delay, setDelay] = useState("120")
   const [targetKey, setTargetKey] = useState("")
-  const [action, setAction] = useState<"off" | "on" | "setpoint" | "mode">(
-    "off"
-  )
+  const [step, setStep] = useState<AutomationStep | null>(null)
+  const [action, setAction] = useState<ZoneAction>("off")
   const [setpoint, setSetpoint] = useState("19")
   const [mode, setMode] = useState<Mode>("heating")
-  const target = options.find((o) => o.key === targetKey) ?? options[0]
+  const key = options.some(([k]) => k === targetKey)
+    ? targetKey
+    : (options.find(([k]) => !k.startsWith("scene:"))?.[0] ??
+      options[0]?.[0] ??
+      "")
+  const [kind, id] = key.split(":")
+  const zones = climate.find((c) => c.key === key)
+  const device =
+    kind === "device"
+      ? home.devices.find((d) => d.id === Number(id))
+      : undefined
+  // The action on the device chosen: the one set, or its first.
+  const deviceAction =
+    device &&
+    (step?.kind === "device" && step.device_id === device.id
+      ? step
+      : deviceStep(home, device))
 
   const create = useMutation({
     mutationFn: () => {
+      const delay_minutes = Number(delay)
+      if (kind === "scene")
+        return api.createTimer({
+          delay_minutes,
+          target: { kind: "scene", routine_id: Number(id) },
+        })
+      if (deviceAction?.kind === "device")
+        return api.createTimer({
+          delay_minutes,
+          target: {
+            kind: "device",
+            device_id: deviceAction.device_id,
+            trait: deviceAction.trait,
+            action: deviceAction.action,
+            params: deviceAction.params,
+          },
+        })
       const command: ZoneCommand =
         action === "off"
           ? { on: false }
@@ -174,22 +300,23 @@ export function TimersSection() {
             : action === "setpoint"
               ? { setpoint: Number(setpoint) }
               : { mode }
-      return api.createTimer({
-        delay_minutes: Number(delay),
-        target: target!.target,
-        command,
-      })
+      return api.createTimer({ delay_minutes, target: zones!.target, command })
     },
     onSuccess: (timer) => {
       qc.invalidateQueries({ queryKey: ["timers"] })
+      qc.invalidateQueries({ queryKey: ["agenda"] })
       toast.success(t("Minuterie : {label}", { label: timer.label }))
     },
     onError: (e) => toast.error(errorText(e)),
   })
 
-  const byGroup = new Map<string, typeof options>()
-  for (const o of options)
-    byGroup.set(o.group, [...(byGroup.get(o.group) ?? []), o])
+  const shown = (timers.data ?? []).filter(
+    (timer) =>
+      timer.target.kind === "all" ||
+      timer.target.kind === "device" ||
+      timer.target.kind === "scene" ||
+      ids.has(timer.target.installation_id)
+  )
 
   return (
     <section className="grid gap-4">
@@ -199,122 +326,150 @@ export function TimersSection() {
         </h2>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Une action plus tard sur une zone, un groupe ou toute une installation."
+            "Une scène ou une action, une seule fois, plus tard : sur n'importe quel appareil, pas seulement la climatisation."
           )}
         </p>
       </div>
       <Card className="rounded-3xl">
-        <CardContent className="flex flex-wrap items-end gap-3">
-          <div className="grid gap-1.5">
-            <Label>{t("Dans")}</Label>
-            <Select value={delay} onValueChange={setDelay}>
-              <SelectTrigger className="w-28">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {DELAYS.map(([m, l]) => (
-                  <SelectItem key={m} value={String(m)}>
-                    {l}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="grid gap-1.5">
-            <Label>{t("Action")}</Label>
-            <Select
-              value={action}
-              onValueChange={(v) => setAction(v as typeof action)}
-            >
-              <SelectTrigger className="w-36">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="off">{t("Éteindre")}</SelectItem>
-                <SelectItem value="on">{t("Allumer")}</SelectItem>
-                <SelectItem value="setpoint">{t("Consigne")}</SelectItem>
-                <SelectItem value="mode">{t("Mode")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          {action === "setpoint" && (
+        <CardContent className="grid gap-4">
+          <div className="flex flex-wrap items-end gap-3">
             <div className="grid gap-1.5">
-              <Label htmlFor="tm-sp">°C</Label>
-              <Input
-                id="tm-sp"
-                type="number"
-                step="0.5"
-                className="w-24"
-                value={setpoint}
-                onChange={(e) => setSetpoint(e.target.value)}
-              />
-            </div>
-          )}
-          {action === "mode" && (
-            <div className="grid gap-1.5">
-              <Label>{t("Mode")}</Label>
-              <Select value={mode} onValueChange={(v) => setMode(v as Mode)}>
-                <SelectTrigger className="w-44">
+              <Label>{t("Dans")}</Label>
+              <Select value={delay} onValueChange={setDelay}>
+                <SelectTrigger className="w-28">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {(["heating", "cooling", "fan", "dry", "auto"] as Mode[]).map(
-                    (m) => (
-                      <SelectItem key={m} value={m}>
-                        {MODE_LABEL[m]}
-                      </SelectItem>
-                    )
-                  )}
+                  {TIMER_DELAYS.map(([m, l]) => (
+                    <SelectItem key={m} value={String(m)}>
+                      {l}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
-          )}
-          <div className="grid min-w-56 flex-1 gap-1.5">
-            <Label>{t("Sur")}</Label>
-            <Select value={target?.key ?? ""} onValueChange={setTargetKey}>
-              <SelectTrigger>
-                <SelectValue placeholder={t("Choisir")} />
-              </SelectTrigger>
-              <SelectContent>
-                {[...byGroup.entries()].map(([g, list]) => (
-                  <SelectGroup key={g || "_"}>
-                    {g && <SelectLabel>{g}</SelectLabel>}
-                    {list.map((o) => (
-                      <SelectItem key={o.key} value={o.key}>
-                        {o.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="grid min-w-56 flex-1 gap-1.5 lg:flex-none">
+              <Label>{t("Sur")}</Label>
+              <Pick
+                value={key}
+                onChange={setTargetKey}
+                options={options}
+                placeholder={t("Choisir")}
+                className="w-full lg:w-72"
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label>{t("Action")}</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                {kind === "scene" ? (
+                  <span className="flex h-9 items-center rounded-md border px-3 text-sm">
+                    {t("Lancer")}
+                  </span>
+                ) : deviceAction ? (
+                  <StepActionEditor
+                    home={home}
+                    step={
+                      deviceAction as Extract<
+                        AutomationStep,
+                        { kind: "device" }
+                      >
+                    }
+                    onChange={setStep}
+                  />
+                ) : (
+                  <ZoneActionFields
+                    action={action}
+                    setAction={setAction}
+                    setpoint={setpoint}
+                    setSetpoint={setSetpoint}
+                    mode={mode}
+                    setMode={setMode}
+                  />
+                )}
+              </div>
+            </div>
+            <Button
+              className="ml-auto"
+              onClick={() => create.mutate()}
+              disabled={!key || create.isPending}
+            >
+              <Plus /> {t("Programmer")}
+            </Button>
           </div>
-          <Button
-            onClick={() => create.mutate()}
-            disabled={!target || create.isPending}
-          >
-            <Plus /> {t("Programmer")}
-          </Button>
+          {shown.length > 0 && (
+            <div className="grid gap-2">
+              <span className="text-xs text-muted-foreground">
+                {t("Programmées")}
+              </span>
+              {shown.map((timer) => (
+                <TimerRow key={timer.id} timer={timer} devices={allDevices} />
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
-      {(timers.data ?? [])
-        // The timers of the installation chosen (and those on every installation or on a device).
-        .filter(
-          (timer) =>
-            timer.target.kind === "all" ||
-            timer.target.kind === "device" ||
-            ids.has(timer.target.installation_id)
-        )
-        .map((timer) => (
-          <TimerRow
-            key={timer.id}
-            id={timer.id}
-            label={timer.label}
-            runAt={timer.run_at}
-            by={timer.created_by}
-          />
-        ))}
     </section>
+  )
+}
+
+function ZoneActionFields({
+  action,
+  setAction,
+  setpoint,
+  setSetpoint,
+  mode,
+  setMode,
+}: {
+  action: ZoneAction
+  setAction: (a: ZoneAction) => void
+  setpoint: string
+  setSetpoint: (v: string) => void
+  mode: Mode
+  setMode: (m: Mode) => void
+}) {
+  return (
+    <>
+      <Select value={action} onValueChange={(v) => setAction(v as ZoneAction)}>
+        <SelectTrigger className="w-36">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="off">{t("Éteindre")}</SelectItem>
+          <SelectItem value="on">{t("Allumer")}</SelectItem>
+          <SelectItem value="setpoint">{t("Consigne")}</SelectItem>
+          <SelectItem value="mode">{t("Mode")}</SelectItem>
+        </SelectContent>
+      </Select>
+      {action === "setpoint" && (
+        <label className="flex items-center gap-2">
+          <Input
+            aria-label={t("Consigne")}
+            type="number"
+            step="0.5"
+            className="w-24"
+            value={setpoint}
+            onChange={(e) => setSetpoint(e.target.value)}
+          />
+          <span className="text-sm text-muted-foreground">°C</span>
+        </label>
+      )}
+      {action === "mode" && (
+        <Select value={mode} onValueChange={(v) => setMode(v as Mode)}>
+          <SelectTrigger className="w-44" aria-label={t("Mode")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(["heating", "cooling", "fan", "dry", "auto"] as Mode[]).map(
+              (m) => (
+                <SelectItem key={m} value={m}>
+                  {MODE_LABEL[m]}
+                </SelectItem>
+              )
+            )}
+          </SelectContent>
+        </Select>
+      )}
+    </>
   )
 }
 

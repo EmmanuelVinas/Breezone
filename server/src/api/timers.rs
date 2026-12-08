@@ -4,26 +4,74 @@ use crate::access::Access;
 use crate::auth::AuthUser;
 use crate::db;
 use crate::error::{ApiError, ApiResult};
-use crate::timers::{self, TimerInput, TimerView};
+use crate::routines::{self, DeviceScopes, Scope};
+use crate::timers::{self, Target, TimerInput, TimerView};
 use crate::AppState;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use serde_json::{json, Value};
 
+/// What a timer on a device or a scene needs the right to drive: the device, or everything the
+/// scene drives (`None` for the zones, checked by installation).
+async fn scopes(state: &AppState, target: &Target, devices: &DeviceScopes) -> ApiResult<Option<Vec<Scope>>> {
+    Ok(match target {
+        Target::Device { device_id, .. } => Some(vec![devices.device(*device_id)]),
+        Target::Scene { routine_id } => Some(match db::routine_by_id(&state.db, *routine_id).await? {
+            Some(row) => devices.of(&routines::to_view(&row).actions),
+            None => vec![Scope::Gone],
+        }),
+        _ => None,
+    })
+}
+
+fn on_devices(target: &Target) -> bool {
+    matches!(target, Target::Device { .. } | Target::Scene { .. })
+}
+
+async fn control(state: &AppState, access: &Access, target: &Target) -> ApiResult<()> {
+    if !on_devices(target) {
+        return access.control_target(target);
+    }
+    let devices = DeviceScopes::load(state).await?;
+    access.control_scopes(&scopes(state, target, &devices).await?.unwrap_or_default())
+}
+
+/// The pending timers a user sees.
+pub(super) async fn visible(state: &AppState, access: &Access) -> ApiResult<Vec<TimerView>> {
+    let all = timers::list(&state.db).await?;
+    let devices = match all.iter().any(|t| on_devices(&t.target)) {
+        true => DeviceScopes::load(state).await?,
+        false => DeviceScopes::empty(),
+    };
+    let mut out = Vec::with_capacity(all.len());
+    for t in all {
+        let sees = match scopes(state, &t.target, &devices).await? {
+            Some(s) => access.sees_scopes(&s),
+            None => access.sees_target(&t.target),
+        };
+        if sees {
+            out.push(t);
+        }
+    }
+    Ok(out)
+}
+
 pub async fn list(State(state): State<AppState>, user: AuthUser) -> ApiResult<Json<Vec<TimerView>>> {
     let access = Access::of(&state.db, &user).await?;
-    Ok(Json(timers::list(&state.db).await?.into_iter().filter(|t| access.sees_target(&t.target)).collect()))
+    Ok(Json(visible(&state, &access).await?))
 }
 
 pub async fn create(State(state): State<AppState>, user: AuthUser, Json(input): Json<TimerInput>) -> ApiResult<(StatusCode, Json<TimerView>)> {
-    Access::of(&state.db, &user).await?.control_target(&input.target)?;
-    Ok((StatusCode::CREATED, Json(timers::create(&state.hub, &state.db, &input, &user.username).await?)))
+    let access = Access::of(&state.db, &user).await?;
+    control(&state, &access, &input.target).await?;
+    Ok((StatusCode::CREATED, Json(timers::create(&state, &input, &user.username).await?)))
 }
 
 pub async fn cancel(State(state): State<AppState>, user: AuthUser, Path(id): Path<i64>) -> ApiResult<StatusCode> {
     let timer = timers::list(&state.db).await?.into_iter().find(|t| t.id == id).ok_or_else(|| ApiError::not_found("minuterie introuvable"))?;
-    Access::of(&state.db, &user).await?.control_target(&timer.target)?;
+    let access = Access::of(&state.db, &user).await?;
+    control(&state, &access, &timer.target).await?;
     timers::cancel(&state.hub, &state.db, id, &user.username).await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -41,6 +41,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
+pub mod agenda;
 mod conflicts;
 mod describe;
 mod engine;
@@ -1166,7 +1167,7 @@ mod tests {
         }
     }
 
-    fn ctx(now: i64, grid: f64, salon: f64) -> Context {
+    pub(super) fn ctx(now: i64, grid: f64, salon: f64) -> Context {
         Context {
             now,
             tz: PARIS,

@@ -516,7 +516,7 @@ export function AirzoneSchedulesSection() {
   }
 
   return (
-    <section className="grid gap-4">
+    <section id="airzone" className="grid scroll-mt-20 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-3 text-lg font-semibold">
@@ -533,13 +533,13 @@ export function AirzoneSchedulesSection() {
           <p className="text-sm text-muted-foreground">
             {st.last_sync
               ? t(
-                  "Celles de l'application Airzone, exécutées par Airzone. Synchronisées toutes les heures · dernière {when}.",
+                  "Climatisation seulement. Enregistrées dans votre compte Airzone et exécutées par Airzone, même quand Breezone est arrêté : elles ne peuvent donc pas lancer une scène (créez un automatisme, ou « À heure fixe » sur la carte de la scène). Synchronisées toutes les heures · dernière {when}.",
                   {
                     when: relativeTime(st.last_sync),
                   }
                 )
               : t(
-                  "Celles de l'application Airzone, exécutées par Airzone. Synchronisées toutes les heures."
+                  "Climatisation seulement. Enregistrées dans votre compte Airzone et exécutées par Airzone, même quand Breezone est arrêté : elles ne peuvent donc pas lancer une scène (créez un automatisme, ou « À heure fixe » sur la carte de la scène). Synchronisées toutes les heures."
                 )}
           </p>
           {st.last_error && (

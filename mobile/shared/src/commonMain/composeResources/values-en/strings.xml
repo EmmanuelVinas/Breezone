@@ -237,6 +237,35 @@
     <string name="installation_system">System %1$d</string>
     <string name="routines_installation_hint">Scenes started on demand, run by your Breezone server.</string>
     <string name="routines_installation_empty">No scene for this installation yet.</string>
+
+    <!-- Timers and « Plus tard » -->
+    <string name="timers_title">Timers</string>
+    <string name="timers_new">New</string>
+    <string name="timers_empty">A scene or an action, once, later.</string>
+    <string name="timers_when">%1$s · at %2$s</string>
+    <string name="timers_cancelled">Timer cancelled</string>
+    <string name="timers_created">Timer: %1$s</string>
+    <string name="later_button">Start later</string>
+    <string name="later_title">Start “%1$s”</string>
+    <string name="later_new_title">New timer</string>
+    <string name="later_target">On</string>
+    <string name="later_whole">%1$s (whole installation)</string>
+    <string name="later_once">Once</string>
+    <string name="later_weekly">Every week</string>
+    <string name="later_in">In</string>
+    <string name="later_minutes">%1$d min</string>
+    <string name="later_hours">%1$d h</string>
+    <string name="later_leaves_at">Starts at %1$s</string>
+    <string name="later_schedule">Schedule</string>
+    <string name="later_fixed">Set time</string>
+    <string name="later_sunrise">Sunrise</string>
+    <string name="later_sunset">Sunset</string>
+    <string name="later_time">Time</string>
+    <string name="later_creates">Creates an automation, kept in Schedules.</string>
+    <string name="later_create">Create</string>
+    <string name="later_created">Automation “%1$s” created</string>
+    <string name="later_at_sunrise">%1$s at sunrise</string>
+    <string name="later_at_sunset">%1$s at sunset</string>
     <string name="routine_editor_other_installations">This scene also drives zones of other installations: they are left unchanged.</string>
     <string name="routine_editor_devices_kept">This scene also drives devices of the modules: they stay unchanged (edit them on the web).</string>
     <string name="schedules_hint">Schedules of your Airzone account: Airzone runs them, even without Breezone.</string>

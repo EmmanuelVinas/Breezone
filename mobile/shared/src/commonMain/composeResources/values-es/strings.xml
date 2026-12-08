@@ -237,6 +237,35 @@
     <string name="installation_system">Sistema %1$d</string>
     <string name="routines_installation_hint">Escenas lanzadas a demanda, ejecutadas por su servidor Breezone.</string>
     <string name="routines_installation_empty">Ninguna escena para esta instalación.</string>
+
+    <!-- Timers and « Plus tard » -->
+    <string name="timers_title">Temporizadores</string>
+    <string name="timers_new">Nuevo</string>
+    <string name="timers_empty">Una escena o una acción, una sola vez, más tarde.</string>
+    <string name="timers_when">%1$s · a las %2$s</string>
+    <string name="timers_cancelled">Temporizador cancelado</string>
+    <string name="timers_created">Temporizador: %1$s</string>
+    <string name="later_button">Lanzar más tarde</string>
+    <string name="later_title">Lanzar «%1$s»</string>
+    <string name="later_new_title">Nuevo temporizador</string>
+    <string name="later_target">En</string>
+    <string name="later_whole">%1$s (toda la instalación)</string>
+    <string name="later_once">Una vez</string>
+    <string name="later_weekly">Cada semana</string>
+    <string name="later_in">Dentro de</string>
+    <string name="later_minutes">%1$d min</string>
+    <string name="later_hours">%1$d h</string>
+    <string name="later_leaves_at">Saldrá a las %1$s</string>
+    <string name="later_schedule">Programar</string>
+    <string name="later_fixed">Hora fija</string>
+    <string name="later_sunrise">Amanecer</string>
+    <string name="later_sunset">Atardecer</string>
+    <string name="later_time">Hora</string>
+    <string name="later_creates">Crea una automatización, guardada en Programaciones.</string>
+    <string name="later_create">Crear</string>
+    <string name="later_created">Automatización «%1$s» creada</string>
+    <string name="later_at_sunrise">%1$s al amanecer</string>
+    <string name="later_at_sunset">%1$s al atardecer</string>
     <string name="routine_editor_other_installations">Esta escena también controla zonas de otras instalaciones: no se modifican.</string>
     <string name="routine_editor_devices_kept">Esta escena también controla dispositivos de los módulos: no cambian (modifíquelos en la web).</string>
     <string name="schedules_hint">Programaciones de su cuenta Airzone: Airzone las ejecuta, incluso sin Breezone.</string>

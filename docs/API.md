@@ -881,15 +881,31 @@ consommateur garde sa propre copie de l'historique. Tant que le partage n'est pa
 | Méthode | Chemin | Description |
 |---------|--------|-------------|
 | GET 🔒 | `/api/timers` | `[{id, label, run_at, target, command, created_by, created_at}]` |
-| POST 🔒 | `/api/timers` | `{delay_minutes (1 … 10080), target, command: ZoneCommand, label?}` |
+| POST 🔒 | `/api/timers` | `{delay_minutes (1 … 10080), target, command?: ZoneCommand, label?}` |
 | DELETE 🔒 | `/api/timers/{id}` | Annule |
 | GET 🔒 | `/api/airzone/routines` | Routines du compte Airzone lues à la synchronisation (`{cloud_id, installation, id, name, enabled, raw}`) |
 
 `target` : `{kind:"zone", installation_id, system_id, zone_id}` | `{kind:"group", installation_id, group}` |
-`{kind:"installation", installation_id}` | `{kind:"all"}`, résolue au déclenchement. Une action de
-routine peut avoir `delay_minutes` : lancée avec la routine, elle devient une minuterie ; sur un
-appareil, sa cible est `{kind:"device", device_id, trait, action, params}` (et `command` est vide),
-visible des administrateurs seulement. On ne crée pas ce type de minuterie par `POST /api/timers`.
+`{kind:"installation", installation_id}` | `{kind:"all"}` (avec `command`, résolue au déclenchement) ;
+`{kind:"device", device_id, trait, action, params}` (une action du catalogue, vérifiée à la création) ;
+`{kind:"scene", routine_id}` (lance la scène telle qu'elle est au déclenchement). Sans `label`, il est
+écrit d'après la cible (« Lancer la scène « Je pars » »). Une minuterie sur un appareil ou une scène demande
+le droit de piloter l'appareil ou tout ce que la scène pilote ; supprimer une scène annule ses minuteries.
+Une action de routine peut avoir `delay_minutes` : lancée avec la routine, elle devient une minuterie.
+
+## Frise du jour
+
+| Méthode | Chemin | Description |
+|---------|--------|-------------|
+| GET 🔒 | `/api/agenda?date=YYYY-MM-DD&days=1` | Ce que font les automatismes, les minuteries et les programmations Airzone de `date` (aujourd'hui par défaut, heure locale) sur `days` jours (1 à 7) : `{from, to, items}` |
+
+Chaque élément : `{source: "automation"|"timer"|"airzone", id, name, at, until, done, trigger, types, scene}`.
+Les automatismes actifs donnent leurs déclenchements à venir à heure fixe ou au soleil (`trigger`
+`time` ou `sun`) et les heures où le soleil est sur la façade qu'ils surveillent (`facade`, avec
+`until`) ; leurs exécutions du jour sont `done: true` (`until` quand elles ont duré). Les minuteries en
+attente ont `trigger: "timer"`, les programmations Airzone actives `trigger: "airzone"` (`done` une fois
+l'heure passée, `until` à l'heure de fin). `types` : les types des appareils pilotés (`climate` pour les
+zones), `scene` : le nom de la scène lancée. Seul ce que l'utilisateur voit est listé. Trié par `at`.
 
 ## Fichiers audio (table d'ambiance)
 

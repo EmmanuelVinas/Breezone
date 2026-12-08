@@ -177,6 +177,11 @@ pub async fn automation_runs(db: &Db, automation_id: i64) -> sqlx::Result<Vec<Au
     sqlx::query_as("SELECT * FROM automation_runs WHERE automation_id = ? ORDER BY id DESC").bind(automation_id).fetch_all(db).await
 }
 
+/// The runs of every rule started in `[from, to]`, oldest first.
+pub async fn automation_runs_between(db: &Db, from: i64, to: i64) -> sqlx::Result<Vec<AutomationRun>> {
+    sqlx::query_as("SELECT * FROM automation_runs WHERE started_at BETWEEN ? AND ? ORDER BY started_at").bind(from).bind(to).fetch_all(db).await
+}
+
 /// Whether a user is at home, as they last told it.
 #[derive(Debug, Clone, FromRow, serde::Serialize)]
 pub struct Presence {

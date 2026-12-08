@@ -1,9 +1,19 @@
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ListPlus, Pencil, Play, Plus, Sparkles, Trash2 } from "lucide-react"
+import {
+  CalendarClock,
+  Hourglass,
+  ListPlus,
+  Pencil,
+  Play,
+  Plus,
+  Sparkles,
+  Trash2,
+} from "lucide-react"
 import { toast } from "sonner"
 import type {
   Action,
+  Automation,
   DeviceAction,
   DeviceView,
   Installation,
@@ -11,6 +21,7 @@ import type {
   Routine,
   RoutineAction,
   RoutineInput,
+  Timer,
   TraitInfo,
 } from "@/lib/api"
 import { api, currentUser, isDeviceAction } from "@/lib/api"
@@ -21,7 +32,18 @@ import {
   useGoesWithChosen,
 } from "@/lib/selected-installation"
 import { AirzoneSchedulesSection } from "@/components/airzone-schedules"
-import { AirzoneRoutinesSection, TimersSection } from "@/components/timers"
+import { AgendaTimeline } from "@/components/agenda-timeline"
+import {
+  AirzoneRoutinesSection,
+  startableScenes,
+  TimersSection,
+} from "@/components/timers"
+import {
+  sceneSchedules,
+  SceneFixedDialog,
+  SceneLaterDialog,
+  ScenePills,
+} from "@/components/scene-later"
 import {
   AutomationsSection,
   DeviceActionEditor,
@@ -512,14 +534,25 @@ function RoutineCard({
   options,
   home,
   onEdit,
+  timers,
+  schedules,
+  canStart,
 }: {
   routine: Routine
   options: ZoneOption[]
   home: Home
   /** Absent when the user may not change routines. */
   onEdit?: () => void
+  /** Its timers waiting. */
+  timers: Timer[]
+  /** The automations starting it at a time or with the sun. */
+  schedules: Automation[]
+  /** The user may start it later (they may drive all it drives). */
+  canStart: boolean
 }) {
   const qc = useQueryClient()
+  const [later, setLater] = useState(false)
+  const [fixed, setFixed] = useState(false)
   const run = useMutation({
     mutationFn: () => api.runRoutine(routine.id),
     onSuccess: (r) => {
@@ -570,6 +603,7 @@ function RoutineCard({
             </li>
           )}
         </ul>
+        <ScenePills timers={timers} schedules={schedules} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
             {routine.last_run_at && (
@@ -589,6 +623,28 @@ function RoutineCard({
             >
               <Play /> {t("Lancer")}
             </Button>
+            {canStart && (
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={() => setLater(true)}
+                aria-label={t("Lancer plus tard")}
+                title={t("Lancer plus tard")}
+              >
+                <Hourglass />
+              </Button>
+            )}
+            {canStart && onEdit && (
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={() => setFixed(true)}
+                aria-label={t("Lancer à heure fixe")}
+                title={t("Lancer à heure fixe")}
+              >
+                <CalendarClock />
+              </Button>
+            )}
             {onEdit && (
               <Button
                 size="icon"
@@ -630,6 +686,12 @@ function RoutineCard({
             )}
           </div>
         </div>
+        {later && (
+          <SceneLaterDialog scene={routine} open onOpenChange={setLater} />
+        )}
+        {fixed && (
+          <SceneFixedDialog scene={routine} open onOpenChange={setFixed} />
+        )}
       </CardContent>
     </Card>
   )
@@ -645,6 +707,15 @@ function BreezoneRoutines({
   empty: string
 }) {
   const routines = useQuery({ queryKey: ["routines"], queryFn: api.routines })
+  const timers = useQuery({
+    queryKey: ["timers"],
+    queryFn: api.timers,
+    refetchInterval: 30_000,
+  })
+  const automations = useQuery({
+    queryKey: ["automations"],
+    queryFn: api.automations,
+  })
   const { installations, ids } = useChosenInstallations()
   const options = zoneOptions(installations)
   // Installations whose routines this user may change.
@@ -670,6 +741,11 @@ function BreezoneRoutines({
       )
   )
   const canCreate = options.length > 0 || moduleDevices(home).length > 0
+  const startable = new Set(
+    startableScenes(routines.data ?? [], home.devices, installations).map(
+      (r) => r.id
+    )
+  )
   return (
     <section className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -699,6 +775,11 @@ function BreezoneRoutines({
               routine={r}
               options={options}
               home={home}
+              timers={(timers.data ?? []).filter(
+                (x) => x.target.kind === "scene" && x.target.routine_id === r.id
+              )}
+              schedules={sceneSchedules(r, automations.data ?? [])}
+              canStart={startable.has(r.id)}
               onEdit={
                 canEdit(r)
                   ? () => setEditing({ routine: r, nonce: Date.now() })
@@ -731,10 +812,11 @@ export function SchedulesPage() {
       <PageHeader
         title={t("Programmations")}
         description={t(
-          "Ce qui se déclenche tout seul : à heure fixe avec les programmations Airzone, ou quand quelque chose se produit avec les automatismes de Breezone."
+          "Ce qui se déclenche tout seul : à une heure, au soleil ou quand quelque chose se produit (automatismes de Breezone, pour tous les appareils et les scènes), et le planning de la climatisation enregistré chez Airzone."
         )}
       />
       <div className="grid gap-10">
+        <AgendaTimeline />
         <AutomationsSection />
         <AirzoneSchedulesSection />
       </div>
@@ -749,7 +831,7 @@ export function RoutinesPage() {
       <PageHeader
         title={t("Routines")}
         description={t(
-          "Ce que vous lancez quand vous voulez : une minuterie (« dans 2 h, éteindre l'étage ») ou une scène de plusieurs actions."
+          "Une scène regroupe plusieurs actions. Lancez-la tout de suite, plus tard une seule fois (minuterie) ou à heure fixe (programmation)."
         )}
       />
       <div className="grid gap-10">

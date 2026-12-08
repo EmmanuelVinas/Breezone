@@ -175,15 +175,20 @@ fun clock(ts: Long): String {
 @Composable
 fun scheduleText(days: List<Int>, time: String?): String {
     if (time == null) return stringResource(Res.string.schedule_manual)
+    return stringResource(Res.string.schedule_at, daysText(days), time)
+}
+
+/** "Tous les jours", "En semaine", "Lun, Mer". */
+@Composable
+fun daysText(days: List<Int>): String {
     val names = stringArrayResource(Res.array.days_names)
     val d = days.sorted()
-    val label = when {
+    return when {
         d.size == 7 -> stringResource(Res.string.schedule_every_day)
         d == listOf(1, 2, 3, 4, 5) -> stringResource(Res.string.schedule_weekdays)
         d == listOf(6, 7) -> stringResource(Res.string.schedule_weekend)
         else -> d.joinToString(", ") { names[it - 1] }
     }
-    return stringResource(Res.string.schedule_at, label, time)
 }
 
 fun groupZones(zones: List<Zone>): List<Pair<String?, List<Zone>>> {

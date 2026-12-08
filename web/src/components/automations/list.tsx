@@ -6,6 +6,7 @@ import {
   History,
   Pencil,
   Play,
+  Sparkles,
   Trash2,
   Workflow,
 } from "lucide-react"
@@ -256,7 +257,12 @@ export function AutomationCard({
           )}
           <Line badge={t("Alors")} tone={THEN_TONE}>
             {a.summary.actions.map((s, i) => (
-              <div key={i}>{s}</div>
+              <div key={i} className="flex items-center gap-1.5">
+                {a.actions[i]?.kind === "scene" && (
+                  <Sparkles className="size-3.5 shrink-0 text-fan" />
+                )}
+                {s}
+              </div>
             ))}
           </Line>
           {(a.conflicts ?? []).length > 0 && (

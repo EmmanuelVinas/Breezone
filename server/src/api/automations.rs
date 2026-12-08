@@ -25,7 +25,7 @@ async fn scene_scopes(state: &AppState, rule: &Automation) -> ApiResult<Vec<rout
 }
 
 /// A user sees a rule when they see every installation and device of a module it reads or drives.
-async fn sees(state: &AppState, access: &Access, rule: &Automation, ctx: &Context) -> ApiResult<bool> {
+pub(super) async fn sees(state: &AppState, access: &Access, rule: &Automation, ctx: &Context) -> ApiResult<bool> {
     let seen = rule.read_devices().into_iter().chain(rule.driven_devices()).filter_map(|id| ctx.device(id)).all(|d| match d.installation_id {
         Some(i) => access.can_view(i),
         None => access.can_view_module(&crate::devices::module_device(d)),

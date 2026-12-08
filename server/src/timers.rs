@@ -1,8 +1,8 @@
-//! Timers ("minuteries"): one action to run later on a zone, a group, an installation or
-//! everything — e.g. "in 2 hours, switch the first floor off". Also used for the delayed
-//! actions of routines, which may drive a device of a module. Run by the server; the target is
-//! resolved when the timer fires, so a
-//! group or an installation includes the zones it has at that moment.
+//! Timers ("minuteries"): one thing to run later, once — a command on a zone, a group, an
+//! installation or everything ("in 2 hours, switch the first floor off"), an action of a device
+//! of any module, or a scene. Also used for the delayed actions of routines. Run by the server;
+//! the target is resolved when the timer fires, so a group or an installation includes the zones
+//! it has at that moment, and a scene runs as it is then.
 
 use crate::db::{self, Db};
 use crate::error::{ApiError, ApiResult};
@@ -33,7 +33,7 @@ pub enum Target {
         installation_id: i64,
     },
     All,
-    /// The delayed action of a routine on a device (its command is then empty).
+    /// An action of a device (its command is then empty).
     Device {
         device_id: i64,
         #[serde(rename = "trait")]
@@ -42,6 +42,10 @@ pub enum Target {
         #[serde(default)]
         params: Map<String, Value>,
     },
+    /// A scene (its command is empty).
+    Scene {
+        routine_id: i64,
+    },
 }
 
 impl Target {
@@ -49,7 +53,7 @@ impl Target {
     pub fn installation_id(&self) -> Option<i64> {
         match self {
             Target::Zone { installation_id, .. } | Target::Group { installation_id, .. } | Target::Installation { installation_id } => Some(*installation_id),
-            Target::All | Target::Device { .. } => None,
+            Target::All | Target::Device { .. } | Target::Scene { .. } => None,
         }
     }
 
@@ -63,7 +67,7 @@ impl Target {
                 Target::Group { installation_id, group } => i.id == *installation_id && z.group.as_deref() == Some(group.as_str()),
                 Target::Installation { installation_id } => i.id == *installation_id,
                 Target::All => true,
-                Target::Device { .. } => false,
+                Target::Device { .. } | Target::Scene { .. } => false,
             })
             .filter(|(i, _)| i.controllable)
             .map(|(i, z)| (i.id, z.system_id, z.zone_id))
@@ -89,6 +93,7 @@ impl Target {
             Target::Installation { installation_id } => Text::plain(inst_name(*installation_id)),
             Target::All => crate::text!("toutes les installations", "all installations", "todas las instalaciones"),
             Target::Device { device_id, .. } => crate::text!("appareil {0}", "device {0}", "dispositivo {0}", device_id),
+            Target::Scene { routine_id } => crate::text!("scène {0}", "scene {0}", "escena {0}", routine_id),
         }
     }
 }
@@ -138,33 +143,50 @@ pub struct TimerInput {
     /// In how many minutes.
     pub delay_minutes: i64,
     pub target: Target,
+    /// For a zone, a group, an installation or everything; empty for a device or a scene.
+    #[serde(default)]
     pub command: ZoneCommand,
     #[serde(default)]
     pub label: Option<String>,
 }
 
 /// Plans an action. Returns the timer.
-pub async fn create(hub: &Hub, db: &Db, input: &TimerInput, actor: &str) -> ApiResult<TimerView> {
+pub async fn create(state: &AppState, input: &TimerInput, actor: &str) -> ApiResult<TimerView> {
+    let (hub, db) = (&*state.hub, &state.db);
     if !(1..=MAX_DELAY_MINUTES).contains(&input.delay_minutes) {
         return Err(ApiError::bad_request("délai entre 1 minute et 7 jours"));
     }
-    if input.command.is_empty() {
-        return Err(ApiError::bad_request("choisissez une action"));
-    }
-    let installations = hub.snapshot().await;
-    if input.target.zones(&installations).is_empty() {
-        return Err(ApiError::bad_request("aucune zone pilotable dans cette cible"));
-    }
+    let (generated, command) = match &input.target {
+        Target::Device { device_id, trait_name, action, params } => {
+            let views = crate::devices::list(state).await?;
+            let view = views.iter().find(|v| v.id == *device_id).ok_or_else(|| ApiError::bad_request("appareil introuvable"))?;
+            crate::devices::check_action(view, &crate::devices::ActionInput { trait_name: trait_name.clone(), action: action.clone(), params: params.clone() })?;
+            let context = crate::automations::Context::load(state).await?;
+            (context.describe_device_action(*device_id, trait_name, action, params), ZoneCommand::default())
+        }
+        Target::Scene { routine_id } => {
+            let row = db::routine_by_id(db, *routine_id).await?.ok_or_else(|| ApiError::bad_request("scène introuvable"))?;
+            (crate::text!("Lancer la scène « {0} »", "Start the scene “{0}”", "Lanzar la escena «{0}»", row.name), ZoneCommand::default())
+        }
+        _ => {
+            if input.command.is_empty() {
+                return Err(ApiError::bad_request("choisissez une action"));
+            }
+            let installations = hub.snapshot().await;
+            if input.target.zones(&installations).is_empty() {
+                return Err(ApiError::bad_request("aucune zone pilotable dans cette cible"));
+            }
+            let (verb, target) = (verb(&input.command), input.target.describe(&installations));
+            (crate::text!("{0} · {1}", "{0} · {1}", "{0} · {1}", verb.arg(), target.arg()), input.command.clone())
+        }
+    };
     // Stored in every language (see `Text::store`), unless the user typed it.
     let label = match input.label.as_deref().map(str::trim).filter(|l| !l.is_empty()) {
         Some(l) => Text::plain(l.chars().take(80).collect::<String>()),
-        None => {
-            let (verb, target) = (verb(&input.command), input.target.describe(&installations));
-            crate::text!("{0} · {1}", "{0} · {1}", "{0} · {1}", verb.arg(), target.arg())
-        }
+        None => generated,
     };
     let run_at = db::now() + input.delay_minutes * 60;
-    let row = db::insert_timer(db, &label.store(), run_at, &json!(input.target).to_string(), &json!(input.command).to_string(), actor).await?;
+    let row = db::insert_timer(db, &label.store(), run_at, &json!(input.target).to_string(), &json!(command).to_string(), actor).await?;
     let delay = human_delay(input.delay_minutes);
     hub.log(
         "routine",
@@ -247,6 +269,14 @@ pub async fn run_due(state: &AppState) {
                 let input = crate::devices::ActionInput { trait_name: trait_name.clone(), action: action.clone(), params: params.clone() };
                 let r = crate::devices::act(state, *device_id, &input, &who).await;
                 vec![ActionResult { ok: r.is_ok(), error: r.err().map(|e| e.message) }]
+            }
+            Target::Scene { routine_id } => {
+                let r = match db::routine_by_id(db, *routine_id).await {
+                    Ok(Some(row)) => crate::routines::run_routine(state, &row, &who).await,
+                    Ok(None) => Err(ApiError::not_found(crate::text!("scène supprimée", "scene deleted", "escena eliminada"))),
+                    Err(e) => Err(e.into()),
+                };
+                r.unwrap_or_else(|e| vec![ActionResult { ok: false, error: Some(e.message) }])
             }
             _ => run_actions(hub, &actions(&t.target, &t.command, &installations), &who).await,
         };

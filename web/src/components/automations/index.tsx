@@ -231,7 +231,7 @@ export function AutomationsSection() {
           <h2 className="text-lg font-semibold">{t("Automatismes")}</h2>
           <p className="text-sm text-muted-foreground">
             {t(
-              "Quand quelque chose se produit, Breezone agit tout seul : surplus solaire, température, heure, soleil."
+              "Quand quelque chose se produit, Breezone agit tout seul : heure, soleil, surplus solaire, température… Une action peut lancer une scène."
             )}
           </p>
         </div>
@@ -324,7 +324,13 @@ export function AutomationsSection() {
 
 export {
   DeviceActionEditor,
+  StepActionEditor,
+  deviceStep,
   describeDeviceAction,
   drivableDevices,
+  homeOf,
   newDeviceAction,
 } from "./steps"
+export { Pick } from "./fields"
+export type { Option } from "./fields"
+export { DaysPicker } from "./fields"

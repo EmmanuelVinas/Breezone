@@ -246,7 +246,12 @@ export function TargetEditor({
   )
   // The groups of a type come first in its section, then its devices one by one.
   const groups = groupOptions(home, devices)
-  const targets: Option[] = []
+  // The scenes first: launching one is the most common action of a rule.
+  const targets: Option[] = home.scenes.map((s): Option => [
+    `scene:${s.id}`,
+    s.name,
+    SCENE_TYPE,
+  ])
   let lastType: string | undefined
   for (const { d, type } of byType(devices)) {
     if (type.id !== lastType)
@@ -255,9 +260,6 @@ export function TargetEditor({
     lastType = type.id
     targets.push([`device:${d.id}`, d.name, type])
   }
-  targets.push(
-    ...home.scenes.map((s): Option => [`scene:${s.id}`, s.name, SCENE_TYPE])
-  )
   const key =
     step.kind === "scene"
       ? `scene:${step.routine_id}`
@@ -271,20 +273,6 @@ export function TargetEditor({
         ? t("Groupe sans appareil")
         : t("Appareil indisponible"),
     ])
-  const device =
-    step.kind === "device"
-      ? home.devices.find((d) => d.id === step.device_id)
-      : undefined
-  const actions =
-    step.kind === "group"
-      ? groupActions(home, groupMembers(home, step))
-      : device
-        ? actionsOf(home, device)
-        : []
-  const chosen =
-    step.kind === "scene"
-      ? undefined
-      : actions.find((a) => a.key === `${step.trait}.${step.action}`)
   return (
     <>
       <Pick
@@ -305,6 +293,37 @@ export function TargetEditor({
         options={targets}
         className="w-full lg:w-64"
       />
+      <StepActionEditor home={home} step={step} onChange={onChange} />
+    </>
+  )
+}
+
+/** The action and parameters of a step on a device or a group (nothing for a scene). */
+export function StepActionEditor({
+  home,
+  step,
+  onChange,
+}: {
+  home: Home
+  step: Extract<AutomationStep, { kind: "device" | "group" | "scene" }>
+  onChange: (s: AutomationStep) => void
+}) {
+  const device =
+    step.kind === "device"
+      ? home.devices.find((d) => d.id === step.device_id)
+      : undefined
+  const actions =
+    step.kind === "group"
+      ? groupActions(home, groupMembers(home, step))
+      : device
+        ? actionsOf(home, device)
+        : []
+  const chosen =
+    step.kind === "scene"
+      ? undefined
+      : actions.find((a) => a.key === `${step.trait}.${step.action}`)
+  return (
+    <>
       {step.kind !== "scene" && actions.length > 1 && (
         <Pick
           value={`${step.trait}.${step.action}`}

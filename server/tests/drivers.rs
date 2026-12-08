@@ -918,6 +918,61 @@ async fn a_routine_drives_the_devices_of_the_modules() {
     assert_eq!(s, StatusCode::FORBIDDEN);
     let (s, _) = server.call("DELETE", &format!("/api/routines/{id}"), Some(&bob), None).await;
     assert_eq!(s, StatusCode::FORBIDDEN);
+
+    // A timer on the device or on the scene: checked like the routine, run once.
+    let on_relay = |on: Value| json!({"delay_minutes": 10, "target": {"kind": "device", "device_id": relay_id, "trait": "switch.relay", "action": "set", "params": {"on": on}}});
+    let (s, _) = server.call("POST", "/api/timers", t, Some(on_relay(json!("no")))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "invalid parameters");
+    let (s, _) = server.call("POST", "/api/timers", Some(&bob), Some(on_relay(json!(false)))).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "read-only");
+    let (s, timer) = server.call("POST", "/api/timers", t, Some(on_relay(json!(false)))).await;
+    assert_eq!(s, StatusCode::CREATED, "{timer}");
+    let (_, seen) = server.call("GET", "/api/timers", Some(&bob), None).await;
+    assert_eq!(seen.as_array().unwrap().len(), 1, "bob sees the device");
+    let (s, _) = server.call("DELETE", &format!("/api/timers/{}", timer["id"]), Some(&bob), None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    sqlx::query("UPDATE timers SET run_at = 0").execute(&server.state.db).await.unwrap();
+    breezone_server::timers::run_due(&server.state).await;
+    assert!(!*relay.lock().unwrap(), "the timer switched the relay off");
+
+    let (s, timer) = server.call("POST", "/api/timers", t, Some(json!({"delay_minutes": 10, "target": {"kind": "scene", "routine_id": id}}))).await;
+    assert_eq!(s, StatusCode::CREATED, "{timer}");
+    assert_eq!(timer["label"], "Start the scene “Je pars”");
+    let (s, _) = server.call("POST", "/api/timers", Some(&bob), Some(json!({"delay_minutes": 10, "target": {"kind": "scene", "routine_id": id}}))).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "bob may not run the scene");
+    let (s, _) = server.call("POST", "/api/timers", t, Some(json!({"delay_minutes": 10, "target": {"kind": "scene", "routine_id": 9999}}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "unknown scene");
+    *relay.lock().unwrap() = true;
+    sqlx::query("UPDATE timers SET run_at = 0").execute(&server.state.db).await.unwrap();
+    breezone_server::timers::run_due(&server.state).await;
+    assert!(!*relay.lock().unwrap(), "the scene ran");
+    let (_, timers) = server.call("GET", "/api/timers", t, None).await;
+    assert_eq!(timers.as_array().unwrap().len(), 1, "its delayed action is a timer now: {timers}");
+
+    // The day's timeline: the automation starting the scene, every day, and the scene's timer.
+    let (s, _) = server
+        .call("POST", "/api/automations", t, Some(json!({"name": "Départ", "triggers": [{"kind": "time", "time": "23:59"}], "actions": [{"kind": "scene", "routine_id": id}]})))
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+    server.call("POST", "/api/timers", t, Some(json!({"delay_minutes": 10, "target": {"kind": "scene", "routine_id": id}}))).await;
+    let (s, agenda) = server.call("GET", "/api/agenda?days=2", t, None).await;
+    assert_eq!(s, StatusCode::OK, "{agenda}");
+    let items = agenda["items"].as_array().unwrap();
+    let planned: Vec<_> = items.iter().filter(|i| i["source"] == "automation" && i["name"] == "Départ").collect();
+    assert!(!planned.is_empty() && planned.len() <= 2, "{agenda}");
+    assert_eq!(planned[0]["trigger"], "time");
+    assert_eq!(planned[0]["scene"], "Je pars");
+    assert!(!planned[0]["types"].as_array().unwrap().is_empty(), "{agenda}");
+    assert!(items.iter().any(|i| i["source"] == "timer" && i["scene"] == "Je pars"), "{agenda}");
+    let (s, _) = server.call("GET", "/api/agenda?date=demain", t, None).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    // Deleting a scene cancels the timers that would start it.
+    server.call("POST", "/api/timers", t, Some(json!({"delay_minutes": 10, "target": {"kind": "scene", "routine_id": id}}))).await;
+    let (s, _) = server.call("DELETE", &format!("/api/routines/{id}"), t, None).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (_, timers) = server.call("GET", "/api/timers", t, None).await;
+    assert!(timers.as_array().unwrap().iter().all(|t| t["target"]["kind"] != "scene"), "{timers}");
 }
 
 /// The modules come from their manifests (docs/roadmap/modules.md, lot L2): listed with their state,

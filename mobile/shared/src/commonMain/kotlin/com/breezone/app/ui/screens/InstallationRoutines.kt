@@ -19,10 +19,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.breezone.app.data.Action
+import com.breezone.app.data.Automation
 import com.breezone.app.data.Hub
 import com.breezone.app.data.Installation
 import com.breezone.app.data.Routine
 import com.breezone.app.data.RoutineInput
+import com.breezone.app.data.Timer
 import com.breezone.app.data.Zone
 import com.breezone.app.resources.*
 import com.breezone.app.ui.SetpointLimits
@@ -30,6 +32,7 @@ import com.breezone.app.ui.icons.FzIcons
 import com.breezone.app.ui.relativeTime
 import com.breezone.app.ui.theme.Fz
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -47,13 +50,21 @@ fun InstallationRoutines(serverId: String, inst: Installation, canEdit: Boolean,
     var editing by remember { mutableStateOf<Routine?>(null) }
     var creating by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
+    var timers by remember { mutableStateOf<List<Timer>>(emptyList()) }
+    var automations by remember { mutableStateOf<List<Automation>>(emptyList()) }
+    // The scene whose « Plus tard » is open, or a new timer (no scene).
+    var later by remember { mutableStateOf<Routine?>(null) }
+    var newTimer by remember { mutableStateOf(false) }
     val admin = hub.server(serverId)?.user?.isAdmin == true
 
     LaunchedEffect(serverId, refreshKey) {
-        runCatching { hub.api(serverId)?.routines() }.getOrNull()?.let { list ->
+        val api = hub.api(serverId)
+        runCatching { api?.routines() }.getOrNull()?.let { list ->
             // The scenes that act on this installation, and those of the modules of the server.
             routines = list.filter { r -> r.actions.any { it.installationId == inst.id || it.isDevice } }
         }
+        runCatching { api?.timers() }.getOrNull()?.let { timers = timersOf(it, inst) }
+        runCatching { api?.automations() }.getOrNull()?.let { automations = it }
     }
     fun reload() {
         refreshKey++
@@ -65,6 +76,18 @@ fun InstallationRoutines(serverId: String, inst: Installation, canEdit: Boolean,
         onAdd = if (canEdit) ({ creating = true }) else null,
         modifier = modifier,
     ) {
+        item(key = "timers", contentType = "timers") {
+            TimersCard(
+                timers = timers,
+                onCancel = { t ->
+                    scope.launch {
+                        hub.attempt { hub.api(serverId)?.cancelTimer(t.id) }?.let { hub.notify(getString(Res.string.timers_cancelled)) }
+                        reload()
+                    }
+                },
+                onNew = if (inst.controllable) ({ newTimer = true }) else null,
+            )
+        }
         val list = routines
         if (list != null && list.isEmpty()) {
             item(key = "empty", contentType = "empty") { Muted(stringResource(Res.string.routines_installation_empty)) }
@@ -86,8 +109,30 @@ fun InstallationRoutines(serverId: String, inst: Installation, canEdit: Boolean,
                 },
                 // The devices of the modules are for administrators, as on the server.
                 onEdit = if (canEdit && (admin || r.actions.none { it.isDevice })) ({ editing = r }) else null,
+                timers = timers.filter { it.sceneId == r.id },
+                triggers = automations.mapNotNull { sceneTrigger(it, r.id) },
+                onLater = if (inst.controllable) ({ later = r }) else null,
             )
         }
+    }
+
+    if (later != null || newTimer) {
+        val close = {
+            later = null
+            newTimer = false
+        }
+        LaterSheet(
+            serverId = serverId,
+            inst = inst,
+            scenes = routines.orEmpty().filter { it.enabled },
+            scene = later,
+            canSchedule = canEdit,
+            onDismiss = close,
+            onDone = {
+                close()
+                reload()
+            },
+        )
     }
 
     if (creating || editing != null) {
@@ -109,9 +154,17 @@ fun InstallationRoutines(serverId: String, inst: Installation, canEdit: Boolean,
 }
 
 @Composable
-private fun RoutineCard(routine: Routine, onRun: () -> Unit, onEdit: (() -> Unit)?) {
+private fun RoutineCard(
+    routine: Routine,
+    onRun: () -> Unit,
+    onEdit: (() -> Unit)?,
+    timers: List<Timer>,
+    triggers: List<JsonObject>,
+    onLater: (() -> Unit)?,
+) {
     SectionCard(Modifier.clickable(enabled = onEdit != null) { onEdit?.invoke() }) {
         ItemCardHeader(FzIcons.Sparkles, Fz.colors.fan, routine.name)
+        ScenePills(timers, triggers)
         Row(verticalAlignment = Alignment.CenterVertically) {
             val parts = buildList {
                 val n = routine.actions.size
@@ -119,6 +172,7 @@ private fun RoutineCard(routine: Routine, onRun: () -> Unit, onEdit: (() -> Unit
                 routine.lastRunAt?.let { add(stringResource(Res.string.routines_last, relativeTime(it))) }
             }
             Caption(parts.joinToString(" · "), Modifier.weight(1f))
+            if (onLater != null) LaterButton(onLater)
             IconTextButton(FzIcons.Play, stringResource(Res.string.routines_run), onRun)
         }
     }

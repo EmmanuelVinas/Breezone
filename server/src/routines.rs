@@ -108,9 +108,17 @@ impl DeviceScopes {
             .iter()
             .map(|a| match a {
                 RoutineAction::Zone(z) => Scope::Installation(z.installation_id),
-                RoutineAction::Device(d) => self.0.get(&d.device_id).copied().unwrap_or(Scope::Gone),
+                RoutineAction::Device(d) => self.device(d.device_id),
             })
             .collect()
+    }
+
+    pub fn empty() -> DeviceScopes {
+        DeviceScopes(HashMap::new())
+    }
+
+    pub fn device(&self, id: i64) -> Scope {
+        self.0.get(&id).copied().unwrap_or(Scope::Gone)
     }
 }
 

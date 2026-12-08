@@ -292,6 +292,14 @@ class BreezoneApi(
 
     suspend fun deleteRoutine(id: Long) = callUnit(HttpMethod.Delete, "/api/routines/$id")
     suspend fun runRoutine(id: Long): RunResult = call(HttpMethod.Post, "/api/routines/$id/run")
+    suspend fun timers(): List<Timer> = call(HttpMethod.Get, "/api/timers")
+    suspend fun createTimer(input: TimerInput): Timer =
+        call(HttpMethod.Post, "/api/timers", FzJson.encodeToString(TimerInput.serializer(), input))
+
+    suspend fun cancelTimer(id: Long) = callUnit(HttpMethod.Delete, "/api/timers/$id")
+
+    /** `rule`: an automation as `POST /api/automations` takes it. */
+    suspend fun createAutomation(rule: JsonObject): Automation = call(HttpMethod.Post, "/api/automations", rule.toString())
     suspend fun automations(): List<Automation> = call(HttpMethod.Get, "/api/automations")
     suspend fun enableAutomation(id: Long, enabled: Boolean): Automation =
         call(HttpMethod.Put, "/api/automations/$id/enabled", FzJson.encodeToString(EnabledBody.serializer(), EnabledBody(enabled)))

@@ -1,6 +1,7 @@
 //! HTTP API. See `docs/API.md` for the reference.
 
 mod account;
+mod agenda;
 mod automations;
 mod charging;
 mod cloud;
@@ -129,6 +130,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/automations/conditions", get(automations::module_conditions))
         .route("/api/presence", get(automations::presence).put(automations::set_presence))
         // Timers and Airzone routines
+        .route("/api/agenda", get(agenda::day))
         .route("/api/timers", get(timers::list).post(timers::create))
         .route("/api/timers/{id}", axum::routing::delete(timers::cancel))
         .route("/api/airzone/routines", get(timers::airzone_routines))

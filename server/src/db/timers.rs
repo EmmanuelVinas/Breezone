@@ -42,6 +42,12 @@ pub async fn delete_timer(db: &Db, id: i64) -> sqlx::Result<()> {
     Ok(())
 }
 
+/// Cancels the timers that would start this scene (it is being deleted).
+pub async fn delete_scene_timers(db: &Db, routine_id: i64) -> sqlx::Result<u64> {
+    let r = sqlx::query("DELETE FROM timers WHERE json_extract(target, '$.kind') = 'scene' AND json_extract(target, '$.routine_id') = ?").bind(routine_id).execute(db).await?;
+    Ok(r.rows_affected())
+}
+
 pub async fn set_airzone_routines(db: &Db, cloud_id: &str, data: &str) -> sqlx::Result<()> {
     sqlx::query(
         "INSERT INTO airzone_routines (cloud_id, data, synced_at) VALUES (?, ?, ?) ON CONFLICT (cloud_id) DO UPDATE SET data = excluded.data, synced_at = excluded.synced_at",
