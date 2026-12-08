@@ -6,20 +6,18 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
-
-- A scenario starting from silence fades its first track in over the step's fade, slow at first,
-  on a deck played by a browser (ambiance module 1.11.0, web).
-
-### Fixed
-
-- The crossfader of the table follows a mix a browser plays by itself, instead of jumping to its
-  end as it starts (web).
-
 ## [0.16.0-beta.11] - 2026-12-08
 
 ### Added
 
+- The server can install its new versions on its own: switched on in the update settings, it looks
+  for one every hour and installs it, with the same database backup and rollback as an update by
+  hand (web, `PUT /api/system/update/auto`).
+- A server tells the oldest app that can drive it (`min_app_version` in `/health`): an older app
+  asks to be updated from the store, so a server updating itself can move ahead of the stores
+  (app).
+- A scenario starting from silence fades its first track in over the step's fade, slow at first,
+  on a deck played by a browser (ambiance module 1.11.0, web).
 - Timers start a scene or drive any device, not only the air conditioning: « Sur » offers the
   scenes first, then the targets of each type of device, and every device of a type in a room or
   in the whole home (« Volets · Salon »), found when the timer runs. « Action » follows the target
@@ -41,6 +39,11 @@ All notable changes are documented here. The format follows
 - The texts of Routines and Schedules say what runs where, and why an Airzone schedule cannot start
   a scene (web).
 - Deleting a scene cancels the timers that would start it.
+
+### Fixed
+
+- The crossfader of the table follows a mix a browser plays by itself, instead of jumping to its
+  end as it starts (web).
 
 ## [0.16.0-beta.10] - 2026-12-08
 
