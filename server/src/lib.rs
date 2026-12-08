@@ -2,9 +2,6 @@
 //! local API, with users, routines, history, an activity feed, a REST + WebSocket API for
 //! the mobile app, and the web UI served as static files.
 
-// The Matter bridge chains a handler per cluster of each light slot: the types are deep.
-#![recursion_limit = "512"]
-
 pub mod access;
 pub mod accounts;
 pub mod airzone;
@@ -34,7 +31,6 @@ pub mod hub;
 pub mod i18n;
 pub mod incidents;
 pub mod live;
-pub mod matter;
 pub mod mdns;
 pub mod media_profile;
 pub mod mock;
@@ -330,7 +326,6 @@ pub fn spawn_background(state: &AppState) {
         let state = state.clone();
         tokio::spawn(async move { modules::install::replace_incompatible(&state.db, &state.cfg.data_dir, &state.library).await });
     }
-    tokio::spawn(matter::spawn(state.clone()));
     tokio::spawn(cre::run_loop(state.clone()));
 }
 
