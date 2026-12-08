@@ -6,6 +6,14 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-08
+
+### Fixed
+
+- The Linky card on the energy page follows the period chosen there (7 days, 30 days, year, 5
+  years), with a bar a month beyond a quarter; set in the card, a period of its own still wins. The
+  Linky readings can be asked for up to 5 years (`GET /api/energy/linky?days=`, up to 1826).
+
 ## [0.16.0] - 2026-12-08
 
 The first stable release of 0.16: everything of its betas below, above all a table of ambience that
@@ -2469,7 +2477,9 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.11...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.1...HEAD
+[0.16.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0...v0.16.1
+[0.16.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.11...v0.16.0
 [0.16.0-beta.11]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.10...v0.16.0-beta.11
 [0.16.0-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.9...v0.16.0-beta.10
 [0.16.0-beta.9]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.8...v0.16.0-beta.9
