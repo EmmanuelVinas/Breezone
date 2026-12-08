@@ -39,6 +39,7 @@ const FILES: &[(&str, &str)] = &[
     ("switch.relay.json", include_str!("../contracts/traits/switch.relay.json")),
     ("ventilation.room.json", include_str!("../contracts/traits/ventilation.room.json")),
     ("ventilation.unit.json", include_str!("../contracts/traits/ventilation.unit.json")),
+    ("network.mesh.json", include_str!("../contracts/traits/network.mesh.json")),
     ("zigbee.bridge.json", include_str!("../contracts/traits/zigbee.bridge.json")),
 ];
 

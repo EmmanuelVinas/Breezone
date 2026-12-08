@@ -5,7 +5,7 @@
 
 mod exposes;
 
-use breezone_module_sdk::{host, json, module, serde_json, Described, Driver, Error, Result, State, Value};
+use breezone_module_sdk::{host, json, module, serde_json, Described, Driver, Error, Found, Result, State, Value};
 use exposes::{Device, Part};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -28,6 +28,10 @@ struct Network {
     version: Option<String>,
     pairing: bool,
     listed: bool,
+    nodes: Vec<Value>,
+    links: Vec<Value>,
+    scanning: bool,
+    scanned_at: Option<i64>,
 }
 
 impl Network {
@@ -46,6 +50,14 @@ impl Network {
                 self.devices = list.iter().flat_map(exposes::devices_of).collect();
                 self.count = list.iter().filter(|d| d["type"] != "Coordinator").count();
                 self.listed = true;
+                true
+            }
+            "bridge/response/networkmap" => {
+                self.scanning = false;
+                if payload["status"] == "ok" {
+                    (self.nodes, self.links) = mesh(&payload["data"]["value"]);
+                    self.scanned_at = Some(host::now());
+                }
                 true
             }
             topic => {
@@ -83,11 +95,53 @@ impl Network {
         let mut bridge = State::new();
         bridge.insert("pairing".into(), json!(self.pairing));
         bridge.insert("devices".into(), json!(self.count));
+        bridge.insert("nodes".into(), json!(self.nodes));
+        bridge.insert("links".into(), json!(self.links));
+        bridge.insert("scanning".into(), json!(self.scanning));
+        if let Some(at) = self.scanned_at {
+            bridge.insert("scanned_at".into(), json!(at));
+        }
         let empty = State::new();
         std::iter::once((BRIDGE.to_string(), bridge))
             .chain(self.devices.iter().filter_map(|d| Some((d.reference.clone(), d.state(self.published.get(&d.topic).unwrap_or(&empty))?))))
             .collect()
     }
+}
+
+/// The raw network map, without any name: Breezone shows those the user may see.
+fn mesh(map: &Value) -> (Vec<Value>, Vec<Value>) {
+    let list = |key: &str| map[key].as_array().map(Vec::as_slice).unwrap_or_default();
+    let nodes = list("nodes")
+        .iter()
+        .map(|n| {
+            let role = match n["type"].as_str() {
+                Some("Coordinator") => "hub",
+                Some("Router") => "router",
+                _ => "end",
+            };
+            let online = !n["failed"].as_array().is_some_and(|f| !f.is_empty());
+            json!({"id": n["ieeeAddr"], "ref": n["ieeeAddr"], "role": role, "network": "zigbee", "online": online})
+        })
+        .collect();
+    // Each side of a link may tell it: the best of the two is kept.
+    let mut best: std::collections::BTreeMap<(&str, &str), u64> = Default::default();
+    for link in list("links") {
+        let (Some(a), Some(b)) = (link["source"]["ieeeAddr"].as_str(), link["target"]["ieeeAddr"].as_str()) else { continue };
+        let quality = best.entry(if a < b { (a, b) } else { (b, a) }).or_default();
+        *quality = (*quality).max(link["linkquality"].as_u64().unwrap_or(0));
+    }
+    let links = best
+        .into_iter()
+        .map(|((a, b), quality)| {
+            let strength = match quality {
+                100.. => "strong",
+                50.. => "medium",
+                _ => "weak",
+            };
+            json!({"source": a, "target": b, "strength": strength, "quality": quality})
+        })
+        .collect();
+    (nodes, links)
 }
 
 pub struct Zigbee2Mqtt {
@@ -166,12 +220,29 @@ impl Driver for Zigbee2Mqtt {
         Ok(Self { url, connection: RefCell::new(None), network: RefCell::default() })
     }
 
+    /// Its web interface carries its name; ours is published on 8088.
+    fn identify(address: &str, announced: Option<&Value>) -> Option<Found> {
+        if announced.is_some() {
+            return None;
+        }
+        [8080, 8088].into_iter().find_map(|port| {
+            let answer = host::request("GET", &format!("http://{address}:{port}/"), &[], None, 2000).ok()?;
+            let page = String::from_utf8_lossy(&answer.body);
+            (answer.status == 200 && page.contains("<title>Zigbee2MQTT</title>")).then(|| Found {
+                model: "Zigbee2MQTT".into(),
+                port: Some(port),
+                host: Some(format!("{address}:{port}")),
+                ..Found::default()
+            })
+        })
+    }
+
     fn describe(&self) -> Result<Described> {
         self.connect()?;
         let n = self.network.borrow();
-        let bridge = breezone_module_sdk::device(BRIDGE, "zigbee.bridge", &["zigbee.bridge@1"], "Zigbee2MQTT");
+        let bridge = breezone_module_sdk::device(BRIDGE, "zigbee.bridge", &["zigbee.bridge@1", "network.mesh@1"], "Zigbee2MQTT");
         Ok(Described {
-            model: format!("Zigbee2MQTT · {} appareil(s)", n.count),
+            model: "Zigbee2MQTT".into(),
             firmware: n.version.clone(),
             identity: None,
             devices: std::iter::once(bridge).chain(n.devices.iter().map(Device::info)).collect(),
@@ -188,6 +259,12 @@ impl Driver for Zigbee2Mqtt {
         if reference == BRIDGE && trait_name == "zigbee.bridge" && action == "pair" {
             let on = params.get("on").and_then(Value::as_bool).ok_or_else(|| Error::Invalid("`on` is required".into()))?;
             return self.publish("bridge/request/permit_join", json!({ "time": if on { PAIRING_S } else { 0 } }));
+        }
+        if reference == BRIDGE && trait_name == "network.mesh" && action == "scan" {
+            self.publish("bridge/request/networkmap", json!({"type": "raw", "routes": false}))?;
+            self.network.borrow_mut().scanning = true;
+            host::changed();
+            return Ok(());
         }
         let (topic, payload) = {
             let n = self.network.borrow();
@@ -302,6 +379,31 @@ mod tests {
         assert_eq!(testing::presses(), vec![("0x04".to_string(), 1, "long".to_string())]);
         assert!(testing::changed_count() > 0);
         assert_eq!(testing::check(&z, MANIFEST)["0x01"]["open"], true);
+    }
+
+    #[test]
+    fn recognised_on_the_network() {
+        testing::reset();
+        testing::answer("GET", "http://192.168.1.40:8088/", 200, "<html><title>Zigbee2MQTT</title>");
+        testing::answer("GET", "http://192.168.1.41:8080/", 200, "<title>Other</title>");
+        let found = Zigbee2Mqtt::identify("192.168.1.40", None).unwrap();
+        assert_eq!(found.host.as_deref(), Some("192.168.1.40:8088"));
+        assert!(Zigbee2Mqtt::identify("192.168.1.41", None).is_none());
+    }
+
+    #[test]
+    fn network_map() {
+        let z = network();
+        z.describe().unwrap();
+        z.act("bridge", "network.mesh", "scan", &State::new()).unwrap();
+        let link = |a: &str, b: &str, q: u32| json!({"source": {"ieeeAddr": a}, "target": {"ieeeAddr": b}, "linkquality": q});
+        let value = json!({"nodes": [{"ieeeAddr": "0x00", "type": "Coordinator", "friendlyName": "Coordinator"}, {"ieeeAddr": "0x02", "type": "Router", "friendlyName": "prise"}],
+            "links": [link("0x02", "0x00", 40), link("0x00", "0x02", 180)]});
+        z.on_message(1, &message("bridge/response/networkmap", json!({"status": "ok", "data": {"type": "raw", "value": value}}))).unwrap();
+        let state = testing::check(&z, MANIFEST)["bridge"].clone();
+        assert_eq!(state["scanning"], false);
+        assert_eq!(state["links"], json!([{"source": "0x00", "target": "0x02", "strength": "strong", "quality": 180}]));
+        assert!(!state["nodes"].to_string().contains("prise"));
     }
 
     #[test]

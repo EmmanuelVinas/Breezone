@@ -131,13 +131,30 @@ accès à distance sans VPN, mises à jour, sauvegarde, tous les réglages, modu
 Depuis un clone de la branche `alpha-gde`, avec un coordinateur réseau (un SMLIGHT SLZB, par
 exemple) :
 
-1. Mettez `ZIGBEE_COORDINATOR=<adresse du coordinateur>` dans `.env`.
-2. Lancez `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
-3. Dans Breezone, ajoutez le module Zigbee2MQTT avec l'adresse `zigbee:8080` et le jeton donné par
-   `docker logs breezone-zigbee`.
+1. Lancez `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
+2. Dans Breezone, Modules › Ajouter un module, choisissez Zigbee2MQTT : « Activer le Zigbee »
+   propose les coordinateurs annoncés sur le réseau, ou demande leur adresse. Le module est ajouté
+   dès que le Zigbee a démarré.
+
+Les coordinateurs ne sont trouvés seuls que si Breezone est sur le réseau de la machine
+(`network_mode: host`, avec alors `BREEZONE_ZIGBEE_HOST=127.0.0.1:8088` dans `.env`). Une adresse
+erronée se corrige pour l'instant en supprimant le volume `zigbee_data`. Vous pouvez aussi mettre
+`ZIGBEE_COORDINATOR=<adresse>` dans `.env` ; le jeton est alors donné par
+`docker logs breezone-zigbee`.
 
 Pas encore essayé avec un vrai coordinateur. Détails (en anglais) dans
 [zigbee/README.md](zigbee/README.md).
+
+### Matter (alpha)
+
+Breezone pilote les appareils Matter comme le fait Home Assistant : un [serveur Matter](https://github.com/matter-js/matterjs-server) à part tient le réseau Matter, et le module Matter s'y connecte. Il faut un hôte Linux avec IPv6 sur le réseau local, et environ 300 Mo de mémoire. Aucune certification ni compte tiers n'est nécessaire.
+
+1. Mettre `COMPOSE_PROFILES=matter` dans `.env`.
+2. Lancer `docker compose up -d`.
+3. Ajouter le module Matter dans Breezone avec l'adresse de l'hôte (le serveur écoute sur le port 5580).
+4. Appairer les appareils depuis la page du serveur, `http://<hôte>:5580`, avec leur code Matter.
+
+Ce serveur n'a **pas de mot de passe** : toute personne de votre réseau peut ouvrir le port 5580 et piloter vos appareils Matter. Ne l'exposez jamais sur Internet. Pour l'instant le serveur n'ajoute que des appareils déjà sur le réseau, par exemple partagés depuis une autre application (pas d'appairage Bluetooth), et les appareils Thread demandent un routeur de bordure Thread.
 
 ## Application mobile
 

@@ -1,0 +1,117 @@
+//! Turning Zigbee on from the settings. The Zigbee container runs apart and waits: Breezone leaves
+//! it a request (which coordinator) in a folder they share, and the container writes its own
+//! configuration, with the key of the Zigbee network that Breezone never sees.
+
+use crate::auth::AdminUser;
+use crate::error::{ApiError, ApiResult};
+use crate::AppState;
+use axum::extract::State;
+use axum::Json;
+use base64::Engine;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use std::time::Duration;
+
+/// What network coordinators announce themselves as.
+const SERVICES: [&str; 3] = ["_slzb-06._tcp", "_zigstar_gw._tcp", "_zigbee-coordinator._tcp"];
+
+fn folder() -> PathBuf {
+    std::env::var_os("BREEZONE_ZIGBEE_SETUP").map(PathBuf::from).unwrap_or_else(|| "/zigbee-setup".into())
+}
+
+/// Where Breezone reaches the container.
+fn address() -> String {
+    std::env::var("BREEZONE_ZIGBEE_HOST").unwrap_or_else(|_| "zigbee:8080".into())
+}
+
+#[derive(Serialize)]
+pub struct Coordinator {
+    name: String,
+    address: String,
+}
+
+#[derive(Serialize)]
+pub struct Setup {
+    /// The Zigbee container is there and shares its folder.
+    available: bool,
+    /// It already has a configuration (its own, or a request it took).
+    configured: bool,
+    host: String,
+    /// The token of the request left by Breezone, to add the module with.
+    token: Option<String>,
+    coordinators: Vec<Coordinator>,
+}
+
+fn token_of(request: &str) -> Option<String> {
+    request.lines().find_map(|l| l.strip_prefix("TOKEN=")).map(str::to_string)
+}
+
+async fn setup(search: bool) -> Setup {
+    let dir = folder();
+    let available = dir.join("ready").exists();
+    let token = std::fs::read_to_string(dir.join("request")).ok().as_deref().and_then(token_of);
+    let configured = dir.join("configured").exists();
+    let coordinators = if search && available && !configured {
+        let found = crate::mdns::browse(&SERVICES, Duration::from_secs(3), &[]).await;
+        let mut list: Vec<Coordinator> = found.into_iter().map(|s| Coordinator { name: s.name, address: s.ip.to_string() }).collect();
+        list.sort_by(|a, b| a.address.cmp(&b.address));
+        list.dedup_by(|a, b| a.address == b.address);
+        list
+    } else {
+        vec![]
+    };
+    Setup { available, configured, host: address(), token, coordinators }
+}
+
+pub async fn get(_admin: AdminUser, State(_): State<AppState>) -> Json<Setup> {
+    Json(setup(true).await)
+}
+
+#[derive(Deserialize)]
+pub struct Request {
+    /// Address of the coordinator, with its port if not 6638.
+    coordinator: String,
+    #[serde(default)]
+    channel: Option<u8>,
+}
+
+/// The request as the container reads it; `None` when the address or the channel is not one.
+fn request_file(coordinator: &str, channel: u8, token: &str) -> Option<String> {
+    let coordinator = coordinator.trim();
+    let fits = !coordinator.is_empty() && coordinator.len() <= 253 && coordinator.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':'));
+    (fits && (11..=26).contains(&channel)).then(|| format!("COORDINATOR={coordinator}\nCHANNEL={channel}\nTOKEN={token}\n"))
+}
+
+pub async fn post(_admin: AdminUser, State(_): State<AppState>, Json(input): Json<Request>) -> ApiResult<Json<Setup>> {
+    let dir = folder();
+    if !dir.join("ready").exists() {
+        return Err(ApiError::conflict("the Zigbee container is not there"));
+    }
+    if dir.join("configured").exists() {
+        return Err(ApiError::conflict("Zigbee is already configured"));
+    }
+    let mut bytes = [0u8; 24];
+    rand::fill(&mut bytes[..]);
+    let token = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes);
+    let text = request_file(&input.coordinator, input.channel.unwrap_or(11), &token).ok_or_else(|| ApiError::bad_request("invalid coordinator address or channel"))?;
+    // Written apart then renamed: the container never reads half of it.
+    let partial = dir.join("request.new");
+    std::fs::write(&partial, text).and_then(|()| std::fs::rename(&partial, dir.join("request"))).map_err(|e| ApiError::conflict(format!("cannot write the request: {e}")))?;
+    Ok(Json(setup(false).await))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_request_holds_nothing_but_an_address() {
+        let file = request_file(" 192.168.1.40 ", 20, "abc").unwrap();
+        assert_eq!(file, "COORDINATOR=192.168.1.40\nCHANNEL=20\nTOKEN=abc\n");
+        assert_eq!(token_of(&file).as_deref(), Some("abc"));
+        for bad in ["", "a b", "x\nTOKEN=y", "a'b", "$(id)"] {
+            assert!(request_file(bad, 11, "t").is_none(), "{bad:?}");
+        }
+        assert!(request_file("host", 5, "t").is_none());
+    }
+}

@@ -1,0 +1,171 @@
+{
+  "trait": "network.mesh",
+  "version": 1,
+  "revision": 0,
+  "label": {
+    "fr": "Réseau maillé",
+    "en": "Mesh network",
+    "es": "Red mallada"
+  },
+  "state": [
+    {
+      "name": "nodes",
+      "type": "objects",
+      "history": false,
+      "label": {
+        "fr": "Appareils du réseau",
+        "en": "Devices of the network",
+        "es": "Dispositivos de la red"
+      }
+    },
+    {
+      "name": "links",
+      "type": "objects",
+      "history": false,
+      "label": {
+        "fr": "Liaisons",
+        "en": "Links",
+        "es": "Enlaces"
+      }
+    },
+    {
+      "name": "scanning",
+      "type": "bool",
+      "history": false,
+      "label": {
+        "fr": "Relevé en cours",
+        "en": "Survey in progress",
+        "es": "Lectura en curso"
+      }
+    },
+    {
+      "name": "scanned_at",
+      "type": "integer",
+      "history": false,
+      "unit": "s",
+      "optional": true,
+      "label": {
+        "fr": "Dernier relevé",
+        "en": "Last survey",
+        "es": "Última lectura"
+      }
+    },
+    {
+      "name": "adding",
+      "type": "enum",
+      "history": false,
+      "values": [
+        "no",
+        "running",
+        "failed"
+      ],
+      "value_labels": {
+        "no": {
+          "fr": "Aucun",
+          "en": "None",
+          "es": "Ninguno"
+        },
+        "running": {
+          "fr": "En cours",
+          "en": "In progress",
+          "es": "En curso"
+        },
+        "failed": {
+          "fr": "Échec",
+          "en": "Failed",
+          "es": "Error"
+        }
+      },
+      "optional": true,
+      "label": {
+        "fr": "Ajout d'un appareil",
+        "en": "Adding a device",
+        "es": "Añadiendo un dispositivo"
+      }
+    },
+    {
+      "name": "add_error",
+      "type": "string",
+      "history": false,
+      "optional": true,
+      "label": {
+        "fr": "Raison de l'échec",
+        "en": "Why it failed",
+        "es": "Motivo del error"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "scan",
+      "label": {
+        "fr": "Relever le réseau",
+        "en": "Survey the network",
+        "es": "Leer la red"
+      },
+      "params": []
+    },
+    {
+      "name": "add",
+      "label": {
+        "fr": "Ajouter un appareil",
+        "en": "Add a device",
+        "es": "Añadir un dispositivo"
+      },
+      "params": [
+        {
+          "name": "code",
+          "type": "string",
+          "label": {
+            "fr": "Code d'appairage",
+            "en": "Pairing code",
+            "es": "Código de emparejamiento"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ping",
+      "label": {
+        "fr": "Tester la connexion",
+        "en": "Test the connection",
+        "es": "Probar la conexión"
+      },
+      "params": [
+        {
+          "name": "node",
+          "type": "string",
+          "label": {
+            "fr": "Appareil du réseau",
+            "en": "Device of the network",
+            "es": "Dispositivo de la red"
+          }
+        }
+      ]
+    },
+    {
+      "name": "remove",
+      "label": {
+        "fr": "Retirer du réseau",
+        "en": "Remove from the network",
+        "es": "Quitar de la red"
+      },
+      "params": [
+        {
+          "name": "node",
+          "type": "string",
+          "label": {
+            "fr": "Appareil du réseau",
+            "en": "Device of the network",
+            "es": "Dispositivo de la red"
+          }
+        }
+      ]
+    }
+  ],
+  "ui": {
+    "kind": "other",
+    "primary": "scanning",
+    "card": []
+  }
+}

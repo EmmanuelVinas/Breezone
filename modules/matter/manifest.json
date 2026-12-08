@@ -1,0 +1,16 @@
+{
+  "id": "matter",
+  "version": "1.0.0",
+  "name": {"fr": "Matter", "en": "Matter", "es": "Matter"},
+  "roles": ["driver"],
+  "requires": {"api": "^1.1"},
+  "provides": {"traits": ["network.mesh@1.0", "gateway@1.0", "light@1.0", "switch.relay@1.0", "cover.position@1.0", "energy.power@1.0", "energy.meter@1.0", "environment.sensor@1.0", "sensor.presence@1.0", "sensor.motion@1.0", "sensor.contact@1.0", "sensor.leak@1.0", "button@1.0", "generic.sensor@1.0"]},
+  "models": ["Matter"],
+  "discovery": {"tcp": [5580]},
+  "config": [
+    {"name": "host", "type": "string", "label": {"fr": "Adresse du serveur Matter (ajoutez :port s'il n'est pas 5580)", "en": "Address of the Matter server (add :port if not 5580)", "es": "Dirección del servidor Matter (añada :puerto si no es 5580)"}}
+  ],
+  "permissions": {"network": {"lan": true}, "memory_mb": 64},
+  "read_every_s": 10,
+  "optional_calls": ["identify", "diagnostic"]
+}

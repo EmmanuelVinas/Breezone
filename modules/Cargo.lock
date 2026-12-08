@@ -235,6 +235,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "breezone-module-matter"
+version = "1.0.0"
+dependencies = [
+ "breezone-module-sdk",
+]
+
+[[package]]
 name = "breezone-module-misbehave"
 version = "0.0.0"
 dependencies = [
