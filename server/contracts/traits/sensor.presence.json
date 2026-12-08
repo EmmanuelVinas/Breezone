@@ -1,0 +1,22 @@
+{
+  "trait": "sensor.presence",
+  "version": 1,
+  "revision": 0,
+  "label": {"fr": "Capteur de présence", "en": "Presence sensor", "es": "Sensor de presencia"},
+  "state": [
+    { "name": "presence", "type": "bool", "label": {"fr": "Présence", "en": "Presence", "es": "Presencia"} },
+    { "name": "battery", "type": "number", "unit": "%", "history": false, "optional": true, "label": {"fr": "Batterie", "en": "Battery", "es": "Batería"} }
+  ],
+  "actions": [],
+  "ui": {
+    "kind": "sensor",
+    "primary": "presence",
+    "card": [
+      {"widget": "value", "field": "presence"}
+    ],
+    "detail": [
+      {"widget": "value", "field": "presence"},
+      {"widget": "value", "field": "battery"}
+    ]
+  }
+}

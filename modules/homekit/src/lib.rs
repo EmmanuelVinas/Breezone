@@ -1,7 +1,9 @@
 //! A HomeKit controller (HAP over IP): Breezone pairs with an accessory or bridge (a Legrand
 //! gateway, a VELUX gateway…) with its setup code, then reads and drives its window coverings
 //! (`cover.position@1`), switches, outlets and lights (`switch.relay@1`) and hears its remotes
-//! (`button@1`), on the local network, through encrypted sessions. No Apple device or account is
+//! (`button@1`), reads its sensors
+//! (presence, motion, opening, leak, temperature, humidity, light; smoke and air quality as plain
+//! measures), on the local network, through encrypted sessions. No Apple device or account is
 //! involved.
 //!
 //! The source keeps the accessory's address (`host`, "ip:port") and pairing id (`device_id`); the
@@ -16,7 +18,7 @@ use breezone_module_sdk::{device, host, json, module, Described, DeviceInfo, Dri
 use ed25519_dalek::{Signer, SigningKey, Verifier, VerifyingKey};
 use hap::{hkdf, label, open, random, seal, Conn};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// What an accessory and Breezone keep of their pairing: the accessory's identity and long-term
 /// public key, Breezone's identity and long-term secret key. The same fields as the driver
@@ -266,6 +268,30 @@ mod types {
     pub const STATELESS_SWITCH: &str = "89";
     pub const SWITCH_EVENT: &str = "73";
     pub const LABEL_INDEX: &str = "CB";
+    pub const OCCUPANCY: &str = "86";
+    pub const OCCUPANCY_DETECTED: &str = "71";
+    pub const MOTION: &str = "85";
+    pub const MOTION_DETECTED: &str = "22";
+    pub const CONTACT: &str = "80";
+    pub const CONTACT_STATE: &str = "6A";
+    pub const LEAK: &str = "83";
+    pub const LEAK_DETECTED: &str = "70";
+    pub const TEMPERATURE: &str = "8A";
+    pub const CURRENT_TEMPERATURE: &str = "11";
+    pub const HUMIDITY: &str = "82";
+    pub const CURRENT_HUMIDITY: &str = "10";
+    pub const LIGHT_SENSOR: &str = "84";
+    pub const LIGHT_LEVEL: &str = "6B";
+    pub const BATTERY: &str = "96";
+    pub const BATTERY_LEVEL: &str = "68";
+    pub const SMOKE: &str = "87";
+    pub const SMOKE_DETECTED: &str = "76";
+    pub const CARBON_MONOXIDE: &str = "7F";
+    pub const CARBON_MONOXIDE_DETECTED: &str = "69";
+    pub const CARBON_DIOXIDE: &str = "97";
+    pub const CARBON_DIOXIDE_DETECTED: &str = "92";
+    pub const AIR_QUALITY: &str = "8D";
+    pub const AIR_QUALITY_LEVEL: &str = "95";
 }
 
 /// A remote's events: the presses, HomeKit's values 0, 1, 2.
@@ -297,6 +323,19 @@ enum Kind {
     Buttons {
         events: Vec<(u64, u32)>,
     },
+    /// A sensor that says yes or no: the field of its trait it fills.
+    Detector {
+        field: &'static str,
+        value: u64,
+    },
+    /// The measures of an accessory, one device: (field, characteristic).
+    Environment {
+        measures: Vec<(&'static str, u64)>,
+    },
+    /// What no trait describes: shown as a plain measure, among the other devices.
+    Measure {
+        value: u64,
+    },
 }
 
 /// A device of the accessory: where its characteristics are.
@@ -305,6 +344,23 @@ struct Tracked {
     reference: String,
     aid: u64,
     kind: Kind,
+    /// The level of the accessory's battery, for its sensors.
+    battery: Option<u64>,
+}
+
+impl Tracked {
+    /// The characteristics to read.
+    fn iids(&self) -> Vec<u64> {
+        let mut iids = match &self.kind {
+            Kind::Cover { current, target, state, .. } => [Some(*current), Some(*target), *state].into_iter().flatten().collect(),
+            Kind::Switch { on } => vec![*on],
+            Kind::Buttons { .. } => vec![],
+            Kind::Detector { value, .. } | Kind::Measure { value } => vec![*value],
+            Kind::Environment { measures } => measures.iter().map(|(_, i)| *i).collect(),
+        };
+        iids.extend(self.battery);
+        iids
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -360,13 +416,67 @@ fn layout(database: &Value) -> Layout {
             }
             buttons.sort_by_key(|(_, i)| *i);
             let reference = format!("{aid}.buttons");
-            devices.push((device(reference.clone(), "remote", &["button@1"], accessory_name.clone()), Tracked { reference, aid, kind: Kind::Buttons { events: buttons } }));
+            devices.push((
+                device(reference.clone(), "remote", &["button@1"], accessory_name.clone()),
+                Tracked { reference, aid, kind: Kind::Buttons { events: buttons }, battery: None },
+            ));
         }
+        let of = |s: &Value| s["type"].as_str().map(short).unwrap_or_default();
+        let battery = services.iter().find(|s| of(s) == BATTERY).and_then(|s| iid(s, BATTERY_LEVEL));
+        let measures: Vec<(&'static str, u64)> = services
+            .iter()
+            .filter_map(|s| {
+                let (field, kind) = match of(s).as_str() {
+                    TEMPERATURE => ("temperature", CURRENT_TEMPERATURE),
+                    HUMIDITY => ("humidity", CURRENT_HUMIDITY),
+                    LIGHT_SENSOR => ("illuminance", LIGHT_LEVEL),
+                    _ => return None,
+                };
+                Some((field, iid(s, kind)?))
+            })
+            .collect();
+        if !measures.is_empty() {
+            let reference = format!("{aid}.environment");
+            let info = device(reference.clone(), "sensor", &["environment.sensor@1"], accessory_name.clone());
+            devices.push((info, Tracked { reference, aid, kind: Kind::Environment { measures }, battery }));
+        }
+        // A presence sensor has one service per zone: each then goes by its own name.
+        let detectors = services.iter().filter(|s| matches!(of(s).as_str(), OCCUPANCY | MOTION | CONTACT | LEAK | SMOKE | CARBON_MONOXIDE | CARBON_DIOXIDE | AIR_QUALITY)).count();
         for s in &services {
             let Some(siid) = s["iid"].as_u64() else { continue };
             let kind = s["type"].as_str().map(short).unwrap_or_default();
             // One device per accessory: its own name ("Rolling shutter switch 1"), the service's
             // is generic ("Window covering").
+            let detector = match kind.as_str() {
+                OCCUPANCY => Some(("sensor.presence@1", "presence", OCCUPANCY_DETECTED)),
+                MOTION => Some(("sensor.motion@1", "motion", MOTION_DETECTED)),
+                CONTACT => Some(("sensor.contact@1", "open", CONTACT_STATE)),
+                LEAK => Some(("sensor.leak@1", "leak", LEAK_DETECTED)),
+                _ => None,
+            };
+            let measure = match kind.as_str() {
+                SMOKE => Some(SMOKE_DETECTED),
+                CARBON_MONOXIDE => Some(CARBON_MONOXIDE_DETECTED),
+                CARBON_DIOXIDE => Some(CARBON_DIOXIDE_DETECTED),
+                AIR_QUALITY => Some(AIR_QUALITY_LEVEL),
+                _ => None,
+            };
+            if detector.is_some() || measure.is_some() {
+                let name = match text(s, NAME) {
+                    Some(n) if detectors > 1 => n,
+                    None if detectors > 1 => format!("{accessory_name} {siid}"),
+                    _ => accessory_name.clone(),
+                };
+                let reference = format!("{aid}.{siid}");
+                let found = match (detector, measure) {
+                    (Some((traits, field, value)), _) => iid(s, value).map(|value| (traits, "sensor", Kind::Detector { field, value })),
+                    (None, value) => value.and_then(|v| iid(s, v)).map(|value| ("generic.sensor@1", "other", Kind::Measure { value })),
+                };
+                if let Some((traits, device_kind, kind)) = found {
+                    devices.push((device(reference.clone(), device_kind, &[traits], name), Tracked { reference, aid, kind, battery }));
+                }
+                continue;
+            }
             let name = match (text(s, NAME), several) {
                 (Some(n), true) => n,
                 (None, true) => format!("{accessory_name} {siid}"),
@@ -390,7 +500,7 @@ fn layout(database: &Value) -> Layout {
                 }
                 _ => continue,
             };
-            devices.push((device(reference.clone(), device_kind, &[traits], name), Tracked { reference, aid, kind: tracked }));
+            devices.push((device(reference.clone(), device_kind, &[traits], name), Tracked { reference, aid, kind: tracked, battery: None }));
         }
     }
     // "Legrand Ecometer" already names its maker.
@@ -430,6 +540,28 @@ fn states_of(layout: &Layout, values: &HashMap<(u64, u64), Value>, presses: &Has
                     s.extend(last.clone());
                 }
             }
+            Kind::Detector { field, value } => {
+                let Some(v) = get(*value) else { continue };
+                // Occupancy, leak: 0 or 1; motion: a boolean; contact: 0 closed, 1 open.
+                s.insert((*field).into(), json!(v.as_bool().unwrap_or_else(|| v.as_i64() == Some(1))));
+            }
+            Kind::Environment { measures } => {
+                for (field, iid) in measures {
+                    if let Some(v) = get(*iid).and_then(Value::as_f64) {
+                        s.insert((*field).into(), json!(v));
+                    }
+                }
+                if s.is_empty() {
+                    continue;
+                }
+            }
+            Kind::Measure { value } => {
+                let Some(v) = get(*value).and_then(Value::as_f64) else { continue };
+                s.insert("value".into(), json!(v));
+            }
+        }
+        if let Some(level) = t.battery.and_then(get).and_then(Value::as_f64) {
+            s.insert("battery".into(), json!(level.clamp(0.0, 100.0)));
         }
         out.push((t.reference.clone(), s));
     }
@@ -449,6 +581,22 @@ fn button_events(layout: &Layout) -> HashMap<(u64, u64), (String, u32)> {
         .collect()
 }
 
+/// The sensors that say when they change: their (aid, iid).
+fn detector_events(layout: &Layout) -> HashSet<(u64, u64)> {
+    layout
+        .devices
+        .iter()
+        .filter_map(|(_, t)| match t.kind {
+            Kind::Detector { value, .. } => Some((t.aid, value)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn tells_a_detector(event: &Value, detectors: &HashSet<(u64, u64)>) -> bool {
+    event["characteristics"].as_array().into_iter().flatten().any(|c| c["aid"].as_u64().zip(c["iid"].as_u64()).is_some_and(|id| detectors.contains(&id)))
+}
+
 /// The presses an event tells: (remote, button, press).
 fn presses_of(event: &Value, buttons: &HashMap<(u64, u64), (String, u32)>) -> Vec<(String, u32, &'static str)> {
     event["characteristics"]
@@ -463,7 +611,7 @@ fn presses_of(event: &Value, buttons: &HashMap<(u64, u64), (String, u32)>) -> Ve
         .collect()
 }
 
-/// The session that hears the remotes, apart from the one that reads and drives (as the
+/// The session that hears the remotes and the sensors, apart from the one that reads and drives (as the
 /// reference controllers do).
 struct Listener {
     conn: Conn,
@@ -525,12 +673,13 @@ impl HomeKit {
         self.on_session(|c| c.put_json("/characteristics", body))
     }
 
-    /// Opens the listening session when there are remotes to hear and it is not open (or quiet
+    /// Opens the listening session when there are remotes or sensors to hear and it is not open (or quiet
     /// for long): its failures only delay the next try.
     fn listen(&self, layout: &Layout) {
         let now = host::now();
         let buttons = button_events(layout);
-        if buttons.is_empty() {
+        let detectors = detector_events(layout);
+        if buttons.is_empty() && detectors.is_empty() {
             *self.listener.borrow_mut() = None;
             return;
         }
@@ -540,19 +689,19 @@ impl HomeKit {
         *self.listener.borrow_mut() = None;
         let opened = (|| {
             let mut conn = Conn::verify(&self.host, &self.pairing)?;
-            let ev: Vec<Value> = buttons.keys().map(|(aid, iid)| json!({"aid": aid, "iid": iid, "ev": true})).collect();
+            let ev: Vec<Value> = buttons.keys().chain(&detectors).map(|(aid, iid)| json!({"aid": aid, "iid": iid, "ev": true})).collect();
             conn.put_json("/characteristics", &json!({ "characteristics": ev }))?;
             Ok::<Conn, HapError>(conn)
         })();
         match opened {
             Ok(conn) => {
-                host::log("info", &format!("listening to {} button(s) of the HomeKit accessory at {}", buttons.len(), self.host));
+                host::log("info", &format!("listening to {} button(s) and sensor(s) of the HomeKit accessory at {}", buttons.len() + detectors.len(), self.host));
                 *self.retry.borrow_mut() = (0, 0);
                 let mut listener = Listener { conn, heard: now };
                 // Events that came with the answer.
                 let events = std::mem::take(&mut listener.conn.events);
                 *self.listener.borrow_mut() = Some(listener);
-                self.heard(events, &buttons);
+                self.heard(events, layout);
             }
             Err(e) => {
                 let wait = (self.retry.borrow().1 * 2).clamp(5, 300);
@@ -562,10 +711,15 @@ impl HomeKit {
         }
     }
 
-    /// Presses heard: told to Breezone, and kept as the remote's last press.
-    fn heard(&self, events: Vec<Value>, buttons: &HashMap<(u64, u64), (String, u32)>) {
+    /// Presses heard: told to Breezone, and kept as the remote's last press. A sensor that
+    /// changed is read again at once.
+    fn heard(&self, events: Vec<Value>, layout: &Layout) {
+        let (buttons, detectors) = (button_events(layout), detector_events(layout));
+        if events.iter().any(|e| tells_a_detector(e, &detectors)) {
+            host::changed();
+        }
         for event in events {
-            for (remote, button, press) in presses_of(&event, buttons) {
+            for (remote, button, press) in presses_of(&event, &buttons) {
                 if let Value::Object(o) = json!({"last_button": button, "last_press": press, "last_at": host::now()}) {
                     self.presses.borrow_mut().insert(remote.clone(), o);
                 }
@@ -612,18 +766,7 @@ impl Driver for HomeKit {
 
     fn read(&self) -> Result<Vec<(String, State)>> {
         let l = self.layout()?;
-        let ids: Vec<String> = l
-            .devices
-            .iter()
-            .flat_map(|(_, t)| {
-                let iids = match &t.kind {
-                    Kind::Cover { current, target, state, .. } => [Some(*current), Some(*target), *state].into_iter().flatten().collect::<Vec<_>>(),
-                    Kind::Switch { on } => vec![*on],
-                    Kind::Buttons { .. } => vec![],
-                };
-                iids.into_iter().map(move |i| format!("{}.{i}", t.aid))
-            })
-            .collect();
+        let ids: Vec<String> = l.devices.iter().flat_map(|(_, t)| t.iids().into_iter().map(move |i| format!("{}.{i}", t.aid))).collect();
         let values: HashMap<(u64, u64), Value> = if ids.is_empty() {
             HashMap::new()
         } else {
@@ -694,7 +837,7 @@ impl Driver for HomeKit {
             }
         }
         if let Some(l) = self.layout.borrow().as_ref() {
-            self.heard(events, &button_events(l));
+            self.heard(events, l);
         }
         Ok(())
     }
@@ -729,6 +872,7 @@ impl Driver for HomeKit {
         let paired = txt("sf").is_some_and(|sf| sf == "0");
         let kind = match txt("ci").and_then(|c| c.parse::<u32>().ok()) {
             Some(2) => "pont",
+            Some(10) => "capteur",
             Some(14) => "volet",
             Some(15) => "fenêtre",
             Some(7) => "prise",
@@ -845,6 +989,33 @@ mod tests {
         let buttons = button_events(&l);
         let event = json!({"characteristics": [{"aid": 5, "iid": 11, "value": 2}, {"aid": 5, "iid": 21, "value": 0}, {"aid": 2, "iid": 9, "value": 3}]});
         assert_eq!(presses_of(&event, &buttons), vec![("5.buttons".to_string(), 2, "long"), ("5.buttons".to_string(), 1, "single")]);
+    }
+
+    #[test]
+    fn sensors_of_an_accessory() {
+        let service = |iid: u64, kind: &str, name: &str, value: u64, v: Value| json!({"iid": iid, "type": kind, "characteristics": [{"iid": iid + 1, "type": "23", "value": name}, {"iid": value, "type": v[0], "value": v[1]}]});
+        let l = layout(&json!({"accessories": [{"aid": 1, "services": [
+            {"iid": 1, "type": "3E", "characteristics": [{"iid": 2, "type": "23", "value": "FP2"}]},
+            service(10, "86", "Canapé", 12, json!(["71", 1])),
+            service(20, "86", "Bureau", 22, json!(["71", 0])),
+            service(30, "84", "Lumière", 32, json!(["6B", 120.5])),
+            service(40, "96", "Pile", 42, json!(["68", 80])),
+            service(50, "87", "Fumée", 52, json!(["76", 0]))
+        ]}]}));
+        let found: Vec<(&str, &str, &str)> = l.devices.iter().map(|(d, _)| (d.reference.as_str(), d.kind.as_str(), d.name.as_str())).collect();
+        assert_eq!(found, vec![("1.environment", "sensor", "FP2"), ("1.10", "sensor", "Canapé"), ("1.20", "sensor", "Bureau"), ("1.50", "other", "Fumée")]);
+
+        let values = HashMap::from([((1, 12), json!(1)), ((1, 22), json!(0)), ((1, 32), json!(120.5)), ((1, 42), json!(80)), ((1, 52), json!(0))]);
+        let states: HashMap<String, State> = states_of(&l, &values, &HashMap::new()).into_iter().collect();
+        assert_eq!(states["1.environment"]["illuminance"], 120.5);
+        assert_eq!(states["1.10"]["presence"], true);
+        assert_eq!(states["1.10"]["battery"], 80.0);
+        assert_eq!(states["1.20"]["presence"], false);
+        assert_eq!(states["1.50"]["value"], 0.0);
+
+        let detectors = detector_events(&l);
+        assert!(tells_a_detector(&json!({"characteristics": [{"aid": 1, "iid": 22, "value": 1}]}), &detectors));
+        assert!(!tells_a_detector(&json!({"characteristics": [{"aid": 1, "iid": 32, "value": 3}]}), &detectors));
     }
 
     #[test]

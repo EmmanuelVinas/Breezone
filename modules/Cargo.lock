@@ -198,7 +198,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-homekit"
-version = "1.0.1"
+version = "1.1.0"
 dependencies = [
  "breezone-module-sdk",
  "chacha20poly1305 0.11.0",
@@ -344,6 +344,13 @@ version = "1.0.0"
 dependencies = [
  "breezone-module-sdk",
  "chrono",
+]
+
+[[package]]
+name = "breezone-module-zigbee2mqtt"
+version = "1.0.0"
+dependencies = [
+ "breezone-module-sdk",
 ]
 
 [[package]]

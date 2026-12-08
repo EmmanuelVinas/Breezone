@@ -214,7 +214,7 @@ pub fn type_of(kind: &str, traits: &[String]) -> &'static str {
         "solar"
     } else if has("energy.") {
         "energy"
-    } else if has("environment.") {
+    } else if has("environment.") || has("sensor.") {
         "sensor"
     } else if has("camera") {
         "camera"

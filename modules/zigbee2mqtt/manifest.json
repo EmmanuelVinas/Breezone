@@ -1,0 +1,16 @@
+{
+  "id": "zigbee2mqtt",
+  "version": "1.0.0",
+  "name": {"fr": "Zigbee2MQTT", "en": "Zigbee2MQTT", "es": "Zigbee2MQTT"},
+  "roles": ["driver"],
+  "requires": {"api": "^1.1"},
+  "provides": {"traits": ["zigbee.bridge@1.0", "light@1.0", "switch.relay@1.0", "cover.position@1.0", "energy.power@1.0", "energy.meter@1.0", "environment.sensor@1.0", "sensor.presence@1.0", "sensor.motion@1.0", "sensor.contact@1.0", "sensor.leak@1.0", "button@1.0", "generic.sensor@1.0", "generic.switch@1.0", "generic.select@1.0"]},
+  "models": ["Zigbee2MQTT"],
+  "config": [
+    {"name": "host", "type": "string", "label": {"fr": "Adresse de Zigbee2MQTT (ajoutez :port s'il n'est pas 8080)", "en": "Address of Zigbee2MQTT (add :port if not 8080)", "es": "Dirección de Zigbee2MQTT (añada :puerto si no es 8080)"}},
+    {"name": "token", "type": "password", "optional": true, "label": {"fr": "Jeton de son interface web (s'il y en a un)", "en": "Token of its web interface (if any)", "es": "Token de su interfaz web (si lo hay)"}}
+  ],
+  "permissions": {"network": {"lan": true}, "memory_mb": 32},
+  "read_every_s": 10,
+  "optional_calls": ["diagnostic"]
+}

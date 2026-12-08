@@ -16,9 +16,15 @@ const num = (v: unknown) => (typeof v === "number" ? v : null)
 const fmt = (v: number, digits = 1) =>
   v.toLocaleString(locale(), { maximumFractionDigits: digits })
 
-/** The readings of an environment sensor (environment.sensor@1), short. */
+/** The readings of a sensor (environment.sensor@1, sensor.*@1), short. */
 export function sensorText(s: Record<string, unknown>) {
+  const flag = (v: unknown, yes: string, no: string) =>
+    typeof v === "boolean" ? (v ? yes : no) : null
   const parts = [
+    flag(s.presence, t("Présence"), t("Aucune présence")),
+    flag(s.motion, t("Mouvement"), t("Aucun mouvement")),
+    flag(s.open, t("Ouvert"), t("Fermé")),
+    flag(s.leak, t("Fuite d'eau"), t("Sec")),
     num(s.temperature) !== null ? `${fmt(num(s.temperature)!)} °C` : null,
     num(s.humidity) !== null ? `${fmt(num(s.humidity)!, 0)} %` : null,
     num(s.pressure) !== null ? `${fmt(num(s.pressure)!, 0)} hPa` : null,

@@ -19,7 +19,7 @@ WORKDIR /src
 COPY server/contracts/wit server/contracts/wit
 COPY modules/ modules/
 # The modules shipped with Breezone (each replaces the driver compiled in with the same id).
-ARG SHIPPED_MODULES="tasmota shelly trydan forecast_solar reolink hoymiles anker deye tplink tydom deltadore hue renson rte weather linky netatmo ezviz anker_cloud esphome homekit airzone_local overkiz sonos ambiance generic_camera hoben"
+ARG SHIPPED_MODULES="tasmota shelly trydan forecast_solar reolink hoymiles anker deye tplink tydom deltadore hue renson rte weather linky netatmo ezviz anker_cloud esphome homekit airzone_local overkiz sonos ambiance generic_camera hoben zigbee2mqtt"
 # The registry and the build folder are caches kept by BuildKit (locally; the CI starts afresh):
 # only what changed is compiled again. The crates are downloaded by one build at a time (`locked`:
 # the images of both architectures are built at once, and share the registry), then unpacked by

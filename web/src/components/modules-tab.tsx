@@ -299,7 +299,9 @@ function DeviceRow({
           .filter(Boolean)
           .join(" · ")
       : null,
-    device.traits.includes("environment.sensor@1") ? sensorText(s) : null,
+    device.traits.some((x) => /^(environment\.)?sensor\./.test(x))
+      ? sensorText(s)
+      : null,
     wattsOf(s.power),
     device.traits.includes("solar.forecast@1") ? forecastText(s) : null,
     typeof s.on === "boolean" && !d_light(s)
