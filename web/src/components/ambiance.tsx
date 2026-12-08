@@ -58,6 +58,7 @@ import {
   RATE_MIN,
   usePlayerLink,
   useLive,
+  useMixing,
   useStream,
   webPlayer,
 } from "@/lib/web-player"
@@ -3101,13 +3102,14 @@ const fade = {
   },
 }
 
-/** Where the crossfader is: moving during a fade, else as the table says. */
-function useCrossfader(told: number) {
+/** Where the crossfader is: moving during a fade asked here, or a mix this browser plays, else as
+ * the table says. */
+function useCrossfader(told: number, mixing: number | null) {
   const moving = useSyncExternalStore(fade.subscribe, () => fade.value)
   useEffect(() => {
     if (moving === fade.to && told === fade.to) fade.stop()
   }, [moving, told])
-  return moving ?? told
+  return moving ?? mixing ?? told
 }
 
 /** The table: the volume of each deck, the main volume, the fade, the crossfader. */
@@ -3120,7 +3122,9 @@ function Mixer({
 }) {
   const act = useAct()
   const s = stateOf(table)
-  const crossfader = useCrossfader(num(s.crossfader) ?? 50)
+  // A mix this browser plays by itself: the server only tells where it ends.
+  const mixing = useMixing()
+  const crossfader = useCrossfader(num(s.crossfader) ?? 50, mixing)
   if (!table) return null
   const usable = table.can_control && table.available
   const set = (params: Record<string, unknown>) => {

@@ -253,12 +253,16 @@ type Player = {
   cue: ReturnType<typeof setInterval> | null
   /** Until when (clock of the sound) its level, and its basses and trebles, move on their own. */
   fadeEnd: number
+  /** The fullest level of its fade, from or to (0 … 1): what it plays of it shows the mix. */
+  fadeTop: number
   eqEnd: number
 }
 
 /** Where a title starts (s), and the point of another stream it starts on, if any. */
 type Start = {
   from?: number
+  /** Out of silence: it rises to its volume over that time (ms). */
+  fadeMs?: number
   sync?: {
     stream: number
     atMs: number
@@ -270,12 +274,14 @@ type Start = {
 }
 
 /** How a stream's level goes from where it is to where it is asked, along the time (0 → 1). */
-type Shape = "line" | "in" | "out" | "blendIn" | "blendOut"
+type Shape = "line" | "in" | "out" | "blendIn" | "blendOut" | "rise"
 
 const SHAPES: Record<Exclude<Shape, "line">, (x: number) => number> = {
   // A short crossfade: a quarter of a sine each, the two together keep the loudness.
   in: (x) => Math.sin((x * Math.PI) / 2),
   out: (x) => 1 - Math.cos((x * Math.PI) / 2),
+  // Out of silence, slow at first as the ear hears it (about -12 dB halfway).
+  rise: (x) => x * x,
   // A DJ's blend: the stream coming rises to a part of its level in the first phrase and stays
   // there, under the other, both playing together; it takes the rest after the swap of the basses,
   // halfway…
@@ -321,6 +327,7 @@ function fadeTo(
     const now = context.currentTime
     const [from, to] = [g.value, level(p)]
     p.fadeEnd = now + seconds
+    p.fadeTop = Math.max(from, to)
     g.cancelScheduledValues(now)
     if (shape === "line") {
       g.setValueAtTime(from, now)
@@ -440,6 +447,26 @@ function play(i: number) {
   )
 }
 
+/** Plays a stream from silence up to its volume over a time (s). */
+function riseIn(i: number, seconds: number) {
+  const p = player(i)
+  wake(p)
+  if (p.gain && context) {
+    const g = p.gain.gain
+    const now = context.currentTime
+    const to = level(p)
+    g.cancelScheduledValues(now)
+    g.setValueCurveAtTime(
+      new Float32Array(64).map((_, k) => to * SHAPES.rise(k / 63)),
+      now,
+      seconds
+    )
+    p.fadeEnd = now + seconds
+    p.fadeTop = to
+  }
+  play(i)
+}
+
 /** A title sent ahead that has not started that long after its point starts where it is due;
  * later still, from its start point (the other stream jumped). */
 const LATE_S = 4
@@ -473,7 +500,7 @@ function start(i: number, track: number, at: Start = {}) {
   update(i, { track, position: from, duration: null, error: null })
   const sync = at.sync
   if (!sync || sync.stream === i || sync.stream < 0 || sync.stream >= STREAMS)
-    return play(i)
+    return at.fadeMs ? riseIn(i, at.fadeMs / 1000) : play(i)
   wake(p)
   // A new source pauses the title it replaces without telling: told here, or the server would
   // take the title waiting for one playing.
@@ -615,6 +642,7 @@ function player(i: number): Player {
     view: { ...EMPTY, ...stored(i) },
     cue: null,
     fadeEnd: 0,
+    fadeTop: 0,
     eqEnd: 0,
     dry: null,
   }
@@ -724,6 +752,10 @@ export function command(action: string, params: Record<string, unknown>) {
   const atMs = ms("sync_at_ms")
   start(i, change.start, {
     from,
+    fadeMs:
+      action === "play_url" && stream === null
+        ? (ms("fade_ms") ?? undefined)
+        : undefined,
     sync:
       action === "play_url" && stream !== null && atMs !== null
         ? {
@@ -895,6 +927,20 @@ export const webPlayer = {
       bass: tone(p.bass, p.view.bass),
       treble: tone(p.treble, p.view.treble),
     }
+  },
+  /** Where a crossfader would be (0: A … 100: B) while this browser fades its two streams by
+   * itself, from what each plays of its volume now; null when none fades. */
+  mixing(): number | null {
+    const now = context?.currentTime ?? 0
+    const [a, b] = [player(0), player(1)]
+    if (now >= a.fadeEnd && now >= b.fadeEnd) return null
+    const part = (p: Player) => {
+      if (!p.view.playing || !p.gain) return 0
+      if (now >= p.fadeEnd) return level(p) > 0 ? 1 : 0
+      return p.fadeTop > 0 ? Math.min(1, p.gain.gain.value / p.fadeTop) : 0
+    }
+    const [pa, pb] = [part(a), part(b)]
+    return pa + pb > 0 ? Math.round((100 * pb) / (pa + pb)) : null
   },
   /** The speed of playing (1 as recorded), and whether the pitch stays: set here only. */
   setSpeed(i: number, change: { rate?: number; keepPitch?: boolean }) {
@@ -1158,6 +1204,16 @@ export function useLive(i: number, on: boolean): Live {
     return () => clearInterval(timer)
   }, [i, on])
   return live
+}
+
+/** Where the crossfader is while this browser fades its streams by itself (null: it does not). */
+export function useMixing(): number | null {
+  const [at, setAt] = useState<number | null>(null)
+  useEffect(() => {
+    const timer = setInterval(() => setAt(webPlayer.mixing()), LIVE_MS)
+    return () => clearInterval(timer)
+  }, [])
+  return at
 }
 
 /** A stream of this browser, followed. */
