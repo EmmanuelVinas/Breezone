@@ -292,9 +292,15 @@ pub fn enter(t: &mut Table, sc: &Scenario, step: usize, speakers: &[Speaker], ar
             d.volume = v;
         }
     }
+    // Out of silence on a speaker of several streams, its track rises on its own over the fade:
+    // the crossfader is where the step leaves it from the start.
+    let rise = !armed && s.fade_s > 0 && s.favorite.is_none() && !(0..2).any(|d| playing(t, d, speakers)) && s.decks().iter().all(|d| leads_shared(t, *d, speakers));
+    if rise {
+        t.crossfader = s.crossfader();
+    }
     Ambiance::save(t);
     // A track sent ahead came in at its volume already; any other takes it now.
-    if s.volume.is_some() && !armed {
+    if (s.volume.is_some() || rise) && !armed {
         let _ = Ambiance::apply_volumes(t, t.crossfader, speakers, &mut HashMap::new());
     }
     for deck in s.decks() {
@@ -307,7 +313,11 @@ pub fn enter(t: &mut Table, sc: &Scenario, step: usize, speakers: &[Speaker], ar
                         continue;
                     }
                     if i == 0 {
-                        send(&leader, deck, "play_url", s.play_params(song, leader.shared()))?;
+                        let mut p = s.play_params(song, leader.shared());
+                        if rise {
+                            p["fade_ms"] = json!(s.fade_s * 1000);
+                        }
+                        send(&leader, deck, "play_url", p)?;
                         if !leader.shared() && s.start_ms > 0 {
                             let _ = send(&leader, deck, "seek", json!({"position": s.start_ms / 1000}));
                         }
@@ -409,6 +419,11 @@ fn next_started(t: &Table, next: &Step, speakers: &[Speaker], now: i64) -> bool 
             && l.state.get("title").and_then(Value::as_str) == Some(song.title.as_str())
             && l.position_at(now * 1000).is_none_or(|p| p > next.start_ms + 200)
     })
+}
+
+/// Is a deck led by a speaker of several streams (a browser, which fades a track in by itself).
+fn leads_shared(t: &Table, deck: usize, speakers: &[Speaker]) -> bool {
+    t.decks[deck].zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id)).is_some_and(Speaker::shared)
 }
 
 /// Is a deck playing, as its leader tells.
