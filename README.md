@@ -121,6 +121,17 @@ access without VPN, behind a reverse proxy under a sub-path (`https://nas.local/
 backup, every setting, modules. Synology NAS, step by step (in French):
 [docs/installation/synology.md](docs/installation/synology.md).
 
+### Zigbee (alpha)
+
+From a clone of the `alpha-gde` branch, with a network coordinator (such as a SMLIGHT SLZB):
+
+1. Set `ZIGBEE_COORDINATOR=<address of the coordinator>` in `.env`.
+2. Run `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build`.
+3. In Breezone, add the Zigbee2MQTT module with the address `zigbee:8080` and the token given by
+   `docker logs breezone-zigbee`.
+
+Not yet tried with a real coordinator. Details in [zigbee/README.md](zigbee/README.md).
+
 ## Mobile app
 
 An Android and iOS app (English, French, Spanish) to drive your homes from your phone: the same pages

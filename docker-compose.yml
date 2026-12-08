@@ -38,6 +38,24 @@ services:
     # With the default bridge network, set BREEZONE_SCAN_SUBNET in .env instead.
     # network_mode: host
 
+  # Alpha: Zigbee through zigbee2mqtt-rs, apart so that its failures stay its own. It waits, using next to no memory, until it has a
+  # configuration or ZIGBEE_COORDINATOR (see zigbee/README.md).
+  zigbee:
+    image: ${ZIGBEE_IMAGE:-ghcr.io/emmanuelvinas/breezone-zigbee}:${ZIGBEE_VERSION:-0.8.2-1}
+    container_name: breezone-zigbee
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      ZIGBEE_COORDINATOR: ${ZIGBEE_COORDINATOR:-}
+      ZIGBEE_ADAPTER: ${ZIGBEE_ADAPTER:-zstack}
+      ZIGBEE_CHANNEL: ${ZIGBEE_CHANNEL:-11}
+      ZIGBEE_TOKEN: ${ZIGBEE_TOKEN:-}
+    ports:
+      - "${ZIGBEE_HTTP_PORT:-8088}:8080"
+    volumes:
+      - zigbee_data:/app/data
+    mem_limit: 128m
+
   mock-airzone:
     profiles: ["demo"]
     image: ${BREEZONE_IMAGE:-ghcr.io/emmanuelvinas/breezone}:${BREEZONE_VERSION:-latest}
@@ -62,3 +80,4 @@ services:
 
 volumes:
   breezone_data:
+  zigbee_data:
