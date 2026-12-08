@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.0-beta.2] - 2026-12-08
+
 ### Fixed
 
 - The spots of the ambience page show what each lamp of a real-time Hue area shows: its own colour
@@ -2494,7 +2496,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0-beta.1...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0-beta.2...HEAD
+[0.17.0-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0-beta.1...v0.17.0-beta.2
 [0.17.0-beta.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.1...v0.17.0-beta.1
 [0.16.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.11...v0.16.0
