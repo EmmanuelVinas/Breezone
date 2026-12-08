@@ -697,6 +697,11 @@ const es: Record<string, string> = {
   "Aucun produit trouvé sur {subnet}.":
     "Ningún producto encontrado en {subnet}.",
   Modules: "Módulos",
+  "Mettre à jour automatiquement": "Actualizar automáticamente",
+  "Breezone cherche une nouvelle version toutes les heures et l'installe seul, avec une sauvegarde de la base. Les modules incompatibles sont remplacés ou désactivés.":
+    "Breezone busca una nueva versión cada hora y la instala sola, tras guardar una copia de la base de datos. Los módulos incompatibles se sustituyen o se desactivan.",
+  "Breezone cherche une nouvelle version toutes les heures, sur son dépôt officiel.":
+    "Breezone busca una nueva versión cada hora, en su repositorio oficial.",
   "Recevoir les versions bêta": "Recibir las versiones beta",
   "Les nouveautés avant tout le monde, avec un risque de défauts. Si une bêta ne démarre pas, Breezone revient seul à la version d'avant.":
     "Las novedades antes que nadie, con riesgo de fallos. Si una beta no arranca, Breezone vuelve solo a la versión anterior.",

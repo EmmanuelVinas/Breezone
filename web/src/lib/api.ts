@@ -884,6 +884,7 @@ export type ServerVersion = {
   version: string
   api_version: number
   min_client_api: number
+  min_app_version?: string
 }
 
 /** Updates of Breezone itself (issue #40), for administrators. */
@@ -909,6 +910,8 @@ export type UpdateView = {
   beta: boolean
   /** `latest` is a pre-release. */
   prerelease: boolean
+  /** Releases are installed on their own, checked every hour. */
+  auto: boolean
 }
 
 /** Only the fields given change; `null` clears. */
@@ -2176,6 +2179,8 @@ export const api = {
   installUpdate: () => request<UpdateView>("POST", "/api/system/update"),
   setUpdateChannel: (beta: boolean) =>
     request<UpdateView>("PUT", "/api/system/update/channel", { beta }),
+  setUpdateAuto: (auto: boolean) =>
+    request<UpdateView>("PUT", "/api/system/update/auto", { auto }),
   setupStatus: () =>
     request<{ needs_setup: boolean }>("GET", "/api/setup", undefined, false),
   setup: async (username: string, password: string) => {

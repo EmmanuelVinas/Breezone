@@ -42,6 +42,22 @@ pub async fn set_channel(State(state): State<AppState>, _admin: AdminUser, Json(
     Ok(Json(state.updater.view()))
 }
 
+#[derive(serde::Deserialize)]
+pub struct AutoInput {
+    pub auto: bool,
+}
+
+/// Installs the releases on their own (checked every hour), or stops.
+pub async fn set_auto(State(state): State<AppState>, _admin: AdminUser, Json(input): Json<AutoInput>) -> ApiResult<Json<UpdateView>> {
+    if input.auto {
+        crate::db::set_setting(&state.db, crate::update::AUTO_SETTING, "on").await?;
+    } else {
+        crate::db::delete_setting(&state.db, crate::update::AUTO_SETTING).await?;
+    }
+    state.updater.set_auto(input.auto);
+    Ok(Json(state.updater.view()))
+}
+
 /// Installs the latest release, then restarts on it. Answers at once; the progress shows in
 /// `GET /api/system/update`, and the server comes back with its new version.
 pub async fn install(State(state): State<AppState>, AdminUser(admin): AdminUser) -> ApiResult<(StatusCode, Json<UpdateView>)> {
@@ -79,6 +95,7 @@ pub async fn import_config(State(state): State<AppState>, AdminUser(admin): Admi
     state.hub.reload_installations().await?;
     state.drivers.reload().await?;
     state.updater.set_beta(crate::db::get_setting(&state.db, crate::update::CHANNEL_SETTING).await?.as_deref() == Some("beta"));
+    state.updater.set_auto(crate::db::get_setting(&state.db, crate::update::AUTO_SETTING).await?.as_deref() == Some("on"));
     let _ = crate::db::insert_event(
         &state.db,
         "system",

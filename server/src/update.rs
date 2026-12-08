@@ -29,6 +29,8 @@ const LATEST_RELEASE: &str = "https://api.github.com/repos/EmmanuelVinas/breezon
 const RELEASES: &str = "https://api.github.com/repos/EmmanuelVinas/breezone/releases?per_page=30";
 /// Setting (`settings` table) that subscribes this server to the beta channel: "beta" or absent.
 pub const CHANNEL_SETTING: &str = "update_channel";
+/// Setting that installs the releases on their own, as soon as they are found: "on" or absent.
+pub const AUTO_SETTING: &str = "update_auto";
 /// Hosts a request or a redirect may reach: GitHub's API, its pages, and its release file storage.
 const ALLOWED_HOSTS: &[&str] = &["api.github.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"];
 /// Public key of the project's release signing key (raw Ed25519, base64). The private key only
@@ -38,8 +40,10 @@ pub const RELEASE_PUBLIC_KEY: &str = "tW6sRrUoLvF0Z6g3J1KgCX38zqNgFoQ2Oee7Q9dtDc
 const MAX_ARCHIVE_BYTES: u64 = 64 * 1024 * 1024;
 /// A new version is kept once it has run this long.
 pub const CONFIRM_AFTER_SECS: u64 = 30;
-/// Releases are looked for once a day.
+/// Releases are looked for once a day…
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 3600);
+/// …or every hour when they install on their own.
+const AUTO_CHECK_EVERY: Duration = Duration::from_secs(3600);
 
 /// The version of this binary.
 pub fn current_version() -> Version {
@@ -522,6 +526,8 @@ pub struct UpdateView {
     pub beta: bool,
     /// `latest` is a pre-release.
     pub prerelease: bool,
+    /// Releases are installed on their own, checked every hour.
+    pub auto: bool,
 }
 
 /// The newest of the releases, drafts left out.
@@ -543,6 +549,9 @@ pub struct Updater {
     data_dir: PathBuf,
     enabled: bool,
     beta: std::sync::atomic::AtomicBool,
+    auto: std::sync::atomic::AtomicBool,
+    /// Wakes the check loop when `auto` is turned on.
+    wake: tokio::sync::Notify,
     source: Source,
     http: reqwest::Client,
     status: Mutex<Status>,
@@ -580,6 +589,8 @@ impl Updater {
             data_dir,
             enabled,
             beta: std::sync::atomic::AtomicBool::new(false),
+            auto: std::sync::atomic::AtomicBool::new(false),
+            wake: tokio::sync::Notify::new(),
             source,
             http: http_client(),
             status: Mutex::new(Status { latest: None, checked_at: None, state: "idle", progress: None, error: None, switch_to: None }),
@@ -607,6 +618,17 @@ impl Updater {
                 s.latest = None;
                 s.checked_at = None;
             }
+        }
+    }
+
+    pub fn auto(&self) -> bool {
+        self.auto.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Installs the releases on their own, or stops. Turned on, the check loop looks at once.
+    pub fn set_auto(&self, auto: bool) {
+        if !self.auto.swap(auto, std::sync::atomic::Ordering::Relaxed) && auto {
+            self.wake.notify_one();
         }
     }
 
@@ -656,6 +678,7 @@ impl Updater {
             rolled_back: self.rolled_back.lock().unwrap().clone(),
             beta: self.beta(),
             prerelease: latest_version.is_some_and(|v| v.is_prerelease()),
+            auto: self.auto(),
         }
     }
 
@@ -692,14 +715,30 @@ impl Updater {
         Ok(self.view())
     }
 
-    /// Checks for a release now and then, once a day.
-    pub async fn run_checks(self: std::sync::Arc<Self>) {
+    /// Checks for a release now and then: once a day, or every hour when the releases install on
+    /// their own, and then installs the one found.
+    pub async fn run_checks(self: std::sync::Arc<Self>, db: Db, hub: std::sync::Arc<crate::hub::Hub>) {
         tokio::time::sleep(Duration::from_secs(60)).await;
+        let mut last_check: Option<tokio::time::Instant> = None;
         loop {
-            if let Err(e) = self.check().await {
-                tracing::info!("cannot check for a Breezone update: {e}");
+            let every = if self.auto() { AUTO_CHECK_EVERY } else { CHECK_EVERY };
+            if last_check.is_none_or(|t| t.elapsed() >= every) {
+                last_check = Some(tokio::time::Instant::now());
+                match self.check().await {
+                    Ok(view) => {
+                        if self.auto() && view.can_install && view.state == "idle" {
+                            tracing::info!("installing Breezone {} on its own", view.latest.as_deref().unwrap_or("?"));
+                            let _ = self.start_install(db.clone(), hub.clone(), "Breezone".into());
+                        }
+                    }
+                    Err(e) => tracing::info!("cannot check for a Breezone update: {e}"),
+                }
             }
-            tokio::time::sleep(CHECK_EVERY).await;
+            // Wakes up early when the automatic update is turned on, to look at once.
+            let wait = every.saturating_sub(last_check.map(|t| t.elapsed()).unwrap_or_default());
+            if tokio::time::timeout(wait, self.wake.notified()).await.is_ok() {
+                last_check = None;
+            }
         }
     }
 

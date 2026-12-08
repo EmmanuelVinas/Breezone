@@ -45,6 +45,8 @@ data class ServerState(
     val authRequired: Boolean = false,
     /** The app and this server are too far apart in version: which one must be updated. */
     val update: UpdateNeeded? = null,
+    /** The app version this server asks for, when [update] is [UpdateNeeded.App] and it tells. */
+    val minAppVersion: String? = null,
     val serverVersion: String? = null,
     /** The server speaks a newer API: still compatible, an app update would bring its new features. */
     val appUpdateAvailable: Boolean = false,
@@ -210,7 +212,7 @@ class Hub(
                 val user = api.me()
                 val installations = api.status()
                 val remote = runCatching { api.cloud().installations.filter { !it.reachable && it.access != null } }.getOrDefault(emptyList())
-                updateServer(id) { it.copy(user = user, installations = installations, remote = remote, loaded = true, error = null, authRequired = false, update = null) }
+                updateServer(id) { it.copy(user = user, installations = installations, remote = remote, loaded = true, error = null, authRequired = false, update = null, minAppVersion = null) }
                 // What the server's modules provide: the screens of an installation depend on it.
                 scope.launch { refreshDevices(id) }
                 api.live().collect { msg ->
@@ -221,7 +223,7 @@ class Hub(
                 throw e
             } catch (e: IncompatibleException) {
                 // Retrying will not help: wait for an update (checked again when the app comes back).
-                updateServer(id) { it.copy(update = e.update, live = Live.Offline, error = e.message) }
+                updateServer(id) { it.copy(update = e.update, minAppVersion = e.minAppVersion, live = Live.Offline, error = e.message) }
                 return
             } catch (e: AuthRequiredException) {
                 updateAccount(id) { it.copy(refreshToken = null) }

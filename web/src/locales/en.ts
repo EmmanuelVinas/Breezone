@@ -689,6 +689,11 @@ const en: Record<string, string> = {
     "Searching the network… (a few seconds)",
   "Aucun produit trouvé sur {subnet}.": "No product found on {subnet}.",
   Modules: "Modules",
+  "Mettre à jour automatiquement": "Update automatically",
+  "Breezone cherche une nouvelle version toutes les heures et l'installe seul, avec une sauvegarde de la base. Les modules incompatibles sont remplacés ou désactivés.":
+    "Breezone looks for a new version every hour and installs it on its own, after backing up the database. Incompatible modules are replaced or disabled.",
+  "Breezone cherche une nouvelle version toutes les heures, sur son dépôt officiel.":
+    "Breezone looks for a new version every hour, on its official repository.",
   "Recevoir les versions bêta": "Receive beta versions",
   "Les nouveautés avant tout le monde, avec un risque de défauts. Si une bêta ne démarre pas, Breezone revient seul à la version d'avant.":
     "New features before everyone else, with a risk of bugs. If a beta does not start, Breezone goes back to the previous version on its own.",

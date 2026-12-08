@@ -293,8 +293,10 @@
     <!-- Versions -->
     <string name="error_app_too_old">Ce serveur demande une version plus récente de l’application Breezone : mettez-la à jour depuis le store.</string>
     <string name="error_server_too_old">Ce serveur Breezone (version %1$s) est trop ancien pour cette application : mettez-le à jour.</string>
+    <string name="error_app_version_needed">Ce serveur (Breezone %1$s) demande la version %2$s de l’application ou une plus récente : mettez-la à jour depuis le store.</string>
     <string name="update_app_title">%1$s : application à mettre à jour</string>
     <string name="update_app_text">Ce serveur demande une version plus récente de l’application. Mettez-la à jour depuis le store.</string>
+    <string name="update_app_version_text">Pour piloter ce serveur, installez la version %1$s de l’application ou une plus récente depuis le store (version actuelle : %2$s).</string>
     <string name="update_server_title">%1$s : serveur à mettre à jour</string>
     <string name="update_server_text">Le serveur (version %1$s) est trop ancien pour cette application. Mettez à jour son image Docker (ghcr.io/emmanuelvinas/breezone:latest).</string>
     <string name="update_app_available">Une version plus récente de l’application apporte de nouvelles fonctions pour ce serveur.</string>

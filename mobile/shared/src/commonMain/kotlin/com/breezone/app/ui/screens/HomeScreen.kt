@@ -30,8 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.breezone.app.data.CloudInstallation
 import com.breezone.app.data.Hub
+import com.breezone.app.data.ServerState
 import com.breezone.app.data.UpdateNeeded
 import com.breezone.app.data.Live
+import com.breezone.app.APP_VERSION
 import com.breezone.app.resources.*
 import com.breezone.app.ui.components.InstallationCard
 import com.breezone.app.ui.components.RemoteInstallationCard
@@ -136,7 +138,7 @@ fun HomeScreen(onOpenInstallation: (serverId: String, installationId: Long) -> U
                         )
                     }
                     Muted(
-                        if (s.update == UpdateNeeded.App) stringResource(Res.string.update_app_text)
+                        if (s.update == UpdateNeeded.App) appUpdateText(s)
                         else stringResource(Res.string.update_server_text, s.serverVersion ?: "?"),
                     )
                 }
@@ -177,3 +179,9 @@ fun HomeScreen(onOpenInstallation: (serverId: String, installationId: Long) -> U
         )
     }
 }
+
+/** Why the app must be updated for this server, with the version it asks for when it tells. */
+@Composable
+internal fun appUpdateText(s: ServerState): String =
+    s.minAppVersion?.let { stringResource(Res.string.update_app_version_text, it, APP_VERSION) }
+        ?: stringResource(Res.string.update_app_text)

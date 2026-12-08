@@ -122,6 +122,7 @@ pub async fn init_state(cfg: Config) -> anyhow::Result<AppState> {
     let hub = Hub::new(db.clone(), cfg.clone(), data_key.clone());
     let updater = Arc::new(update::Updater::new(cfg.data_dir.clone(), cfg.self_update));
     updater.set_beta(db::get_setting(&db, update::CHANNEL_SETTING).await?.as_deref() == Some("beta"));
+    updater.set_auto(db::get_setting(&db, update::AUTO_SETTING).await?.as_deref() == Some("on"));
     #[cfg(feature = "wasm")]
     modules::wasm::set_context(db.clone(), *data_key);
     let drivers = Arc::new(drivers::Runtime::new(db.clone(), *data_key).with_nodes(hub.node_devices()));
@@ -319,7 +320,7 @@ pub fn spawn_background(state: &AppState) {
             surplus::run_loop(state).await
         });
     }
-    tokio::spawn(state.updater.clone().run_checks());
+    tokio::spawn(state.updater.clone().run_checks(state.db.clone(), state.hub.clone()));
     tokio::spawn(state.weather.clone().run());
     tokio::spawn(tempo::run_loop(state.clone()));
     tokio::spawn(modules::conditions::run_loop(state.clone()));

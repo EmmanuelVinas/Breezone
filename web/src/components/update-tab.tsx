@@ -137,10 +137,11 @@ export function UpdateTab() {
   const status = useQuery({
     queryKey: ["system-update"],
     queryFn: api.update,
-    // Following an update in progress; otherwise the server checks once a day.
+    // Following an update in progress, or one the server may start on its own.
     refetchInterval: (q) => {
       const state = q.state.data?.state
-      return state && state !== "idle" && state !== "failed" ? 1000 : false
+      if (state && state !== "idle" && state !== "failed") return 1000
+      return q.state.data?.auto ? 60_000 : false
     },
   })
   const check = useMutation({
@@ -160,6 +161,12 @@ export function UpdateTab() {
     },
     onError: (e) => toast.error(errorText(e)),
   })
+  // Turned on, the server looks for a release at once and installs it.
+  const auto = useMutation({
+    mutationFn: api.setUpdateAuto,
+    onSuccess: (v) => qc.setQueryData(["system-update"], v),
+    onError: (e) => toast.error(errorText(e)),
+  })
   const install = useMutation({
     mutationFn: api.installUpdate,
     onSuccess: (v) => qc.setQueryData(["system-update"], v),
@@ -167,6 +174,12 @@ export function UpdateTab() {
     onError: (e) => toast.error(errorText(e)),
   })
   const v = status.data
+  // An update the server started on its own: wait for its version too, to reload the page.
+  const started =
+    v && ["downloading", "installing", "restarting"].includes(v.state)
+      ? v.latest
+      : null
+  if (started && target === null) setTarget(started)
   const failed = v?.state === "failed"
   const restarting =
     v?.state === "restarting" ||
@@ -205,9 +218,13 @@ export function UpdateTab() {
               ? t("Dernière recherche de mise à jour : {when}", {
                   when: relativeTime(v.checked_at),
                 })
-              : t(
-                  "Breezone cherche une nouvelle version une fois par jour, sur son dépôt officiel."
-                )}
+              : v.auto
+                ? t(
+                    "Breezone cherche une nouvelle version toutes les heures, sur son dépôt officiel."
+                  )
+                : t(
+                    "Breezone cherche une nouvelle version une fois par jour, sur son dépôt officiel."
+                  )}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -240,6 +257,33 @@ export function UpdateTab() {
               <CircleCheck className="size-4" /> {t("Breezone est à jour")}
             </span>
           )}
+        </CardContent>
+        <CardContent className="border-t pt-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1">
+              <Label htmlFor="auto-update">
+                {t("Mettre à jour automatiquement")}
+              </Label>
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  "Breezone cherche une nouvelle version toutes les heures et l'installe seul, avec une sauvegarde de la base. Les modules incompatibles sont remplacés ou désactivés."
+                )}
+              </p>
+              {v.auto &&
+                !v.can_install &&
+                v.reason &&
+                v.reason !== "assets" && (
+                  <p className="text-sm text-warning">{REASON[v.reason]}</p>
+                )}
+            </div>
+            <Switch
+              id="auto-update"
+              checked={v.auto}
+              disabled={busy}
+              loading={auto.isPending}
+              onCheckedChange={(on) => auto.mutate(on)}
+            />
+          </div>
         </CardContent>
         <CardContent className="border-t pt-4">
           <div className="flex items-start justify-between gap-4">

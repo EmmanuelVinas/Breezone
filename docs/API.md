@@ -22,6 +22,10 @@ Règles de compatibilité :
 - L'application connaît la plus ancienne API serveur avec laquelle elle fonctionne : en dessous, elle
   demande de mettre le serveur à jour ; au-dessus de la sienne, elle propose de se mettre à jour.
 - Un serveur qui n'annonce pas `api_version` (jusqu'à 0.4.x) parle l'API 1.
+- `min_app_version` donne la plus ancienne version de l'application mobile (sa propre numérotation)
+  qui sait piloter ce serveur. Elle monte quand le serveur a besoin d'un écran ou d'un comportement
+  qu'une application plus ancienne n'a pas : en dessous, l'application demande à être mise à jour
+  vers cette version pour ce serveur. Un serveur qui se met à jour seul peut ainsi dépasser les stores.
 
 ### Capacités (ADR 0012)
 
@@ -50,7 +54,7 @@ serveur).
 
 | Méthode | Chemin | Description |
 |---------|--------|-------------|
-| GET | `/health` | `{"status":"ok","version":"…","api_version":1,"min_client_api":1}` |
+| GET | `/health` | `{"status":"ok","version":"…","api_version":1,"min_client_api":1,"min_app_version":"0.14.0"}` |
 | GET | `/api/setup` | `{"needs_setup": bool}` — vrai tant qu'aucun compte n'existe |
 | POST | `/api/setup` | `{username, password, device_name?}` → crée l'administrateur, renvoie un `TokenPair` |
 | POST | `/api/auth/login` | `{username, password, device_name?}` → `TokenPair` (verrou 15 min après 5 échecs) |
@@ -950,10 +954,11 @@ version qui ne démarre pas est annulée au démarrage suivant (base restaurée,
 
 | Méthode | Chemin | Description |
 |---------|--------|-------------|
-| GET | `/api/system/update` | `UpdateView` (le serveur cherche une version une fois par jour) |
+| GET | `/api/system/update` | `UpdateView` (le serveur cherche une version une fois par jour, toutes les heures si `auto`) |
 | POST | `/api/system/update/check` | Cherche une version maintenant → `UpdateView` (502 si GitHub ne répond pas) |
 | POST | `/api/system/update` | Installe la dernière version puis redémarre dessus → 202 `UpdateView` ; 409 s'il n'y a rien à installer ou si une installation est en cours |
 | PUT | `/api/system/update/channel` | `{beta}` : rejoint ou quitte le canal bêta → `UpdateView` (la version trouvée sur l'autre canal est oubliée : relancer `check`) |
+| PUT | `/api/system/update/auto` | `{auto}` : installe seul les nouvelles versions, cherchées toutes les heures (sauvegarde de la base et retour en arrière comme une mise à jour manuelle) → `UpdateView` |
 
 Canal bêta : les préversions (`x.y.z-alpha.n`, `-beta.n`, `-rc.n`) sont des pré-releases GitHub,
 ignorées par `/releases/latest`. Un serveur inscrit au canal bêta lit toutes les releases et prend

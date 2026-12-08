@@ -95,7 +95,7 @@ fun SettingsScreen(onAddServer: () -> Unit, onReauth: (String) -> Unit, onLicens
                         s.serverVersion?.let { Caption(stringResource(Res.string.settings_server_version, it)) }
                         if (s.user?.isAdmin == true && !s.authRequired) ServerUpdateNotice(hub, s.account.id)
                         when {
-                            s.update == UpdateNeeded.App -> Caption(stringResource(Res.string.update_app_text), color = Fz.colors.warning)
+                            s.update == UpdateNeeded.App -> Caption(appUpdateText(s), color = Fz.colors.warning)
                             s.update == UpdateNeeded.Server -> Caption(stringResource(Res.string.update_server_text, s.serverVersion ?: "?"), color = Fz.colors.warning)
                             s.appUpdateAvailable -> Caption(stringResource(Res.string.update_app_available))
                         }

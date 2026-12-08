@@ -29,6 +29,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import com.breezone.app.resources.Res
 import com.breezone.app.resources.error_app_too_old
+import com.breezone.app.resources.error_app_version_needed
 import com.breezone.app.resources.error_server_too_old
 import com.breezone.app.resources.error_invalid_credentials
 import com.breezone.app.resources.error_not_breezone
@@ -51,18 +52,23 @@ private fun errorMessage(body: String, status: HttpStatusCode): String =
     runCatching { FzJson.parseToJsonElement(body).jsonObject["error"]?.toString()?.trim('"') }.getOrNull()
         ?: status.description
 
-suspend fun incompatible(update: UpdateNeeded, serverVersion: String?) = IncompatibleException(
+suspend fun incompatible(update: UpdateNeeded, serverVersion: String?, minAppVersion: String? = null) = IncompatibleException(
     update,
     serverVersion,
-    when (update) {
-        UpdateNeeded.App -> getString(Res.string.error_app_too_old)
-        UpdateNeeded.Server -> getString(Res.string.error_server_too_old, serverVersion ?: "?")
+    when {
+        update == UpdateNeeded.Server -> getString(Res.string.error_server_too_old, serverVersion ?: "?")
+        minAppVersion != null -> getString(Res.string.error_app_version_needed, serverVersion ?: "?", minAppVersion)
+        else -> getString(Res.string.error_app_too_old)
     },
+    minAppVersion,
 )
 
 /** Throws [IncompatibleException] when the app and the server cannot work together. */
 suspend fun checkCompatible(health: Health) {
-    updateNeeded(health)?.let { throw incompatible(it, health.version) }
+    val update = updateNeeded(health) ?: return
+    // The version is named only when it is the reason, not the API level.
+    val asked = health.minAppVersion.takeIf { update == UpdateNeeded.App && health.minClientApi <= CLIENT_API }
+    throw incompatible(update, health.version, asked)
 }
 
 class BreezoneDiscovery(private val http: HttpClient) {

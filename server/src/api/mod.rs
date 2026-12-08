@@ -209,6 +209,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/system/update", get(system::update_status).post(system::install))
         .route("/api/system/update/check", post(system::check))
         .route("/api/system/update/channel", put(system::set_channel))
+        .route("/api/system/update/auto", put(system::set_auto))
         .route("/api/system/config", get(system::export_config).post(system::import_config))
         .route("/api/system/incidents", get(system::incidents))
         // Live updates
@@ -223,6 +224,11 @@ pub fn router() -> Router<AppState> {
 pub const API_VERSION: u32 = 1;
 /// Oldest client API version still served. Raise it only when the older API is really dropped.
 pub const MIN_CLIENT_API: u32 = 1;
+/// Oldest version of the mobile app able to drive this server (its own numbering, not the
+/// server's). Raised when the server needs a screen or a behaviour only a newer app has: older apps
+/// then ask to be updated, naming this version. A server that updates itself may run ahead of the
+/// stores, so this says when the app must follow.
+pub const MIN_APP_VERSION: &str = "0.14.0";
 /// Header carrying the API version of a client (the mobile app). Clients that do not send it are served.
 pub const CLIENT_API_HEADER: &str = "breezone-api";
 
@@ -251,6 +257,7 @@ fn versions() -> serde_json::Value {
         "version": env!("CARGO_PKG_VERSION"),
         "api_version": API_VERSION,
         "min_client_api": MIN_CLIENT_API,
+        "min_app_version": MIN_APP_VERSION,
         "caps_rev": crate::capabilities::Capabilities::local().caps_rev,
     })
 }
