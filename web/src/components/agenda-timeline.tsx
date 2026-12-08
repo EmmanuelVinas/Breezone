@@ -4,6 +4,11 @@ import { useQuery } from "@tanstack/react-query"
 import { Clock, Cloud, Hourglass, Sparkles, Sun } from "lucide-react"
 import type { AgendaItem } from "@/lib/api"
 import { api } from "@/lib/api"
+import { agendaOf } from "@/lib/agenda"
+import {
+  useChosenInstallations,
+  useGoesWithChosen,
+} from "@/lib/selected-installation"
 import { DeviceTypeIcon, TYPES } from "@/lib/device-icons"
 import type { DeviceType } from "@/lib/device-icons"
 import { clock } from "@/components/timers"
@@ -230,9 +235,15 @@ export function AgendaTimeline() {
     queryFn: () => api.agenda(date, days),
     refetchInterval: 60_000,
   })
-  const data = agenda.data
+  const { chosen } = useChosenInstallations()
+  const goes = useGoesWithChosen()
+  const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
+  const shown = new Set((devices.data ?? []).filter(goes).map((d) => d.id))
+  const data = devices.data ? agenda.data : undefined
   // Tomorrow and the week: only what is planned.
-  const items = (data?.items ?? []).filter((i) => span === "today" || !i.done)
+  const items = agendaOf(data?.items ?? [], chosen?.id, shown).filter(
+    (i) => span === "today" || !i.done
+  )
 
   let lines: React.ReactNode
   if (!data) lines = <Skeleton className="h-36 rounded-2xl" />

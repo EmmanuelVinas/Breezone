@@ -906,13 +906,15 @@ Une action de routine peut avoir `delay_minutes` : lancée avec la routine, elle
 |---------|--------|-------------|
 | GET 🔒 | `/api/agenda?date=YYYY-MM-DD&days=1` | Ce que font les automatismes, les minuteries et les programmations Airzone de `date` (aujourd'hui par défaut, heure locale) sur `days` jours (1 à 7) : `{from, to, items}` |
 
-Chaque élément : `{source: "automation"|"timer"|"airzone", id, name, at, until, done, trigger, types, scene}`.
+Chaque élément : `{source: "automation"|"timer"|"airzone", id, name, at, until, done, trigger, types, scene, devices, installations}`.
 Les automatismes actifs donnent leurs déclenchements à venir à heure fixe ou au soleil (`trigger`
 `time` ou `sun`) et les heures où le soleil est sur la façade qu'ils surveillent (`facade`, avec
 `until`) ; leurs exécutions du jour sont `done: true` (`until` quand elles ont duré). Les minuteries en
 attente ont `trigger: "timer"`, les programmations Airzone actives `trigger: "airzone"` (`done` une fois
 l'heure passée, `until` à l'heure de fin). `types` : les types des appareils pilotés (`climate` pour les
-zones), `scene` : le nom de la scène lancée. Seul ce que l'utilisateur voit est listé. Trié par `at`.
+zones), `scene` : le nom de la scène lancée, `devices` : les appareils lus ou pilotés (zones comprises),
+`installations` : les installations dont il pilote les zones sans nommer d'appareil (scène, minuterie,
+programmation Airzone) ; de quoi n'afficher que l'installation choisie. Seul ce que l'utilisateur voit est listé. Trié par `at`.
 
 ## Fichiers audio (table d'ambiance)
 

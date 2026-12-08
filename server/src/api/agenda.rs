@@ -43,6 +43,12 @@ pub struct AgendaItem {
     pub types: Vec<&'static str>,
     /// The scene it starts, if any.
     pub scene: Option<String>,
+    /// The devices it reads or drives (zones included), so that a page shows only the items of the
+    /// installation chosen.
+    pub devices: Vec<i64>,
+    /// The installations whose zones it drives without naming a device (a scene, a timer, an
+    /// Airzone schedule).
+    pub installations: Vec<i64>,
 }
 
 #[derive(Serialize)]
@@ -52,8 +58,39 @@ pub struct Agenda {
     pub items: Vec<AgendaItem>,
 }
 
-/// A rule the user sees: its row, itself, the types of the devices it drives and the scene it starts.
-type Seen = (db::AutomationRow, Automation, Vec<&'static str>, Option<String>);
+/// What an item touches: its devices and the installations of its zones.
+#[derive(Clone, Default)]
+struct Touches {
+    devices: Vec<i64>,
+    installations: Vec<i64>,
+}
+
+impl Touches {
+    fn device(&mut self, id: i64) {
+        if !self.devices.contains(&id) {
+            self.devices.push(id);
+        }
+    }
+
+    fn installation(&mut self, id: i64) {
+        if !self.installations.contains(&id) {
+            self.installations.push(id);
+        }
+    }
+
+    fn scene(&mut self, actions: &[RoutineAction]) {
+        for a in actions {
+            match a {
+                RoutineAction::Zone(z) => self.installation(z.installation_id),
+                RoutineAction::Device(d) => self.device(d.device_id),
+            }
+        }
+    }
+}
+
+/// A rule the user sees: its row, itself, the types of the devices it drives, the scene it starts
+/// and what it touches.
+type Seen = (db::AutomationRow, Automation, Vec<&'static str>, Option<String>, Touches);
 
 /// A run shorter than this is shown as a moment (seconds).
 const LONG_RUN: i64 = 60;
@@ -112,15 +149,20 @@ pub async fn day(State(state): State<AppState>, user: AuthUser, Query(q): Query<
         for id in rule.expanded_devices(&ctx) {
             push(&mut types, device_type(&ctx, id));
         }
+        let mut touches = Touches::default();
+        for id in rule.read_devices().into_iter().chain(rule.expanded_devices(&ctx)) {
+            touches.device(id);
+        }
         let scene = rule.scenes().first().and_then(|id| scenes.get(id)).map(|(n, _)| n.clone());
         for id in rule.scenes() {
             if let Some((_, actions)) = scenes.get(&id) {
                 scene_types(&ctx, actions, &mut types);
+                touches.scene(actions);
             }
         }
-        rules.insert(row.id, (row, rule, types, scene));
+        rules.insert(row.id, (row, rule, types, scene, touches));
     }
-    for (row, rule, types, scene) in rules.values().filter(|(row, ..)| row.enabled) {
+    for (row, rule, types, scene, touches) in rules.values().filter(|(row, ..)| row.enabled) {
         let here = ctx.at(rule.place(&ctx));
         for day in &days {
             for slot in agenda::slots(rule, *day, &here)
@@ -138,12 +180,14 @@ pub async fn day(State(state): State<AppState>, user: AuthUser, Query(q): Query<
                     trigger: slot.trigger,
                     types: types.clone(),
                     scene: scene.clone(),
+                    devices: touches.devices.clone(),
+                    installations: touches.installations.clone(),
                 });
             }
         }
     }
     for run in db::automation_runs_between(&state.db, from, to).await? {
-        let Some((row, rule, types, scene)) = rules.get(&run.automation_id) else { continue };
+        let Some((row, rule, types, scene, touches)) = rules.get(&run.automation_id) else { continue };
         items.push(AgendaItem {
             source: "automation",
             id: json!(row.id),
@@ -154,6 +198,8 @@ pub async fn day(State(state): State<AppState>, user: AuthUser, Query(q): Query<
             trigger: rule.triggers.first().map(agenda::kind).unwrap_or("event"),
             types: types.clone(),
             scene: scene.clone(),
+            devices: touches.devices.clone(),
+            installations: touches.installations.clone(),
         });
     }
 
@@ -161,18 +207,44 @@ pub async fn day(State(state): State<AppState>, user: AuthUser, Query(q): Query<
     for t in super::timers::visible(&state, &access).await?.into_iter().filter(|t| (from..=to).contains(&t.run_at)) {
         let mut types = vec![];
         let mut scene = None;
+        let mut touches = Touches::default();
         match &t.target {
-            Target::Device { device_id, .. } => push(&mut types, device_type(&ctx, *device_id)),
-            Target::Devices { device_type, .. } => push(&mut types, crate::devices::TYPES.iter().copied().find(|t| t == device_type)),
+            Target::Device { device_id, .. } => {
+                push(&mut types, device_type(&ctx, *device_id));
+                touches.device(*device_id);
+            }
+            Target::Devices { device_type, room_id, trait_name, .. } => {
+                push(&mut types, crate::devices::TYPES.iter().copied().find(|t| t == device_type));
+                for d in ctx.members(device_type, *room_id, trait_name) {
+                    touches.device(d.id);
+                }
+            }
             Target::Scene { routine_id } => {
                 if let Some((name, actions)) = scenes.get(routine_id) {
                     scene_types(&ctx, actions, &mut types);
+                    touches.scene(actions);
                     scene = Some(name.clone());
                 }
             }
-            _ => push(&mut types, Some("climate")),
+            Target::Zone { installation_id, .. } | Target::Group { installation_id, .. } | Target::Installation { installation_id } => {
+                push(&mut types, Some("climate"));
+                touches.installation(*installation_id);
+            }
+            Target::All => push(&mut types, Some("climate")),
         }
-        items.push(AgendaItem { source: "timer", id: json!(t.id), name: t.label, at: t.run_at, until: None, done: false, trigger: "timer", types, scene });
+        items.push(AgendaItem {
+            source: "timer",
+            id: json!(t.id),
+            name: t.label,
+            at: t.run_at,
+            until: None,
+            done: false,
+            trigger: "timer",
+            types,
+            scene,
+            devices: touches.devices,
+            installations: touches.installations,
+        });
     }
 
     // Schedules of the Airzone app.
@@ -199,6 +271,8 @@ pub async fn day(State(state): State<AppState>, user: AuthUser, Query(q): Query<
                 trigger: "airzone",
                 types: vec!["climate"],
                 scene: None,
+                devices: vec![],
+                installations: s.installation_id.into_iter().collect(),
             });
         }
     }

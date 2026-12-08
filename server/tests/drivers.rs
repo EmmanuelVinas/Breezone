@@ -989,6 +989,9 @@ async fn a_routine_drives_the_devices_of_the_modules() {
     assert_eq!(planned[0]["scene"], "Je pars");
     assert!(!planned[0]["types"].as_array().unwrap().is_empty(), "{agenda}");
     assert!(items.iter().any(|i| i["source"] == "timer" && i["scene"] == "Je pars"), "{agenda}");
+    // What each item touches, so that a page shows only the items of the installation chosen.
+    assert_eq!(planned[0]["devices"], json!([relay_id]), "{agenda}");
+    assert!(items.iter().filter(|i| i["source"] == "timer").all(|i| i["devices"] == json!([relay_id])), "{agenda}");
     let (s, _) = server.call("GET", "/api/agenda?date=demain", t, None).await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
 

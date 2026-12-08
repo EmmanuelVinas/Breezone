@@ -349,6 +349,10 @@ export type AgendaItem = {
   types: string[]
   /** The scene it starts. */
   scene: string | null
+  /** The devices it reads or drives, zones included. */
+  devices: number[]
+  /** The installations whose zones it drives without naming a device. */
+  installations: number[]
 }
 
 export type Agenda = { from: number; to: number; items: AgendaItem[] }

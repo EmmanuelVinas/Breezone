@@ -6,6 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The day's timeline on the schedules page shows only the installation chosen, as the rest of the
+  page does: no more Airzone schedules, automations or timers of another installation (each item of
+  `GET /api/agenda` now gives the `devices` and `installations` it touches).
+
 ## [0.16.0-beta.11] - 2026-12-08
 
 ### Added
