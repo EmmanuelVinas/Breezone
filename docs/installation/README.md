@@ -59,7 +59,7 @@ by itself. Without it (Docker Desktop, a `bridge` network with `-p 8427:8427`), 
 network: set it in *Settings › Installations* (e.g. `192.168.1.0/24`), type it in the search of
 *Settings › Modules*, or give the device's address.
 
-HomeKit accessories and the Matter bridge use mDNS (multicast): they need the host network.
+HomeKit accessories use mDNS (multicast): they need the host network.
 
 ## Remote access without VPN
 
@@ -130,7 +130,6 @@ Environment variables, all optional (see also [`.env.sample`](../../.env.sample)
 | `BREEZONE_JWT_SECRET` | generated in `/data/jwt.secret` | Signing secret |
 | `BREEZONE_SELF_UPDATE` | `true` | Updates installed from the web UI |
 | `BREEZONE_WEATHER` | `true` | Weather and cities looked up on the internet (Open-Meteo, MeteoAlarm) |
-| `BREEZONE_MATTER` / `BREEZONE_MATTER_PORT` / `BREEZONE_MATTER_INTERFACE` | off / `5540` / found | Matter bridge (Google Home, Apple Home, Alexa) |
 | `BREEZONE_MODULES_DEV` | — | **Development builds only** (`cargo run`, `scripts/dev.sh`; ignored by the image): a folder of modules being written, installed at each start without a signature. See [Writing a module](../../modules/README.md) |
 | `BREEZONE_AMBIANCE_MUSIC` | — | A folder of albums (MP3, M4A, AAC, FLAC, WAV, OGG) the « Ambience » page plays on the speakers, read only: mount it in the container (`/volume1/music:/music:ro`) and give its path there (`/music`). See [Table of ambience](#table-of-ambience-playing-your-albums) |
 | `RUST_LOG` | `info,…` | Log level |
