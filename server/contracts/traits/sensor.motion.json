@@ -1,0 +1,22 @@
+{
+  "trait": "sensor.motion",
+  "version": 1,
+  "revision": 0,
+  "label": {"fr": "Détecteur de mouvement", "en": "Motion sensor", "es": "Detector de movimiento"},
+  "state": [
+    { "name": "motion", "type": "bool", "label": {"fr": "Mouvement", "en": "Motion", "es": "Movimiento"} },
+    { "name": "battery", "type": "number", "unit": "%", "history": false, "optional": true, "label": {"fr": "Batterie", "en": "Battery", "es": "Batería"} }
+  ],
+  "actions": [],
+  "ui": {
+    "kind": "sensor",
+    "primary": "motion",
+    "card": [
+      {"widget": "value", "field": "motion"}
+    ],
+    "detail": [
+      {"widget": "value", "field": "motion"},
+      {"widget": "value", "field": "battery"}
+    ]
+  }
+}

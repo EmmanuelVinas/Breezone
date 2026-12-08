@@ -1,0 +1,22 @@
+{
+  "trait": "sensor.contact",
+  "version": 1,
+  "revision": 0,
+  "label": {"fr": "Capteur d'ouverture", "en": "Contact sensor", "es": "Sensor de apertura"},
+  "state": [
+    { "name": "open", "type": "bool", "label": {"fr": "Ouvert", "en": "Open", "es": "Abierto"} },
+    { "name": "battery", "type": "number", "unit": "%", "history": false, "optional": true, "label": {"fr": "Batterie", "en": "Battery", "es": "Batería"} }
+  ],
+  "actions": [],
+  "ui": {
+    "kind": "sensor",
+    "primary": "open",
+    "card": [
+      {"widget": "value", "field": "open"}
+    ],
+    "detail": [
+      {"widget": "value", "field": "open"},
+      {"widget": "value", "field": "battery"}
+    ]
+  }
+}

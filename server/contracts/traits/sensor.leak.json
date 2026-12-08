@@ -1,0 +1,22 @@
+{
+  "trait": "sensor.leak",
+  "version": 1,
+  "revision": 0,
+  "label": {"fr": "Détecteur de fuite", "en": "Leak sensor", "es": "Detector de fugas"},
+  "state": [
+    { "name": "leak", "type": "bool", "label": {"fr": "Fuite", "en": "Leak", "es": "Fuga"} },
+    { "name": "battery", "type": "number", "unit": "%", "history": false, "optional": true, "label": {"fr": "Batterie", "en": "Battery", "es": "Batería"} }
+  ],
+  "actions": [],
+  "ui": {
+    "kind": "sensor",
+    "primary": "leak",
+    "card": [
+      {"widget": "value", "field": "leak"}
+    ],
+    "detail": [
+      {"widget": "value", "field": "leak"},
+      {"widget": "value", "field": "battery"}
+    ]
+  }
+}
