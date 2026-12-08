@@ -6,8 +6,29 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-08
+
+The first stable release of 0.16: everything of its betas below, above all a table of ambience that
+mixes like a DJ (a deck played by this browser or device, its speed and scratching, equal-power
+crossfades, EQ during long mixes, scenarios that can be paused, start further in and mix several
+colours over the lights), Hue entertainment areas lit as in a club; timers that start a scene or
+drive any device, scenes started later or at a set time, and a day timeline at the top of
+Schedules; a server that installs its new versions on its own; and what follows.
+
+### Added
+
+- A consumption on the energy page can have its own name (« Lave-linge » for a plug), set in the
+  devices of a module (web, `label` in the measures of a device).
+- The energy flows are drawn as curves (web).
+- The Tapo plugs are found in the network scan (tplink module 1.2.0).
+
+### Changed
+
+- « Prises et relais » is now « Prises et boutons » (web, app).
+
 ### Fixed
 
+- A Tapo that refuses a connection says at which step, and what to check (tplink module 1.2.0).
 - The day's timeline on the schedules page shows only the installation chosen, as the rest of the
   page does: no more Airzone schedules, automations or timers of another installation (each item of
   `GET /api/agenda` now gives the `devices` and `installations` it touches).
