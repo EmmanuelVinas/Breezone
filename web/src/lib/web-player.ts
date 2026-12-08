@@ -249,8 +249,10 @@ type Player = {
   bass: BiquadFilterNode | null
   treble: BiquadFilterNode | null
   view: StreamView
-  /** A title waiting, ready, to start when another stream reaches a point. */
+  /** A title waiting, ready, to start when another stream reaches a point; or, once started,
+   * held on the beat of the other (`locked`). */
   cue: ReturnType<typeof setInterval> | null
+  locked: boolean
   /** Until when (clock of the sound) its level, and its basses and trebles, move on their own. */
   fadeEnd: number
   /** The fullest level of its fade, from or to (0 … 1): what it plays of it shows the mix. */
@@ -474,6 +476,7 @@ const LATE_S = 4
 function uncue(p: Player) {
   if (p.cue) clearInterval(p.cue)
   p.cue = null
+  p.locked = false
   if (p.audio.playbackRate !== p.view.rate) p.audio.playbackRate = p.view.rate
 }
 
@@ -608,6 +611,7 @@ function lock(
 ) {
   const until = performance.now() + Math.max(LOCK_MS, mixing * 1000 + 1000)
   let learnt = false
+  p.locked = true
   p.cue = setInterval(() => {
     if (p.audio.paused || !other.view.playing || performance.now() > until)
       return uncue(p)
@@ -641,6 +645,7 @@ function player(i: number): Player {
     treble: null,
     view: { ...EMPTY, ...stored(i) },
     cue: null,
+    locked: false,
     fadeEnd: 0,
     fadeTop: 0,
     eqEnd: 0,
@@ -1119,7 +1124,8 @@ function scratchVoice(i: number, url: string): Promise<Scratch | null> {
 function scratchable(i: number) {
   const p = player(i)
   const song = p.view.track ? p.view.queue[p.view.track - 1] : null
-  return song && loaded(p) && !p.cue && context ? song.url : null
+  // A title held on the beat of the other can be: the hand takes it off the beat.
+  return song && loaded(p) && (!p.cue || p.locked) && context ? song.url : null
 }
 
 /** The record of a stream of this browser under the hand. */
@@ -1139,6 +1145,7 @@ export const scratch = {
       void scratchVoice(i, url)
       return false
     }
+    if (p.locked) uncue(p)
     const now = context.currentTime
     voice.from = p.audio.currentTime
     voice.at = voice.from

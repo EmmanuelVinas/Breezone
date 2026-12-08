@@ -6,6 +6,11 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A deck played by this browser can be scratched while a scenario mixes it in: the hand takes the
+  record off the beat of the other deck, where it was refused for the whole mix (web).
+
 ## [0.16.1] - 2026-12-08
 
 ### Fixed
