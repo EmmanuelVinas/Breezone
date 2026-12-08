@@ -12,6 +12,7 @@ import { api, currentUser, isDeviceAction } from "@/lib/api"
 import { t } from "@/lib/i18n"
 import {
   useChosenInstallations,
+  useChosenRooms,
   useGoesWithChosen,
 } from "@/lib/selected-installation"
 import { Button } from "@/components/ui/button"
@@ -37,7 +38,7 @@ export function AutomationsSection() {
     staleTime: Infinity,
   })
   const routines = useQuery({ queryKey: ["routines"], queryFn: api.routines })
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
+  const rooms = useChosenRooms()
   const live = useQuery({ queryKey: ["energy-live"], queryFn: api.energyLive })
   const price = usePrice()
   const tariffView = useTariff()
@@ -88,7 +89,7 @@ export function AutomationsSection() {
     devices: shown,
     drivable,
     traits: traits.data ?? [],
-    rooms: rooms.data ?? [],
+    rooms: rooms ?? [],
     scenes: (routines.data ?? []).filter((r) =>
       r.actions.every((x) =>
         isDeviceAction(x)

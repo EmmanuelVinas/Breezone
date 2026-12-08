@@ -468,11 +468,7 @@ function Detail({
         {admin && (
           <div className="grid gap-1.5">
             <span className="text-xs text-muted-foreground">{t("Pièce")}</span>
-            <RoomSelect
-              deviceId={device.id}
-              roomId={device.room_id}
-              rooms={rooms}
-            />
+            <RoomSelect deviceId={device.id} roomId={device.room_id} />
           </div>
         )}
       </CardContent>

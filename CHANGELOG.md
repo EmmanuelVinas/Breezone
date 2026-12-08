@@ -11,6 +11,10 @@ All notable changes are documented here. The format follows
 - The spots of the ambience page show what each lamp of a real-time Hue area shows: its own colour
   among those of the step, moving on with the hits of the song as on the lamps, instead of the
   deck's one colour on all of them (ambiance module 1.12.0, web).
+- The room of a device is chosen among the rooms of the installation chosen only: the rooms made
+  for the devices another server shares no longer show in the modules, the rooms settings, the
+  timers and the automations; the devices blocks of the module pages and the energy blocks show
+  only the installation chosen, and a server shares only its own rooms (web).
 
 ## [0.17.0-beta.1] - 2026-12-08
 

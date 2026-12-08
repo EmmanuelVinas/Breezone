@@ -2,7 +2,6 @@ import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Loader2, Plus } from "lucide-react"
 import { toast } from "sonner"
-import type { Room } from "@/lib/api"
 import { api } from "@/lib/api"
 import { t } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
@@ -24,22 +23,31 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { errorText } from "@/lib/format"
+import { useAllRooms, useChosenRooms } from "@/lib/selected-installation"
 
 const NEW = "new"
 
-/** The room of a device, with a new room created on the spot. */
+/**
+ * The room of a device, with a new room created on the spot. Only the rooms of the installation
+ * chosen are offered (see [useChosenRooms]), with the one the device is in.
+ */
 export function RoomSelect({
   deviceId,
   roomId,
-  rooms,
   className,
 }: {
   deviceId: number
   roomId: number | null
-  rooms: Room[]
   className?: string
 }) {
   const qc = useQueryClient()
+  const chosen = useChosenRooms() ?? []
+  const every = useAllRooms().data ?? []
+  const current = every.find((r) => r.id === roomId)
+  const rooms =
+    current && !chosen.some((r) => r.id === current.id)
+      ? [current, ...chosen]
+      : chosen
   const [naming, setNaming] = useState(false)
   const [name, setName] = useState("")
   const place = useMutation({
@@ -50,7 +58,7 @@ export function RoomSelect({
   })
   const create = useMutation({
     mutationFn: (name: string) =>
-      api.createRoom({ name, position: rooms.length }),
+      api.createRoom({ name, position: every.length }),
     onSuccess: (room) => {
       qc.invalidateQueries({ queryKey: ["rooms"] })
       place.mutate(room.id)

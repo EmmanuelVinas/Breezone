@@ -15,6 +15,7 @@ import type {
 import { api, isDeviceAction } from "@/lib/api"
 import {
   useChosenInstallations,
+  useChosenRooms,
   useGoesWithChosen,
 } from "@/lib/selected-installation"
 import { errorText, MODE_LABEL } from "@/lib/format"
@@ -233,7 +234,7 @@ export function TimersSection() {
     staleTime: Infinity,
   })
   const routines = useQuery({ queryKey: ["routines"], queryFn: api.routines })
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
+  const rooms = useChosenRooms()
   const goes = useGoesWithChosen()
   const { installations, ids } = useChosenInstallations()
   const allDevices = devicesQ.data ?? []
@@ -245,7 +246,7 @@ export function TimersSection() {
       ),
       traits: traits.data ?? [],
     }),
-    rooms: rooms.data ?? [],
+    rooms: rooms ?? [],
   }
   const drivable = home.devices.filter((d) => deviceStep(home, d))
   // "Tous les volets", "Volets · Salon": every device of a type, in a room or anywhere.

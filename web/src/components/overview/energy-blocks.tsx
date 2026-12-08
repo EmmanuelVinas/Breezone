@@ -2,7 +2,10 @@ import { createContext, useContext, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { api, type DayEnergy, type EnergyDay } from "@/lib/api"
 import { kwh, number, time, watts } from "@/lib/format"
-import { useChosenInstallation } from "@/lib/selected-installation"
+import {
+  useChosenInstallation,
+  useGoesWithChosen,
+} from "@/lib/selected-installation"
 import { t, tn } from "@/lib/i18n"
 import { Clock } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -197,6 +200,7 @@ export function EnergyKpisBlock({
 export function EnergyFlowBlock() {
   const e = useEnergy("day", isoDay(new Date()))
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
+  const goes = useGoesWithChosen()
   if (!e.live) return <Waiting />
   // Linky as the grid: no live figure, the day before is the last it gives.
   if (e.live.linky === "grid" && e.live.grid === null)
@@ -213,9 +217,9 @@ export function EnergyFlowBlock() {
         </CardContent>
       </Card>
     )
-  const panels = (devices.data ?? []).filter((d) =>
-    d.traits.includes("solar.panel@1")
-  ).length
+  const panels = (devices.data ?? [])
+    .filter(goes)
+    .filter((d) => d.traits.includes("solar.panel@1")).length
   return (
     <FlowCard
       live={e.live}
@@ -311,9 +315,14 @@ export function EnergyMeasuresBlock({
   const { period, date } = usePeriod(config)
   const e = useEnergy(period, date ?? isoDay(new Date()))
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
+  const goes = useGoesWithChosen()
   if (!e.totals) return <Waiting />
   return (
-    <Measures devices={devices.data ?? []} totals={e.totals} period={period} />
+    <Measures
+      devices={(devices.data ?? []).filter(goes)}
+      totals={e.totals}
+      period={period}
+    />
   )
 }
 

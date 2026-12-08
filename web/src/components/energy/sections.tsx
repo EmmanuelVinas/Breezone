@@ -1,4 +1,5 @@
 // The parts of the energy page, each a block of a dashboard (the energy page, the overview).
+import { useAllRooms } from "@/lib/selected-installation"
 import { BRAND } from "@/lib/brands"
 import {
   Fragment,
@@ -1747,7 +1748,7 @@ export function Measures({
 }) {
   const qc = useQueryClient()
   const admin = currentUser()?.role === "admin"
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
+  const rooms = useAllRooms()
   const roomNames = new Map((rooms.data ?? []).map((r) => [r.id, r.name]))
   const relay = useMutation({
     mutationFn: ({ id, on }: { id: number; on: boolean }) =>

@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useAllRooms, useOwnRooms } from "@/lib/selected-installation"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import type { LucideIcon } from "lucide-react"
 import {
@@ -249,8 +250,8 @@ export function ShareRoomsPicker({
   value: number[] | null
   onChange: (v: number[] | null) => void
 }) {
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
-  const all = rooms.data ?? []
+  // What this server shares: its own rooms, not those another server shares with it.
+  const all = useOwnRooms() ?? []
   const some = value !== null
   return (
     <div className="grid gap-2">
@@ -338,7 +339,7 @@ export function sharePartsSummary(parts: SharePart[]) {
 
 /** « 3 pièces : Bureau, Salle de réunion, Entrée », or « Toutes les pièces ». */
 export function useRoomsSummary(rooms: number[] | null) {
-  const all = useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
+  const all = useAllRooms()
   if (rooms === null) return t("Toutes les pièces")
   const names = (all.data ?? [])
     .filter((r) => rooms.includes(r.id))
@@ -367,7 +368,7 @@ export function ReceivedDialog({
   onClose: () => void
 }) {
   const qc = useQueryClient()
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
+  const rooms = useAllRooms()
   const shared = node.shared!
   const [hidden, setHidden] = useState<SharePartId[]>(
     shared.parts.filter((p) => !p.shown).map((p) => p.part)

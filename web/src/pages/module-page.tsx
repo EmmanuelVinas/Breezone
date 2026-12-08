@@ -1,4 +1,5 @@
 import { createContext, useContext, useState } from "react"
+import { useGoesWithChosen } from "@/lib/selected-installation"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useParams } from "react-router"
 import { CircleAlert } from "lucide-react"
@@ -110,9 +111,11 @@ const RECEIVED = "breezone.node"
 
 function DevicesBlock({ module, block }: { module: string; block: UiBlock }) {
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
+  const goes = useGoesWithChosen()
   const kind = typeof block.kind === "string" ? block.kind : null
+  // Those of the installation chosen only (see [goesWith]).
   const shown = (devices.data ?? []).filter(
-    (d) => !kind || deviceType(d).id === kind
+    (d) => goes(d) && (!kind || deviceType(d).id === kind)
   )
   if (devices.isLoading) return <Skeleton className="h-48 rounded-3xl" />
   // The lights as spots on the sides of the page, the speakers on a stage: those of this home only,

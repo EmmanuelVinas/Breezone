@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
+import { useChosenRooms } from "@/lib/selected-installation"
 import { coverKind, coverText, coverView, isCover } from "@/lib/covers"
 import { RoomSelect } from "@/components/room-select"
 import { LibraryPanel } from "@/components/library-panel"
@@ -547,7 +548,6 @@ function DeviceRow({
         <RoomSelect
           deviceId={device.id}
           roomId={device.room_id}
-          rooms={rooms}
           className="w-48"
         />
       )}
@@ -2321,7 +2321,7 @@ export function ModulesTab({
     queryFn: api.devices,
     refetchInterval: 5000,
   })
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
+  const rooms = useChosenRooms()
   const status = useQuery({ queryKey: ["status"], queryFn: api.status })
   const manifestOf = useManifests()
 
@@ -2476,7 +2476,7 @@ export function ModulesTab({
             source={selected}
             devices={all.filter((d) => d.source_id === selected.id)}
             all={all}
-            rooms={rooms.data ?? []}
+            rooms={rooms ?? []}
             onSearch={() => setAdding(true)}
           />
         ) : (

@@ -4,7 +4,12 @@ import { ArrowDown, ArrowUp, House, Loader2, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import type { DeviceView, Room } from "@/lib/api"
 import { api } from "@/lib/api"
-import { useSelectedInstallationId } from "@/lib/selected-installation"
+import {
+  goesWith,
+  roomsOf,
+  useAllRooms,
+  useSelectedInstallationId,
+} from "@/lib/selected-installation"
 import { t, tn } from "@/lib/i18n"
 import { Confirm } from "@/components/confirm"
 import { RoomSelect } from "@/components/room-select"
@@ -213,12 +218,10 @@ function NewRoom({ position }: { position: number }) {
 function ModuleObjects({
   title,
   devices,
-  rooms,
   hueSource,
 }: {
   title: string
   devices: DeviceView[]
-  rooms: Room[]
   hueSource?: number
 }) {
   const qc = useQueryClient()
@@ -260,12 +263,7 @@ function ModuleObjects({
           className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-2 pl-3"
         >
           <span className="min-w-0 truncate text-sm font-medium">{d.name}</span>
-          <RoomSelect
-            deviceId={d.id}
-            roomId={d.room_id}
-            rooms={rooms}
-            className="w-48"
-          />
+          <RoomSelect deviceId={d.id} roomId={d.room_id} className="w-48" />
         </div>
       ))}
     </section>
@@ -274,7 +272,7 @@ function ModuleObjects({
 
 /** Settings › Rooms: the rooms of the house, and the room of each object of each module. */
 export function RoomsTab() {
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
+  const rooms = useAllRooms()
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
   const sources = useQuery({ queryKey: ["sources"], queryFn: api.sources })
   const nodes = useQuery({ queryKey: ["nodes"], queryFn: api.nodes })
@@ -289,14 +287,21 @@ export function RoomsTab() {
   const [unplaced, setUnplaced] = useState(false)
   if (rooms.isLoading || devices.isLoading)
     return <Skeleton className="h-72 w-full rounded-3xl" />
-  const list = rooms.data ?? []
+  // The rooms of the installation chosen only: not those made for another server's devices.
+  const list = roomsOf(
+    rooms.data ?? [],
+    devices.data ?? [],
+    chosen,
+    status.data ?? []
+  )
   // The zones of the installation chosen only, and only when it is this server's: one through
-  // another Breezone server has its rooms there. The modules are this server's.
+  // another Breezone server has its rooms there. The modules are this server's, those another
+  // server shares go with its installation.
   const all = (devices.data ?? []).filter(
     (d) =>
       (!unplaced || !d.room_id) &&
-      (d.installation_id === null ||
-        (d.installation_id === chosen?.id && chosen.access === "local"))
+      goesWith(d, chosen, status.data ?? []) &&
+      (d.installation_id === null || chosen?.access === "local")
   )
   // One group per Airzone installation and per module, in the order they come.
   const groups: {
@@ -378,7 +383,7 @@ export function RoomsTab() {
               count={counts.get(r.id) ?? 0}
             />
           ))}
-          <NewRoom position={list.length} />
+          <NewRoom position={rooms.data?.length ?? 0} />
         </CardContent>
       </Card>
       <Card className="rounded-3xl">
@@ -409,7 +414,6 @@ export function RoomsTab() {
                 key={g.key}
                 title={g.title}
                 devices={g.devices}
-                rooms={list}
                 hueSource={g.hue}
               />
             ))

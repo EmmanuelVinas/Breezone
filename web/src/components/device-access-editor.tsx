@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { useAllRooms } from "@/lib/selected-installation"
 import type { DeviceGrant, DeviceView } from "@/lib/api"
 import { api } from "@/lib/api"
 import { deviceType, DeviceTypeIcon, typeOrder } from "@/lib/device-icons"
@@ -76,7 +77,7 @@ export function DeviceAccessEditor({
   onChange: (v: DeviceGrant[]) => void
 }) {
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
+  const rooms = useAllRooms()
   const modules = (devices.data ?? []).filter((d) => d.installation_id === null)
   const level = (scope: DeviceGrant["scope"], ref = ""): Level =>
     value.find((g) => g.scope === scope && g.ref === ref)?.permission ?? "none"

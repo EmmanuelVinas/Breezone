@@ -86,6 +86,63 @@ export function roomsWith(
   return rooms.filter((r) => used.has(r.id) || (ours && !filled.has(r.id)))
 }
 
+/**
+ * The rooms an installation shows and offers (see [roomsWith]): every room when none is chosen.
+ * [devices]: every device of this server.
+ */
+export function roomsOf(
+  rooms: Room[],
+  devices: Pick<DeviceView, "room_id" | "installation_id" | "node_id">[],
+  inst: Installation | null | undefined,
+  all: Installation[]
+): Room[] {
+  if (!inst) return rooms
+  const mine = devices.filter((d) => goesWith(d, inst, all))
+  const ours = goesWith({ installation_id: null }, inst, all)
+  return roomsWith(rooms, devices, mine, ours)
+}
+
+/** This server's own rooms: not those made for the devices another server shares. */
+export function ownRooms(
+  rooms: Room[],
+  devices: Pick<DeviceView, "room_id" | "node_id">[]
+): Room[] {
+  return roomsWith(
+    rooms,
+    devices,
+    devices.filter((d) => d.node_id == null),
+    true
+  )
+}
+
+/**
+ * Every room of this server, other installations' included: only to name a room already chosen.
+ * To list or offer rooms, [useChosenRooms].
+ */
+export function useAllRooms() {
+  return useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
+}
+
+/** The rooms of the installation chosen (see [roomsOf]); undefined while they are read. */
+export function useChosenRooms(): Room[] | undefined {
+  const all =
+    useQuery({ queryKey: ["status"], queryFn: api.status, staleTime: 60_000 })
+      .data ?? []
+  const chosen = useChosenInstallation()
+  const rooms = useAllRooms().data
+  const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices }).data
+  if (!rooms || !devices) return undefined
+  return roomsOf(rooms, devices, chosen, all)
+}
+
+/** This server's own rooms (see [ownRooms]); undefined while they are read. */
+export function useOwnRooms(): Room[] | undefined {
+  const rooms = useAllRooms().data
+  const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices }).data
+  if (!rooms || !devices) return undefined
+  return ownRooms(rooms, devices)
+}
+
 /** Whether a device goes with the installation chosen (see [goesWith]). */
 export function useGoesWithChosen() {
   const all =

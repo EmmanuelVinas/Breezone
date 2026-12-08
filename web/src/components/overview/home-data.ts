@@ -4,7 +4,8 @@ import { api } from "@/lib/api"
 import { usePrice } from "@/components/electricity/hooks"
 import {
   goesWith,
-  roomsWith,
+  roomsOf,
+  useAllRooms,
   useChosenInstallation,
 } from "@/lib/selected-installation"
 import type { OverviewData } from "./context"
@@ -28,7 +29,7 @@ export function useHomeData() {
     queryFn: api.devices,
     refetchInterval: 10_000,
   })
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: api.rooms })
+  const rooms = useAllRooms()
   const live = useQuery({
     queryKey: ["energy-live"],
     queryFn: api.energyLive,
@@ -90,9 +91,12 @@ export function useHomeData() {
     installation: installation ?? undefined,
     devices: mine,
     // Without an installation chosen (the pages of the modules), every room.
-    rooms: installation
-      ? roomsWith(rooms.data ?? [], devices.data ?? [], mine, ours)
-      : (rooms.data ?? []),
+    rooms: roomsOf(
+      rooms.data ?? [],
+      devices.data ?? [],
+      installation,
+      installations ?? []
+    ),
     live: energyHere ? live.data : undefined,
     today: energyHere ? today.data : undefined,
     surplus: surplusHere ? surplus.data : undefined,
