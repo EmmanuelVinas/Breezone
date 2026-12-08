@@ -1605,6 +1605,9 @@ function AddModuleDialog({
     (d) => !withAccount(manifestOf(d.id))
   )
   const driver = chosen || byAddress[0]?.id || ""
+  // The Matter server of the installation does not listen on the local network: no scan finds it.
+  const address =
+    host.trim() || (driver === "matter" ? "host.docker.internal" : "")
   // A module whose driver asks more than its address (credentials, a key, its panels).
   const [configuring, setConfiguring] = useState<{
     driver: string
@@ -1808,7 +1811,7 @@ function AddModuleDialog({
           <DialogTitle>{t("Ajouter un module")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Breezone cherche sur le réseau les produits qu'il sait piloter : WebServers Airzone, Shelly (Plus, Pro, Gen3, Gen4), bornes V2C Trydan, clés Wi-Fi Hoymiles, micro-onduleurs Deye, prises et compteurs Anker SOLIX, ponts Philips Hue, passerelles Delta Dore Tydom, VMC Renson Healthbox, accessoires HomeKit (Legrand, VELUX…), modules ESPHome et Tasmota, prises Kasa et caméras Reolink. Les prises et ampoules Tapo s'ajoutent par leur adresse."
+              "Breezone cherche sur le réseau les produits qu'il sait piloter : WebServers Airzone, Shelly (Plus, Pro, Gen3, Gen4), bornes V2C Trydan, clés Wi-Fi Hoymiles, micro-onduleurs Deye, prises et compteurs Anker SOLIX, ponts Philips Hue, passerelles Delta Dore Tydom, VMC Renson Healthbox, accessoires HomeKit (Legrand, VELUX…), modules ESPHome et Tasmota, prises Kasa et caméras Reolink. Serveurs Matter et Zigbee2MQTT compris. Les prises et ampoules Tapo s'ajoutent par leur adresse."
             )}
           </DialogDescription>
         </DialogHeader>
@@ -1993,7 +1996,7 @@ function AddModuleDialog({
             {!noAddress && (
               <Input
                 id="module-host"
-                value={host}
+                value={host || (driver === "matter" ? address : "")}
                 placeholder={
                   ownPort(manifestOf(driver))
                     ? "192.168.1.30:5001"
@@ -2007,10 +2010,10 @@ function AddModuleDialog({
               disabled={
                 noAddress
                   ? addPlain.isPending
-                  : !host.trim() ||
+                  : !address ||
                     add.isPending ||
                     // A HomeKit accessory listens on a port of its own.
-                    (ownPort(manifestOf(driver)) && !/:\d+$/.test(host.trim()))
+                    (ownPort(manifestOf(driver)) && !/:\d+$/.test(address))
               }
               onClick={() => {
                 const label =
@@ -2038,16 +2041,16 @@ function AddModuleDialog({
                 }
                 // The bridge's button, or the accessory's code, as when found by the search.
                 if (pairing === "button")
-                  setLinking(typed(driver, label, host.trim()))
+                  setLinking(typed(driver, label, address))
                 else if (pairing === "code")
-                  startPairing(typed(driver, label, host.trim()))
+                  startPairing(typed(driver, label, address))
                 else if (needsMore(driver))
                   setConfiguring({
                     driver,
                     name: label,
-                    host: host.trim(),
+                    host: address,
                   })
-                else add.mutate({ driver, name: label, host: host.trim() })
+                else add.mutate({ driver, name: label, host: address })
               }}
             >
               <Plus /> {t("Ajouter")}

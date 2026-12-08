@@ -1,11 +1,13 @@
 {
   "trait": "generic.sensor",
   "version": 1,
-  "revision": 0,
+  "revision": 1,
+  "since": { "code": 1 },
   "label": { "fr": "Mesure", "en": "Measure", "es": "Medida" },
   "state": [
     { "name": "value", "type": "number", "optional": true, "unit_from": "unit", "label": { "fr": "Valeur", "en": "Value", "es": "Valor" } },
     { "name": "text", "type": "string", "optional": true, "history": false, "label": { "fr": "Valeur", "en": "Value", "es": "Valor" } },
+    {"name": "code", "type": "enum", "values": ["yes", "no", "locked", "unlocked", "unsupported"], "value_labels": {"yes": {"fr": "Oui", "en": "Yes", "es": "Sí"}, "no": {"fr": "Non", "en": "No", "es": "No"}, "locked": {"fr": "Verrouillée", "en": "Locked", "es": "Cerrada con llave"}, "unlocked": {"fr": "Déverrouillée", "en": "Unlocked", "es": "Sin cerrar"}, "unsupported": {"fr": "Pas encore pris en charge", "en": "Not supported yet", "es": "Aún no compatible"}}, "optional": true, "history": false, "label": {"fr": "État", "en": "State", "es": "Estado"}},
     { "name": "unit", "type": "string", "history": false, "optional": true, "label": { "fr": "Unité", "en": "Unit", "es": "Unidad" } }
   ],
   "actions": [],
@@ -14,7 +16,8 @@
     "primary": "value",
     "card": [
       {"widget": "value", "field": "value"},
-      {"widget": "value", "field": "text"}
+      {"widget": "value", "field": "text"},
+      {"widget": "value", "field": "code"}
     ]
   }
 }
