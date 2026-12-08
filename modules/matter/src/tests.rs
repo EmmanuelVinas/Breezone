@@ -67,6 +67,7 @@ fn devices_and_their_states() {
     );
     let s = testing::check(&m, MANIFEST);
     assert_eq!(s["server"]["devices"], 2);
+    assert_eq!(s["2/3"]["code"], "unsupported");
     assert_eq!((&s["1/2"]["on"], &s["1/2"]["brightness"], &s["1/2"]["color_temp"], &s["1/2"]["color_temp_max"]), (&json!(false), &json!(50), &json!(4000), &json!(6540)));
     assert_eq!((&s["1/3"]["on"], &s["1/4"]["open"], &s["1/5"]["temperature"]), (&json!(true), &json!(false), &json!(21.5)));
     assert_eq!((&s["2/1"]["buttons"], &s["2/4"]["position"]), (&json!(2), &json!(75)));
@@ -158,7 +159,7 @@ fn a_server_is_recognised_on_the_network() {
     testing::reset();
     testing::answer_json("GET", "http://192.168.1.40:5580/health", &json!({"version": "1.6.1", "node_count": 2}));
     let found = Matter::identify("192.168.1.40", None).unwrap();
-    assert_eq!((found.model.as_str(), found.note.as_deref()), ("Serveur Matter", Some("2 appareil(s)")));
+    assert_eq!((found.model.as_str(), found.firmware.as_deref()), ("Matter Server", Some("1.6.1")));
     testing::answer_json("GET", "http://192.168.1.41:5580/health", &json!({"status": "ok"}));
     assert!(Matter::identify("192.168.1.41", None).is_none());
 }

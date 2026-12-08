@@ -264,8 +264,9 @@ impl Driver for Matter {
             return None;
         }
         let (status, health) = host::get_json(&format!("http://{address}:5580/health"), 2000).ok()?;
-        let (version, nodes) = (health["version"].as_str()?, health["node_count"].as_u64()?);
-        (status == 200).then(|| Found { model: "Serveur Matter".into(), firmware: Some(version.into()), note: Some(format!("{nodes} appareil(s)")), ..Found::default() })
+        let version = health["version"].as_str()?;
+        health["node_count"].as_u64()?;
+        (status == 200).then(|| Found { model: "Matter Server".into(), firmware: Some(version.into()), ..Found::default() })
     }
 
     fn describe(&self) -> Result<Described> {

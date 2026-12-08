@@ -204,7 +204,7 @@ fn device(node: &Value, node_id: u64, id: u32) -> Option<Device> {
         } else if types.contains(&LEAK_DETECTOR) {
             set("sensor.leak@1", "leak", json!(v));
         } else {
-            set("generic.sensor@1", "text", json!(if v { "Oui" } else { "Non" }));
+            set("generic.sensor@1", "code", json!(if v { "yes" } else { "no" }));
         }
     }
     if e.has(SWITCH) {
@@ -212,7 +212,7 @@ fn device(node: &Value, node_id: u64, id: u32) -> Option<Device> {
     }
     // A lock is only shown: opening a door asks for more than a switch.
     if let Some(v) = e.number(DOOR_LOCK, 0) {
-        set("generic.sensor@1", "text", json!(if v == 1.0 { "Verrouillée" } else { "Déverrouillée" }));
+        set("generic.sensor@1", "code", json!(if v == 1.0 { "locked" } else { "unlocked" }));
     }
     if traits.is_empty() {
         if types.is_empty() || types.iter().all(|t| PLUMBING.contains(t)) {
@@ -220,7 +220,7 @@ fn device(node: &Value, node_id: u64, id: u32) -> Option<Device> {
         }
         // Listed among the others, so that the user sees it was paired.
         traits.push("generic.sensor@1");
-        s.insert("text".into(), json!("Pas encore pris en charge"));
+        s.insert("code".into(), json!("unsupported"));
     }
     if traits.iter().any(|t| t.starts_with("sensor.") || t.starts_with("environment.")) {
         // Half percents, on the endpoint or on the node.

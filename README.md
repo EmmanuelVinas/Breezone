@@ -143,10 +143,10 @@ Breezone controls Matter devices the way Home Assistant does: a separate [Matter
 
 1. Put `COMPOSE_PROFILES=matter` in `.env`.
 2. Run `docker compose up -d`.
-3. Add the Matter module in Breezone with the address of the host (the server listens on port 5580).
-4. Pair devices in the server's own page, `http://<host>:5580`, with their Matter code.
+3. In Breezone, Modules › Add a module, choose Matter with the address `host.docker.internal` (filled in for you).
+4. In the module's page, "Add a device" with its Matter code.
 
-The server has **no password**: anyone on your network can open port 5580 and drive your Matter devices. Never expose it to the Internet. For now the server only adds devices already on the network, for instance shared from another app (no Bluetooth pairing), and Thread devices need a Thread border router.
+The Matter server has **no password**, so it only listens on Docker's internal network (`172.17.0.1`). If that network has another address on your host, or to open the server's own page from your browser, set `MATTER_LISTEN=<address>` in `.env`; `0.0.0.0` opens it to your whole network, never expose it to the Internet. For now it only adds devices already on the network, for instance shared from another app (no Bluetooth pairing), and Thread devices need a Thread border router.
 
 ## Mobile app
 

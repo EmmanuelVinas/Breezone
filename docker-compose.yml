@@ -35,6 +35,9 @@ services:
       - zigbee_setup:/zigbee-setup
       # Albums for the « Ambience » page, read only (with BREEZONE_AMBIANCE_MUSIC=/music in .env).
       # - /path/to/music:/music:ro
+    # The Matter server (profile `matter`) is reached through the host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # The NAS budget is 300 MB for server + web UI; Breezone uses a few MB.
     mem_limit: 300m
     # On Linux, `network_mode: host` lets Breezone scan the LAN automatically.
@@ -62,7 +65,8 @@ services:
 
   # Alpha: Matter through the server Home Assistant uses, apart so that its failures stay its own. Off unless asked for
   # (COMPOSE_PROFILES=matter): it takes about 300 MB. Linux only: Matter needs the network of the host (IPv6, mDNS).
-  # Its port 5580 has no password: keep it on a network you trust.
+  # Its port 5580 has no password: it only listens on Docker's own network, where Breezone reaches it as
+  # host.docker.internal (MATTER_LISTEN to change that).
   matter:
     profiles: ["matter"]
     image: ghcr.io/matter-js/matterjs-server:${MATTER_VERSION:-stable}
@@ -71,6 +75,7 @@ services:
     network_mode: host
     environment:
       TZ: ${TZ:-Europe/Paris}
+      LISTEN_ADDRESS: ${MATTER_LISTEN:-172.17.0.1}
     volumes:
       - matter_data:/data
     mem_limit: 512m
