@@ -6,6 +6,19 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The crossfader and the volume faders of the ambience table are heard while they move, not only
+  once let go, and no longer jump back for a moment after; the wheel, or two fingers on a trackpad,
+  moves the crossfader too (web).
+- During a DJ mix played by this browser, the bass and treble knobs of the decks turn as the mix
+  moves them (web).
+
+### Fixed
+
+- A deck fading out of a DJ mix played by this browser no longer says it is muted all along the
+  mix (web).
+
 ## [0.16.0-beta.9] - 2026-12-07
 
 ### Added

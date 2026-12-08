@@ -12,7 +12,7 @@
  * Kept in the browser: its id, and per stream the playlist, the title, the volume, the sound and
  * the speed; a page opened again finds them paused.
  */
-import { useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 import { getAccessToken } from "@/lib/api"
 import { appUrl } from "@/lib/base"
 import { lang } from "@/lib/i18n"
@@ -249,6 +249,9 @@ type Player = {
   view: StreamView
   /** A title waiting, ready, to start when another stream reaches a point. */
   cue: ReturnType<typeof setInterval> | null
+  /** Until when (clock of the sound) its level, and its basses and trebles, move on their own. */
+  fadeEnd: number
+  eqEnd: number
 }
 
 /** Where a title starts (s), and the point of another stream it starts on, if any. */
@@ -315,6 +318,7 @@ function fadeTo(
     const g = p.gain.gain
     const now = context.currentTime
     const [from, to] = [g.value, level(p)]
+    p.fadeEnd = now + seconds
     g.cancelScheduledValues(now)
     if (shape === "line") {
       g.setValueAtTime(from, now)
@@ -527,6 +531,8 @@ function swapEq(p: Player, other: Player, seconds: number) {
   const now = context.currentTime
   const half = now + seconds / 2
   const end = now + seconds
+  p.eqEnd = end
+  other.eqEnd = end + 0.5
   const b = p.bass.gain
   b.cancelScheduledValues(now)
   b.setValueAtTime(BASS_CUT_DB, now)
@@ -600,6 +606,8 @@ function player(i: number): Player {
     treble: null,
     view: { ...EMPTY, ...stored(i) },
     cue: null,
+    fadeEnd: 0,
+    eqEnd: 0,
   }
   players[i] = p
   apply(p)
@@ -864,6 +872,21 @@ export const webPlayer = {
   stream(i: number): StreamView {
     return player(i).view
   },
+  /** What a stream sounds like right now, while a mix moves it on its own: still fading (its
+   * volume says where it goes, not where it is), and its basses and trebles as heard (-10 … 10). */
+  live(i: number): Live {
+    const p = player(i)
+    const now = context?.currentTime ?? 0
+    const tone = (f: BiquadFilterNode | null, set: number) =>
+      f && now < p.eqEnd
+        ? Math.max(-10, Math.min(10, Math.round(f.gain.value / DB)))
+        : set
+    return {
+      fading: now < p.fadeEnd,
+      bass: tone(p.bass, p.view.bass),
+      treble: tone(p.treble, p.view.treble),
+    }
+  },
   /** The speed of playing (1 as recorded), and whether the pitch stays: set here only. */
   setSpeed(i: number, change: { rate?: number; keepPitch?: boolean }) {
     const p = player(i)
@@ -903,6 +926,31 @@ export function localSpectrum(columns: number): number[] | null {
     out[i] = peak / 255
   }
   return out
+}
+
+export type Live = { fading: boolean; bass: number; treble: number }
+
+const LIVE_MS = 150
+
+/** A stream of this browser as heard right now, read again while a mix moves it. */
+export function useLive(i: number, on: boolean): Live {
+  const [live, setLive] = useState<Live>(() => webPlayer.live(i))
+  useEffect(() => {
+    if (!on) return
+    const read = () =>
+      setLive((was) => {
+        const now = webPlayer.live(i)
+        return was.fading === now.fading &&
+          was.bass === now.bass &&
+          was.treble === now.treble
+          ? was
+          : now
+      })
+    read()
+    const timer = setInterval(read, LIVE_MS)
+    return () => clearInterval(timer)
+  }, [i, on])
+  return live
 }
 
 /** A stream of this browser, followed. */

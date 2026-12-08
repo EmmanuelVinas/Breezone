@@ -56,6 +56,7 @@ import {
   RATE_MAX,
   RATE_MIN,
   usePlayerLink,
+  useLive,
   useStream,
   webPlayer,
 } from "@/lib/web-player"
@@ -262,6 +263,57 @@ function drag(
   el.addEventListener("pointermove", onMove)
   el.addEventListener("pointerup", onUp)
   el.addEventListener("pointercancel", onUp)
+}
+
+/** How often a slider moved sends where it is (ms), and how long it keeps showing where it was
+ * left before the server tells it (ms). */
+const LIVE_SEND_MS = 150
+const LIVE_HOLD_MS = 1500
+
+/** A slider heard while it moves: where it is shown (the hand's place first, until the server
+ * tells it), and how to move it, sent a few times a second rather than once let go. */
+function useLiveSlider(
+  value: number,
+  onCommit: (v: number) => void
+): [number, (v: number) => void] {
+  const [draft, setDraft] = useState<number | null>(null)
+  const commit = useRef(onCommit)
+  const sent = useRef<{ v: number; at: number }>({ v: value, at: 0 })
+  const pending = useRef<number | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const hold = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => {
+    commit.current = onCommit
+  })
+  useEffect(() => {
+    if (draft !== null && value === draft && pending.current === null)
+      setDraft(null)
+  }, [value, draft])
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current)
+      if (hold.current) clearTimeout(hold.current)
+    },
+    []
+  )
+  const flush = () => {
+    timer.current = null
+    const v = pending.current
+    pending.current = null
+    if (v === null || v === sent.current.v) return
+    sent.current = { v, at: Date.now() }
+    commit.current(v)
+  }
+  const move = (v: number) => {
+    setDraft(v)
+    pending.current = v
+    const wait = LIVE_SEND_MS - (Date.now() - sent.current.at)
+    if (wait <= 0) flush()
+    else timer.current ??= setTimeout(flush, wait)
+    if (hold.current) clearTimeout(hold.current)
+    hold.current = setTimeout(() => setDraft(null), LIVE_HOLD_MS)
+  }
+  return [draft ?? value, move]
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -976,8 +1028,7 @@ function Fader({
   label: string
   onCommit: (v: number) => void
 }) {
-  const [draft, setDraft] = useState<number | null>(null)
-  const v = draft ?? value
+  const [v, move] = useLiveSlider(value, onCommit)
   const lit = Math.round((v / 100) * 16)
   const meter = (
     <div className="flex flex-col-reverse gap-[3px]" aria-hidden="true">
@@ -1013,29 +1064,22 @@ function Fader({
             disabled && "pointer-events-none opacity-50"
           )}
           onKeyDown={(e) => {
-            if (e.key === "ArrowUp") onCommit(Math.min(100, value + 5))
-            if (e.key === "ArrowDown") onCommit(Math.max(0, value - 5))
+            if (e.key === "ArrowUp") move(Math.min(100, v + 5))
+            if (e.key === "ArrowDown") move(Math.max(0, v - 5))
           }}
           onPointerDown={(e) => {
             const el = e.currentTarget
-            let next = value
-            drag(
-              e,
-              (ev) => {
-                const r = el.getBoundingClientRect()
-                next = Math.round(
+            drag(e, (ev) => {
+              const r = el.getBoundingClientRect()
+              move(
+                Math.round(
                   Math.max(
                     0,
                     Math.min(100, (1 - (ev.clientY - r.top) / r.height) * 100)
                   )
                 )
-                setDraft(next)
-              },
-              () => {
-                setDraft(null)
-                if (next !== value) onCommit(next)
-              }
-            )
+              )
+            })
           }}
         >
           <i className="absolute inset-y-0 left-[calc(50%-3px)] w-1.5 rounded-full bg-muted" />
@@ -1058,6 +1102,9 @@ function Fader({
   )
 }
 
+/** Pixels of wheel for one step of the crossfader (1 %). */
+const WHEEL_PX = 4
+
 /** The crossfader: A on the left, B on the right. */
 function Crossfader({
   value,
@@ -1068,11 +1115,29 @@ function Crossfader({
   disabled?: boolean
   onCommit: (v: number) => void
 }) {
-  const [draft, setDraft] = useState<number | null>(null)
-  const v = draft ?? value
+  const [v, move] = useLiveSlider(value, onCommit)
+  const wheel = useRef<HTMLDivElement>(null)
+  // The wheel or two fingers on a trackpad move it too (towards B to the right or down); kept
+  // from scrolling the page while over it.
+  useEffect(() => {
+    const el = wheel.current
+    if (!el || disabled) return
+    let rest = 0
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      rest += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+      const steps = Math.trunc(rest / WHEEL_PX)
+      if (!steps) return
+      rest -= steps * WHEEL_PX
+      move(Math.max(0, Math.min(100, v + steps)))
+    }
+    el.addEventListener("wheel", onWheel, { passive: false })
+    return () => el.removeEventListener("wheel", onWheel)
+  })
   return (
     <div>
       <div
+        ref={wheel}
         role="slider"
         aria-label={t("Crossfader")}
         aria-valuemin={0}
@@ -1084,29 +1149,22 @@ function Crossfader({
           disabled && "pointer-events-none opacity-50"
         )}
         onKeyDown={(e) => {
-          if (e.key === "ArrowLeft") onCommit(Math.max(0, value - 5))
-          if (e.key === "ArrowRight") onCommit(Math.min(100, value + 5))
+          if (e.key === "ArrowLeft") move(Math.max(0, v - 5))
+          if (e.key === "ArrowRight") move(Math.min(100, v + 5))
         }}
         onPointerDown={(e) => {
           const el = e.currentTarget
-          let next = value
-          drag(
-            e,
-            (ev) => {
-              const r = el.getBoundingClientRect()
-              next = Math.round(
+          drag(e, (ev) => {
+            const r = el.getBoundingClientRect()
+            move(
+              Math.round(
                 Math.max(
                   0,
                   Math.min(100, ((ev.clientX - r.left) / r.width) * 100)
                 )
               )
-              setDraft(next)
-            },
-            () => {
-              setDraft(null)
-              if (next !== value) onCommit(next)
-            }
-          )
+            )
+          })
         }}
       >
         <i className="absolute inset-x-0 top-[calc(50%-4px)] h-2 rounded-full bg-linear-to-r from-primary/60 via-muted to-warning/60" />
@@ -2262,6 +2320,7 @@ function Deck({
   const link = usePlayerLink()
   const zoneNames = words(st.zone_speakers)
   const here = !!me && zoneNames.includes(me.name)
+  const live = useLive(index, here && local.playing)
   useEffect(() => {
     if (here && local.error)
       toast.error(t("Lecture impossible : « {title} »", { title: local.error }))
@@ -2308,7 +2367,8 @@ function Deck({
   const zone = zoneNames
   const heardSomewhere = zone.length > 0
   /* Played here but not heard: the crossfader, the deck's volume or the main one is at nothing. */
-  const silent = here && playing && (local.volume === 0 || local.muted)
+  const silent =
+    here && playing && !live.fading && (local.volume === 0 || local.muted)
   const usable = d.can_control && d.available
   const send = (action: string, params: Record<string, unknown> = {}) =>
     act.mutate({ d, trait: "audio.deck", action, params })
@@ -2652,7 +2712,7 @@ function Deck({
             )}
             <Knob
               label={t("Graves")}
-              value={num(s.bass) ?? 0}
+              value={here && playing ? live.bass : (num(s.bass) ?? 0)}
               min={-10}
               max={10}
               signed
@@ -2662,7 +2722,7 @@ function Deck({
             />
             <Knob
               label={t("Aigus")}
-              value={num(s.treble) ?? 0}
+              value={here && playing ? live.treble : (num(s.treble) ?? 0)}
               min={-10}
               max={10}
               signed
