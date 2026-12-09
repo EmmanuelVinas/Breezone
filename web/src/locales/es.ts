@@ -1,5 +1,24 @@
 // Spanish texts of the web UI, keyed by the French text (src/lib/i18n.ts).
 const es: Record<string, string> = {
+  "Réseau Thread": "Red Thread",
+  "Les appareils Thread passent par le routeur de bordure de la maison.":
+    "Los dispositivos Thread pasan por el router de borde de la casa.",
+  Joignable: "Accesible",
+  "Aucune route": "Sin ruta",
+  "Service arrêté": "Servicio detenido",
+  "Réseau Thread {n}": "Red Thread {n}",
+  "Sans fin": "Sin fin",
+  "Valable encore {n} s": "Válida {n} s más",
+  "Valable encore {n} min": "Válida {n} min más",
+  "Par le routeur de bordure {router} · interface {name}":
+    "A través del router de borde {router} · interfaz {name}",
+  "Plusieurs réseaux Thread distincts : les appareils de chacun ne se voient pas entre eux. Mieux vaut n'en garder qu'un.":
+    "Varias redes Thread distintas: los dispositivos de una no ven los de otra. Mejor conservar solo una.",
+  "Aucun routeur de bordure Thread ne s'est annoncé sur le réseau local. Vérifiez qu'une enceinte, un boîtier TV ou un coordinateur faisant routeur de bordure est allumé sur le même réseau que Breezone, et que l'IPv6 est activé sur la box.":
+    "Ningún router de borde Thread se ha anunciado en la red local. Compruebe que un altavoz, un decodificador de TV o un coordinador que haga de router de borde esté encendido en la misma red que Breezone, y que IPv6 esté activado en el router.",
+  "Le service Thread n'est pas lancé. Sur certains serveurs, les appareils Thread restent injoignables sans lui : il pose les routes que les routeurs de bordure annoncent. Il démarre avec le profil Matter du fichier docker-compose.":
+    "El servicio Thread no está en marcha. En algunos servidores, los dispositivos Thread quedan inaccesibles sin él: establece las rutas que anuncian los routers de borde. Arranca con el perfil Matter del archivo docker-compose.",
+  "Ouvrir le guide": "Abrir la guía",
   "Coordinateur Zigbee": "Coordinador Zigbee",
   "Si le coordinateur a changé d'adresse, donnez la nouvelle : le réseau Zigbee et ses appareils sont gardés.":
     "Si la dirección del coordinador ha cambiado, indique la nueva: se conservan la red Zigbee y sus dispositivos.",

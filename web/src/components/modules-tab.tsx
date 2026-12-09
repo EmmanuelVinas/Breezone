@@ -66,6 +66,7 @@ import {
   ZigbeeSetupCard,
 } from "@/components/zigbee-setup"
 import { AddNetworkDevice, NetworkView } from "@/components/network-view"
+import { holdsThread, ThreadCard } from "@/components/thread-card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   AddWithConfig,
@@ -1314,7 +1315,8 @@ function WithNetwork({
         <AddNetworkDevice gateway={gateway} />
       </div>
       <TabsContent value="devices">{children}</TabsContent>
-      <TabsContent value="network">
+      <TabsContent value="network" className="grid gap-4">
+        {holdsThread(gateway) && <ThreadCard />}
         <NetworkView gateway={gateway} devices={devices} />
       </TabsContent>
     </Tabs>

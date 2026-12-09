@@ -1819,6 +1819,18 @@ export type ZWaveSetup = {
   requested: boolean
 }
 
+export type ThreadRoutes = {
+  /** The service that keeps the routes runs. */
+  available: boolean
+  routes: {
+    prefix: string
+    router: string
+    interface: string
+    /** Seconds left unless announced again; null for ever. */
+    expires_in: number | null
+  }[]
+}
+
 export type ZigbeeSetup = {
   available: boolean
   configured: boolean
@@ -2147,6 +2159,8 @@ export const api = {
   sources: () => request<SourceView[]>("GET", "/api/sources"),
   /** Zigbee in the radio container, to turn it on from the settings. */
   zigbeeSetup: () => request<ZigbeeSetup>("GET", "/api/zigbee/setup"),
+  /** The routes to the Thread networks of the border routers in the home. */
+  threadRoutes: () => request<ThreadRoutes>("GET", "/api/thread"),
   zwaveSetup: () => request<ZWaveSetup>("GET", "/api/zwave/setup"),
   startZWave: (serial: string) =>
     request<ZWaveSetup>("POST", "/api/zwave/setup", { serial }),
