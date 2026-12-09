@@ -633,6 +633,31 @@ pub mod host {
         imp::lan_url(path).map_err(Error::Invalid)
     }
 
+    /// A certificate of the module's own to show a device that knows its clients so (an Android
+    /// TV): an RSA key of 2048 bits and its certificate signed by itself, named `name`, in PEM:
+    /// (certificate, key). Made anew at each call: keep it (in the secret of the source) for as
+    /// long as the device must know it. Interface 1.11: `"requires": {"api": "^1.11"}`.
+    pub fn tls_identity(name: &str) -> Result<(String, String)> {
+        imp::tls_identity(name).map_err(Error::Unreachable)
+    }
+
+    /// A `tls://host:port` subscription to a device of the local network where the module shows
+    /// its certificate (`tls_identity`). Interface 1.11.
+    pub fn subscribe_tls(url: &str, certificate: &str, key: &str) -> Result<u32> {
+        imp::subscribe_tls(url, certificate, key).map_err(Error::Unreachable)
+    }
+
+    /// The RSA public key (modulus, exponent: big-endian, without leading zeros) of the
+    /// certificate the device showed on a `subscribe_tls` subscription. Interface 1.11.
+    pub fn peer_rsa_key(subscription: u32) -> Result<(Vec<u8>, Vec<u8>)> {
+        imp::rsa_key(subscription, "").map_err(Error::Invalid)
+    }
+
+    /// The RSA public key of a certificate in PEM (one of `tls_identity`). Interface 1.11.
+    pub fn rsa_key(certificate: &str) -> Result<(Vec<u8>, Vec<u8>)> {
+        imp::rsa_key(0, certificate).map_err(Error::Invalid)
+    }
+
     #[cfg(target_arch = "wasm32")]
     mod imp {
         use crate::bindings::breezone::module::host as h;
@@ -730,6 +755,18 @@ pub mod host {
         pub fn lan_url(path: &str) -> Result<String, String> {
             h::lan_url(path)
         }
+
+        pub fn tls_identity(name: &str) -> Result<(String, String), String> {
+            h::tls_identity(name)
+        }
+
+        pub fn subscribe_tls(url: &str, certificate: &str, key: &str) -> Result<u32, String> {
+            h::subscribe_tls(url, certificate, key)
+        }
+
+        pub fn rsa_key(subscription: u32, certificate: &str) -> Result<(Vec<u8>, Vec<u8>), String> {
+            h::rsa_key(subscription, certificate)
+        }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -779,6 +816,10 @@ pub mod testing {
         /// Where Breezone answers on the local network (`host::lan_url`), when known.
         lan_base: Option<String>,
         now: Option<i64>,
+        /// The RSA keys `host::rsa_key` gives: of the device (`subscribe_tls`), of a certificate.
+        peer_key: Option<(Vec<u8>, Vec<u8>)>,
+        own_key: Option<(Vec<u8>, Vec<u8>)>,
+        identities: u32,
     }
 
     thread_local! {
@@ -885,6 +926,15 @@ pub mod testing {
     /// Where Breezone answers on the local network (`http://192.168.1.10:8427`), for `host::lan_url`.
     pub fn set_lan_base(base: &str) {
         with(|b| b.lan_base = Some(base.to_string()));
+    }
+
+    /// The RSA keys (modulus, exponent) `host::rsa_key` gives: the device's, shown on a
+    /// `subscribe_tls` subscription, and the one of any certificate in PEM (`tls_identity`'s).
+    pub fn set_rsa_keys(device: (Vec<u8>, Vec<u8>), own: (Vec<u8>, Vec<u8>)) {
+        with(|b| {
+            b.peer_key = Some(device);
+            b.own_key = Some(own);
+        });
     }
 
     /// The time `host::now` gives (unix seconds), instead of the clock.
@@ -1007,6 +1057,27 @@ pub mod testing {
                 return Err(format!("{path}: not a path of what Breezone serves (/media/…)"));
             }
             with(|b| b.lan_base.clone()).map(|base| format!("{base}{path}")).ok_or_else(|| "the address of Breezone on the local network is unknown".to_string())
+        }
+
+        /// A certificate and key of the bench: PEM in name only, numbered.
+        pub fn tls_identity(name: &str) -> Result<(String, String), String> {
+            let n = with(|b| {
+                b.identities += 1;
+                b.identities
+            });
+            Ok((format!("-----BEGIN CERTIFICATE-----\n{name} {n}\n-----END CERTIFICATE-----\n"), format!("-----BEGIN PRIVATE KEY-----\n{n}\n-----END PRIVATE KEY-----\n")))
+        }
+
+        pub fn subscribe_tls(url: &str, certificate: &str, _key: &str) -> Result<u32, String> {
+            if !certificate.contains("BEGIN CERTIFICATE") {
+                return Err("certificate: none in this PEM".into());
+            }
+            with(|b| b.requests.push(format!("SUBSCRIBE-TLS {url}")));
+            subscribe(url)
+        }
+
+        pub fn rsa_key(subscription: u32, _certificate: &str) -> Result<(Vec<u8>, Vec<u8>), String> {
+            with(|b| if subscription == 0 { b.own_key.clone() } else { b.peer_key.clone() }).ok_or_else(|| "no RSA key on the bench (testing::set_rsa_keys)".to_string())
         }
 
         /// The bench does not wait: it counts.

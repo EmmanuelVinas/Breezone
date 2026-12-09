@@ -142,6 +142,10 @@ const has = (m: ModuleManifest | undefined, call: string) =>
   !!m?.optional_calls?.includes(call)
 
 /** A product typed by its address, as if the search had found it (a Hue bridge, a HomeKit accessory). */
+/** The characters of a typed code that count: digits, or hexadecimal ones. */
+const codeChars = (code: string, alphabet: "digits" | "hex") =>
+  code.replace(alphabet === "hex" ? /[^0-9a-f]/gi : /\D/g, "")
+
 function typed(driver: string, label: string, host: string): FoundProduct {
   return {
     brand: driver,
@@ -970,6 +974,21 @@ const DRIVER: Record<
       "Le téléviseur ne dit pas quelle entrée il affiche. Breezone le rallume par le réseau (Wake-on-LAN) : activez « Allumer avec le mobile » dans ses réglages réseau. Si la demande d'autorisation n'apparaît pas ou revient à chaque fois : Réglages › Général › Gestionnaire de périphériques externes › Gestionnaire de connexion des périphériques, « Notification d'accès » sur « Première fois seulement »."
     ),
   },
+  androidtv: {
+    icon: Tv,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "Service de télécommande d'Android TV (ports 6466 et 6467, comme l'application Google TV) : appairé avec le code affiché sur le téléviseur, sans compte Google"
+    ),
+    every: t("toutes les 5 s"),
+    reads: t("allumé ou en veille, volume, son coupé, application en cours"),
+    writes: t(
+      "marche et arrêt, volume, son coupé, application à lancer, touches de la télécommande"
+    ),
+    note: t(
+      "Le téléviseur ne dit pas quelle entrée il affiche, ni la liste de ses applications : Breezone propose les plus courantes. En veille profonde il n'est plus joignable : pour le rallumer depuis Breezone, gardez son service réseau actif en veille (TCL : Réglages › Système › Alimentation › « Service sans écran »)."
+    ),
+  },
   wled: {
     icon: Lightbulb,
     tone: "bg-warning/15 text-warning",
@@ -1769,6 +1788,20 @@ function AddModuleDialog({
     onError: (e) => toast.error(errorText(e)),
   })
   const [code, setCode] = useState("")
+  // The code the module asks for: HomeKit's 8 digits unless its manifest says otherwise.
+  const pairingCode = pairing
+    ? manifestOf(pairing.driver)?.pairing_code
+    : undefined
+  const codeShape = {
+    length: pairingCode?.length ?? 8,
+    alphabet: pairingCode?.alphabet ?? "digits",
+    placeholder: pairingCode
+      ? (pairingCode.alphabet === "hex" ? "A1B2C3D4E5F6" : "1234567890").slice(
+          0,
+          pairingCode.length
+        )
+      : "123-45-678",
+  }
   const start = useMutation({
     mutationFn: (p: FoundProduct) =>
       api.pairingStep<void>(p.driver, "start", {
@@ -1919,7 +1952,7 @@ function AddModuleDialog({
           <DialogTitle>{t("Ajouter un module")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Breezone cherche sur le réseau les produits qu'il sait piloter : WebServers Airzone, Shelly, bornes V2C Trydan, clés Wi-Fi Hoymiles, micro-onduleurs Deye, prises et compteurs Anker SOLIX, ponts Philips Hue, passerelles Delta Dore Tydom, VMC Renson Healthbox, accessoires HomeKit (Legrand, VELUX…), modules ESPHome et Tasmota, prises Kasa et caméras Reolink. Serveurs Matter, Zigbee2MQTT et brokers MQTT compris. Les prises et ampoules Tapo s'ajoutent par leur adresse."
+              "Breezone cherche sur le réseau les produits qu'il sait piloter : WebServers Airzone, Shelly, bornes V2C Trydan, clés Wi-Fi Hoymiles, micro-onduleurs Deye, prises et compteurs Anker SOLIX, ponts Philips Hue, passerelles Delta Dore Tydom, VMC Renson Healthbox, accessoires HomeKit (Legrand, VELUX…), modules ESPHome et Tasmota, prises Kasa, caméras Reolink et téléviseurs LG, Samsung et Android TV. Serveurs Matter, Zigbee2MQTT et brokers MQTT compris. Les prises et ampoules Tapo s'ajoutent par leur adresse."
             )}
           </DialogDescription>
         </DialogHeader>
@@ -2035,9 +2068,11 @@ function AddModuleDialog({
                 })}
               </div>
               <p className="text-xs text-muted-foreground">
-                {t(
-                  "Saisissez le code HomeKit à 8 chiffres : celui qui vient de s'afficher sur l'écran de l'appareil s'il en a un, sinon celui imprimé sur l'appareil ou sa notice. Rien ne change dans l'application du fabricant : vos équipements restent configurés comme aujourd'hui."
-                )}
+                {pairingCode?.help
+                  ? pairingCode.help[lang()]
+                  : t(
+                      "Saisissez le code HomeKit à 8 chiffres : celui qui vient de s'afficher sur l'écran de l'appareil s'il en a un, sinon celui imprimé sur l'appareil ou sa notice. Rien ne change dans l'application du fabricant : vos équipements restent configurés comme aujourd'hui."
+                    )}
               </p>
               {start.isPending ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -2049,11 +2084,13 @@ function AddModuleDialog({
                   <Input
                     value={code}
                     autoFocus
-                    inputMode="numeric"
+                    inputMode={
+                      codeShape.alphabet === "hex" ? "text" : "numeric"
+                    }
                     autoComplete="off"
-                    placeholder="123-45-678"
-                    aria-label={t("Code HomeKit")}
-                    className="w-40 font-mono"
+                    placeholder={codeShape.placeholder}
+                    aria-label={t("Code d'appairage")}
+                    className="w-40 font-mono uppercase"
                     onChange={(e) => setCode(e.target.value)}
                   />
                   <Button
@@ -2061,7 +2098,8 @@ function AddModuleDialog({
                     disabled={
                       pair.isPending ||
                       !start.isSuccess ||
-                      code.replace(/\D/g, "").length !== 8
+                      codeChars(code, codeShape.alphabet).length !==
+                        codeShape.length
                     }
                   >
                     {pair.isPending ? (

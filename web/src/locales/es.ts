@@ -921,6 +921,14 @@ const es: Record<string, string> = {
   "toutes les 30 s (la clé supporte mal les relevés fréquents)":
     "cada 30 s (la llave soporta mal las lecturas frecuentes)",
   "toutes les 5 s": "cada 5 s",
+  "Service de télécommande d'Android TV (ports 6466 et 6467, comme l'application Google TV) : appairé avec le code affiché sur le téléviseur, sans compte Google":
+    "Servicio de mando de Android TV (puertos 6466 y 6467, como la aplicación Google TV): emparejado con el código que muestra el televisor, sin cuenta de Google",
+  "allumé ou en veille, volume, son coupé, application en cours":
+    "encendido o en espera, volumen, silencio, aplicación en curso",
+  "marche et arrêt, volume, son coupé, application à lancer, touches de la télécommande":
+    "encendido y apagado, volumen, silencio, aplicación que abrir, teclas del mando",
+  "Le téléviseur ne dit pas quelle entrée il affiche, ni la liste de ses applications : Breezone propose les plus courantes. En veille profonde il n'est plus joignable : pour le rallumer depuis Breezone, gardez son service réseau actif en veille (TCL : Réglages › Système › Alimentation › « Service sans écran »).":
+    "El televisor no dice qué entrada muestra ni la lista de sus aplicaciones: Breezone propone las más comunes. En espera profunda ya no se puede alcanzar: para encenderlo desde Breezone, mantenga su servicio de red activo en espera (TCL: Ajustes › Sistema › Energía › «Servicio sin pantalla»).",
   "Surplus solaire": "Excedente solar",
   "Puissance de charge et surplus solaire disponible":
     "Potencia de carga y excedente solar disponible",
@@ -1005,7 +1013,7 @@ const es: Record<string, string> = {
   "Saisissez le code HomeKit à 8 chiffres : celui qui vient de s'afficher sur l'écran de l'appareil s'il en a un, sinon celui imprimé sur l'appareil ou sa notice. Rien ne change dans l'application du fabricant : vos équipements restent configurés comme aujourd'hui.":
     "Escriba el código HomeKit de 8 cifras: el que acaba de aparecer en la pantalla del aparato si tiene una; si no, el impreso en el aparato o su manual. Nada cambia en la aplicación del fabricante: sus equipos siguen configurados como hoy.",
   "Démarrage de l'appairage…": "Iniciando el emparejamiento…",
-  "Code HomeKit": "Código HomeKit",
+  "Code d'appairage": "Código de emparejamiento",
   Lumières: "Luces",
   "ne répond pas": "no responde",
   éteinte: "apagada",
@@ -2185,8 +2193,8 @@ const es: Record<string, string> = {
   "toutes les 30 min": "cada 30 min",
   "puissance prévue maintenant, production prévue aujourd'hui, restant à produire et demain":
     "potencia prevista ahora, producción prevista hoy, la que queda y mañana",
-  "Breezone cherche sur le réseau les produits qu'il sait piloter : WebServers Airzone, Shelly, bornes V2C Trydan, clés Wi-Fi Hoymiles, micro-onduleurs Deye, prises et compteurs Anker SOLIX, ponts Philips Hue, passerelles Delta Dore Tydom, VMC Renson Healthbox, accessoires HomeKit (Legrand, VELUX…), modules ESPHome et Tasmota, prises Kasa et caméras Reolink. Serveurs Matter, Zigbee2MQTT et brokers MQTT compris. Les prises et ampoules Tapo s'ajoutent par leur adresse.":
-    "Breezone busca en la red los productos que sabe controlar: WebServers Airzone, Shelly, cargadores V2C Trydan, llaves Wi-Fi Hoymiles, microinversores Deye, enchufes y contadores Anker SOLIX, puentes Philips Hue, pasarelas Delta Dore Tydom, ventilación Renson Healthbox, accesorios HomeKit (Legrand, VELUX…), módulos ESPHome y Tasmota, enchufes Kasa y cámaras Reolink. Incluidos los servidores Matter y Zigbee2MQTT y los brokers MQTT. Los enchufes y bombillas Tapo se añaden por su dirección.",
+  "Breezone cherche sur le réseau les produits qu'il sait piloter : WebServers Airzone, Shelly, bornes V2C Trydan, clés Wi-Fi Hoymiles, micro-onduleurs Deye, prises et compteurs Anker SOLIX, ponts Philips Hue, passerelles Delta Dore Tydom, VMC Renson Healthbox, accessoires HomeKit (Legrand, VELUX…), modules ESPHome et Tasmota, prises Kasa, caméras Reolink et téléviseurs LG, Samsung et Android TV. Serveurs Matter, Zigbee2MQTT et brokers MQTT compris. Les prises et ampoules Tapo s'ajoutent par leur adresse.":
+    "Breezone busca en la red los productos que sabe controlar: WebServers Airzone, Shelly, cargadores V2C Trydan, llaves Wi-Fi Hoymiles, microinversores Deye, enchufes y contadores Anker SOLIX, puentes Philips Hue, pasarelas Delta Dore Tydom, ventilación Renson Healthbox, accesorios HomeKit (Legrand, VELUX…), módulos ESPHome y Tasmota, enchufes Kasa, cámaras Reolink y televisores LG, Samsung y Android TV. Incluidos los servidores Matter y Zigbee2MQTT y los brokers MQTT. Los enchufes y bombillas Tapo se añaden por su dirección.",
   Capteurs: "Sensores",
   "Personne détectée": "Persona detectada",
   "Véhicule détecté": "Vehículo detectado",

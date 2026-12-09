@@ -46,6 +46,7 @@ que la climatisation.
 | Prises, télécommandes IR et RF | **Broadlink** : prises SP (avec leur puissance quand elles la mesurent), multiprises MP1, télécommandes RM mini 3, RM pro et RM4 (codes IR appris dans Breezone, RF aussi sur les modèles pro, ou importés ; température et humidité), capteurs A1 | UDP local chiffré, sans compte Broadlink |
 | Enceintes | **Sonos** (S1 et S2) : lecture, volume, favoris et groupes de tout le réseau Sonos | API locale des enceintes, sans compte Sonos |
 | Téléviseurs | **LG webOS** (2014 et après) et **Samsung** Tizen (2016 et après) : allumage (Wake-on-LAN) et extinction, volume, entrées, applications et télécommande | API locale du téléviseur, accepté une fois sur son écran ; sans compte LG ni Samsung |
+| Téléviseurs et boîtiers **Android TV / Google TV** (TCL, Sony, Philips, Hisense, Xiaomi, Chromecast avec Google TV, Nvidia Shield…) | Marche, volume, son coupé, applications courantes et télécommande | Service de télécommande du téléviseur (comme l'application Google TV), appairé une fois avec le code qu'il affiche ; sans compte Google |
 | Ventilation | **Renson Healthbox 3.0** | API locale : débit par pièce, boost, profils ; humidité, CO₂ et COV par pièce avec la clé API Renson |
 
 **D'autres arrivent**, choisis pour leur popularité, leur accès local et leur simplicité d'ajout :

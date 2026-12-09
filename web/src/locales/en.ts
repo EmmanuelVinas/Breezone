@@ -912,6 +912,14 @@ const en: Record<string, string> = {
   "toutes les 30 s (la clé supporte mal les relevés fréquents)":
     "every 30 s (the stick copes badly with frequent readings)",
   "toutes les 5 s": "every 5 s",
+  "Service de télécommande d'Android TV (ports 6466 et 6467, comme l'application Google TV) : appairé avec le code affiché sur le téléviseur, sans compte Google":
+    "Android TV's remote service (ports 6466 and 6467, as the Google TV app): paired with the code the TV shows, without a Google account",
+  "allumé ou en veille, volume, son coupé, application en cours":
+    "on or in standby, volume, muted, current app",
+  "marche et arrêt, volume, son coupé, application à lancer, touches de la télécommande":
+    "on and off, volume, mute, app to launch, remote keys",
+  "Le téléviseur ne dit pas quelle entrée il affiche, ni la liste de ses applications : Breezone propose les plus courantes. En veille profonde il n'est plus joignable : pour le rallumer depuis Breezone, gardez son service réseau actif en veille (TCL : Réglages › Système › Alimentation › « Service sans écran »).":
+    "The TV tells neither the input it shows nor the list of its apps: Breezone offers the most common ones. In deep standby it can no longer be reached: to turn it on from Breezone, keep its network service on in standby (TCL: Settings › System › Power › « Screenless service »).",
   "Surplus solaire": "Solar surplus",
   "Puissance de charge et surplus solaire disponible":
     "Charging power and available solar surplus",
@@ -995,7 +1003,7 @@ const en: Record<string, string> = {
   "Saisissez le code HomeKit à 8 chiffres : celui qui vient de s'afficher sur l'écran de l'appareil s'il en a un, sinon celui imprimé sur l'appareil ou sa notice. Rien ne change dans l'application du fabricant : vos équipements restent configurés comme aujourd'hui.":
     "Type the 8-digit HomeKit code: the one just shown on the device's screen if it has one, else the one printed on the device or its manual. Nothing changes in the manufacturer's app: your equipment stays set up as it is.",
   "Démarrage de l'appairage…": "Starting the pairing…",
-  "Code HomeKit": "HomeKit code",
+  "Code d'appairage": "Pairing code",
   Lumières: "Lights",
   "ne répond pas": "not answering",
   éteinte: "off",
@@ -2160,8 +2168,8 @@ const en: Record<string, string> = {
   "toutes les 30 min": "every 30 min",
   "puissance prévue maintenant, production prévue aujourd'hui, restant à produire et demain":
     "power expected now, production expected today, still to come and tomorrow",
-  "Breezone cherche sur le réseau les produits qu'il sait piloter : WebServers Airzone, Shelly, bornes V2C Trydan, clés Wi-Fi Hoymiles, micro-onduleurs Deye, prises et compteurs Anker SOLIX, ponts Philips Hue, passerelles Delta Dore Tydom, VMC Renson Healthbox, accessoires HomeKit (Legrand, VELUX…), modules ESPHome et Tasmota, prises Kasa et caméras Reolink. Serveurs Matter, Zigbee2MQTT et brokers MQTT compris. Les prises et ampoules Tapo s'ajoutent par leur adresse.":
-    "Breezone looks on the network for the products it can drive: Airzone WebServers, Shelly, V2C Trydan chargers, Hoymiles Wi-Fi sticks, Deye micro-inverters, Anker SOLIX plugs and meters, Philips Hue bridges, Delta Dore Tydom gateways, Renson Healthbox ventilation, HomeKit accessories (Legrand, VELUX…), ESPHome and Tasmota modules, Kasa plugs and Reolink cameras. Matter and Zigbee2MQTT servers and MQTT brokers included. Tapo plugs and bulbs are added by their address.",
+  "Breezone cherche sur le réseau les produits qu'il sait piloter : WebServers Airzone, Shelly, bornes V2C Trydan, clés Wi-Fi Hoymiles, micro-onduleurs Deye, prises et compteurs Anker SOLIX, ponts Philips Hue, passerelles Delta Dore Tydom, VMC Renson Healthbox, accessoires HomeKit (Legrand, VELUX…), modules ESPHome et Tasmota, prises Kasa, caméras Reolink et téléviseurs LG, Samsung et Android TV. Serveurs Matter, Zigbee2MQTT et brokers MQTT compris. Les prises et ampoules Tapo s'ajoutent par leur adresse.":
+    "Breezone looks on the network for the products it can drive: Airzone WebServers, Shelly, V2C Trydan chargers, Hoymiles Wi-Fi sticks, Deye micro-inverters, Anker SOLIX plugs and meters, Philips Hue bridges, Delta Dore Tydom gateways, Renson Healthbox ventilation, HomeKit accessories (Legrand, VELUX…), ESPHome and Tasmota modules, Kasa plugs, Reolink cameras and LG, Samsung and Android TV TVs. Matter and Zigbee2MQTT servers and MQTT brokers included. Tapo plugs and bulbs are added by their address.",
   Capteurs: "Sensors",
   "Personne détectée": "Person detected",
   "Véhicule détecté": "Vehicle detected",

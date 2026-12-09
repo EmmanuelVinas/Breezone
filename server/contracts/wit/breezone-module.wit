@@ -26,7 +26,9 @@
 // protocol of its own over TLS: the real certificate of a service, the own one of a device of the
 // local network). Version 1.10: `udp://host:port` subscriptions (each `send` one datagram, each
 // datagram received to `on-message`; to a broadcast address only with the manifest's
-// `permissions.network.udp_broadcast`: Wake-on-LAN, devices that answer only that way).
+// `permissions.network.udp_broadcast`: Wake-on-LAN, devices that answer only that way). Version
+// 1.11: `host.tls-identity`, `host.subscribe-tls` and `host.rsa-key` (a device of the local network
+// that knows its clients by their certificate: an Android TV).
 package breezone:module@1.0.0;
 
 interface types {
@@ -270,6 +272,22 @@ interface host {
     /// the path. Refused while that address is unknown (a container whose address nobody gave)
     /// and for any other path (1.8).
     lan-url: func(path: string) -> result<string, string>;
+
+    /// A certificate of its own for the module to show a device (1.11): an RSA key of 2048 bits and
+    /// its certificate signed by itself, named `name`, in PEM: (certificate, key). Made anew at
+    /// each call: the module keeps it (in the secret of its source) for as long as the device must
+    /// know it.
+    tls-identity: func(name: string) -> result<tuple<string, string>, string>;
+
+    /// A `tls://host:port` subscription to a device of the local network, where the module shows
+    /// its certificate and key (`tls-identity`, in PEM) (1.11). The device's own certificate is
+    /// accepted, as for `tls://`.
+    subscribe-tls: func(url: string, certificate: string, key: string) -> result<u32, string>;
+
+    /// The RSA public key (modulus, exponent: big-endian, without leading zeros) of the certificate
+    /// the device showed on a `subscribe-tls` subscription (`subscription`), or of a certificate
+    /// in PEM (`certificate`, when `subscription` is 0) (1.11).
+    rsa-key: func(subscription: u32, certificate: string) -> result<tuple<list<u8>, list<u8>>, string>;
 }
 
 interface driver {

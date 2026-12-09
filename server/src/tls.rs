@@ -265,6 +265,53 @@ pub fn client_config(device: bool) -> Option<rustls::ClientConfig> {
     Some(rustls::ClientConfig::builder_with_provider(provider()).with_safe_default_protocol_versions().ok()?.with_root_certificates(roots).with_no_client_auth())
 }
 
+/// TLS towards a device of the local network (its own certificate accepted) showing a certificate
+/// of Breezone's own (`identity`, in PEM: a device that knows its clients so, as an Android TV).
+#[cfg(feature = "wasm")]
+pub fn identity_config(certificate: &str, key: &str) -> Result<rustls::ClientConfig, String> {
+    use rustls::pki_types::pem::PemObject;
+    use rustls::pki_types::PrivateKeyDer;
+    let chain: Vec<CertificateDer<'static>> = CertificateDer::pem_slice_iter(certificate.as_bytes()).collect::<Result<_, _>>().map_err(|e| format!("certificate: {e}"))?;
+    if chain.is_empty() {
+        return Err("certificate: none in this PEM".into());
+    }
+    let key = PrivateKeyDer::from_pem_slice(key.as_bytes()).map_err(|e| format!("key: {e}"))?;
+    rustls::ClientConfig::builder_with_provider(provider())
+        .with_safe_default_protocol_versions()
+        .map_err(|e| e.to_string())?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(Device { provider: provider() }))
+        .with_client_auth_cert(chain, key)
+        .map_err(|e| e.to_string())
+}
+
+/// A certificate of Breezone's own to show a device: an RSA key of 2048 bits (what an Android TV
+/// asks) and its certificate signed by itself, valid ten years: (certificate, key) in PEM.
+#[cfg(feature = "wasm")]
+pub fn new_identity(name: &str) -> Result<(String, String), String> {
+    use rsa::pkcs8::{EncodePrivateKey, LineEnding};
+    let key = rsa::PrivateKey::new(&mut rand::rng(), 2048).map_err(|e| e.to_string())?;
+    let pem = key.to_pkcs8_pem(LineEnding::LF).map_err(|e| e.to_string())?;
+    let pair = rcgen::KeyPair::from_pkcs8_pem_and_sign_algo(&pem, &rcgen::PKCS_RSA_SHA256).map_err(|e| e.to_string())?;
+    let mut params = rcgen::CertificateParams::new(Vec::<String>::new()).map_err(|e| e.to_string())?;
+    params.distinguished_name.push(rcgen::DnType::CommonName, name);
+    params.not_before = rcgen::date_time_ymd(2025, 1, 1);
+    params.not_after = rcgen::date_time_ymd(2045, 1, 1);
+    let cert = params.self_signed(&pair).map_err(|e| e.to_string())?;
+    Ok((cert.pem(), pem.to_string()))
+}
+
+/// The RSA public key of a certificate (DER): its modulus and exponent, big-endian, without the
+/// leading zeros of DER.
+#[cfg(feature = "wasm")]
+pub fn rsa_key(der: &[u8]) -> Result<(Vec<u8>, Vec<u8>), String> {
+    use x509_parser::public_key::PublicKey;
+    let (_, parsed) = x509_parser::parse_x509_certificate(der).map_err(|e| e.to_string())?;
+    let Ok(PublicKey::RSA(key)) = parsed.public_key().parsed() else { return Err("not an RSA key".into()) };
+    let trim = |b: &[u8]| b.iter().position(|x| *x != 0).map_or_else(Vec::new, |i| b[i..].to_vec());
+    Ok((trim(key.modulus), trim(key.exponent)))
+}
+
 #[cfg(all(test, feature = "wasm"))]
 mod device_tests {
     use super::*;

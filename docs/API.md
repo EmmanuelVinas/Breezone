@@ -374,7 +374,7 @@ jamais renvoyés ; absents ou vides à la modification, ils restent tels quels. 
 
 | POST 👑 | `/api/sources/{id}/refresh` | Relire maintenant |
 | POST 👑 | `/api/sources/{id}/locate` | Chercher son matériel sur le réseau par son identité (`device_id`) et le suivre s'il a changé d'adresse (« Rechercher ») → la source et `moved` |
-| POST 👑 | `/api/modules/{id}/pairing` | `{step, input, name?}` : une étape de l'appairage d'un module dont le manifeste dit `pairing` `button` ou `code` → `204` tant qu'il continue, `201` et la source ajoutée une fois fini. `button` (pont Philips Hue) : étape `link` `{host}`, bouton non pressé → 409 (`code` : `button`). `code` (accessoire HomeKit, `host` « ip:port ») : `start` `{host, flags?}` (un accessoire à écran montre son code), puis `finish` `{host, code, flags?}` (code à 8 chiffres ; incorrect, trop d'essais, déjà appairé ailleurs → 422 avec l'explication), ou `cancel` `{host}`. Module sans étapes → 400, inconnu → 404 |
+| POST 👑 | `/api/modules/{id}/pairing` | `{step, input, name?}` : une étape de l'appairage d'un module dont le manifeste dit `pairing` `button` ou `code` → `204` tant qu'il continue, `201` et la source ajoutée une fois fini. `button` (pont Philips Hue) : étape `link` `{host}`, bouton non pressé → 409 (`code` : `button`). `code` (accessoire HomeKit, `host` « ip:port ») : `start` `{host, flags?}` (un accessoire à écran montre son code), puis `finish` `{host, code, flags?}` (code à 8 chiffres, ou celui que dit `pairing_code` du manifeste : longueur, chiffres ou hexadécimal, texte d'aide ; un téléviseur Android TV affiche 6 caractères hexadécimaux ; incorrect, trop d'essais, déjà appairé ailleurs → 422 avec l'explication), ou `cancel` `{host}`. Module sans étapes → 400, inconnu → 404 |
 
 | POST 👑 | `/api/discovery/products` | `{subnet?}` → `{subnet, duration_ms, products:[{brand, driver, model, host, port, mac, device_id, firmware, note, supported, added}]}` : tous les produits pris en charge du réseau (WebServers Airzone, Shelly…), identifiés jusqu'au modèle, et s'ils sont déjà ajoutés ; un produit dont le module n'est pas installé mais publié dans une source de modules (trouvé par les indices `discovery.http` de son manifeste, sans exécuter le module) porte `install:{repository, repository_name, official, version}` : l'installer (`POST /api/modules`) puis relancer la recherche |
 
@@ -427,6 +427,18 @@ en veille, ce qui donne `on`), `app` (application en cours, par l'API REST du po
 (extinction par la touche Power ; allumage par Wake-on-LAN à l'adresse MAC, réglage « Allumer avec
 le mobile » du téléviseur), `select_input {input}`, `launch_app {app}`, `key {key}` (WebSocket `wss://tv:8002`).
 Lecture toutes les 5 s ; liste des applications gardée dix minutes.
+
+Pilote `androidtv` (téléviseurs et boîtiers sous Android TV ou Google TV : le service de
+télécommande de l'application Google TV, ports 6466 et 6467) : `config: {host, device_id?}` ; ajouté
+par `pairing: code` (`pairing_code` : 6 caractères hexadécimaux) : l'étape `start` fait afficher un
+code au téléviseur, `finish {code}` l'appaire. Breezone se présente avec un certificat qui lui est
+propre (RSA 2048), secret de la source, chiffré, jamais renvoyé. Un appareil `tv` (`media.tv@1`) :
+`on`, `volume`, `muted`, `app` (l'application à l'écran, nommée quand elle est connue), `apps` (les
+plus courantes : le téléviseur ne donne pas sa liste), `model`. Actions `set {on?, volume?, muted?}`
+(marche et arrêt par la touche Power ; volume par pas, le protocole n'a pas de volume absolu),
+`launch_app {app}` (par un lien), `key {key}`. En veille profonde le téléviseur ne répond plus : il
+est lu `on: false`, et ne se rallume depuis Breezone que si son service réseau reste actif en veille.
+Lecture toutes les 5 s.
 
 Pilote `wled` (contrôleurs de LED WLED 0.13 et après, API JSON locale sans mot de passe) :
 `config: {host, device_id?}` (l'adresse MAC). Appareils : `light` (`light@1`, tout le ruban : `on` et

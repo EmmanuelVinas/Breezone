@@ -13,6 +13,7 @@
   "config_version": 1,
   "fills": { "timezone": "server.timezone" },
   "pairing": "form",
+  "pairing_code": { "length": 8, "alphabet": "digits", "help": { "fr": "Le code imprimé sous l'appareil.", "en": "The code printed under the device.", "es": "El código impreso debajo del aparato." } },
   "discovery": {
     "mdns": [{ "service": "_shelly._tcp", "txt": { "gen": "2" } }],
     "http": [{ "port": 80, "path": "/shelly", "json_has": ["mac", "gen"] }],

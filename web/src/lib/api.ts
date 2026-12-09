@@ -1215,6 +1215,12 @@ export type ModuleManifest = {
   }[]
   /** How a source is added: its form, then a button to press or a code to type. */
   pairing?: "form" | "button" | "code" | "oauth"
+  /** The code of a `code` pairing, when not HomeKit's 8 digits. */
+  pairing_code?: {
+    length: number
+    alphabet?: "digits" | "hex"
+    help?: TraitLabel
+  }
   /** Reaches the hardware through its maker's cloud. */
   cloud?: boolean
   /** The calls it answers beyond reading and driving: rooms, scenes, unlock… */

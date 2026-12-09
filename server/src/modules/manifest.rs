@@ -42,6 +42,10 @@ pub struct Manifest {
     pub fills: BTreeMap<String, String>,
     #[serde(default)]
     pub pairing: Pairing,
+    /// The code of a `code` pairing, when it is not HomeKit's 8 digits: its length, its characters
+    /// and where the user finds it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pairing_code: Option<PairingCode>,
     #[serde(default)]
     pub discovery: Discovery,
     #[serde(default)]
@@ -250,6 +254,26 @@ pub enum Pairing {
     Code,
     /// An authorisation on the maker's site.
     Oauth,
+}
+
+/// The code a `code` pairing asks for.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PairingCode {
+    pub length: u8,
+    /// `digits` or `hex` (0-9 and A-F).
+    #[serde(default)]
+    pub alphabet: CodeAlphabet,
+    /// Where it is shown or written ("on the TV screen").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub help: Option<Label>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CodeAlphabet {
+    #[default]
+    Digits,
+    Hex,
 }
 
 /// What the server looks for on the network to propose this module, without loading it.

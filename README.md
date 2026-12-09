@@ -47,6 +47,7 @@ conditioning.
 | EV charging | **V2C Trydan** | Local API of the charger: start, stop, current, dynamic mode, lock |
 | Speakers | **Sonos** (S1 and S2): playback, volume, favourites and groups of the whole Sonos household | Local API of the speakers, no Sonos account |
 | TVs | **LG webOS** (2014 and later) and **Samsung** Tizen (2016 and later): power on (Wake-on-LAN) and off, volume, inputs, apps and remote | Local API of the TV, accepted once on its screen; no LG or Samsung account |
+| TVs and players with **Android TV / Google TV** (TCL, Sony, Philips, Hisense, Xiaomi, Chromecast with Google TV, Nvidia Shield…) | Power, volume, mute, common apps and remote | Remote service of the TV (as the Google TV app), paired once with the code it shows; no Google account |
 | Ventilation | **Renson Healthbox 3.0** | Local API: air flow per room, boost, profiles; humidity, CO₂ and VOC per room with Renson's API key |
 
 **More are coming**, chosen for how common, how local and how simple to add they are: Matter, IKEA

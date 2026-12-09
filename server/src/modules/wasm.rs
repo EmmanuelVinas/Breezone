@@ -39,6 +39,8 @@ wasmtime::component::bindgen!({
         "breezone:module/host.act": async,
         "breezone:module/host.media-profile": async,
         "breezone:module/host.lan-url": async,
+        "breezone:module/host.tls-identity": async,
+        "breezone:module/host.subscribe-tls": async,
         default: trappable,
     },
     exports: { default: async },
@@ -197,6 +199,8 @@ struct SourceCtx {
 struct Subscription {
     out: tokio::sync::mpsc::UnboundedSender<Vec<u8>>,
     task: tokio::task::AbortHandle,
+    /// The certificate (DER) the device showed, on a `subscribe-tls` subscription.
+    peer: Option<Vec<u8>>,
 }
 
 impl Drop for Subscription {
@@ -267,7 +271,7 @@ fn may_drive(module: &str, kinds: &[String], d: &crate::devices::DeviceView) -> 
 }
 
 impl HostState {
-    async fn open_subscription(&mut self, url: String, headers: Vec<Header>, binary: bool) -> Result<u32, String> {
+    async fn open_subscription(&mut self, url: String, headers: Vec<Header>, binary: bool, identity: Option<(&str, &str)>) -> Result<u32, String> {
         let started = std::time::Instant::now();
         let r: Result<u32, String> = async {
             if self.subscriptions.len() >= MAX_SUBSCRIPTIONS {
@@ -275,7 +279,7 @@ impl HostState {
             }
             self.next_subscription += 1;
             let id = self.next_subscription;
-            let opening = Opening { headers: &headers, binary };
+            let opening = Opening { headers: &headers, binary, identity };
             let sub = subscribe(&self.permissions, &url, opening, id, self.ctx.messages.clone())
                 .await
                 .inspect_err(|e| crate::modules::log(&self.ctx.module, "warn", format!("{url}: {e}")))?;
@@ -349,11 +353,27 @@ impl breezone::module::host::Host for HostState {
     }
 
     async fn subscribe(&mut self, url: String) -> Result<u32, String> {
-        self.open_subscription(url, vec![], false).await
+        self.open_subscription(url, vec![], false, None).await
     }
 
     async fn subscribe_with(&mut self, url: String, headers: Vec<Header>, binary: bool) -> Result<u32, String> {
-        self.open_subscription(url, headers, binary).await
+        self.open_subscription(url, headers, binary, None).await
+    }
+
+    async fn subscribe_tls(&mut self, url: String, certificate: String, key: String) -> Result<u32, String> {
+        if !url.starts_with("tls://") {
+            return Err("subscribe-tls: tls://host:port only".into());
+        }
+        self.open_subscription(url, vec![], false, Some((&certificate, &key))).await
+    }
+
+    async fn tls_identity(&mut self, name: String) -> Result<(String, String), String> {
+        let name: String = name.chars().filter(|c| !c.is_control()).take(64).collect();
+        let started = std::time::Instant::now();
+        // Finding the primes of a key takes a while: off the threads that serve.
+        let made = tokio::task::spawn_blocking(move || crate::tls::new_identity(&name)).await.map_err(|e| e.to_string())?;
+        self.waited += started.elapsed();
+        made
     }
 
     async fn receive(&mut self, subscription: u32, timeout_ms: u32) -> Result<Vec<u8>, String> {
@@ -631,6 +651,19 @@ impl breezone::module::host::Host for HostState {
         let app = app().ok_or("no media here")?;
         crate::api::media::lan_address(&app, &path).await
     }
+
+    fn rsa_key(&mut self, subscription: u32, certificate: String) -> wasmtime::Result<Result<(Vec<u8>, Vec<u8>), String>> {
+        use rustls::pki_types::pem::PemObject;
+        let der = if subscription == 0 {
+            rustls::pki_types::CertificateDer::from_pem_slice(certificate.as_bytes()).map(|c| c.to_vec()).map_err(|e| format!("certificate: {e}"))
+        } else {
+            self.subscriptions
+                .get(&subscription)
+                .ok_or("unknown subscription".to_string())
+                .and_then(|s| s.peer.clone().ok_or("no certificate shown on this subscription".to_string()))
+        };
+        Ok(der.and_then(|d| crate::tls::rsa_key(&d)))
+    }
 }
 
 /// How a WebSocket opens: the headers its module adds, and whether its frames are sent as binary.
@@ -638,6 +671,8 @@ impl breezone::module::host::Host for HostState {
 struct Opening<'a> {
     headers: &'a [Header],
     binary: bool,
+    /// A certificate and its key (PEM) Breezone shows the device (`tls://` only, 1.11).
+    identity: Option<(&'a str, &'a str)>,
 }
 
 /// The headers of the handshake of a WebSocket: its own, never a module's.
@@ -675,14 +710,18 @@ async fn subscribe(
     if matches!(parsed.scheme(), "tcp" | "tls" | "udp") && (!opening.headers.is_empty() || opening.binary) {
         return Err("headers and binary frames: WebSocket only".into());
     }
+    if opening.identity.is_some() && parsed.scheme() != "tls" {
+        return Err("a certificate of its own: tls:// only".into());
+    }
     if parsed.scheme() == "udp" {
         let (out, outgoing) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
         let task = udp(permissions, &parsed, id, messages, outgoing).await?;
-        return Ok(Subscription { out, task: task.abort_handle() });
+        return Ok(Subscription { out, task: task.abort_handle(), peer: None });
     }
     let addrs = permissions.resolve(&parsed).await?;
     let connect = tokio::time::timeout(Duration::from_secs(10), tokio::net::TcpStream::connect(&addrs[..]));
     let (out, outgoing) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
+    let mut peer = None;
     let task = match parsed.scheme() {
         scheme @ ("ws" | "wss") => {
             let request = ws_request(url, opening.headers)?;
@@ -706,18 +745,26 @@ async fn subscribe(
         "tls" => {
             let tcp = connect.await.map_err(|_| "no answer".to_string())?.map_err(|e| e.to_string())?;
             let device = addrs.iter().all(|a| local(a.ip()));
-            let config = crate::tls::client_config(device).ok_or("no TLS")?;
+            let config = match opening.identity {
+                // Its own certificate is shown to a device of the local network only.
+                Some(_) if !device => return Err("a certificate of its own only to a device of the local network".into()),
+                Some((certificate, key)) => crate::tls::identity_config(certificate, key)?,
+                None => crate::tls::client_config(device).ok_or("no TLS")?,
+            };
             let name = rustls::pki_types::ServerName::try_from(parsed.host_str().unwrap_or_default().to_string()).map_err(|e| e.to_string())?;
             let tls = tokio::time::timeout(Duration::from_secs(10), tokio_rustls::TlsConnector::from(Arc::new(config)).connect(name, tcp))
                 .await
                 .map_err(|_| "no TLS answer".to_string())?
                 .map_err(|e| e.to_string())?;
+            if opening.identity.is_some() {
+                peer = tls.get_ref().1.peer_certificates().and_then(|c| c.first()).map(|c| c.to_vec());
+            }
             stream(tls, id, messages, outgoing)
         }
         "dtls" => dtls(addrs[0], opening.headers, id, messages, outgoing).await?,
         other => return Err(format!("{other}: only ws://, wss://, tcp://, tls://, udp://, dtls:// and tick://")),
     };
-    Ok(Subscription { out, task: task.abort_handle() })
+    Ok(Subscription { out, task: task.abort_handle(), peer })
 }
 
 /// The task of a byte stream (`tcp://`, `tls://`): what it reads goes to `messages`, in pieces; what
@@ -837,7 +884,7 @@ fn ticks(every: &str, id: u32, messages: tokio::sync::mpsc::UnboundedSender<(u32
             }
         }
     });
-    Ok(Subscription { out, task: task.abort_handle() })
+    Ok(Subscription { out, task: task.abort_handle(), peer: None })
 }
 
 /// A `dtls://host:port` subscription: DTLS 1.2 keyed by a shared secret (the headers
@@ -1997,12 +2044,93 @@ mod tests {
         }
     }
 
+    /// A device that knows its clients by their certificate (an Android TV): the module's own is
+    /// shown, the device's is read back, and never shown off the local network.
+    #[tokio::test]
+    async fn a_certificate_of_its_own_is_shown_to_a_device() {
+        use rustls::pki_types::pem::PemObject;
+        use rustls::pki_types::{CertificateDer, PrivateKeyDer, UnixTime};
+        use rustls::server::danger::{ClientCertVerified, ClientCertVerifier};
+        use tokio::io::AsyncReadExt;
+        #[derive(Debug)]
+        struct AnyClient(Arc<std::sync::Mutex<Option<Vec<u8>>>>);
+        impl ClientCertVerifier for AnyClient {
+            fn root_hint_subjects(&self) -> &[rustls::DistinguishedName] {
+                &[]
+            }
+            fn verify_client_cert(&self, cert: &CertificateDer<'_>, _: &[CertificateDer<'_>], _: UnixTime) -> Result<ClientCertVerified, rustls::Error> {
+                *self.0.lock().unwrap() = Some(cert.to_vec());
+                Ok(ClientCertVerified::assertion())
+            }
+            fn verify_tls12_signature(
+                &self,
+                m: &[u8],
+                c: &CertificateDer<'_>,
+                d: &rustls::DigitallySignedStruct,
+            ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+                rustls::crypto::verify_tls12_signature(m, c, d, &crate::tls::provider().signature_verification_algorithms)
+            }
+            fn verify_tls13_signature(
+                &self,
+                m: &[u8],
+                c: &CertificateDer<'_>,
+                d: &rustls::DigitallySignedStruct,
+            ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+                rustls::crypto::verify_tls13_signature(m, c, d, &crate::tls::provider().signature_verification_algorithms)
+            }
+            fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+                crate::tls::provider().signature_verification_algorithms.supported_schemes()
+            }
+        }
+        let (tv_cert, tv_key) = crate::tls::new_identity("tv").unwrap();
+        let (mine, my_key) = crate::tls::new_identity("Breezone").unwrap();
+        let shown = Arc::new(std::sync::Mutex::new(None));
+        let config = rustls::ServerConfig::builder_with_provider(crate::tls::provider())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_client_cert_verifier(Arc::new(AnyClient(shown.clone())))
+            .with_single_cert(vec![CertificateDer::from_pem_slice(tv_cert.as_bytes()).unwrap()], PrivateKeyDer::from_pem_slice(tv_key.as_bytes()).unwrap())
+            .unwrap();
+        let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(config));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((tcp, _)) = listener.accept().await {
+                if let Ok(mut tls) = acceptor.accept(tcp).await {
+                    let _ = tls.read(&mut [0u8; 8]).await;
+                }
+            }
+        });
+        let (messages, _inbox) = tokio::sync::mpsc::unbounded_channel();
+        let p = Permissions { lan: true, loopback: true, ..Default::default() };
+        let opening = Opening { headers: &[], binary: false, identity: Some((&mine, &my_key)) };
+        let sub = subscribe(&p, &format!("tls://127.0.0.1:{port}"), opening, 3, messages.clone()).await.unwrap();
+        let tv = crate::tls::rsa_key(sub.peer.as_ref().unwrap()).unwrap();
+        assert_eq!(tv, crate::tls::rsa_key(&CertificateDer::from_pem_slice(tv_cert.as_bytes()).unwrap()).unwrap());
+        assert_eq!((tv.0.len(), tv.1.as_slice()), (256, &[1u8, 0, 1][..]), "2048 bits, 65537");
+        // In TLS 1.3 the device checks the client's certificate after the client is done.
+        sub.out.send(b"hi".to_vec()).unwrap();
+        for _ in 0..50 {
+            if shown.lock().unwrap().is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert_eq!(shown.lock().unwrap().as_deref(), Some(CertificateDer::from_pem_slice(mine.as_bytes()).unwrap().as_ref()));
+        // Off the local network, or on another kind of subscription: refused.
+        let opening = Opening { headers: &[], binary: false, identity: Some((&mine, &my_key)) };
+        assert!(subscribe(&p, &format!("tcp://127.0.0.1:{port}"), opening, 4, messages.clone()).await.is_err());
+        let opening = Opening { headers: &[], binary: false, identity: Some((&mine, &my_key)) };
+        let internet = Permissions { hosts: vec!["example.com".into()], ..Default::default() };
+        assert!(subscribe(&internet, "tls://example.com:443", opening, 5, messages).await.is_err());
+    }
+
     #[tokio::test]
     async fn udp_goes_both_ways_and_broadcast_only_when_declared() {
         let device = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
         let port = device.local_addr().unwrap().port();
         let (messages, mut inbox) = tokio::sync::mpsc::unbounded_channel();
-        let opening = Opening { headers: &[], binary: false };
+        let opening = Opening { headers: &[], binary: false, identity: None };
         let p = Permissions { lan: true, loopback: true, ..Default::default() };
         let sub = subscribe(&p, &format!("udp://127.0.0.1:{port}"), opening, 7, messages.clone()).await.unwrap();
         sub.out.send(b"ping".to_vec()).unwrap();
@@ -2015,11 +2143,13 @@ mod tests {
         // Broadcast: refused without the permission; the Internet: refused.
         let wide = |p: Permissions| {
             let messages = messages.clone();
-            async move { subscribe(&p, "udp://255.255.255.255:9", Opening { headers: &[], binary: false }, 8, messages).await.map(|_| ()) }
+            async move { subscribe(&p, "udp://255.255.255.255:9", Opening { headers: &[], binary: false, identity: None }, 8, messages).await.map(|_| ()) }
         };
         assert!(wide(Permissions { lan: true, ..Default::default() }).await.is_err());
         assert!(wide(Permissions { lan: true, udp_broadcast: true, ..Default::default() }).await.is_ok());
-        assert!(subscribe(&Permissions { lan: true, ..Default::default() }, "udp://8.8.8.8:53", Opening { headers: &[], binary: false }, 9, messages).await.is_err());
+        assert!(subscribe(&Permissions { lan: true, ..Default::default() }, "udp://8.8.8.8:53", Opening { headers: &[], binary: false, identity: None }, 9, messages)
+            .await
+            .is_err());
     }
 
     #[test]

@@ -59,6 +59,7 @@
     "config_version": { "type": "integer", "minimum": 1 },
     "fills": { "type": "object", "description": "Configuration values Breezone gives itself, by key: home.latitude and home.longitude when left empty, server.timezone always.", "additionalProperties": { "enum": ["home.latitude", "home.longitude", "server.timezone"] } },
     "pairing": { "enum": ["form", "button", "code", "oauth"] },
+    "pairing_code": { "type": "object", "required": ["length"], "additionalProperties": false, "properties": { "length": { "type": "integer", "minimum": 4, "maximum": 16 }, "alphabet": { "enum": ["digits", "hex"] }, "help": { "$ref": "#/$defs/label" } } },
     "discovery": {
       "type": "object",
       "additionalProperties": false,
