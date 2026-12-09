@@ -1,5 +1,24 @@
 // English texts of the web UI, keyed by the French text (src/lib/i18n.ts).
 const en: Record<string, string> = {
+  "Réseau Thread": "Thread network",
+  "Les appareils Thread passent par le routeur de bordure de la maison.":
+    "Thread devices go through the home's border router.",
+  Joignable: "Reachable",
+  "Aucune route": "No route",
+  "Service arrêté": "Service stopped",
+  "Réseau Thread {n}": "Thread network {n}",
+  "Sans fin": "No end",
+  "Valable encore {n} s": "Valid for {n} more s",
+  "Valable encore {n} min": "Valid for {n} more min",
+  "Par le routeur de bordure {router} · interface {name}":
+    "Through the border router {router} · interface {name}",
+  "Plusieurs réseaux Thread distincts : les appareils de chacun ne se voient pas entre eux. Mieux vaut n'en garder qu'un.":
+    "Several separate Thread networks: the devices of one do not see those of another. Better keep only one.",
+  "Aucun routeur de bordure Thread ne s'est annoncé sur le réseau local. Vérifiez qu'une enceinte, un boîtier TV ou un coordinateur faisant routeur de bordure est allumé sur le même réseau que Breezone, et que l'IPv6 est activé sur la box.":
+    "No Thread border router has announced itself on the local network. Check that a smart speaker, a TV box or a coordinator acting as a border router is on, on the same network as Breezone, and that IPv6 is enabled on the router.",
+  "Le service Thread n'est pas lancé. Sur certains serveurs, les appareils Thread restent injoignables sans lui : il pose les routes que les routeurs de bordure annoncent. Il démarre avec le profil Matter du fichier docker-compose.":
+    "The Thread service is not running. On some servers, Thread devices stay out of reach without it: it sets the routes that border routers announce. It starts with the Matter profile of the docker-compose file.",
+  "Ouvrir le guide": "Open the guide",
   "Coordinateur Zigbee": "Zigbee coordinator",
   "Si le coordinateur a changé d'adresse, donnez la nouvelle : le réseau Zigbee et ses appareils sont gardés.":
     "If the coordinator's address changed, give the new one: the Zigbee network and its devices are kept.",
