@@ -41,7 +41,7 @@ conditioning.
 | Air conditioning and heating | **Airzone** (WebServer) | Local API of the WebServer; Airzone account optional (import, schedules) |
 | Lights | **Philips Hue** (bridge): lights, rooms and scenes of the Hue app | Local API of the bridge, added with its button |
 | Shutters, blinds, roof windows | **Legrand** Home + Control (with Netatmo), **VELUX** App Control (KIG 300), and other **HomeKit** accessories | HomeKit, locally, paired with the accessory's code; presses of remotes shown |
-| Plugs, relays, energy meters | **Shelly** Plus, Pro, Gen3 and Gen4 (Pro 3EM, Pro EM, relays, plugs…) | Local RPC API, no Shelly Cloud |
+| Plugs, relays, energy meters | **Shelly** of every generation: Plus, Pro, Gen3, Gen4 (Pro 3EM, Pro EM, relays, plugs…) and first generation (1, 1PM, 2.5 as relays or roller, Plug S, EM, 3EM, Dimmer, RGBW2, Duo, Bulb) | Local API (RPC, or HTTP for the first generation), no Shelly Cloud; not yet the battery models of the first generation |
 | Solar panels | **Hoymiles** micro-inverters (Wi-Fi DTU) | Local API of the DTU: production per inverter and per panel |
 | EV charging | **V2C Trydan** | Local API of the charger: start, stop, current, dynamic mode, lock |
 | Speakers | **Sonos** (S1 and S2): playback, volume, favourites and groups of the whole Sonos household | Local API of the speakers, no Sonos account |
