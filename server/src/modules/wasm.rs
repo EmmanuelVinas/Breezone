@@ -86,6 +86,9 @@ pub struct Permissions {
     pub account_fields: Vec<String>,
     /// The kinds of devices of other modules it may read and drive (`permissions.devices`).
     pub devices: Vec<String>,
+    /// UDP to the broadcast address of the local network (`permissions.network.udp_broadcast`):
+    /// a Wake-on-LAN packet, the search of devices that answer only that way.
+    pub udp_broadcast: bool,
 }
 
 impl Permissions {
@@ -669,8 +672,13 @@ async fn subscribe(
         return ticks(every, id, messages);
     }
     let parsed = reqwest::Url::parse(url).map_err(|e| e.to_string())?;
-    if matches!(parsed.scheme(), "tcp" | "tls") && (!opening.headers.is_empty() || opening.binary) {
+    if matches!(parsed.scheme(), "tcp" | "tls" | "udp") && (!opening.headers.is_empty() || opening.binary) {
         return Err("headers and binary frames: WebSocket only".into());
+    }
+    if parsed.scheme() == "udp" {
+        let (out, outgoing) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
+        let task = udp(permissions, &parsed, id, messages, outgoing).await?;
+        return Ok(Subscription { out, task: task.abort_handle() });
     }
     let addrs = permissions.resolve(&parsed).await?;
     let connect = tokio::time::timeout(Duration::from_secs(10), tokio::net::TcpStream::connect(&addrs[..]));
@@ -707,7 +715,7 @@ async fn subscribe(
             stream(tls, id, messages, outgoing)
         }
         "dtls" => dtls(addrs[0], opening.headers, id, messages, outgoing).await?,
-        other => return Err(format!("{other}: only ws://, wss://, tcp://, tls://, dtls:// and tick://")),
+        other => return Err(format!("{other}: only ws://, wss://, tcp://, tls://, udp://, dtls:// and tick://")),
     };
     Ok(Subscription { out, task: task.abort_handle() })
 }
@@ -748,6 +756,65 @@ where
             }
         }
     })
+}
+
+/// A broadcast address of IPv4: the whole local network (`255.255.255.255`), or the last address of
+/// a private network of 256 (`192.168.1.255`).
+fn broadcast(ip: IpAddr) -> bool {
+    matches!(ip, IpAddr::V4(v4) if v4.is_broadcast() || (v4.is_private() && v4.octets()[3] == 255))
+}
+
+/// A `udp://host:port` subscription (1.10): each `send` is one datagram; each datagram received
+/// goes to `on-message`. To a broadcast address only with `udp_broadcast`: what is sent then goes
+/// to the whole local network, and the answers of every device come.
+async fn udp(
+    permissions: &Permissions,
+    url: &reqwest::Url,
+    id: u32,
+    messages: tokio::sync::mpsc::UnboundedSender<(u32, Vec<u8>)>,
+    mut outgoing: tokio::sync::mpsc::UnboundedReceiver<Vec<u8>>,
+) -> Result<tokio::task::JoinHandle<()>, String> {
+    let port = url.port().ok_or("udp://host:port: the port is missing")?;
+    let ip = url.host_str().and_then(|h| h.trim_start_matches('[').trim_end_matches(']').parse::<IpAddr>().ok());
+    let (addr, wide) = match ip {
+        Some(ip) if broadcast(ip) => {
+            if !(permissions.udp_broadcast && permissions.lan) {
+                return Err("udp: broadcast not allowed for this module (permissions.network.udp_broadcast)".into());
+            }
+            (SocketAddr::new(ip, port), true)
+        }
+        _ => (*permissions.resolve(url).await?.first().ok_or("no address")?, false),
+    };
+    let socket = tokio::net::UdpSocket::bind(if addr.is_ipv4() { "0.0.0.0:0" } else { "[::]:0" }).await.map_err(|e| e.to_string())?;
+    if wide {
+        socket.set_broadcast(true).map_err(|e| e.to_string())?;
+    } else {
+        socket.connect(addr).await.map_err(|e| e.to_string())?;
+    }
+    Ok(tokio::spawn(async move {
+        let mut buf = vec![0u8; 64 << 10];
+        loop {
+            tokio::select! {
+                n = socket.recv_from(&mut buf) => match n {
+                    Ok((n, _)) => {
+                        if messages.send((id, buf[..n].to_vec())).is_err() {
+                            break;
+                        }
+                    }
+                    Err(_) => break,
+                },
+                sent = outgoing.recv() => match sent {
+                    Some(data) => {
+                        let done = if wide { socket.send_to(&data, addr).await } else { socket.send(&data).await };
+                        if done.is_err() {
+                            break;
+                        }
+                    }
+                    None => break,
+                },
+            }
+        }
+    }))
 }
 
 /// Shortest beat of a `tick://` subscription.
@@ -1771,6 +1838,7 @@ pub async fn loaded(m: &crate::modules::manifest::Manifest, dir: &Path) -> Resul
         oauth_token_url: m.oauth.as_ref().map(|o| o.token_url.clone()),
         account_fields: m.config.iter().map(|f| f.name.clone()).collect(),
         devices: m.permissions.devices.clone(),
+        udp_broadcast: net.udp_broadcast,
     };
     // The tests share one cache (`BREEZONE_MODULES_CACHE`, development builds only): each of their
     // servers would compile the same modules again.
@@ -1916,6 +1984,38 @@ mod tests {
         assert!(!Permissions::default().allows_ip(localhost, 41883), "the local network is asked for");
         own_service(41883, false);
         assert!(!lan.allows_ip(localhost, 41883));
+    }
+
+    #[test]
+    fn broadcast_addresses_are_told_apart() {
+        for (ip, wide) in [("255.255.255.255", true), ("192.168.1.255", true), ("10.0.0.255", true), ("192.168.1.80", false), ("8.8.8.255", false), ("::1", false)] {
+            assert_eq!(broadcast(ip.parse().unwrap()), wide, "{ip}");
+        }
+    }
+
+    #[tokio::test]
+    async fn udp_goes_both_ways_and_broadcast_only_when_declared() {
+        let device = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let port = device.local_addr().unwrap().port();
+        let (messages, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+        let opening = Opening { headers: &[], binary: false };
+        let p = Permissions { lan: true, loopback: true, ..Default::default() };
+        let sub = subscribe(&p, &format!("udp://127.0.0.1:{port}"), opening, 7, messages.clone()).await.unwrap();
+        sub.out.send(b"ping".to_vec()).unwrap();
+        let mut buf = [0u8; 16];
+        let (n, from) = tokio::time::timeout(Duration::from_secs(2), device.recv_from(&mut buf)).await.unwrap().unwrap();
+        assert_eq!(&buf[..n], b"ping");
+        device.send_to(b"pong", from).await.unwrap();
+        let (sub_id, data) = tokio::time::timeout(Duration::from_secs(2), inbox.recv()).await.unwrap().unwrap();
+        assert_eq!((sub_id, data.as_slice()), (7, b"pong".as_slice()));
+        // Broadcast: refused without the permission; the Internet: refused.
+        let wide = |p: Permissions| {
+            let messages = messages.clone();
+            async move { subscribe(&p, "udp://255.255.255.255:9", Opening { headers: &[], binary: false }, 8, messages).await.map(|_| ()) }
+        };
+        assert!(wide(Permissions { lan: true, ..Default::default() }).await.is_err());
+        assert!(wide(Permissions { lan: true, udp_broadcast: true, ..Default::default() }).await.is_ok());
+        assert!(subscribe(&Permissions { lan: true, ..Default::default() }, "udp://8.8.8.8:53", Opening { headers: &[], binary: false }, 9, messages).await.is_err());
     }
 
     #[test]

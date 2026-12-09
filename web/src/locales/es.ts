@@ -2903,16 +2903,16 @@ const es: Record<string, string> = {
     "encendido o en espera, volumen, silencio, entrada, aplicación, canal, listas de entradas y aplicaciones",
   "extinction, volume, son coupé, entrée, application à lancer, touches de la télécommande":
     "apagado, volumen, silencio, entrada, aplicación que abrir, teclas del mando",
-  "Le téléviseur éteint ne répond plus : il apparaît en veille. L'allumer à distance demande le Wake-on-LAN, pas encore proposé. Activez « LG Connect Apps » (ou « Mobile TV On ») dans les réglages réseau du téléviseur.":
-    "El televisor apagado ya no responde: aparece en espera. Encenderlo a distancia requiere Wake-on-LAN, aún no disponible. Active «LG Connect Apps» (o «Mobile TV On») en los ajustes de red del televisor.",
+  "Le téléviseur éteint ne répond plus : il apparaît en veille, et Breezone le rallume par le réseau (Wake-on-LAN). Activez « LG Connect Apps » et « Allumer via le Wi-Fi » (ou « Mobile TV On ») dans les réglages réseau du téléviseur.":
+    "El televisor apagado ya no responde: aparece en espera y Breezone lo vuelve a encender por la red (Wake-on-LAN). Active «LG Connect Apps» y «Encender mediante Wi-Fi» (o «Mobile TV On») en los ajustes de red del televisor.",
   "API locale du téléviseur (ports 8001, 8002 et 9197) : ajouté en l'autorisant sur son écran, sans compte Samsung":
     "API local del televisor (puertos 8001, 8002 y 9197): se añade autorizándolo en su pantalla, sin cuenta Samsung",
   "allumé ou en veille, volume, son coupé, application en cours, liste des applications":
     "encendido o en espera, volumen, silencio, aplicación en curso, lista de aplicaciones",
   "extinction, volume, son coupé, entrée HDMI, application à lancer, touches de la télécommande":
     "apagado, volumen, silencio, entrada HDMI, aplicación que abrir, teclas del mando",
-  "Le téléviseur ne dit pas quelle entrée il affiche. L'allumer depuis une veille profonde demande le Wake-on-LAN, pas encore proposé. Si la demande n'apparaît pas : Réglages › Général › Gestionnaire de périphériques externes › Gestionnaire de connexion des périphériques.":
-    "El televisor no indica qué entrada muestra. Encenderlo desde la espera profunda requiere Wake-on-LAN, aún no disponible. Si no aparece la solicitud: Ajustes › General › Administrador de dispositivos externos › Administrador de conexión de dispositivos.",
+  "Le téléviseur ne dit pas quelle entrée il affiche. Breezone le rallume par le réseau (Wake-on-LAN) : activez « Allumer avec le mobile » dans ses réglages réseau. Si la demande d'autorisation n'apparaît pas ou revient à chaque fois : Réglages › Général › Gestionnaire de périphériques externes › Gestionnaire de connexion des périphériques, « Notification d'accès » sur « Première fois seulement ».":
+    "El televisor no indica qué entrada muestra. Breezone lo vuelve a encender por la red (Wake-on-LAN): active «Encender con el móvil» en sus ajustes de red. Si la solicitud de permiso no aparece o vuelve cada vez: Ajustes › General › Administrador de dispositivos externos › Administrador de conexión de dispositivos, «Notificación de acceso» en «Solo la primera vez».",
   "Cliquez sur « Ajouter », puis acceptez Breezone sur l'écran du téléviseur avec sa télécommande, dans les 30 secondes.":
     "Haga clic en «Añadir» y acepte Breezone en la pantalla del televisor con su mando, en 30 segundos.",
   "API JSON locale du contrôleur WLED : sans compte ni mot de passe":

@@ -8,7 +8,7 @@
 //! One device `tv` (`media.tv@1`): power state, volume, input, app, channel, read on each reading;
 //! the lists of apps and inputs kept ten minutes. The keys of the remote go through the TV's
 //! pointer socket (`getPointerInputSocket`). A TV switched off does not answer: it is shown in
-//! standby. Turning it on needs Wake-on-LAN, not offered yet (UDP).
+//! standby; it is turned on by Wake-on-LAN, to the MAC address read when it was on.
 
 use breezone_module_sdk::{device, host, json, module, Described, Driver, Error, Found, Paired, PairedSource, Result, State, Value};
 use std::cell::{Cell, RefCell};
@@ -319,7 +319,17 @@ impl Driver for WebOs {
             }
         }
         let model = info["modelName"].as_str().unwrap_or("webOS").to_string();
-        let kept = json!({"model": format!("LG {model}"), "id": id});
+        // The MAC address the TV is woken on: the link it is connected by.
+        let net = self.request("com.webos.service.connectionmanager/getinfo", Value::Null).unwrap_or(Value::Null);
+        let mac = ["wiredInfo", "wifiInfo"]
+            .iter()
+            .map(|k| &net[*k])
+            .find(|i| i["state"] == "connected")
+            .or(Some(&net["wiredInfo"]))
+            .and_then(|i| i["macAddress"].as_str())
+            .filter(|m| !m.is_empty())
+            .map(str::to_ascii_lowercase);
+        let kept = json!({"model": format!("LG {model}"), "id": id, "mac": mac});
         host::store_set("info", Some(kept.to_string().as_bytes()));
         Ok(Described {
             model: format!("LG {model}"),
@@ -346,9 +356,14 @@ impl Driver for WebOs {
             "set" => {
                 if let Some(on) = params.get("on").and_then(Value::as_bool) {
                     if on {
-                        // Only a TV that still answers (screen off) can be woken here.
-                        self.request("com.webos.service.tvpower/power/turnOnScreen", json!({"standbyMode": "active"}))
-                            .map_err(|_| Error::Unsupported("turning the TV on needs Wake-on-LAN, not offered yet".into()))?;
+                        // A TV whose screen only is off answers; in standby it is woken on its MAC
+                        // address (« Turn on via Wi-Fi » / « Mobile TV On » in its settings).
+                        if self.request("com.webos.service.tvpower/power/turnOnScreen", json!({"standbyMode": "active"})).is_err() {
+                            let kept = host::store_get("info").and_then(|b| breezone_module_sdk::serde_json::from_slice::<Value>(&b).ok()).unwrap_or(Value::Null);
+                            let mac = kept["mac"].as_str().ok_or_else(|| Error::Unsupported("the MAC address of the TV is unknown: turn it on once with its remote".into()))?;
+                            self.drop_link();
+                            return host::wake_on_lan(mac, Some(&self.host));
+                        }
                     } else {
                         self.request("system/turnOff", Value::Null)?;
                         self.drop_link();

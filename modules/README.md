@@ -142,6 +142,13 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
   `host::send` one datagram; `host::ticks(ms)` gives a beat, `on_message` every `ms` (20 ms at
   least) with the time in milliseconds (`host::tick_ms(data)`), from which each frame is worked out.
   The Hue module streams its entertainment areas so (`light.show@1`, 25 frames a second).
+- UDP (interface 1.10: `"api": "^1.10"`): `host::udp("udp://host:port")`, each `host::send` one
+  datagram, each datagram received to `on_message` (or `host::receive` during a call). A broadcast
+  address (`udp://255.255.255.255:port`, or the `.255` of a private network) needs
+  `"permissions": {"network": {"udp_broadcast": true}}`; `host::wake_on_lan(mac)` sends the magic
+  packet so (`modules/samsungtv/`, `modules/webos/`), to `255.255.255.255` and to the broadcast
+  address of the device's network (the one that leaves a container on Docker's own network). The
+  bench keeps the addresses opened (`testing::subscribed`).
 - A folder of the server to offer, read only (the albums of a table of ambience):
   `permissions.folder` names the environment variable an administrator sets to it, always one of
   the module's own (`BREEZONE_<ID>_…`: `"BREEZONE_AMBIANCE_MUSIC"`). The module never opens it:

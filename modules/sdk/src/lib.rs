@@ -498,6 +498,59 @@ pub mod host {
         imp::send(subscription, data).map_err(Error::Unreachable)
     }
 
+    /// UDP with a device (`url`: `udp://host:port`): each [`send`] is one datagram, each datagram
+    /// received comes to [`super::Driver::on_message`] (or [`receive`] during a call). To a
+    /// broadcast address (`udp://255.255.255.255:port`) only with `permissions.network.udp_broadcast`
+    /// in the manifest. Interface 1.10.
+    pub fn udp(url: &str) -> Result<u32> {
+        subscribe(url)
+    }
+
+    /// The Wake-on-LAN packet of `mac` (`aa:bb:cc:dd:ee:ff`, or with dashes, or none), broadcast
+    /// on the local network (port 9): what wakes a TV in standby. `near`, the device's last IPv4
+    /// address, sends it also to the broadcast address of its network (`192.168.1.255`), the one
+    /// that leaves a container on Docker's own network. Needs `permissions.network.udp_broadcast`;
+    /// interface 1.10.
+    pub fn wake_on_lan(mac: &str, near: Option<&str>) -> Result<()> {
+        let packet = magic_packet(mac).ok_or_else(|| Error::Invalid(format!("{mac}: not a MAC address")))?;
+        let mut targets = vec!["255.255.255.255".to_string()];
+        if let Some(ip) = near.and_then(|h| h.split(':').next()?.parse::<std::net::Ipv4Addr>().ok()).filter(|ip| ip.is_private()) {
+            let [a, b, c, _] = ip.octets();
+            targets.push(format!("{a}.{b}.{c}.255"));
+        }
+        // Either way may be closed (no network of the host, no directed broadcast): one is enough.
+        let mut failed = None;
+        let mut any = false;
+        for t in targets {
+            match udp(&format!("udp://{t}:9")).and_then(|sub| {
+                let done = send(sub, &packet);
+                unsubscribe(sub);
+                done
+            }) {
+                Ok(()) => any = true,
+                Err(e) => failed = Some(e),
+            }
+        }
+        match failed {
+            Some(e) if !any => Err(e),
+            _ => Ok(()),
+        }
+    }
+
+    /// 6 × `ff`, then the MAC address 16 times.
+    pub fn magic_packet(mac: &str) -> Option<Vec<u8>> {
+        let hex: String = mac.chars().filter(|c| !matches!(c, ':' | '-' | '.')).collect();
+        if hex.len() != 12 {
+            return None;
+        }
+        let bytes: Vec<u8> = (0..6).map(|i| u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).ok()).collect::<Option<_>>()?;
+        let mut packet = vec![0xff; 6];
+        for _ in 0..16 {
+            packet.extend(&bytes);
+        }
+        Some(packet)
+    }
+
     /// The next message of a subscription, waited for during a call (a handshake, a listing): 30 s
     /// at most. What comes between calls still goes to [`super::Driver::on_message`].
     pub fn receive(subscription: u32, timeout_ms: u32) -> Result<Vec<u8>> {
@@ -711,6 +764,7 @@ pub mod testing {
         access_token: Option<String>,
         logs: Vec<(String, String)>,
         subscriptions: u32,
+        subscribed: Vec<String>,
         /// What each subscription will receive, in order (`incoming`), and an answer computed from
         /// what is sent (`answer_sent`).
         incoming: std::collections::VecDeque<(u32, Vec<u8>)>,
@@ -772,6 +826,11 @@ pub mod testing {
     /// The requests made, as « METHOD url ».
     pub fn requests() -> Vec<String> {
         with(|b| b.requests.clone())
+    }
+
+    /// The addresses of the subscriptions opened, in order (the first has the number 1).
+    pub fn subscribed() -> Vec<String> {
+        with(|b| b.subscribed.clone())
     }
 
     /// What was sent on subscriptions.
@@ -974,9 +1033,10 @@ pub mod testing {
             })
         }
 
-        pub fn subscribe(_url: &str) -> Result<u32, String> {
+        pub fn subscribe(url: &str) -> Result<u32, String> {
             Ok(with(|b| {
                 b.subscriptions += 1;
+                b.subscribed.push(url.to_string());
                 b.subscriptions
             }))
         }

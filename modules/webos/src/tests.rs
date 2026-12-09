@@ -38,6 +38,9 @@ fn tv(key: &'static str, power: &'static str) {
             "com.webos.applicationManager/getForegroundAppInfo" => json!({"appId": "netflix"}),
             "system/getSystemInfo" => json!({"modelName": "OLED55C3"}),
             "com.webos.service.update/getCurrentSWInformation" => json!({"device_id": "A8:23:FE:01:02:03", "major_ver": "23", "minor_ver": "20"}),
+            "com.webos.service.connectionmanager/getinfo" => {
+                json!({"wiredInfo": {"macAddress": "A8:23:FE:00:00:01", "state": "disconnected"}, "wifiInfo": {"macAddress": "A8:23:FE:00:00:02", "state": "connected"}})
+            }
             "com.webos.service.networkinput/getPointerInputSocket" => json!({"socketPath": "ws://192.168.1.70:3000/resources/abc/netinput.pointer.sock"}),
             "tv/switchInput" | "com.webos.applicationManager/launch" | "audio/setVolume" | "audio/setMute" | "system/turnOff" | "media.controls/pause" => json!({}),
             _ => return reply(json!({"type": "error", "id": m["id"], "error": "404 no such service"})),
@@ -177,4 +180,18 @@ fn nothing_of_another_installation_shows() {
 fn a_key_of_digits_is_kept_as_it_is() {
     let t = WebOs::open(json!({"host": "192.168.1.70"}), Some(json!(4242))).unwrap();
     assert_eq!(t.key, "4242");
+}
+
+#[test]
+fn in_standby_it_is_woken_on_its_mac() {
+    testing::reset();
+    // This TV does not wake its screen over the network: only Wake-on-LAN turns it on.
+    tv("key-1", "Active");
+    let t = source("192.168.1.70", "key-1");
+    t.describe().unwrap();
+    t.act("tv", "media.tv", "set", &params(json!({"on": true}))).unwrap();
+    let wol = testing::subscribed().iter().position(|u| u == "udp://255.255.255.255:9").map(|i| i as u32 + 1).expect("a broadcast");
+    let packet = testing::sent().into_iter().find(|(s, _)| *s == wol).map(|(_, d)| d).unwrap();
+    assert_eq!(packet, host::magic_packet("a8:23:fe:00:00:02").unwrap(), "the MAC of the connected link (Wi-Fi)");
+    assert_eq!((packet.len(), &packet[..6], &packet[6..12]), (102, &[0xff_u8; 6][..], &[0xa8_u8, 0x23, 0xfe, 0, 0, 2][..]));
 }

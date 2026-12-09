@@ -227,3 +227,20 @@ fn a_token_of_digits_is_kept_as_it_is() {
     assert_eq!(t.token, "12345678");
     assert!(remote_url(&t.host, Some(&t.token)).ends_with("&token=12345678"));
 }
+
+#[test]
+fn in_standby_it_is_woken_on_its_mac() {
+    testing::reset();
+    tv("192.168.1.61", "64:1C:AE:41:6A:FC", false);
+    let t = source("192.168.1.61", "tok-1");
+    t.act("tv", "media.tv", "set", &params(json!({"on": true}))).unwrap();
+    // No remote socket: the broadcast, to the whole network and to the TV's own (out of Docker).
+    assert_eq!(testing::subscribed(), vec!["udp://255.255.255.255:9".to_string(), "udp://192.168.1.255:9".to_string()]);
+    assert!(testing::sent().iter().all(|(_, d)| *d == host::magic_packet("64:1c:ae:41:6a:fc").unwrap()));
+    // Already off: turning it off sends nothing.
+    t.act("tv", "media.tv", "set", &params(json!({"on": false}))).unwrap();
+    assert_eq!(testing::sent().len(), 2);
+    // Without its MAC (an old source), it says so.
+    let old: SamsungTv = testing::open(json!({"host": "192.168.1.61"}), Some(json!("tok-1")));
+    assert!(matches!(old.act("tv", "media.tv", "set", &params(json!({"on": true}))), Err(Error::Unsupported(m)) if m.contains("MAC")));
+}

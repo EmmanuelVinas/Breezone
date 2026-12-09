@@ -2872,16 +2872,16 @@ const en: Record<string, string> = {
     "on or in standby, volume, mute, input, app, channel, lists of inputs and apps",
   "extinction, volume, son coupé, entrée, application à lancer, touches de la télécommande":
     "power off, volume, mute, input, app to launch, remote keys",
-  "Le téléviseur éteint ne répond plus : il apparaît en veille. L'allumer à distance demande le Wake-on-LAN, pas encore proposé. Activez « LG Connect Apps » (ou « Mobile TV On ») dans les réglages réseau du téléviseur.":
-    "A TV switched off no longer answers: it shows in standby. Turning it on remotely needs Wake-on-LAN, not offered yet. Turn on “LG Connect Apps” (or “Mobile TV On”) in the TV's network settings.",
+  "Le téléviseur éteint ne répond plus : il apparaît en veille, et Breezone le rallume par le réseau (Wake-on-LAN). Activez « LG Connect Apps » et « Allumer via le Wi-Fi » (ou « Mobile TV On ») dans les réglages réseau du téléviseur.":
+    "A TV switched off no longer answers: it shows in standby, and Breezone turns it back on over the network (Wake-on-LAN). Turn on “LG Connect Apps” and “Turn on via Wi-Fi” (or “Mobile TV On”) in the TV's network settings.",
   "API locale du téléviseur (ports 8001, 8002 et 9197) : ajouté en l'autorisant sur son écran, sans compte Samsung":
     "Local API of the TV (ports 8001, 8002 and 9197): added by allowing it on its screen, no Samsung account",
   "allumé ou en veille, volume, son coupé, application en cours, liste des applications":
     "on or in standby, volume, mute, running app, list of apps",
   "extinction, volume, son coupé, entrée HDMI, application à lancer, touches de la télécommande":
     "power off, volume, mute, HDMI input, app to launch, remote keys",
-  "Le téléviseur ne dit pas quelle entrée il affiche. L'allumer depuis une veille profonde demande le Wake-on-LAN, pas encore proposé. Si la demande n'apparaît pas : Réglages › Général › Gestionnaire de périphériques externes › Gestionnaire de connexion des périphériques.":
-    "The TV does not say which input it shows. Turning it on from deep standby needs Wake-on-LAN, not offered yet. If no prompt shows: Settings › General › External Device Manager › Device Connection Manager.",
+  "Le téléviseur ne dit pas quelle entrée il affiche. Breezone le rallume par le réseau (Wake-on-LAN) : activez « Allumer avec le mobile » dans ses réglages réseau. Si la demande d'autorisation n'apparaît pas ou revient à chaque fois : Réglages › Général › Gestionnaire de périphériques externes › Gestionnaire de connexion des périphériques, « Notification d'accès » sur « Première fois seulement ».":
+    "The TV does not say which input it shows. Breezone turns it back on over the network (Wake-on-LAN): turn on “Power On with Mobile” in its network settings. If the permission prompt does not show or comes back each time: Settings › General › External Device Manager › Device Connection Manager, “Access Notification” on “First Time Only”.",
   "Cliquez sur « Ajouter », puis acceptez Breezone sur l'écran du téléviseur avec sa télécommande, dans les 30 secondes.":
     "Click “Add”, then accept Breezone on the TV screen with its remote, within 30 seconds.",
   "API JSON locale du contrôleur WLED : sans compte ni mot de passe":

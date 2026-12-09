@@ -412,8 +412,8 @@ Pilote `webos` (téléviseurs LG sous webOS, API « second écran » en WebSocke
 (étape `link`) : le téléviseur demande sur son écran s'il accepte Breezone, puis donne une clé, secret
 de la source, chiffré, jamais renvoyée. Un appareil `tv` (`media.tv@1`) : `on`, `volume`, `muted`,
 `input`, `inputs`, `app`, `apps`, `channel` (sur la télévision en direct). Actions `set {on?, volume?,
-muted?}` (l'allumage ne marche que sur un téléviseur qui répond encore, écran éteint : sinon il faut
-le Wake-on-LAN, pas encore proposé), `select_input {input}`, `launch_app {app}`, `key {key}` (touches
+muted?}` (allumage : par le réseau si seul l'écran est éteint, sinon par Wake-on-LAN, à l'adresse MAC
+lue quand il était allumé ; réglage « Allumer via le Wi-Fi » du téléviseur), `select_input {input}`, `launch_app {app}`, `key {key}` (touches
 par le socket de pointeur du téléviseur, à sa seule adresse). Éteint, le téléviseur ne répond plus : il
 est lu `on: false`. Lecture toutes les 5 s ; listes des entrées et applications gardées dix minutes.
 
@@ -424,8 +424,8 @@ réglage « Notification d'accès » du téléviseur doit être sur « Première
 `tv` (`media.tv@1`) : `on`, `volume`, `muted` (UPnP `RenderingControl`, port 9197 : il ne répond plus
 en veille, ce qui donne `on`), `app` (application en cours, par l'API REST du port 8001), `apps`,
 `inputs` (TV, HDMI 1 à 4 ; l'entrée affichée n'est pas connue). Actions `set {on?, volume?, muted?}`
-(extinction par la touche Power ; allumage depuis la veille profonde : Wake-on-LAN, pas encore
-proposé), `select_input {input}`, `launch_app {app}`, `key {key}` (WebSocket `wss://tv:8002`).
+(extinction par la touche Power ; allumage par Wake-on-LAN à l'adresse MAC, réglage « Allumer avec
+le mobile » du téléviseur), `select_input {input}`, `launch_app {app}`, `key {key}` (WebSocket `wss://tv:8002`).
 Lecture toutes les 5 s ; liste des applications gardée dix minutes.
 
 Pilote `wled` (contrôleurs de LED WLED 0.13 et après, API JSON locale sans mot de passe) :

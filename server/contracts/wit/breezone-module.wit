@@ -24,7 +24,9 @@
 // frames to a bridge of lights). Version 1.8: `host.lan-url` (the address at which a device of the
 // local network reaches a file Breezone serves). Version 1.9: `tls://host:port` subscriptions (a
 // protocol of its own over TLS: the real certificate of a service, the own one of a device of the
-// local network).
+// local network). Version 1.10: `udp://host:port` subscriptions (each `send` one datagram, each
+// datagram received to `on-message`; to a broadcast address only with the manifest's
+// `permissions.network.udp_broadcast`: Wake-on-LAN, devices that answer only that way).
 package breezone:module@1.0.0;
 
 interface types {
@@ -205,7 +207,8 @@ interface host {
     /// Opens a connection the host keeps: each message it receives is handed to `on-message` with
     /// the number returned here. A WebSocket (`ws://`, `wss://`) gives its text and binary frames;
     /// a TCP stream (`tcp://host:port`, or `tls://host:port` over TLS, 1.9) gives what it reads, in
-    /// pieces. Same permissions as `http`.
+    /// pieces; UDP (`udp://host:port`, 1.10) one datagram per message, both ways. Same permissions
+    /// as `http`, and a broadcast address only with `permissions.network.udp_broadcast`.
     subscribe: func(url: string) -> result<u32, string>;
 
     /// The same, for a WebSocket (`ws://`, `wss://`) that wants headers when it opens (an

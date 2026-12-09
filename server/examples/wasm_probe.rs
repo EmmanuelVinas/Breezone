@@ -12,7 +12,17 @@ async fn main() -> anyhow::Result<()> {
     let module = std::sync::Arc::new(WasmModule::load(
         "module",
         &std::fs::read(&path)?,
-        Permissions { lan: true, hosts: vec![], loopback: true, memory_mb: 16, accounts: vec![], oauth_token_url: None, account_fields: vec![], devices: vec![] },
+        Permissions {
+            lan: true,
+            hosts: vec![],
+            loopback: true,
+            memory_mb: 16,
+            accounts: vec![],
+            oauth_token_url: None,
+            account_fields: vec![],
+            devices: vec![],
+            udp_broadcast: false,
+        },
         None,
     )?);
     println!("probe: {:?}", module.probe(&host).await);
