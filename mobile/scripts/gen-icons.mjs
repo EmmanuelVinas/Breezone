@@ -11,6 +11,7 @@ const lucide = resolve(root, "web/node_modules/lucide-react/dist/esm/icons")
 const out = resolve(root, "mobile/shared/src/commonMain/kotlin/com/breezone/app/ui/icons/FzIcons.kt")
 
 const ICONS = [
+  "lamp", "washing-machine", "refrigerator", "lock", "timer", "star",
   "utility-pole", "puzzle", "flame", "snowflake", "fan", "droplets", "droplet", "power", "sparkles", "heater", "moon", "wind",
   "thermometer", "map-pin", "plus", "minus", "chevron-right", "chevron-left", "tv", "undo-2", "menu", "pause", "volume-x", "info", "folder", "music", "house", "calendar-clock",
   "settings", "cloud", "cloud-off", "refresh-cw", "play", "trash-2", "pencil", "log-out", "server",

@@ -53,6 +53,7 @@ export type BlockType =
   | "plug_room"
   | "plug_buttons"
   | "plug_remotes"
+  | "favorites"
 
 export type EnergyFlow = "solar" | "home" | "battery" | "grid"
 
@@ -98,6 +99,7 @@ export const BLOCK_LABEL: Record<BlockType, string> = {
   plug_room: t("Prises d'une pièce"),
   plug_buttons: t("Boutons sans fil"),
   plug_remotes: t("Télécommandes à codes"),
+  favorites: t("Favoris"),
 }
 
 /** Where a type of block comes from: the page it is a part of (the menu of blocks groups them). */
@@ -143,6 +145,7 @@ export const BLOCK_GROUP: Record<BlockType, string> = {
   plug_room: t("Prises et télécommandes"),
   plug_buttons: t("Prises et télécommandes"),
   plug_remotes: t("Prises et télécommandes"),
+  favorites: t("Vue d'ensemble"),
 }
 
 export const FLOW_LABEL: Record<EnergyFlow, string> = {
@@ -201,6 +204,7 @@ export const DEFAULT_SIZE: Record<BlockType, DashboardSize> = {
   plug_room: "full",
   plug_buttons: "full",
   plug_remotes: "full",
+  favorites: "full",
 }
 
 export const newId = () => Math.random().toString(36).slice(2, 10)
@@ -261,6 +265,7 @@ export function generate(
 ): DashboardLayout {
   const blocks: DashboardBlock[] = []
   const { roles } = home
+  if (home.devices.some((d) => d.favorite)) blocks.push(block("favorites"))
   if (roles.solar) blocks.push(block("energy", { flow: "solar" }))
   if (roles.grid || roles.consumption)
     blocks.push(block("energy", { flow: "home" }))

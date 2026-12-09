@@ -126,6 +126,7 @@ object BlockTypes {
     const val LIGHT_SCENES = "light_scenes"
     const val LIGHT_ROOM = "light_room"
     const val SHUTTER_ROOM = "shutter_room"
+    const val FAVORITES = "favorites"
     const val PLUG_SUMMARY = "plug_summary"
     const val PLUG_ROOM = "plug_room"
     const val PLUG_BUTTONS = "plug_buttons"
@@ -160,6 +161,7 @@ fun generateMobileLayout(home: HomeFacts): DashboardLayout {
             add(block(BlockTypes.ENERGY, BlockSize.Half, mapOf("flow" to JsonPrimitive("home"))))
         }
         add(block(BlockTypes.WEATHER))
+        if (home.devices.any { it.favorite }) add(block(BlockTypes.FAVORITES))
         val shown = home.devices.filter { it.shownOnCards() }
         if (shown.none { it.source != "airzone" }) {
             // The climate alone: its zones as on their page, rather than lines by room.

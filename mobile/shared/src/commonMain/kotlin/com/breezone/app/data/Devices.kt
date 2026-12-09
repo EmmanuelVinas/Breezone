@@ -28,8 +28,18 @@ data class DeviceView(
     val state: JsonObject? = null,
     /** This user may drive it (absent before server 0.11: the server then decides). */
     val canControl: Boolean? = null,
+    /** Plugs: what is plugged in ("light" also shows it with the lights). */
+    val usage: String? = null,
+    /** Plugs: left on by « all off », the scenes and the automations. */
+    val keepOn: Boolean = false,
+    /** Plugs: minutes on before it is switched off. */
+    val autoOff: Long? = null,
+    val favorite: Boolean = false,
 ) {
     fun has(traitId: String) = traitId in traits
+
+    /** A plug said to feed a lamp: shown with the lights too. */
+    val isLampPlug get() = usage == "light" && has(TraitIds.RELAY) && !has(TraitIds.LIGHT)
 
     /** Its controls are enabled: it answers, and this user may drive it. */
     val usable get() = available && canControl != false
@@ -93,6 +103,9 @@ data class ServerDevices(
     /** The devices of modules (not the Airzone zones, shown by the climate screens). */
     val modules: List<DeviceView> get() = devices.filter { it.sourceId != null }
     fun withTrait(traitId: String) = modules.filter { it.has(traitId) }
+
+    /** The lights, and the plugs said to feed a lamp. */
+    fun lights() = modules.filter { it.has(TraitIds.LIGHT) || it.isLampPlug }
 
     /**
      * What goes with an installation (see [goesWith]): the scenes that set its devices, the rooms

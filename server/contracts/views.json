@@ -125,7 +125,11 @@
         { "name": "position", "type": "number" },
         { "name": "available", "type": "boolean", "doc": "The source currently provides it (a zone removed from its installation is not)." },
         { "name": "state", "type": "Record<string, unknown> | null", "doc": "Values of its traits (fields described in the catalog)." },
-        { "name": "can_control", "type": "boolean", "doc": "This user may drive it." }
+        { "name": "can_control", "type": "boolean", "doc": "This user may drive it." },
+        { "name": "usage", "type": "string | null", "doc": "Plugs: what is plugged in: light, heater, fan, appliance, media, pump, fridge or other (light: also shown with the lights)." },
+        { "name": "keep_on", "type": "boolean", "doc": "Plugs: left on by « all off », the scenes and the automations." },
+        { "name": "auto_off", "type": "number | null", "doc": "Plugs: switched off after so many minutes on without a break." },
+        { "name": "favorite", "type": "boolean", "doc": "A switch on the home." }
       ]
     },
     "Room": {

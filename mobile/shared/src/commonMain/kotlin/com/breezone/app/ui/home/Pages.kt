@@ -61,7 +61,7 @@ enum class AppPage(
     Energy(Res.string.house_energy, FzIcons.Zap, { it.devices.modules.any { d -> d.role != null } || it.devices.linkyGrid }),
     Solar(Res.string.house_solar, FzIcons.SolarPanel, { it.has(TraitIds.INVERTER) || it.has(TraitIds.FORECAST) }),
     Charging(Res.string.house_charging, FzIcons.PlugZap, { it.has(TraitIds.CHARGER) }),
-    Lights(Res.string.house_lights, FzIcons.Lightbulb, { it.has(TraitIds.LIGHT) }),
+    Lights(Res.string.house_lights, FzIcons.Lightbulb, { it.has(TraitIds.LIGHT) || it.devices.modules.any { d -> d.isLampPlug } }),
     Shutters(Res.string.house_shutters, FzIcons.Blinds, { it.has(TraitIds.COVER) }),
     Plugs(Res.string.kind_switches, FzIcons.Power, { ctx -> ctx.devices.modules.any { isPlugsDevice(it) } }),
     Ventilation(Res.string.house_ventilation, FzIcons.Fan, { it.has(TraitIds.VENTILATION_UNIT) || it.has(TraitIds.VENTILATION_ROOM) }),

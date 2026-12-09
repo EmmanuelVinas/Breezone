@@ -27,6 +27,59 @@ private fun lucide(name: String, vararg paths: String): ImageVector =
         .build()
 
 object FzIcons {
+    val Lamp: ImageVector by lazy {
+        lucide(
+            "Lamp",
+            "M12 12v6",
+            "M4.077 10.615A1 1 0 0 0 5 12h14a1 1 0 0 0 .923-1.385l-3.077-7.384A2 2 0 0 0 15 2H9a2 2 0 0 0-1.846 1.23Z",
+            "M8 20a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1z",
+        )
+    }
+
+    val WashingMachine: ImageVector by lazy {
+        lucide(
+            "WashingMachine",
+            "M3 6h3",
+            "M17 6h.01",
+            "M5 2h14a2 2 0 0 1 2 2v16a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-16a2 2 0 0 1 2 -2Z",
+            "M7 13a5 5 0 1 0 10 0a5 5 0 1 0 -10 0",
+            "M12 18a2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 1 0-5",
+        )
+    }
+
+    val Refrigerator: ImageVector by lazy {
+        lucide(
+            "Refrigerator",
+            "M5 6a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z",
+            "M5 10h14",
+            "M15 7v6",
+        )
+    }
+
+    val Lock: ImageVector by lazy {
+        lucide(
+            "Lock",
+            "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2 0 0 1 2 -2Z",
+            "M7 11V7a5 5 0 0 1 10 0v4",
+        )
+    }
+
+    val Timer: ImageVector by lazy {
+        lucide(
+            "Timer",
+            "M10 2L14 2",
+            "M12 14L15 11",
+            "M4 14a8 8 0 1 0 16 0a8 8 0 1 0 -16 0",
+        )
+    }
+
+    val Star: ImageVector by lazy {
+        lucide(
+            "Star",
+            "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z",
+        )
+    }
+
     val UtilityPole: ImageVector by lazy {
         lucide(
             "UtilityPole",

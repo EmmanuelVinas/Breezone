@@ -2,20 +2,39 @@ import { createContext, useContext, useState } from "react"
 import { Link } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { Gamepad2, Plus, Power } from "lucide-react"
+import {
+  Gamepad2,
+  Lightbulb,
+  Lock,
+  Plus,
+  Power,
+  ShieldCheck,
+} from "lucide-react"
 import type { DeviceView } from "@/lib/api"
 import { api, currentUser } from "@/lib/api"
 import { BRAND } from "@/lib/brands"
 import { deviceType } from "@/lib/device-icons"
 import { errorText, kwh, relativeTime, watts } from "@/lib/format"
 import { t, tn } from "@/lib/i18n"
+import { minutesText, UsageIcon } from "@/lib/plug-usage"
 import { cn } from "@/lib/utils"
 import { PageHeader } from "@/components/app-shell"
 import { Board } from "@/components/overview/board"
 import { useOverview } from "@/components/overview/context"
 import { useHomeData } from "@/components/overview/home-data"
 import { plugsLayout } from "@/components/overview/model"
+import { PlugSheet } from "@/components/plug-sheet"
 import { RoomTitle } from "@/components/room-title"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -48,6 +67,8 @@ const powerOf = (d: DeviceView) => {
 const measures = (d: DeviceView) =>
   d.traits.includes("energy.power@1") || d.traits.includes("energy.meter@1")
 const brand = (d: DeviceView) => BRAND[d.source] ?? d.source
+/** What « all off » switches off: those on, driven by this user, not kept on. */
+const offable = (d: DeviceView) => isOn(d) && d.can_control && !d.keep_on
 
 /** What each plug drew today (kWh), from the energy of the day. */
 function useToday() {
@@ -80,54 +101,200 @@ function useSwitchMany() {
   })
 }
 
-function PlugCard({ d, today }: { d: DeviceView; today: number | null }) {
+/** Switches one plug, asking first when it is kept on (a box, a freezer). */
+export function useSwitchOne(d: DeviceView) {
   const many = useSwitchMany()
+  const [asking, setAsking] = useState(false)
+  const set = (on: boolean) =>
+    !on && d.keep_on ? setAsking(true) : many.mutate({ ids: [d.id], on })
+  const dialog = (
+    <AlertDialog open={asking} onOpenChange={setAsking}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t("Éteindre « {name} » ?", { name: d.name })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t(
+              "Cette prise est réglée pour ne pas être éteinte (une box, un congélateur…)."
+            )}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("Annuler")}</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => many.mutate({ ids: [d.id], on: false })}
+          >
+            {t("Éteindre")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+  return { set, pending: many.isPending, dialog }
+}
+
+function PlugCard({ d, today }: { d: DeviceView; today: number | null }) {
+  const one = useSwitchOne(d)
+  const [open, setOpen] = useState(false)
+  const on = isOn(d)
+  const power = powerOf(d)
+  const badges = [
+    d.usage === "light" && { icon: Lightbulb, text: t("Aussi dans Lumières") },
+    d.keep_on && { icon: Lock, text: t("Ne pas éteindre") },
+    d.auto_off && {
+      icon: ShieldCheck,
+      text: t("Arrêt après {time}", { time: minutesText(d.auto_off) }),
+    },
+  ].filter(Boolean) as { icon: typeof Lock; text: string }[]
+  return (
+    <>
+      <Card
+        className={cn(
+          "cursor-pointer gap-2 rounded-3xl py-4 transition-colors hover:bg-muted/30",
+          !d.available && "opacity-60",
+          on && "ring-1 ring-primary/40"
+        )}
+        onClick={() => setOpen(true)}
+      >
+        <CardContent className="grid gap-2 px-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                className={cn(
+                  "grid size-9 shrink-0 place-items-center rounded-xl",
+                  on
+                    ? "bg-primary/15 text-primary"
+                    : "bg-muted text-muted-foreground"
+                )}
+              >
+                <UsageIcon of={d} className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <button
+                  type="button"
+                  className="block max-w-full truncate text-left font-medium hover:underline"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setOpen(true)
+                  }}
+                >
+                  {d.name}
+                </button>
+                <div className="truncate text-xs text-muted-foreground">
+                  {brand(d)}
+                </div>
+              </div>
+            </div>
+            <div onClick={(e) => e.stopPropagation()}>
+              <Switch
+                checked={on}
+                disabled={!d.available || !d.can_control || one.pending}
+                loading={one.pending}
+                onCheckedChange={one.set}
+                aria-label={d.name}
+              />
+            </div>
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="tabular text-xl font-semibold">
+              {!d.available
+                ? t("Indisponible")
+                : on
+                  ? power !== null
+                    ? watts(power)
+                    : t("Allumée")
+                  : t("Éteinte")}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {measures(d)
+                ? today !== null
+                  ? t("{kwh} aujourd'hui", { kwh: kwh(today) })
+                  : null
+                : t("Ne mesure pas la consommation")}
+            </span>
+          </div>
+          {badges.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {badges.map((b) => (
+                <Badge key={b.text} variant="outline" className="gap-1">
+                  <b.icon className="size-3" /> {b.text}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+      <div onClick={(e) => e.stopPropagation()}>
+        <PlugSheet
+          d={d}
+          today={today}
+          open={open}
+          onOpenChange={setOpen}
+          onSwitch={one.set}
+        />
+      </div>
+      {one.dialog}
+    </>
+  )
+}
+
+/** The favourite plugs: a switch each, on the overview. */
+export function FavoritesBlock() {
+  const { devices } = useOverview()
+  const favorites = devices.filter(
+    (d) => d.favorite && d.traits.includes("switch.relay@1")
+  )
+  if (!favorites.length) return null
+  return (
+    <Card className="h-full gap-3 rounded-3xl">
+      <CardHeader>
+        <CardTitle>{t("Favoris")}</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {favorites.map((d) => (
+          <FavoriteRow key={d.id} d={d} />
+        ))}
+      </CardContent>
+    </Card>
+  )
+}
+
+function FavoriteRow({ d }: { d: DeviceView }) {
+  const one = useSwitchOne(d)
   const on = isOn(d)
   const power = powerOf(d)
   return (
-    <Card
-      className={cn(
-        "gap-2 rounded-3xl py-4",
-        !d.available && "opacity-60",
-        on && "ring-1 ring-primary/40"
-      )}
-    >
-      <CardContent className="grid gap-2 px-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="truncate font-medium">{d.name}</div>
-            <div className="truncate text-xs text-muted-foreground">
-              {brand(d)}
-            </div>
-          </div>
-          <Switch
-            checked={on}
-            disabled={!d.available || !d.can_control || many.isPending}
-            loading={many.isPending}
-            onCheckedChange={(v) => many.mutate({ ids: [d.id], on: v })}
-            aria-label={d.name}
-          />
+    <div className="flex items-center gap-3 rounded-2xl bg-muted/40 px-3 py-2">
+      <span
+        className={cn(
+          "grid size-8 shrink-0 place-items-center rounded-xl",
+          on ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"
+        )}
+      >
+        <UsageIcon of={d} className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-medium">{d.name}</div>
+        <div className="text-xs text-muted-foreground">
+          {!d.available
+            ? t("Indisponible")
+            : on
+              ? power !== null
+                ? watts(power)
+                : t("Allumée")
+              : t("Éteinte")}
         </div>
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="tabular text-xl font-semibold">
-            {!d.available
-              ? t("Indisponible")
-              : on
-                ? power !== null
-                  ? watts(power)
-                  : t("Allumée")
-                : t("Éteinte")}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            {measures(d)
-              ? today !== null
-                ? t("{kwh} aujourd'hui", { kwh: kwh(today) })
-                : null
-              : t("Ne mesure pas la consommation")}
-          </span>
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+      <Switch
+        checked={on}
+        disabled={!d.available || !d.can_control || one.pending}
+        loading={one.pending}
+        onCheckedChange={one.set}
+        aria-label={d.name}
+      />
+      {one.dialog}
+    </div>
   )
 }
 
@@ -206,7 +373,7 @@ export function PlugRoomBlock({ room }: { room: number | null }) {
   const plugs = devices.filter((d) => isPlug(d) && d.room_id === room)
   if (!plugs.length) return null
   const on = plugs.filter(isOn)
-  const drivable = on.filter((d) => d.can_control)
+  const drivable = plugs.filter(offable)
   return (
     <section className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -427,7 +594,7 @@ export function PlugsPage() {
   const plugs = devices.filter(isPlug)
   const buttons = devices.filter(isButton)
   const remotes = devices.filter(isCodeRemote)
-  const lit = plugs.filter((d) => isOn(d) && d.can_control)
+  const lit = plugs.filter(offable)
   const title = t("Prises et télécommandes")
 
   if (home.loading)

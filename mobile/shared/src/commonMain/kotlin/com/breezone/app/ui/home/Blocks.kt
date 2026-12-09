@@ -103,6 +103,7 @@ import com.breezone.app.ui.screens.LightRoomCard
 import com.breezone.app.ui.screens.LightScenesRow
 import com.breezone.app.ui.screens.ShutterRoomCard
 import com.breezone.app.ui.screens.PlugButtonsCard
+import com.breezone.app.ui.screens.FavoritesCard
 import com.breezone.app.ui.screens.PlugRemotesCard
 import com.breezone.app.ui.screens.PlugRoomCard
 import com.breezone.app.ui.screens.PlugSummaryCard
@@ -213,6 +214,7 @@ enum class BlockKind(
     LightScenes(BlockTypes.LIGHT_SCENES, Res.string.block_light_scenes, FzIcons.Palette, BlockSize.Full),
     LightRoom(BlockTypes.LIGHT_ROOM, Res.string.block_light_room, FzIcons.Lightbulb, BlockSize.Full, BlockChoice.Room),
     ShutterRoom(BlockTypes.SHUTTER_ROOM, Res.string.block_shutter_room, FzIcons.Blinds, BlockSize.Full, BlockChoice.Room),
+    Favorites(BlockTypes.FAVORITES, Res.string.block_favorites, FzIcons.Star, BlockSize.Full),
     PlugSummary(BlockTypes.PLUG_SUMMARY, Res.string.block_plug_summary, FzIcons.Power, BlockSize.Full),
     PlugRoom(BlockTypes.PLUG_ROOM, Res.string.block_plug_room, FzIcons.Power, BlockSize.Full, BlockChoice.Room),
     PlugButtons(BlockTypes.PLUG_BUTTONS, Res.string.block_plug_buttons, FzIcons.Gamepad2, BlockSize.Full),
@@ -229,8 +231,9 @@ enum class BlockKind(
             ctx.live?.roles?.any == true || ctx.server.modules.any { it.role != null }
         EnergySurplus -> AppPage.Solar in ctx.pages || ctx.server.modules.any { it.role != null }
         SolarDays -> ctx.server.withTrait(TraitIds.INVERTER).isNotEmpty() && AppPage.Solar in ctx.pages
-        LightScenes, LightRoom -> ctx.server.withTrait(TraitIds.LIGHT).isNotEmpty() && AppPage.Lights in ctx.pages
+        LightScenes, LightRoom -> ctx.server.lights().isNotEmpty() && AppPage.Lights in ctx.pages
         ShutterRoom -> ctx.server.withTrait(TraitIds.COVER).isNotEmpty()
+        Favorites -> ctx.server.modules.any { it.favorite }
         PlugSummary, PlugRoom -> ctx.server.modules.any { isPlug(it) }
         PlugButtons -> ctx.server.withTrait(TraitIds.BUTTON).isNotEmpty()
         PlugRemotes -> ctx.server.withTrait(TraitIds.REMOTE_CODES).isNotEmpty()
@@ -341,13 +344,14 @@ fun BlockContent(b: DashboardBlock, ctx: HomeContext, editing: Boolean) {
         BlockKind.SolarDays -> SolarDaysBlock(ctx)
         BlockKind.LightScenes -> LightScenesRow(ctx.serverId, ctx.server)
         BlockKind.LightRoom -> {
-            val list = ctx.server.withTrait(TraitIds.LIGHT).filter { it.roomId == b.long("room_id") }
+            val list = ctx.server.lights().filter { it.roomId == b.long("room_id") }
             if (list.isNotEmpty()) LightRoomCard(ctx.serverId, ctx.rooms.firstOrNull { it.id == b.long("room_id") }, list) { id -> openDevice(ctx, id) }
         }
         BlockKind.ShutterRoom -> {
             val list = ctx.server.withTrait(TraitIds.COVER).filter { it.roomId == b.long("room_id") }
             if (list.isNotEmpty()) ShutterRoomCard(ctx.serverId, ctx.rooms.firstOrNull { it.id == b.long("room_id") }, list) { id -> openDevice(ctx, id) }
         }
+        BlockKind.Favorites -> FavoritesCard(ctx)
         BlockKind.PlugSummary -> PlugSummaryCard(ctx)
         BlockKind.PlugRoom -> PlugRoomCard(ctx, b.long("room_id"))
         BlockKind.PlugButtons -> PlugButtonsCard(ctx)
@@ -436,7 +440,7 @@ private fun pageSummary(page: AppPage, ctx: HomeContext): Triple<String, Color, 
             Triple(pluralStringResource(Res.plurals.installation_zones_on, on, on, zones.size), Fz.colors.heat, page.icon)
         }
         AppPage.Lights -> {
-            val lights = d.withTrait(TraitIds.LIGHT)
+            val lights = d.lights()
             val on = lights.count { it.available && it.stateAs(LightState.serializer())?.on == true }
             Triple(pluralStringResource(Res.plurals.lights_on_of, on, on, lights.size), Fz.colors.light, page.icon)
         }
