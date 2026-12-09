@@ -104,7 +104,7 @@ export function TodayCurve() {
   const from = points[0]?.ts ?? 0
   const until = from + (day.data ? day.data.bucket * points.length : 86_400)
   return (
-    <Card className="rounded-3xl">
+    <Card className="h-full rounded-3xl">
       <CardHeader>
         <CardTitle>{t("Aujourd'hui")}</CardTitle>
         <CardDescription>
@@ -113,11 +113,11 @@ export function TodayCurve() {
             : t("Production et consommation toutes les 15 minutes")}
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-1 flex-col">
         {day.isLoading ? (
-          <Skeleton className="h-64 w-full" />
+          <Skeleton className="min-h-56 w-full flex-1" />
         ) : !measured && !forecasts ? (
-          <div className="flex h-64 items-center justify-center text-center text-sm text-muted-foreground">
+          <div className="flex min-h-56 flex-1 items-center justify-center text-center text-sm text-muted-foreground">
             {t(
               "Pas encore de relevés ce jour-là : ils s'accumulent toutes les 5 minutes."
             )}
@@ -125,7 +125,7 @@ export function TodayCurve() {
         ) : (
           <ChartContainer
             config={curveConfig}
-            className="aspect-auto h-64 w-full"
+            className="aspect-auto min-h-56 w-full flex-1"
           >
             <ComposedChart data={points} margin={{ left: 0, right: 8 }}>
               <CartesianGrid vertical={false} />
@@ -405,7 +405,7 @@ export function DaysCard() {
             : { day: "2-digit", month: "2-digit" }
         )
   return (
-    <Card className="rounded-3xl">
+    <Card className="h-full rounded-3xl">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <CardTitle>
@@ -421,13 +421,13 @@ export function DaysCard() {
           })}
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-1 flex-col">
         {days.isLoading ? (
-          <Skeleton className="h-56 w-full" />
+          <Skeleton className="min-h-56 w-full flex-1" />
         ) : (
           <ChartContainer
             config={barsConfig}
-            className="aspect-auto h-56 w-full"
+            className="aspect-auto min-h-56 w-full flex-1"
           >
             <BarChart data={data} margin={{ left: 0, right: 8 }}>
               <CartesianGrid vertical={false} />
