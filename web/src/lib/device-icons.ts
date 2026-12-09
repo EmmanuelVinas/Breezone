@@ -19,6 +19,7 @@ import {
   Sparkles,
   Speaker,
   Thermometer,
+  Tv,
   Wind,
   Zap,
 } from "lucide-react"
@@ -46,6 +47,7 @@ export const TYPES: DeviceType[] = [
   { id: "sensor", label: t("Capteurs"), icon: Gauge },
   { id: "camera", label: t("Caméras"), icon: Cctv },
   { id: "speaker", label: t("Enceintes"), icon: Speaker },
+  { id: "tv", label: t("Téléviseurs"), icon: Tv },
   { id: "remote", label: t("Télécommandes"), icon: Gamepad2 },
   { id: "other", label: t("Autres"), icon: Box },
 ]

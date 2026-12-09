@@ -72,7 +72,7 @@ data class CatalogWidget(
 )
 
 @Serializable
-data class CatalogUi(val kind: String = "other", val primary: String? = null, val card: List<CatalogWidget> = emptyList())
+data class CatalogUi(val kind: String = "other", val primary: String? = null, val card: List<CatalogWidget> = emptyList(), val detail: List<CatalogWidget> = emptyList())
 
 /** A trait of the catalog the server serves: what a kind of device holds, accepts, and how it looks. */
 @Serializable

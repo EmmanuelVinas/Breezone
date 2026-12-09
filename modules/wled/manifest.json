@@ -1,0 +1,29 @@
+{
+  "id": "wled",
+  "version": "1.0.0",
+  "name": { "en": "WLED", "es": "WLED", "fr": "WLED" },
+  "description": {
+    "en": "LED strips and lights driven by WLED (ESP8266, ESP32), on the local network: on and off, brightness, color, white, effects, palettes and presets",
+    "es": "Tiras y luces LED con WLED (ESP8266, ESP32), en la red local: encendido, brillo, color, blanco, efectos, paletas y preajustes",
+    "fr": "Rubans et lumières LED pilotés par WLED (ESP8266, ESP32), sur le réseau local : marche et arrêt, intensité, couleur, blanc, effets, palettes et préréglages"
+  },
+  "roles": ["driver"],
+  "requires": { "api": "^1.1" },
+  "provides": { "traits": ["light@1.0", "generic.select@1.0"] },
+  "models": ["WLED 0.13 and later (Athom, QuinLED, Gledopto, DIY ESP8266/ESP32)"],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": { "en": "IP address or name", "es": "Dirección IP o nombre", "fr": "Adresse IP ou nom" }
+    }
+  ],
+  "discovery": {
+    "tcp": [80],
+    "mdns": [{ "service": "_wled._tcp" }],
+    "http": [{ "port": 80, "path": "/json/info", "json_has": ["leds", "ver"] }]
+  },
+  "permissions": { "network": { "lan": true } },
+  "optional_calls": ["identify", "probe", "diagnostic"],
+  "read_every_s": 5
+}

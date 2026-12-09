@@ -37,3 +37,22 @@ pub async fn delete_dashboard(db: &Db, installation_id: i64, page: &str, user: O
         .await?;
     Ok(done.rows_affected() > 0)
 }
+
+/// Removes from every page the blocks that show one of these devices (`config.device_id`): a
+/// removed source, or devices gone from it, leave no « device unavailable » behind.
+pub async fn drop_device_blocks(db: &Db, devices: &[i64]) -> sqlx::Result<()> {
+    if devices.is_empty() {
+        return Ok(());
+    }
+    let rows: Vec<(i64, String)> = sqlx::query_as("SELECT id, layout FROM dashboards").fetch_all(db).await?;
+    for (id, text) in rows {
+        let Ok(mut layout) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
+        let Some(blocks) = layout["blocks"].as_array_mut() else { continue };
+        let before = blocks.len();
+        blocks.retain(|b| !b["config"]["device_id"].as_i64().is_some_and(|d| devices.contains(&d)));
+        if blocks.len() != before {
+            sqlx::query("UPDATE dashboards SET layout = ?, updated_at = ? WHERE id = ?").bind(layout.to_string()).bind(now()).bind(id).execute(db).await?;
+        }
+    }
+    Ok(())
+}

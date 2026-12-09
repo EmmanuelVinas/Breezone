@@ -16,6 +16,7 @@
     { "id": "sensor", "icon": "gauge", "label": { "fr": "Capteurs", "en": "Sensors", "es": "Sensores" } },
     { "id": "camera", "icon": "cctv", "page": "cameras", "label": { "fr": "Caméras", "en": "Cameras", "es": "Cámaras" } },
     { "id": "speaker", "icon": "speaker", "label": { "fr": "Enceintes", "en": "Speakers", "es": "Altavoces" } },
+    { "id": "tv", "icon": "tv", "label": { "fr": "Téléviseurs", "en": "TVs", "es": "Televisores" } },
     { "id": "remote", "icon": "gamepad", "label": { "fr": "Télécommandes", "en": "Remotes", "es": "Mandos" } },
     { "id": "other", "icon": "box", "label": { "fr": "Autres", "en": "Others", "es": "Otros" } }
   ],
@@ -29,7 +30,8 @@
     "button": "Runs `action`, with the fixed `params` if given; shown only while the bool field `when` is true, if given.",
     "color": "A colour picker for a `#rrggbb` field, sent as `param` of `action`.",
     "picture": "The last picture of the device (`GET /api/devices/{id}/picture`).",
-    "chart": "The history of a field, or its forecast with `forecast: true`."
+    "chart": "The history of a field, or its forecast with `forecast: true`.",
+    "remote": "The keys of a remote (arrows, OK, back, home, menu, volume, channel, play), each sent as `param` of `action`; a button that opens them on a card."
   },
   "blocks": {
     "devices": "The devices of a kind (`kind`, a kind above), as cards with a picture of the device (`style: \"visual\"`) or as lines (`\"list\"`, the default); each with the controls its traits describe.",
@@ -39,5 +41,5 @@
     "pads": "The pads of a device of the module (`reference`): buttons the automations listen to.",
     "library": "The music the module can play, to load onto its decks."
   },
-  "icons": ["thermometer", "plug-zap", "lightbulb", "blinds", "app-window", "door-open", "fan", "wind", "power", "solar-panel", "battery", "zap", "gauge", "cctv", "speaker", "gamepad", "box"]
+  "icons": ["thermometer", "plug-zap", "lightbulb", "blinds", "app-window", "door-open", "fan", "wind", "power", "solar-panel", "battery", "zap", "gauge", "cctv", "speaker", "tv", "gamepad", "box"]
 }

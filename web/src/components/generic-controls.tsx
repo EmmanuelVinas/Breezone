@@ -1,6 +1,20 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Minus, Plus } from "lucide-react"
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Gamepad2,
+  House,
+  Info,
+  Menu,
+  Minus,
+  Pause,
+  Plus,
+  Undo2,
+  VolumeX,
+} from "lucide-react"
 import { toast } from "sonner"
 import type { DeviceView, TraitField, TraitInfo, TraitWidget } from "@/lib/api"
 import { api } from "@/lib/api"
@@ -9,6 +23,13 @@ import { fieldOf, fieldText, traitOf } from "@/lib/generic-device"
 import { lang, t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -23,6 +44,7 @@ const KNOWN = new Set([
   "enum",
   "button",
   "color",
+  "remote",
 ])
 
 type Piece = {
@@ -52,12 +74,128 @@ export function cardPieces(
   return out
 }
 
+/** The pieces of the detail of one trait of a device (`ui.detail`). */
+function detailPieces(trait: TraitInfo): Piece[] {
+  return (trait.ui?.detail ?? [])
+    .filter((w) => w.widget !== "picture" && w.widget !== "chart")
+    .map((widget) => ({
+      trait,
+      widget,
+      field: trait.state.find((f) => f.name === widget.field),
+    }))
+}
+
 function label(field: TraitField | undefined, fallback: string) {
   return field?.label[lang()] ?? fallback
 }
 
-/** One piece: a value to read, or a control that sends the action of its trait. */
-function PieceControl({ d, piece }: { d: DeviceView; piece: Piece }) {
+/** The keys of a remote, each sent as the action's parameter (`remote` widget). */
+function RemotePad({
+  send,
+  disabled,
+  name,
+}: {
+  send: (key: string) => void
+  disabled: boolean
+  name: (key: string) => string
+}) {
+  const key = (k: string, icon: ReactNode, className?: string) => (
+    <Button
+      key={k}
+      variant="outline"
+      className={cn("size-14 rounded-2xl", className)}
+      disabled={disabled}
+      onClick={() => send(k)}
+      aria-label={name(k)}
+      title={name(k)}
+    >
+      {icon}
+    </Button>
+  )
+  const pill = (k: string, icon: ReactNode, text?: string) => (
+    <Button
+      key={k}
+      variant="outline"
+      className="h-10 rounded-full"
+      disabled={disabled}
+      onClick={() => send(k)}
+      aria-label={name(k)}
+    >
+      {icon}
+      {text}
+    </Button>
+  )
+  const rocker = (up: string, down: string, text: string) => (
+    <div className="flex flex-col items-center gap-1 rounded-full border bg-card px-1 py-1.5">
+      <Button
+        size="icon"
+        variant="ghost"
+        className="rounded-full"
+        disabled={disabled}
+        onClick={() => send(up)}
+        aria-label={name(up)}
+      >
+        <Plus />
+      </Button>
+      <span className="text-xs font-semibold">{text}</span>
+      <Button
+        size="icon"
+        variant="ghost"
+        className="rounded-full"
+        disabled={disabled}
+        onClick={() => send(down)}
+        aria-label={name(down)}
+      >
+        <Minus />
+      </Button>
+    </div>
+  )
+  return (
+    <div className="grid justify-items-center gap-3 rounded-3xl bg-muted p-4">
+      <div className="grid grid-cols-3 gap-1.5">
+        <span />
+        {key("up", <ChevronUp />)}
+        <span />
+        {key("left", <ChevronLeft />)}
+        {key(
+          "ok",
+          <span className="font-semibold">OK</span>,
+          "rounded-full border-transparent bg-primary text-primary-foreground hover:bg-primary/90"
+        )}
+        {key("right", <ChevronRight />)}
+        <span />
+        {key("down", <ChevronDown />)}
+        <span />
+      </div>
+      <div className="flex flex-wrap justify-center gap-2">
+        {pill("back", <Undo2 />, name("back"))}
+        {pill("home", <House />, name("home"))}
+        {pill("menu", <Menu />, name("menu"))}
+      </div>
+      <div className="flex items-center gap-4">
+        {rocker("volume_up", "volume_down", t("Vol"))}
+        <div className="flex flex-col gap-2">
+          {pill("play_pause", <Pause />)}
+          {pill("mute", <VolumeX />)}
+          {pill("info", <Info />)}
+        </div>
+        {rocker("channel_up", "channel_down", t("Ch"))}
+      </div>
+    </div>
+  )
+}
+
+/** One piece: a value to read, or a control that sends the action of its trait. On a card, a
+ * remote is a button that opens the trait's detail; in the detail (`inline`), its keys. */
+function PieceControl({
+  d,
+  piece,
+  inline = false,
+}: {
+  d: DeviceView
+  piece: Piece
+  inline?: boolean
+}) {
   const qc = useQueryClient()
   const { trait, widget } = piece
   const state = (d.state ?? {}) as Record<string, unknown>
@@ -76,8 +214,51 @@ function PieceControl({ d, piece }: { d: DeviceView; piece: Piece }) {
     KNOWN.has(widget.widget) && widget.action ? widget.widget : "value"
   const name = label(field, widget.field ?? widget.action ?? "")
   const [draft, setDraft] = useState<number | null>(null)
+  const [open, setOpen] = useState(false)
 
   switch (kind) {
+    case "remote": {
+      const param = trait.actions
+        .find((a) => a.name === widget.action)
+        ?.params.find((p) => p.name === widget.param)
+      const keyName = (k: string) => param?.value_labels?.[k]?.[lang()] ?? k
+      if (inline)
+        return (
+          <RemotePad send={(k) => send(k)} disabled={disabled} name={keyName} />
+        )
+      return (
+        <>
+          <Button
+            size="sm"
+            variant="outline"
+            className="justify-self-end"
+            disabled={!d.available}
+            onClick={() => setOpen(true)}
+          >
+            <Gamepad2 />
+            {t("Télécommande")}
+          </Button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>{d.name}</DialogTitle>
+                <DialogDescription>{trait.label[lang()]}</DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4">
+                {detailPieces(trait).map((p, i) => (
+                  <PieceControl
+                    key={`${p.widget.widget}-${p.widget.field ?? p.widget.action}-${i}`}
+                    d={d}
+                    piece={p}
+                    inline
+                  />
+                ))}
+              </div>
+            </DialogContent>
+          </Dialog>
+        </>
+      )
+    }
     case "toggle":
       return (
         <label className="flex items-center justify-between gap-3 text-sm">
@@ -245,7 +426,7 @@ export function GenericControls({ d }: { d: DeviceView }) {
   const pieces = cardPieces(d, catalog.data)
   if (!pieces.length) return null
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 grid-cols-1 gap-3">
       {pieces.map((p, i) => (
         <PieceControl
           key={`${p.trait.trait}-${p.widget.widget}-${p.widget.field ?? p.widget.action}-${i}`}

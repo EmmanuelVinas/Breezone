@@ -293,6 +293,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "breezone-module-samsungtv"
+version = "1.0.0"
+dependencies = [
+ "breezone-module-sdk",
+]
+
+[[package]]
 name = "breezone-module-sdk"
 version = "1.0.0"
 dependencies = [
@@ -367,6 +374,20 @@ version = "1.0.0"
 dependencies = [
  "breezone-module-sdk",
  "chrono",
+]
+
+[[package]]
+name = "breezone-module-webos"
+version = "1.0.0"
+dependencies = [
+ "breezone-module-sdk",
+]
+
+[[package]]
+name = "breezone-module-wled"
+version = "1.0.0"
+dependencies = [
+ "breezone-module-sdk",
 ]
 
 [[package]]

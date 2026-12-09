@@ -15,6 +15,7 @@ import {
   SolarPanel,
   Speaker,
   Thermometer,
+  Tv,
   Wind,
   Zap,
 } from "lucide-react"
@@ -36,6 +37,7 @@ const ICONS: Record<string, LucideIcon> = {
   gauge: Gauge,
   cctv: Cctv,
   speaker: Speaker,
+  tv: Tv,
   gamepad: Gamepad2,
   box: Box,
 }

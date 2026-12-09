@@ -18,7 +18,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.OutlinedIconButton
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -27,6 +38,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +59,9 @@ import com.breezone.app.resources.common_no
 import com.breezone.app.resources.common_plus
 import com.breezone.app.resources.common_yes
 import com.breezone.app.resources.device_unavailable
+import com.breezone.app.resources.remote_channel
+import com.breezone.app.resources.remote_open
+import com.breezone.app.resources.remote_volume
 import com.breezone.app.ui.components.FzSlider
 import com.breezone.app.ui.decimalSeparator
 import com.breezone.app.ui.icons.FzIcons
@@ -59,7 +76,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 /** The widgets this version of the app knows; any other shows its field as a value. */
-private val KNOWN = setOf("value", "toggle", "slider", "stepper", "gauge", "enum", "button", "color")
+private val KNOWN = setOf("value", "toggle", "slider", "stepper", "gauge", "enum", "button", "color", "remote")
 
 /** The colours offered by the « color » widget (no colour picker in Compose Multiplatform). */
 private val SWATCHES = listOf("#ffffff", "#ffd8a8", "#ffa94d", "#ff6b6b", "#f06595", "#cc5de8", "#5c7cfa", "#22b8cf", "#51cf66", "#fcc419")
@@ -75,6 +92,10 @@ private fun pieces(d: DeviceView, catalog: List<CatalogTrait>): List<Piece> = d.
     val trait = catalog.traitOf(id) ?: return@flatMap emptyList()
     trait.ui?.card.orEmpty().filter { it.widget != "picture" && it.widget != "chart" }.map { w -> Piece(trait, w, trait.state.firstOrNull { it.name == w.field }) }
 }
+
+/** The pieces of the detail of one trait (`ui.detail`), shown in the remote's sheet. */
+private fun detailPieces(trait: CatalogTrait): List<Piece> =
+    trait.ui?.detail.orEmpty().filter { it.widget != "picture" && it.widget != "chart" }.map { w -> Piece(trait, w, trait.state.firstOrNull { it.name == w.field }) }
 
 /** A value of a field in words: an enum's label, a number and its unit. */
 @Composable
@@ -93,7 +114,7 @@ private fun fieldText(field: CatalogField, value: JsonElement?): String? {
 
 /**
  * A device of a kind this version of the app does not know (a module installed from a library may
- * bring one), or a speaker: its name, what sums it up, and its controls as its traits describe them.
+ * bring one), a speaker or a TV: its name, what sums it up, and its controls as its traits describe them.
  */
 @Composable
 fun GenericEntry(d: DeviceView, ctx: HomeContext) {
@@ -106,7 +127,11 @@ fun GenericEntry(d: DeviceView, ctx: HomeContext) {
         fieldText(field, state[field.name])
     }
     val kind = d.deviceKind
-    val active = kind == DeviceKind.Speaker && (state["playing"] as? JsonPrimitive)?.booleanOrNull == true
+    val active = when (kind) {
+        DeviceKind.Speaker -> (state["playing"] as? JsonPrimitive)?.booleanOrNull == true
+        DeviceKind.Tv -> (state["on"] as? JsonPrimitive)?.booleanOrNull == true
+        else -> false
+    }
     Column {
         DeviceLine(kind.icon, kind.color(), active, d.name, if (!d.available) stringResource(Res.string.device_unavailable) else primary, onClick = null)
         val shown = pieces(d, list)
@@ -118,8 +143,87 @@ fun GenericEntry(d: DeviceView, ctx: HomeContext) {
     }
 }
 
+/** The keys of a remote (`remote` widget), each sent as the action's parameter. */
 @Composable
-private fun PieceControl(d: DeviceView, piece: Piece, state: JsonObject, ctx: HomeContext) {
+private fun RemotePad(enabled: Boolean, name: (String) -> String, send: (String) -> Unit) {
+    @Composable
+    fun key(k: String, icon: ImageVector) = OutlinedIconButton(onClick = { send(k) }, enabled = enabled, modifier = Modifier.size(56.dp), shape = RoundedCornerShape(16.dp)) {
+        Icon(icon, name(k), Modifier.size(22.dp))
+    }
+
+    @Composable
+    fun rocker(up: String, down: String, label: String) = Column(
+        Modifier.border(1.dp, Fz.colors.muted.copy(alpha = 0.4f), CircleShape).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        IconButton(onClick = { send(up) }, enabled = enabled) { Icon(FzIcons.Plus, name(up), Modifier.size(18.dp)) }
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        IconButton(onClick = { send(down) }, enabled = enabled) { Icon(FzIcons.Minus, name(down), Modifier.size(18.dp)) }
+    }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Fz.colors.card).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            key("up", FzIcons.ChevronUp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                key("left", FzIcons.ChevronLeft)
+                FilledIconButton(onClick = { send("ok") }, enabled = enabled, modifier = Modifier.size(56.dp), shape = CircleShape) {
+                    Text(name("ok"), fontWeight = FontWeight.SemiBold)
+                }
+                key("right", FzIcons.ChevronRight)
+            }
+            key("down", FzIcons.ChevronDown)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            key("back", FzIcons.Undo2)
+            key("home", FzIcons.House)
+            key("menu", FzIcons.Menu)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            rocker("volume_up", "volume_down", stringResource(Res.string.remote_volume))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                key("play_pause", FzIcons.Pause)
+                key("mute", FzIcons.VolumeX)
+                key("info", FzIcons.Info)
+            }
+            rocker("channel_up", "channel_down", stringResource(Res.string.remote_channel))
+        }
+    }
+}
+
+/** On a card, a remote is a button that opens the trait's detail in a sheet; in the sheet, its keys. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RemoteControl(d: DeviceView, piece: Piece, state: JsonObject, ctx: HomeContext, inline: Boolean, send: (JsonElement) -> Unit) {
+    val (trait, w) = piece
+    val param = trait.actions.firstOrNull { it.name == w.action }?.params?.firstOrNull { it.name == w.param }
+    val keyName = { k: String -> param?.valueLabels?.get(k)?.text()?.ifEmpty { null } ?: k }
+    if (inline) {
+        RemotePad(d.usable, keyName) { send(JsonPrimitive(it)) }
+        return
+    }
+    var open by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { open = true }, enabled = d.available) {
+        Icon(FzIcons.Gamepad2, null, Modifier.size(16.dp))
+        Text(stringResource(Res.string.remote_open), Modifier.padding(start = 6.dp))
+    }
+    if (open) {
+        ModalBottomSheet(onDismissRequest = { open = false }, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(d.name, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                detailPieces(trait).forEach { PieceControl(d, it, state, ctx, inline = true) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PieceControl(d: DeviceView, piece: Piece, state: JsonObject, ctx: HomeContext, inline: Boolean = false) {
     val (trait, w) = piece
     val field = piece.field?.resolvedBy(state)
     val value = w.field?.let { state[it] }
@@ -132,6 +236,7 @@ private fun PieceControl(d: DeviceView, piece: Piece, state: JsonObject, ctx: Ho
     }
     val kind = if (w.widget in KNOWN && w.action != null) w.widget else "value"
     when (kind) {
+        "remote" -> RemoteControl(d, piece, state, ctx, inline, send)
         "toggle" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(name, fontSize = 13.sp, color = Fz.colors.muted, modifier = Modifier.weight(1f))
             Switch(checked = (value as? JsonPrimitive)?.booleanOrNull == true, enabled = enabled, onCheckedChange = { send(JsonPrimitive(it)) })
