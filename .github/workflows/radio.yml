@@ -1,14 +1,14 @@
-# The image of the Zigbee container (zigbee/): zigbee2mqtt-rs from a pinned commit. A push that
-# changes it publishes ghcr.io/<owner>/breezone-zigbee under the version of zigbee/VERSION (raise
-# it with the image: docker-compose.yml names it); a pull request only builds it.
-name: Zigbee image
+# The image of the radio container (radio/): zigbee2mqtt-rs and zwave-bridge from pinned commits. A
+# push that changes it publishes ghcr.io/<owner>/breezone-radio under the version of radio/VERSION
+# (raise it with the image: docker-compose.yml names it); a pull request only builds it.
+name: Radio image
 
 on:
   push:
     branches: [main, beta, "alpha-*"]
-    paths: ["zigbee/**", ".github/workflows/zigbee.yml"]
+    paths: ["radio/**", ".github/workflows/radio.yml"]
   pull_request:
-    paths: ["zigbee/**", ".github/workflows/zigbee.yml"]
+    paths: ["radio/**", ".github/workflows/radio.yml"]
   workflow_dispatch:
 
 permissions:
@@ -29,10 +29,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
-      - run: sh -n zigbee/entrypoint.sh
+      - run: for f in radio/*.sh; do sh -n "$f"; done
       - run: |
-          echo "IMAGE=ghcr.io/${OWNER,,}/breezone-zigbee" >> "$GITHUB_ENV"
-          echo "VERSION=$(cat zigbee/VERSION)" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${OWNER,,}/breezone-radio" >> "$GITHUB_ENV"
+          echo "VERSION=$(cat radio/VERSION)" >> "$GITHUB_ENV"
         env:
           OWNER: ${{ github.repository_owner }}
       - uses: docker/setup-buildx-action@v4
@@ -44,7 +44,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v7
         with:
-          context: zigbee
+          context: radio
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ env.IMAGE }}:${{ env.VERSION }}-${{ matrix.arch }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
@@ -63,7 +63,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - run: |
-          image="ghcr.io/${OWNER,,}/breezone-zigbee:$(cat zigbee/VERSION)"
+          image="ghcr.io/${OWNER,,}/breezone-radio:$(cat radio/VERSION)"
           docker buildx imagetools create -t "$image" "$image-amd64" "$image-arm64"
         env:
           OWNER: ${{ github.repository_owner }}

@@ -68,6 +68,50 @@ Créer** : **Tout le monde**, autorisation **Lecture**, appliquée à « ce doss
 fichiers ». Sans cela, la page « Ambiance » affiche « Breezone ne peut pas lire… ». Détails :
 [Table d'ambiance](README.fr.md#table-dambiance--jouer-vos-albums).
 
+**Facultatif : Zigbee et Z-Wave (alpha).** Ils tournent dans un second conteneur,
+`breezone-radio`, qui attend sans presque rien consommer que Breezone allume l'un des deux. Ajoutez
+au projet ce service, les deux variables et le volume `radio_setup` (le détail est dans
+[MQTT, Zigbee et Z-Wave](README.fr.md#mqtt-zigbee-et-z-wave-alpha)) :
+
+```yaml
+services:
+  breezone:
+    environment:
+      # … TZ, BREEZONE_PORT
+      BREEZONE_ZIGBEE_HOST: 127.0.0.1:8088
+      BREEZONE_ZWAVE_MQTT_HOST: host.docker.internal
+    volumes:
+      - breezone_data:/data
+      - radio_setup:/radio-setup
+
+  radio:
+    image: ghcr.io/emmanuelvinas/breezone-radio:0.1.0
+    container_name: breezone-radio
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Paris
+    ports:
+      - "8088:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - zigbee_data:/app/data
+      - zwave_data:/app/zwave
+      - radio_setup:/app/setup
+    mem_limit: 160m
+
+volumes:
+  breezone_data:
+  zigbee_data:
+  zwave_data:
+  radio_setup:
+```
+
+Sur le NAS, préférez un coordinateur Zigbee ou un contrôleur Z-Wave **sur le réseau** (SMLIGHT
+SLZB, ser2net…) : DSM n'a pas toujours le pilote des clés USB. Le Z-Wave passe par le broker MQTT
+de Breezone, sur le port `1883` du NAS : si un autre broker l'occupe déjà, ajoutez
+`BREEZONE_MQTT_PORT: "1884"` aux variables de Breezone.
+
 ## 2 bis. Avec l'ancien paquet « Docker »
 
 Ce paquet ne sait pas télécharger une image depuis `ghcr.io` (« Invalid Docker Repository Url »,
@@ -296,6 +340,10 @@ sudo docker run --rm -v breezone_breezone_data:/data -v /volume1/docker/breezone
 Le fichier `breezone-backup.tgz` du dossier `docker/breezone` peut ensuite être sauvegardé avec
 Hyper Backup.
 
+Avec le conteneur radio, sauvegardez aussi `breezone_zigbee_data` et `breezone_zwave_data` (même
+commande, en changeant le volume et le nom du fichier) : ils contiennent les clés des réseaux Zigbee
+et Z-Wave, sans lesquelles il faut appairer à nouveau tous les appareils.
+
 ## Problèmes fréquents
 
 | Symptôme | Solution |
@@ -307,5 +355,6 @@ Hyper Backup.
 | Le conteneur redémarre en boucle, « (code: 14) unable to open database file » | Le dossier monté sur `/data` n'est pas accessible en écriture : `sudo chown -R 10001:10001 /volume1/docker/breezone` en SSH (étape 2 bis, « Droits du dossier »). |
 | « Temps réel indisponible » (app) ou « Reconnexion… » permanent (web) | Le proxy inversé ne transmet pas le WebSocket : ajoutez les en-têtes `Upgrade` et `Connection` (section 5, onglet En-tête personnalisé). |
 | Ajout d'un serveur : « certificat HTTPS refusé : il ne couvre pas ce nom de domaine » | Le certificat du NAS ne couvre pas le nom du proxy inversé : voir l'étape « Certificat » de la section 5. |
+| Le broker MQTT ne démarre pas, « port 1883: Address already in use » dans le journal | Un autre broker (Mosquitto…) occupe le port : ajoutez `BREEZONE_MQTT_PORT: "1884"` aux variables de Breezone. |
 | Aucun WebServer trouvé | Vérifiez `network_mode: host` ; sinon indiquez le réseau dans *Réglages › Installations* (ex. `192.168.1.0/24`) ou l'adresse IP du WebServer. |
 | L'application Android affiche une erreur de réseau local | Autorisez « Appareils à proximité » dans *Paramètres › Applications › Breezone › Autorisations*. |

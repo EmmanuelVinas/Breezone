@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
-/** Turns on the Zigbee container: pick the coordinator, wait for it to start, add the module. */
+/** Turns Zigbee on in the radio container: pick the coordinator, wait for it to start, add the module. */
 export function ZigbeeSetupCard({
   onDone,
 }: {

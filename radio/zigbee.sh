@@ -1,13 +1,14 @@
 #!/bin/sh
-# Starts zigbee2mqtt-rs once it has a configuration: the one already in the data folder, or one
-# written from ZIGBEE_COORDINATOR (the address of a network coordinator). A configuration already
-# there is never rewritten: it holds the key of the Zigbee network.
+# Zigbee in the radio container: starts zigbee2mqtt-rs once it has a configuration, the one already
+# in its data folder, or one written from Breezone's request or ZIGBEE_COORDINATOR (the address of
+# a network coordinator). A configuration already there is never rewritten: it holds the key of
+# the Zigbee network.
 set -eu
 data=${ZIGBEE_DATA:-/app/data}
 config=$data/configuration.yaml
 # Shared with Breezone, which leaves there which coordinator to use (settings › Zigbee).
-setup=${ZIGBEE_SETUP:-/app/setup}
-mkdir -p "$setup"
+setup=${ZIGBEE_SETUP:-/app/setup/zigbee}
+mkdir -p "$data" "$setup"
 chown 10001 "$setup" 2>/dev/null || true
 touch "$setup/ready"
 rm -f "$setup/configured"

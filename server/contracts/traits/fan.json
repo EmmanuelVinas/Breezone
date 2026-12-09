@@ -1,0 +1,42 @@
+{
+  "trait": "fan",
+  "version": 1,
+  "revision": 0,
+  "label": {"fr": "Ventilateur", "en": "Fan", "es": "Ventilador"},
+  "state": [
+    {"name": "on", "type": "bool", "label": {"fr": "En marche", "en": "On", "es": "Encendido"}},
+    {"name": "speed", "type": "integer", "unit": "%", "min": 0, "max": 100, "optional": true, "label": {"fr": "Vitesse", "en": "Speed", "es": "Velocidad"}},
+    {"name": "preset", "type": "string", "optional": true, "history": false, "label": {"fr": "Mode", "en": "Mode", "es": "Modo"}},
+    {"name": "presets", "type": "list", "optional": true, "history": false, "label": {"fr": "Modes", "en": "Modes", "es": "Modos"}},
+    {"name": "oscillating", "type": "bool", "optional": true, "label": {"fr": "Oscillation", "en": "Oscillating", "es": "Oscilación"}},
+    {"name": "direction", "type": "enum", "values": ["forward", "reverse"], "value_labels": {"forward": {"fr": "Été", "en": "Summer", "es": "Verano"}, "reverse": {"fr": "Hiver", "en": "Winter", "es": "Invierno"}}, "optional": true, "history": false, "label": {"fr": "Sens", "en": "Direction", "es": "Sentido"}}
+  ],
+  "actions": [
+    {
+      "name": "set",
+      "label": {"fr": "Régler", "en": "Set", "es": "Ajustar"},
+      "params": [
+        {"name": "on", "type": "bool", "optional": true, "label": {"fr": "En marche", "en": "On", "es": "Encendido"}},
+        {"name": "speed", "type": "integer", "unit": "%", "min": 1, "max": 100, "optional": true, "label": {"fr": "Vitesse", "en": "Speed", "es": "Velocidad"}},
+        {"name": "preset", "type": "string", "optional": true, "label": {"fr": "Mode", "en": "Mode", "es": "Modo"}},
+        {"name": "oscillating", "type": "bool", "optional": true, "label": {"fr": "Oscillation", "en": "Oscillating", "es": "Oscilación"}},
+        {"name": "direction", "type": "enum", "values": ["forward", "reverse"], "value_labels": {"forward": {"fr": "Été", "en": "Summer", "es": "Verano"}, "reverse": {"fr": "Hiver", "en": "Winter", "es": "Invierno"}}, "optional": true, "label": {"fr": "Sens", "en": "Direction", "es": "Sentido"}}
+      ]
+    }
+  ],
+  "ui": {
+    "kind": "other",
+    "primary": "on",
+    "card": [
+      {"widget": "toggle", "field": "on", "action": "set", "param": "on"},
+      {"widget": "slider", "field": "speed", "action": "set", "param": "speed"}
+    ],
+    "detail": [
+      {"widget": "toggle", "field": "on", "action": "set", "param": "on"},
+      {"widget": "slider", "field": "speed", "action": "set", "param": "speed"},
+      {"widget": "value", "field": "preset"},
+      {"widget": "toggle", "field": "oscillating", "action": "set", "param": "oscillating"},
+      {"widget": "enum", "field": "direction", "action": "set", "param": "direction"}
+    ]
+  }
+}

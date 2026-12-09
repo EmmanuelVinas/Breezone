@@ -29,10 +29,12 @@ services:
       BREEZONE_AIRZONE_CLOUD_URL: ${BREEZONE_AIRZONE_CLOUD_URL:-https://m.airzonecloud.com}
     ports:
       - "${BREEZONE_HTTP_PORT:-8427}:8427"
+      # Breezone's own MQTT broker, once turned on in the settings (Modules → MQTT).
+      - "${BREEZONE_MQTT_HOST_PORT:-1883}:1883"
     volumes:
       - breezone_data:/data
-      # To turn Zigbee on from the settings (see the zigbee service).
-      - zigbee_setup:/zigbee-setup
+      # To turn Zigbee and Z-Wave on from the settings (see the radio service).
+      - radio_setup:/radio-setup
       # Albums for the « Ambience » page, read only (with BREEZONE_AMBIANCE_MUSIC=/music in .env).
       # - /path/to/music:/music:ro
     # The Matter server (profile `matter`) is reached through the host.
@@ -44,11 +46,13 @@ services:
     # With the default bridge network, set BREEZONE_SCAN_SUBNET in .env instead.
     # network_mode: host
 
-  # Alpha: Zigbee through zigbee2mqtt-rs, apart so that its failures stay its own. It waits, using next to no memory, until it has a
-  # configuration or ZIGBEE_COORDINATOR (see zigbee/README.md).
-  zigbee:
-    image: ${ZIGBEE_IMAGE:-ghcr.io/emmanuelvinas/breezone-zigbee}:${ZIGBEE_VERSION:-0.8.2-2}
-    container_name: breezone-zigbee
+  # Alpha: the radios, apart so that their failures stay their own: Zigbee (zigbee2mqtt-rs) and Z-Wave (zwave-bridge, on
+  # Breezone's MQTT broker). Each waits, using next to no memory, until Breezone turns it on (Modules) or it has a
+  # configuration (see radio/README.md). A coordinator or controller on the network needs nothing more; a USB stick needs
+  # `devices`.
+  radio:
+    image: ${RADIO_IMAGE:-ghcr.io/emmanuelvinas/breezone-radio}:${RADIO_VERSION:-0.1.0}
+    container_name: breezone-radio
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Europe/Paris}
@@ -56,12 +60,26 @@ services:
       ZIGBEE_ADAPTER: ${ZIGBEE_ADAPTER:-zstack}
       ZIGBEE_CHANNEL: ${ZIGBEE_CHANNEL:-11}
       ZIGBEE_TOKEN: ${ZIGBEE_TOKEN:-}
+      ZWAVE_SERIAL: ${ZWAVE_SERIAL:-}
+      ZWAVE_MQTT_HOST: ${ZWAVE_MQTT_HOST:-breezone}
+      ZWAVE_MQTT_PORT: ${ZWAVE_MQTT_PORT:-1883}
+      ZWAVE_MQTT_USER: ${ZWAVE_MQTT_USER:-}
+      ZWAVE_MQTT_PASSWORD: ${ZWAVE_MQTT_PASSWORD:-}
     ports:
       - "${ZIGBEE_HTTP_PORT:-8088}:8080"
     volumes:
+      # Holds the key of the Zigbee network.
       - zigbee_data:/app/data
-      - zigbee_setup:/app/setup
-    mem_limit: 128m
+      # Holds the keys of the Z-Wave network.
+      - zwave_data:/app/zwave
+      - radio_setup:/app/setup
+    # devices:
+    #   - /dev/serial/by-id/usb-…:/dev/zwave
+    networks:
+      default:
+        # The Zigbee2MQTT module reaches Zigbee at zigbee:8080.
+        aliases: [zigbee]
+    mem_limit: 160m
 
   # Alpha: Matter through the server Home Assistant uses, apart so that its failures stay its own. Off unless asked for
   # (COMPOSE_PROFILES=matter): it takes about 300 MB. Linux only: Matter needs the network of the host (IPv6, mDNS).
@@ -105,5 +123,6 @@ services:
 volumes:
   breezone_data:
   zigbee_data:
-  zigbee_setup:
+  zwave_data:
+  radio_setup:
   matter_data:
