@@ -211,6 +211,47 @@ fn post(url: &str, cookie: &str, body: &[u8], step: Step) -> Result<host::Answer
     Ok(answer)
 }
 
+/// The setup password of TP-Link, and its default accounts (as python-kasa tries them).
+const SETUP_PASSWORD: &str = "kasasetup";
+const DEFAULT_ACCOUNTS: [(&str, &str); 2] = [("kasa@tp-link.net", SETUP_PASSWORD), ("test@tp-link.net", "test")];
+
+/// The accounts a device may know, in the order tried: the one given (its e-mail also in lower
+/// case), that e-mail with the setup password, the default accounts, then the blank one of a device
+/// never set up.
+fn accounts(user: &str, password: &str) -> Vec<(String, String)> {
+    let lower = user.trim().to_lowercase();
+    let mut list: Vec<(String, String)> = vec![];
+    for (u, p) in [(user, password), (&lower, password), (user, SETUP_PASSWORD), (&lower, SETUP_PASSWORD)] {
+        if !u.is_empty() {
+            list.push((u.to_string(), p.to_string()));
+        }
+    }
+    list.extend(DEFAULT_ACCOUNTS.iter().map(|(u, p)| (u.to_string(), p.to_string())));
+    list.push((String::new(), String::new()));
+    let mut seen = std::collections::HashSet::new();
+    list.retain(|a| seen.insert(a.clone()));
+    list
+}
+
+/// The first account whose proof is the device's (v2 then v1): its hash, and what to send to
+/// handshake2.
+fn recognised(local: &[u8], remote: &[u8], server_hash: &[u8], accounts: &[(String, String)]) -> Option<(Vec<u8>, [u8; 32])> {
+    for (user, password) in accounts {
+        // v2 hashes both seeds, v1 only the local one.
+        let auth = auth_hash(user, password, true);
+        if handshake1_proof(local, remote, &auth) == server_hash {
+            let second = sha256(&[remote, local, &auth]);
+            return Some((auth, second));
+        }
+        let auth = auth_hash(user, password, false);
+        if sha256(&[local, &auth]) == server_hash {
+            let second = sha256(&[remote, &auth]);
+            return Some((auth, second));
+        }
+    }
+    None
+}
+
 /// Whether a device answers the first step of KLAP as a Tapo (or a recent Kasa) does: its seed and
 /// a proof, 48 bytes. Nothing about the account is needed for that.
 fn speaks_klap(host_: &str) -> bool {
@@ -231,16 +272,8 @@ impl TpLink {
         }
     }
 
-    /// Opens a KLAP session, with the account (v2 then v1), then the blank one of a device never
-    /// set up.
+    /// Opens a KLAP session with the first account the device recognises (see `accounts`).
     fn klap(&self) -> Result<(KlapSession, String)> {
-        let mut candidates = vec![];
-        if !self.user.is_empty() || !self.password.is_empty() {
-            candidates.push(auth_hash(&self.user, &self.password, true));
-            candidates.push(auth_hash(&self.user, &self.password, false));
-        }
-        candidates.push(auth_hash("", "", true));
-        candidates.push(auth_hash("", "", false));
         let mut local = [0u8; 16];
         getrandom::fill(&mut local).map_err(unreachable)?;
         let resp = post(&format!("{}/app/handshake1", self.base()), "", &local, Step::Open)?;
@@ -256,19 +289,11 @@ impl TpLink {
             return Err(unreachable("handshake: short answer"));
         }
         let (remote, server_hash) = (&resp.body[..16], &resp.body[16..48]);
-        for auth in candidates {
-            // v2 hashes both seeds, v1 only the local one.
-            let second = if handshake1_proof(&local, remote, &auth) == server_hash {
-                sha256(&[remote, &local, &auth])
-            } else if sha256(&[&local, &auth]) == server_hash {
-                sha256(&[remote, &auth])
-            } else {
-                continue;
-            };
-            post(&format!("{}/app/handshake2", self.base()), &cookie, &second, Step::Account)?;
-            return Ok((KlapSession::new(&local, remote, &auth), cookie));
-        }
-        Err(Error::Invalid("TP-Link : l'e-mail et le mot de passe du compte TP-Link ne correspondent pas à l'appareil".into()))
+        let Some((auth, second)) = recognised(&local, remote, server_hash, &accounts(&self.user, &self.password)) else {
+            return Err(Error::Invalid("TP-Link : l'e-mail et le mot de passe du compte TP-Link ne correspondent pas à l'appareil".into()));
+        };
+        post(&format!("{}/app/handshake2", self.base()), &cookie, &second, Step::Account)?;
+        Ok((KlapSession::new(&local, remote, &auth), cookie))
     }
 
     /// The link to the device: Kasa when port 9999 answers, else KLAP.
@@ -647,6 +672,39 @@ mod tests {
         assert_eq!(seq, start.wrapping_add(1));
         assert_eq!(b.decrypt(seq, &body).unwrap(), br#"{"method":"get_device_info"}"#);
         assert!(b.decrypt(seq + 1, &body).is_err() || b.decrypt(seq + 1, &body).unwrap() != br#"{"method":"get_device_info"}"#);
+    }
+
+    #[test]
+    fn the_accounts_tried_follow_python_kasa() {
+        let list = accounts(" Moi@Exemple.fr", "secret");
+        let pairs: Vec<(&str, &str)> = list.iter().map(|(u, p)| (u.as_str(), p.as_str())).collect();
+        assert_eq!(
+            pairs,
+            [
+                (" Moi@Exemple.fr", "secret"),
+                ("moi@exemple.fr", "secret"),
+                (" Moi@Exemple.fr", "kasasetup"),
+                ("moi@exemple.fr", "kasasetup"),
+                ("kasa@tp-link.net", "kasasetup"),
+                ("test@tp-link.net", "test"),
+                ("", ""),
+            ]
+        );
+        assert_eq!(accounts("", "").len(), 3, "no account given: the defaults and the blank one");
+    }
+
+    #[test]
+    fn a_plug_that_knows_the_email_with_the_setup_password_is_recognised() {
+        let (local, remote) = ([1u8; 16], [2u8; 16]);
+        let known = auth_hash("moi@exemple.fr", "kasasetup", true);
+        let proof = handshake1_proof(&local, &remote, &known);
+        let (auth, second) = recognised(&local, &remote, &proof, &accounts("Moi@Exemple.fr", "secret")).expect("recognised");
+        assert_eq!(auth, known);
+        assert_eq!(second, sha256(&[&remote, &local, &known]));
+        // A v1 device (recent Kasa) with the default Kasa account.
+        let v1 = auth_hash("kasa@tp-link.net", "kasasetup", false);
+        assert_eq!(recognised(&local, &remote, &sha256(&[&local, &v1]), &accounts("", "")).map(|r| r.0), Some(v1));
+        assert!(recognised(&local, &remote, &[0u8; 32], &accounts("moi@exemple.fr", "secret")).is_none());
     }
 
     #[test]

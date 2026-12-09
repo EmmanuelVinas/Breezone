@@ -1,6 +1,6 @@
 {
   "id": "tplink",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "name": {"en": "TP-Link Kasa · Tapo", "es": "TP-Link Kasa · Tapo", "fr": "TP-Link Kasa · Tapo"},
   "roles": ["driver"],
   "requires": {"api": "^1.1"},
