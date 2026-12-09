@@ -24,6 +24,7 @@ object MobilePages {
     const val CHARGING = "mobile_charging"
     const val LIGHTS = "mobile_lights"
     const val SHUTTERS = "mobile_shutters"
+    const val PLUGS = "mobile_plugs"
     const val VENTILATION = "mobile_ventilation"
     const val CLIMATE = "mobile_climate"
 }
@@ -125,6 +126,10 @@ object BlockTypes {
     const val LIGHT_SCENES = "light_scenes"
     const val LIGHT_ROOM = "light_room"
     const val SHUTTER_ROOM = "shutter_room"
+    const val PLUG_SUMMARY = "plug_summary"
+    const val PLUG_ROOM = "plug_room"
+    const val PLUG_BUTTONS = "plug_buttons"
+    const val PLUG_REMOTES = "plug_remotes"
     const val VENTILATION_VALVES = "ventilation_valves"
     const val LINKY = "linky"
     const val CLIMATE_ZONES = "climate_zones"

@@ -27,6 +27,13 @@ struct Dev {
     sensor: Option<(i32, u32)>,
     /// Codes it sent (IR/RF).
     sent: Vec<Vec<u8>>,
+    /// Commands of a remote it was sent (3: learn, 0x19: sweep, 0x1e: stop sweeping…), in order.
+    commands: Vec<u32>,
+    /// The code the user pressed while it listens, given at the next check.
+    pressed: Option<Vec<u8>>,
+    /// The frequency it found, while it sweeps (in kHz); what it was told to listen on.
+    frequency: Option<u32>,
+    listen_on: Vec<u8>,
     key: Option<[u8; 16]>,
     /// The next command is refused as if the session had expired (-7).
     expire_next: bool,
@@ -60,8 +67,8 @@ fn hello_reply(d: &Dev) -> Vec<u8> {
     r
 }
 
-/// What a device answers to a command, by its family.
-fn answer(d: &mut Dev, family: Family, payload: &[u8]) -> Vec<u8> {
+/// What a device answers to a command, by its family (or the error it answers).
+fn answer(d: &mut Dev, family: Family, payload: &[u8]) -> std::result::Result<Vec<u8>, i16> {
     let mut out = vec![0u8; 16];
     match family {
         Family::Sp3 | Family::Sp2 => match payload[0] {
@@ -81,35 +88,47 @@ fn answer(d: &mut Dev, family: Family, payload: &[u8]) -> Vec<u8> {
             let mut p = vec![0u8; 14];
             p[10..14].copy_from_slice(&(data.len() as u32).to_le_bytes());
             p.extend(data);
-            return p;
+            return Ok(p);
         }
         Family::Mp1 => match payload[0] {
             0x0a => out[0x0e] = d.bits,
             0x0d => d.bits = (d.bits & !payload[0x0d]) | payload[0x0e],
             _ => {}
         },
-        Family::Rm4Mini => {
+        Family::Rm4Mini | Family::Rm4Pro => {
             let code = u32::from_le_bytes([payload[2], payload[3], payload[4], payload[5]]);
             let len = u16::from_le_bytes([payload[0], payload[1]]) as usize;
-            let data: Vec<u8> = match code {
+            let data = payload[6..len + 2].to_vec();
+            d.commands.push(code);
+            let out: Vec<u8> = match code {
                 0x24 => match d.sensor {
                     Some((t, h)) => vec![(t / 100) as u8, (t % 100) as u8, (h / 100) as u8, (h % 100) as u8],
                     None => vec![0, 0, 0, 0],
                 },
                 2 => {
-                    d.sent.push(payload[6..len + 2].to_vec());
+                    d.sent.push(data);
+                    vec![]
+                }
+                // No code yet: an error, the way the hardware says it.
+                4 => d.pressed.take().ok_or(-10_i16)?,
+                0x1a => match d.frequency {
+                    Some(f) => [vec![1], f.to_le_bytes().to_vec()].concat(),
+                    None => vec![0],
+                },
+                0x1b => {
+                    d.listen_on = data;
                     vec![]
                 }
                 _ => vec![],
             };
-            let mut p = ((data.len() + 4) as u16).to_le_bytes().to_vec();
+            let mut p = ((out.len() + 4) as u16).to_le_bytes().to_vec();
             p.extend([0, 0, 0, 0]);
-            p.extend(data);
-            return p;
+            p.extend(out);
+            return Ok(p);
         }
         _ => {}
     }
-    out
+    Ok(out)
 }
 
 /// The devices on the bench, by address.
@@ -146,8 +165,10 @@ fn devices(list: Vec<(&str, Dev)>) -> Devs {
         assert_eq!(u32::from_le_bytes([data[0x30], data[0x31], data[0x32], data[0x33]]), 0x1234, "the id of the session");
         let payload = decrypt(&key, &data[0x38..]);
         let (family, _) = model(d.devtype).unwrap();
-        let out = answer(d, family, &payload);
-        vec![reply(&key, kind, count, 0, &out)]
+        match answer(d, family, &payload) {
+            Ok(out) => vec![reply(&key, kind, count, 0, &out)],
+            Err(code) => vec![reply(&key, kind, count, code, &[])],
+        }
     });
     devs
 }
@@ -156,7 +177,7 @@ fn dev(devtype: u16, last: u8, name: &str) -> Dev {
     Dev { devtype, mac: [0x34, 0xea, 0x34, 0x00, 0x00, last], name: name.into(), ..Dev::default() }
 }
 
-const HA_CODES: &str = r#"{"version": 1, "minor_version": 1, "key": "broadlink_remote_34ea340000c1_codes",
+const CODES: &str = r#"{"version": 1, "minor_version": 1, "key": "broadlink_remote_34ea340000c1_codes",
   "data": {"tv": {"power": "JgAMAAECAwQFBgcICQoLDA==", "source": ["JgAEAAECAwQ=", "JgAEAAUGBwg="]}}}"#;
 
 #[test]
@@ -230,27 +251,142 @@ fn a_power_strip_has_four_outlets() {
     assert!(p.act("plug", "switch.relay", "set", &params(json!({"on": true}))).is_err());
 }
 
+fn names(d: &Described) -> Vec<(&str, &str, &str)> {
+    d.devices.iter().map(|d| (d.reference.as_str(), d.kind.as_str(), d.name.as_str())).collect()
+}
+
+fn press(r: &Broadlink, reference: &str, button: &str) -> Result<()> {
+    r.act(reference, "remote.codes", "press", &params(json!({ "button": button })))
+}
+
+fn learner(r: &Broadlink, action: &str, p: Value) -> Result<()> {
+    r.act("learner", "remote.learner", action, &params(p))
+}
+
+fn learning(r: &Broadlink) -> Value {
+    r.read().unwrap().into_iter().find(|(k, _)| k == "learner").unwrap().1["learning"].clone()
+}
+
 #[test]
-fn a_remote_sends_the_codes_of_home_assistant_and_reads_its_sensor() {
+fn a_remote_sends_imported_codes_and_reads_its_sensor() {
     testing::reset();
     let devs = devices(vec![("192.168.1.84", Dev { sensor: Some((2150, 4870)), ..dev(0x520d, 0xc1, "Salon") })]);
-    let r: Broadlink = testing::open(json!({"host": "192.168.1.84", "codes": HA_CODES}), None);
+    let r: Broadlink = testing::open(json!({"host": "192.168.1.84", "codes": CODES}), None);
     let d = r.describe().unwrap();
-    assert_eq!(
-        d.devices.iter().map(|d| (d.reference.as_str(), d.kind.as_str(), d.name.as_str())).collect::<Vec<_>>(),
-        [("sensor", "environment.sensor", "Salon · ambiance"), ("code:tv/power", "generic.button", "tv · power"), ("code:tv/source", "generic.button", "tv · source")]
-    );
+    assert_eq!(names(&d), [("sensor", "environment.sensor", "Salon · ambiance"), ("learner", "remote.learner", "Salon"), ("remote:r1", "remote.codes", "tv")]);
     let states = testing::check(&r, MANIFEST);
     assert_eq!((states["sensor"]["temperature"].clone(), states["sensor"]["humidity"].clone()), (json!(21.5), json!(48.7)));
-    r.act("code:tv/power", "generic.button", "press", &State::new()).unwrap();
+    assert_eq!(states["remote:r1"]["buttons"], json!(["power", "source"]));
+    assert_eq!(states["learner"]["remotes"], json!(["tv"]));
+    press(&r, "remote:r1", "power").unwrap();
     // A toggle: each press sends the next code.
     for _ in 0..3 {
-        r.act("code:tv/source", "generic.button", "press", &State::new()).unwrap();
+        press(&r, "remote:r1", "source").unwrap();
     }
     let sent = devs.borrow()["192.168.1.84"].sent.clone();
     assert_eq!(sent[0], STANDARD.decode("JgAMAAECAwQFBgcICQoLDA==").unwrap());
     assert_eq!(sent[1..], [vec![0x26, 0, 4, 0, 1, 2, 3, 4], vec![0x26, 0, 4, 0, 5, 6, 7, 8], vec![0x26, 0, 4, 0, 1, 2, 3, 4]]);
-    assert!(r.act("code:tv/mute", "generic.button", "press", &State::new()).is_err());
+    assert!(press(&r, "remote:r1", "mute").is_err());
+    assert!(press(&r, "remote:r9", "power").is_err());
+    // Imported once: a button deleted stays deleted while the form says the same.
+    r.act("remote:r1", "remote.codes", "delete", &params(json!({"button": "power"}))).unwrap();
+    let again: Broadlink = testing::open(json!({"host": "192.168.1.84", "codes": CODES}), None);
+    assert_eq!(again.read().unwrap().into_iter().find(|(k, _)| k == "remote:r1").unwrap().1["buttons"], json!(["source"]));
+}
+
+#[test]
+fn an_infrared_code_is_learned_tried_and_saved() {
+    testing::reset();
+    testing::set_now(1_000);
+    let devs = devices(vec![("192.168.1.84", dev(0x520d, 0xc1, "Salon"))]);
+    let r: Broadlink = testing::open(json!({"host": "192.168.1.84"}), None);
+    assert_eq!(names(&r.describe().unwrap()), [("learner", "remote.learner", "Salon")], "nothing learned yet");
+    assert!(learner(&r, "learn", json!({"remote": " ", "button": "Marche"})).is_err(), "a name is needed");
+    assert!(learner(&r, "learn", json!({"remote": "Téléviseur", "button": "Marche", "radio": true})).is_err(), "an RM4 mini has no radio");
+    learner(&r, "learn", json!({"remote": "Téléviseur", "button": "Marche"})).unwrap();
+    assert_eq!(learning(&r), json!("listening"));
+    learner(&r, "check", json!({})).unwrap();
+    assert_eq!(learning(&r), json!("listening"), "nothing pressed yet");
+    devs.borrow_mut().get_mut("192.168.1.84").unwrap().pressed = Some(vec![0x26, 0, 4, 0, 9, 9, 9, 9]);
+    learner(&r, "check", json!({})).unwrap();
+    let states = testing::check(&r, MANIFEST);
+    assert_eq!((states["learner"]["learning"].clone(), states["learner"]["learning_button"].clone()), (json!("received"), json!("Marche")));
+    learner(&r, "test", json!({})).unwrap();
+    assert_eq!(devs.borrow()["192.168.1.84"].sent, [vec![0x26, 0, 4, 0, 9, 9, 9, 9]], "tried before it is kept");
+    learner(&r, "save", json!({})).unwrap();
+    assert_eq!(learning(&r), Value::Null);
+    assert_eq!(names(&r.describe().unwrap())[1], ("remote:r1", "remote.codes", "Téléviseur"));
+    // The second code of a toggle, on the same device whatever its case.
+    assert!(learner(&r, "learn", json!({"remote": "téléviseur", "button": "Source", "toggle": true})).is_err(), "no first code");
+    learner(&r, "learn", json!({"remote": "téléviseur", "button": "Marche", "toggle": true})).unwrap();
+    devs.borrow_mut().get_mut("192.168.1.84").unwrap().pressed = Some(vec![0x26, 0, 4, 0, 8, 8, 8, 8]);
+    learner(&r, "check", json!({})).unwrap();
+    learner(&r, "save", json!({})).unwrap();
+    assert_eq!(names(&r.describe().unwrap()).len(), 2, "still one device");
+    press(&r, "remote:r1", "Marche").unwrap();
+    press(&r, "remote:r1", "Marche").unwrap();
+    assert_eq!(devs.borrow()["192.168.1.84"].sent[1..], [vec![0x26, 0, 4, 0, 9, 9, 9, 9], vec![0x26, 0, 4, 0, 8, 8, 8, 8]]);
+    assert!(learner(&r, "save", json!({})).is_err(), "nothing left to save");
+}
+
+#[test]
+fn a_radio_code_is_learned_once_its_frequency_is_found() {
+    testing::reset();
+    testing::set_now(1_000);
+    let devs = devices(vec![("192.168.1.89", dev(0x520b, 0xc9, "Garage"))]);
+    let r: Broadlink = testing::open(json!({"host": "192.168.1.89"}), None);
+    learner(&r, "learn", json!({"remote": "Portail", "button": "Ouvrir", "radio": true})).unwrap();
+    assert_eq!(learning(&r), json!("sweeping"));
+    learner(&r, "check", json!({})).unwrap();
+    assert_eq!(learning(&r), json!("sweeping"));
+    devs.borrow_mut().get_mut("192.168.1.89").unwrap().frequency = Some(433_920);
+    learner(&r, "check", json!({})).unwrap();
+    assert_eq!(learning(&r), json!("press"));
+    assert_eq!(devs.borrow()["192.168.1.89"].listen_on, 433_920_u32.to_le_bytes(), "listens on the frequency found");
+    devs.borrow_mut().get_mut("192.168.1.89").unwrap().pressed = Some(vec![0xb2, 0, 4, 0, 1, 1, 1, 1]);
+    learner(&r, "check", json!({})).unwrap();
+    assert_eq!(learning(&r), json!("received"));
+    learner(&r, "save", json!({})).unwrap();
+    press(&r, "remote:r1", "Ouvrir").unwrap();
+    assert_eq!(devs.borrow()["192.168.1.89"].sent, [vec![0xb2, 0, 4, 0, 1, 1, 1, 1]]);
+    // Stopped while it sweeps: told to stop.
+    learner(&r, "learn", json!({"remote": "Portail", "button": "Fermer", "radio": true})).unwrap();
+    learner(&r, "cancel", json!({})).unwrap();
+    assert_eq!(devs.borrow()["192.168.1.89"].commands.last(), Some(&0x1e));
+    assert_eq!(learning(&r), Value::Null);
+}
+
+#[test]
+fn a_learning_without_a_code_fails_in_time() {
+    testing::reset();
+    testing::set_now(1_000);
+    devices(vec![("192.168.1.84", dev(0x520d, 0xc1, "Salon"))]);
+    let r: Broadlink = testing::open(json!({"host": "192.168.1.84"}), None);
+    learner(&r, "learn", json!({"remote": "Ventilateur", "button": "Vitesse"})).unwrap();
+    testing::set_now(1_000 + LEARN_S + 1);
+    learner(&r, "check", json!({})).unwrap();
+    assert_eq!(learning(&r), json!("failed"));
+    assert!(learner(&r, "test", json!({})).is_err());
+    // Left alone while it listens (the page closed): ended when the device stopped.
+    learner(&r, "learn", json!({"remote": "Ventilateur", "button": "Vitesse"})).unwrap();
+    testing::set_now(1_100 + 2 * LEARN_S);
+    assert_eq!(learning(&r), Value::Null);
+}
+
+#[test]
+fn buttons_are_renamed_and_deleted() {
+    testing::reset();
+    devices(vec![("192.168.1.84", dev(0x520d, 0xc1, "Salon"))]);
+    let r: Broadlink = testing::open(json!({"host": "192.168.1.84", "codes": CODES}), None);
+    let rename = |from: &str, to: &str| r.act("remote:r1", "remote.codes", "rename", &params(json!({"button": from, "to": to})));
+    assert!(rename("power", "source").is_err(), "a name taken");
+    assert!(rename("power", "").is_err());
+    rename("power", "Marche").unwrap();
+    assert_eq!(testing::check(&r, MANIFEST)["remote:r1"]["buttons"], json!(["Marche", "source"]));
+    for b in ["Marche", "source"] {
+        r.act("remote:r1", "remote.codes", "delete", &params(json!({"button": b}))).unwrap();
+    }
+    assert_eq!(names(&r.describe().unwrap()), [("learner", "remote.learner", "Salon")], "a device without buttons is gone");
 }
 
 #[test]
@@ -259,9 +395,9 @@ fn a_remote_without_its_sensor_cable_has_no_sensor() {
     devices(vec![("192.168.1.85", dev(0x520d, 0xc5, ""))]);
     let r: Broadlink = testing::open(json!({"host": "192.168.1.85"}), None);
     let d = r.describe().unwrap();
-    assert!(d.devices.is_empty(), "no code imported, no sensor: {:?}", d.devices);
+    assert_eq!(names(&d), [("learner", "remote.learner", "Broadlink RM4C mini")], "no sensor, nothing learned");
     assert_eq!(d.model, "Broadlink RM4C mini");
-    assert!(r.read().unwrap().is_empty());
+    assert_eq!(r.read().unwrap().len(), 1);
 }
 
 #[test]
@@ -294,15 +430,20 @@ fn what_cannot_be_driven_says_why() {
 fn nothing_of_another_installation_shows() {
     testing::reset();
     let devs = devices(vec![("192.168.1.84", dev(0x520d, 0xc1, "Salon")), ("10.0.0.84", dev(0x520d, 0xd1, "Leur salon"))]);
-    let mine: Broadlink = testing::open(json!({"host": "192.168.1.84", "codes": HA_CODES}), None);
+    let mine: Broadlink = testing::open(json!({"host": "192.168.1.84", "codes": CODES}), None);
     mine.describe().unwrap();
-    mine.act("code:tv/power", "generic.button", "press", &State::new()).unwrap();
+    press(&mine, "remote:r1", "power").unwrap();
+    learner(&mine, "learn", json!({"remote": "tv", "button": "mute"})).unwrap();
     assert!(devs.borrow()["10.0.0.84"].sent.is_empty() && devs.borrow()["10.0.0.84"].sessions == 0, "nothing sent to the other remote");
     assert!(testing::subscribed().iter().all(|u| u == "udp://192.168.1.84:80"), "only its own address: {:?}", testing::subscribed());
-    // Their source does not get my codes, and a source kept for my remote refuses theirs.
+    // Their source has a store of its own: neither my codes nor my learning.
+    let my_store = testing::swap_store(Default::default());
     let theirs: Broadlink = testing::open(json!({"host": "10.0.0.84"}), None);
-    assert!(theirs.describe().unwrap().devices.is_empty());
-    assert!(theirs.act("code:tv/power", "generic.button", "press", &State::new()).is_err());
+    assert_eq!(names(&theirs.describe().unwrap()), [("learner", "remote.learner", "Leur salon")]);
+    assert_eq!(learning(&theirs), Value::Null);
+    assert!(press(&theirs, "remote:r1", "power").is_err());
+    assert!(learner(&theirs, "save", json!({})).is_err());
+    testing::swap_store(my_store);
     let moved: Broadlink = testing::open(json!({"host": "10.0.0.84", "device_id": "34:ea:34:00:00:c1"}), None);
     assert!(matches!(moved.describe(), Err(Error::Invalid(m)) if m.contains("another Broadlink")));
 }
@@ -310,7 +451,7 @@ fn nothing_of_another_installation_shows() {
 #[test]
 fn the_messages_are_framed_and_checked() {
     let codes = codes_of(r#"{"power": "JgAEAAECAwQ="}"#).unwrap();
-    assert_eq!((codes[0].reference.as_str(), codes[0].name.as_str()), ("code:power", "power"));
+    assert_eq!((codes[0].0.as_str(), codes[0].1.as_str()), ("Télécommande", "power"));
     assert!(codes_of("  ").unwrap().is_empty());
     assert_eq!(bcd(&[0x12, 0x34]), Some(1234));
     assert_eq!(bcd(&[0x1a]), None);

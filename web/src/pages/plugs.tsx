@@ -1,0 +1,531 @@
+import { createContext, useContext, useState } from "react"
+import { Link } from "react-router"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
+import { Gamepad2, Plus, Power } from "lucide-react"
+import type { DeviceView } from "@/lib/api"
+import { api, currentUser } from "@/lib/api"
+import { BRAND } from "@/lib/brands"
+import { deviceType } from "@/lib/device-icons"
+import { errorText, kwh, relativeTime, watts } from "@/lib/format"
+import { t, tn } from "@/lib/i18n"
+import { cn } from "@/lib/utils"
+import { PageHeader } from "@/components/app-shell"
+import { Board } from "@/components/overview/board"
+import { useOverview } from "@/components/overview/context"
+import { useHomeData } from "@/components/overview/home-data"
+import { plugsLayout } from "@/components/overview/model"
+import { RoomTitle } from "@/components/room-title"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Switch } from "@/components/ui/switch"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+
+/** What the page shows: everything, or one kind of device. */
+export type PlugFilter = "all" | "plugs" | "buttons" | "remotes"
+
+const FilterContext = createContext<PlugFilter>("all")
+
+/** Whether a block of the page shows under the filter chosen. */
+function useShown(kind: Exclude<PlugFilter, "all">) {
+  const f = useContext(FilterContext)
+  return f === "all" || f === kind
+}
+
+export const isPlug = (d: DeviceView) => deviceType(d).id === "switch"
+export const isButton = (d: DeviceView) => d.traits.includes("button@1")
+export const isCodeRemote = (d: DeviceView) =>
+  d.traits.includes("remote.codes@1")
+
+const stateOf = (d: DeviceView) => (d.state ?? {}) as Record<string, unknown>
+const isOn = (d: DeviceView) => d.available && stateOf(d).on === true
+const powerOf = (d: DeviceView) => {
+  const p = stateOf(d).power
+  return typeof p === "number" ? Math.abs(p) : null
+}
+const measures = (d: DeviceView) =>
+  d.traits.includes("energy.power@1") || d.traits.includes("energy.meter@1")
+const brand = (d: DeviceView) => BRAND[d.source] ?? d.source
+
+/** What each plug drew today (kWh), from the energy of the day. */
+function useToday() {
+  const { today } = useOverview()
+  const by = new Map(
+    (today?.totals.devices ?? []).map((x) => [
+      x.device_id,
+      Math.max(x.energy_in, x.energy_out),
+    ])
+  )
+  return (d: DeviceView) => by.get(d.id) ?? null
+}
+
+/** Switches plugs on or off together ("Tout éteindre"). */
+function useSwitchMany() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { ids: number[]; on: boolean }) =>
+      Promise.all(
+        input.ids.map((id) =>
+          api.act(id, "switch.relay", "set", { on: input.on })
+        )
+      ),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["devices"] })
+      // A plug tells its power late after it switched: read again a little after.
+      setTimeout(() => qc.invalidateQueries({ queryKey: ["devices"] }), 4_000)
+    },
+    onError: (e) => toast.error(errorText(e)),
+  })
+}
+
+function PlugCard({ d, today }: { d: DeviceView; today: number | null }) {
+  const many = useSwitchMany()
+  const on = isOn(d)
+  const power = powerOf(d)
+  return (
+    <Card
+      className={cn(
+        "gap-2 rounded-3xl py-4",
+        !d.available && "opacity-60",
+        on && "ring-1 ring-primary/40"
+      )}
+    >
+      <CardContent className="grid gap-2 px-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="truncate font-medium">{d.name}</div>
+            <div className="truncate text-xs text-muted-foreground">
+              {brand(d)}
+            </div>
+          </div>
+          <Switch
+            checked={on}
+            disabled={!d.available || !d.can_control || many.isPending}
+            loading={many.isPending}
+            onCheckedChange={(v) => many.mutate({ ids: [d.id], on: v })}
+            aria-label={d.name}
+          />
+        </div>
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="tabular text-xl font-semibold">
+            {!d.available
+              ? t("Indisponible")
+              : on
+                ? power !== null
+                  ? watts(power)
+                  : t("Allumée")
+                : t("Éteinte")}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            {measures(d)
+              ? today !== null
+                ? t("{kwh} aujourd'hui", { kwh: kwh(today) })
+                : null
+              : t("Ne mesure pas la consommation")}
+          </span>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** The plugs together: how many are on, what they draw now and today, the biggest. */
+export function PlugSummaryBlock() {
+  const { devices } = useOverview()
+  const today = useToday()
+  if (!useShown("plugs")) return null
+  const plugs = devices.filter(isPlug)
+  if (!plugs.length) return null
+  const on = plugs.filter(isOn)
+  const now = plugs.reduce((s, d) => s + (isOn(d) ? (powerOf(d) ?? 0) : 0), 0)
+  const measured = plugs.filter((d) => today(d) !== null)
+  const total = measured.reduce((s, d) => s + (today(d) ?? 0), 0)
+  const biggest = [...measured].sort(
+    (a, b) => (today(b) ?? 0) - (today(a) ?? 0)
+  )[0]
+  const tile = (label: string, value: string, sub?: string | null) => (
+    <div className="rounded-2xl bg-muted/50 px-4 py-3">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="tabular truncate text-xl font-semibold">{value}</div>
+      {sub && (
+        <div className="truncate text-xs text-muted-foreground">{sub}</div>
+      )}
+    </div>
+  )
+  return (
+    <Card className="h-full rounded-3xl">
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+        <div className="grid gap-1.5">
+          <CardTitle>
+            {tn(
+              on.length,
+              "{n} allumée sur {total} · {power}",
+              "{n} allumées sur {total} · {power}",
+              { total: plugs.length, power: watts(now) }
+            )}
+          </CardTitle>
+        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/energie">{t("Voir dans Énergie")}</Link>
+        </Button>
+      </CardHeader>
+      <CardContent className="grid gap-3 sm:grid-cols-3">
+        {tile(t("Maintenant"), watts(now))}
+        {tile(
+          t("Aujourd'hui"),
+          measured.length ? kwh(total) : "–",
+          measured.length
+            ? tn(
+                measured.length,
+                "mesurés par {n} prise",
+                "mesurés par {n} prises"
+              )
+            : plugs.some(measures)
+              ? t("Pas encore de mesure aujourd'hui")
+              : t("Aucune prise ne mesure sa consommation")
+        )}
+        {biggest &&
+          tile(
+            t("Plus gros poste"),
+            biggest.name,
+            t("{kwh} aujourd'hui", { kwh: kwh(today(biggest)) })
+          )}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** The plugs of a room (`null`: without a room), and all off at once. */
+export function PlugRoomBlock({ room }: { room: number | null }) {
+  const { devices, rooms } = useOverview()
+  const today = useToday()
+  const many = useSwitchMany()
+  if (!useShown("plugs")) return null
+  const plugs = devices.filter((d) => isPlug(d) && d.room_id === room)
+  if (!plugs.length) return null
+  const on = plugs.filter(isOn)
+  const drivable = on.filter((d) => d.can_control)
+  return (
+    <section className="grid gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-baseline gap-2">
+          <RoomTitle room={rooms.find((r) => r.id === room) ?? null} />
+          <span className="text-sm text-muted-foreground">
+            {tn(
+              on.length,
+              "{n} allumée sur {total}",
+              "{n} allumées sur {total}",
+              {
+                total: plugs.length,
+              }
+            )}
+          </span>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!drivable.length || many.isPending}
+          onClick={() =>
+            many.mutate({ ids: drivable.map((d) => d.id), on: false })
+          }
+        >
+          <Power /> {t("Tout éteindre dans la pièce")}
+        </Button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {plugs.map((d) => (
+          <PlugCard key={d.id} d={d} today={today(d)} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+const PRESS: Record<string, string> = {
+  single: t("appui simple"),
+  double: t("double appui"),
+  long: t("appui long"),
+}
+
+/** The wireless buttons and remotes the automations listen to. */
+export function PlugButtonsBlock() {
+  const { devices, rooms } = useOverview()
+  if (!useShown("buttons")) return null
+  const buttons = devices.filter(isButton)
+  if (!buttons.length) return null
+  const roomName = (d: DeviceView) =>
+    rooms.find((r) => r.id === d.room_id)?.name
+  return (
+    <section className="grid gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="font-heading text-lg font-semibold">{t("Boutons")}</h2>
+          <p className="text-sm text-muted-foreground">
+            {t(
+              "Télécommandes et interrupteurs sans fil · un appui déclenche un automatisme"
+            )}
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/routines">
+            <Plus /> {t("Nouvel automatisme sur un bouton")}
+          </Link>
+        </Button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {buttons.map((d) => {
+          const s = stateOf(d)
+          const count = typeof s.buttons === "number" ? s.buttons : null
+          const labels = Array.isArray(s.labels) ? (s.labels as string[]) : []
+          const last = typeof s.last_button === "number" ? s.last_button : null
+          const press =
+            typeof s.last_press === "string" ? PRESS[s.last_press] : null
+          const at = typeof s.last_at === "number" ? s.last_at : null
+          const battery = typeof s.battery === "number" ? s.battery : null
+          const what =
+            last !== null
+              ? (labels[last - 1] ?? t("bouton {n}", { n: last }))
+              : press
+          return (
+            <Card
+              key={d.id}
+              className={cn(
+                "gap-2 rounded-3xl py-4",
+                !d.available && "opacity-60"
+              )}
+            >
+              <CardContent className="grid gap-1.5 px-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{d.name}</div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {[roomName(d), brand(d)].filter(Boolean).join(" · ")}
+                    </div>
+                  </div>
+                  {battery !== null && (
+                    <Badge variant="outline">
+                      {t("Pile {n} %", { n: Math.round(battery) })}
+                    </Badge>
+                  )}
+                </div>
+                {count !== null && (
+                  <div className="text-sm">
+                    {tn(count, "{n} bouton", "{n} boutons")}
+                  </div>
+                )}
+                <div className="text-xs text-muted-foreground">
+                  {what
+                    ? t("Dernier appui : {what} · {when}", {
+                        what,
+                        when: relativeTime(at),
+                      })
+                    : t("Pas encore d'appui")}
+                </div>
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+/** One remote driven by codes: a press sends the code; what it drives tells nothing back. */
+function CodeRemoteCard({ d, room }: { d: DeviceView; room?: string }) {
+  const qc = useQueryClient()
+  const press = useMutation({
+    mutationFn: (button: string) =>
+      api.act(d.id, "remote.codes", "press", { button }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["devices"] }),
+    onError: (e) => toast.error(errorText(e)),
+  })
+  const s = stateOf(d)
+  const buttons = Array.isArray(s.buttons)
+    ? s.buttons.filter((b): b is string => typeof b === "string")
+    : []
+  return (
+    <Card
+      className={cn("gap-3 rounded-3xl py-4", !d.available && "opacity-60")}
+    >
+      <CardContent className="grid gap-3 px-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="truncate font-medium">{d.name}</div>
+            <div className="truncate text-xs text-muted-foreground">
+              {[room, brand(d)].filter(Boolean).join(" · ")}
+            </div>
+          </div>
+          <Badge variant="outline">
+            {tn(buttons.length, "{n} bouton", "{n} boutons")}
+          </Badge>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {buttons.map((b) => (
+            <Button
+              key={b}
+              variant="outline"
+              className="h-10 min-w-0 rounded-xl px-2"
+              disabled={!d.available || !d.can_control || press.isPending}
+              onClick={() => press.mutate(b)}
+              title={b}
+            >
+              <span className="truncate">{b}</span>
+            </Button>
+          ))}
+        </div>
+        <div className="text-xs text-muted-foreground">{t("État inconnu")}</div>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** The remotes Breezone sends codes with (infrared, radio). */
+export function PlugRemotesBlock() {
+  const { devices, rooms } = useOverview()
+  if (!useShown("remotes")) return null
+  const remotes = devices.filter(isCodeRemote)
+  if (!remotes.length) return null
+  return (
+    <section className="grid gap-3">
+      <div>
+        <h2 className="font-heading text-lg font-semibold">
+          {t("Télécommandes")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "Codes infrarouges et radio envoyés par Breezone · un appui envoie le code ; les codes se gèrent dans Réglages › Modules"
+          )}
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {remotes.map((d) => (
+          <CodeRemoteCard
+            key={d.id}
+            d={d}
+            room={rooms.find((r) => r.id === d.room_id)?.name}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+export function PlugsPage() {
+  const admin = currentUser()?.role === "admin"
+  // Read more often than the other pages: a plug switched from its own app shows soon.
+  useQuery({
+    queryKey: ["devices"],
+    queryFn: api.devices,
+    refetchInterval: 5_000,
+  })
+  const home = useHomeData()
+  const [filter, setFilter] = useState<PlugFilter>("all")
+  const many = useSwitchMany()
+  const devices = home.page.devices
+  const plugs = devices.filter(isPlug)
+  const buttons = devices.filter(isButton)
+  const remotes = devices.filter(isCodeRemote)
+  const lit = plugs.filter((d) => isOn(d) && d.can_control)
+  const title = t("Prises et télécommandes")
+
+  if (home.loading)
+    return (
+      <>
+        <PageHeader title={title} />
+        <Skeleton className="h-72 w-full rounded-3xl" />
+      </>
+    )
+  if (!plugs.length && !buttons.length && !remotes.length)
+    return (
+      <>
+        <PageHeader title={title} />
+        <Card className="rounded-3xl">
+          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+            <span className="grid size-12 place-items-center rounded-2xl bg-primary/15 text-primary">
+              <Gamepad2 className="size-6" />
+            </span>
+            <div className="font-heading text-lg font-semibold">
+              {t("Aucune prise ni télécommande")}
+            </div>
+            <p className="max-w-md text-sm text-muted-foreground">
+              {t(
+                "Ajoutez vos prises, boutons et télécommandes dans Réglages › Modules : la recherche réseau trouve la plupart d'entre eux."
+              )}
+            </p>
+            {admin && (
+              <Button asChild>
+                <Link to="/settings?tab=modules">
+                  {t("Ouvrir Réglages › Modules")}
+                </Link>
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      </>
+    )
+  const kinds: [PlugFilter, string, number][] = [
+    ["plugs", t("Prises"), plugs.length],
+    ["buttons", t("Boutons"), buttons.length],
+    ["remotes", t("Télécommandes"), remotes.length],
+  ]
+  return (
+    <FilterContext.Provider value={filter}>
+      <Board
+        page="plugs"
+        title={title}
+        description={[
+          [
+            plugs.length
+              ? tn(plugs.length, "{n} prise ou relais", "{n} prises et relais")
+              : null,
+            buttons.length
+              ? tn(buttons.length, "{n} bouton", "{n} boutons")
+              : null,
+            remotes.length
+              ? tn(remotes.length, "{n} télécommande", "{n} télécommandes")
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        ]}
+        data={home.page}
+        generated={plugsLayout(home.page.rooms, plugs)}
+        actions={() => (
+          <>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              value={filter}
+              onValueChange={(v) => v && setFilter(v as PlugFilter)}
+              aria-label={t("Type")}
+            >
+              <ToggleGroupItem value="all">{t("Tout")}</ToggleGroupItem>
+              {kinds
+                .filter(([, , n]) => n > 0)
+                .map(([k, label]) => (
+                  <ToggleGroupItem key={k} value={k}>
+                    {label}
+                  </ToggleGroupItem>
+                ))}
+            </ToggleGroup>
+            {plugs.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={many.isPending || lit.length === 0}
+                onClick={() =>
+                  many.mutate({ ids: lit.map((d) => d.id), on: false })
+                }
+              >
+                <Power /> {t("Tout éteindre")}
+              </Button>
+            )}
+          </>
+        )}
+      />
+    </FilterContext.Provider>
+  )
+}

@@ -23,6 +23,8 @@ import com.breezone.app.resources.house_title
 import com.breezone.app.resources.house_ventilation
 import com.breezone.app.resources.installation_tab_routines
 import com.breezone.app.resources.installation_tab_schedules
+import com.breezone.app.resources.kind_switches
+import com.breezone.app.ui.screens.isPlugsDevice
 import com.breezone.app.resources.tab_settings
 import com.breezone.app.ui.icons.FzIcons
 import com.breezone.app.ui.theme.Fz
@@ -61,6 +63,7 @@ enum class AppPage(
     Charging(Res.string.house_charging, FzIcons.PlugZap, { it.has(TraitIds.CHARGER) }),
     Lights(Res.string.house_lights, FzIcons.Lightbulb, { it.has(TraitIds.LIGHT) }),
     Shutters(Res.string.house_shutters, FzIcons.Blinds, { it.has(TraitIds.COVER) }),
+    Plugs(Res.string.kind_switches, FzIcons.Power, { ctx -> ctx.devices.modules.any { isPlugsDevice(it) } }),
     Ventilation(Res.string.house_ventilation, FzIcons.Fan, { it.has(TraitIds.VENTILATION_UNIT) || it.has(TraitIds.VENTILATION_ROOM) }),
     Cameras(Res.string.house_cameras, FzIcons.Cctv, { it.has(TraitIds.CAMERA) }),
     Routines(Res.string.installation_tab_routines, FzIcons.Sparkles, { it.installation != null }),
@@ -82,6 +85,7 @@ fun AppPage.color(): Color = when (this) {
     AppPage.Energy, AppPage.Solar -> Fz.colors.warning
     AppPage.Lights -> Fz.colors.light
     AppPage.Shutters -> Fz.colors.shutter
+    AppPage.Plugs -> Fz.colors.warning
     AppPage.Ventilation -> Fz.colors.air
     else -> androidx.compose.material3.MaterialTheme.colorScheme.primary
 }

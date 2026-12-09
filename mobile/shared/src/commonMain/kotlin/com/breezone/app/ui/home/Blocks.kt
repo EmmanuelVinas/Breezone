@@ -102,6 +102,12 @@ import com.breezone.app.ui.screens.EnergyHistoryCard
 import com.breezone.app.ui.screens.LightRoomCard
 import com.breezone.app.ui.screens.LightScenesRow
 import com.breezone.app.ui.screens.ShutterRoomCard
+import com.breezone.app.ui.screens.PlugButtonsCard
+import com.breezone.app.ui.screens.PlugRemotesCard
+import com.breezone.app.ui.screens.PlugRoomCard
+import com.breezone.app.ui.screens.PlugSummaryCard
+import com.breezone.app.ui.screens.isPlug
+import com.breezone.app.ui.screens.isOn
 import com.breezone.app.ui.screens.ValvesCard
 import com.breezone.app.ui.screens.ZoneHistorySection
 import com.breezone.app.ui.screens.ventilationLevel
@@ -207,6 +213,10 @@ enum class BlockKind(
     LightScenes(BlockTypes.LIGHT_SCENES, Res.string.block_light_scenes, FzIcons.Palette, BlockSize.Full),
     LightRoom(BlockTypes.LIGHT_ROOM, Res.string.block_light_room, FzIcons.Lightbulb, BlockSize.Full, BlockChoice.Room),
     ShutterRoom(BlockTypes.SHUTTER_ROOM, Res.string.block_shutter_room, FzIcons.Blinds, BlockSize.Full, BlockChoice.Room),
+    PlugSummary(BlockTypes.PLUG_SUMMARY, Res.string.block_plug_summary, FzIcons.Power, BlockSize.Full),
+    PlugRoom(BlockTypes.PLUG_ROOM, Res.string.block_plug_room, FzIcons.Power, BlockSize.Full, BlockChoice.Room),
+    PlugButtons(BlockTypes.PLUG_BUTTONS, Res.string.block_plug_buttons, FzIcons.Gamepad2, BlockSize.Full),
+    PlugRemotes(BlockTypes.PLUG_REMOTES, Res.string.block_plug_remotes, FzIcons.Gamepad2, BlockSize.Full),
     VentilationValves(BlockTypes.VENTILATION_VALVES, Res.string.block_ventilation_valves, FzIcons.Fan, BlockSize.Full),
     ClimateZones(BlockTypes.CLIMATE_ZONES, Res.string.block_climate_zones, FzIcons.Thermometer, BlockSize.Full, BlockChoice.ZoneGroup),
     ClimateDevices(BlockTypes.CLIMATE_DEVICES, Res.string.block_climate_devices, FzIcons.Flame, BlockSize.Full),
@@ -221,6 +231,9 @@ enum class BlockKind(
         SolarDays -> ctx.server.withTrait(TraitIds.INVERTER).isNotEmpty() && AppPage.Solar in ctx.pages
         LightScenes, LightRoom -> ctx.server.withTrait(TraitIds.LIGHT).isNotEmpty() && AppPage.Lights in ctx.pages
         ShutterRoom -> ctx.server.withTrait(TraitIds.COVER).isNotEmpty()
+        PlugSummary, PlugRoom -> ctx.server.modules.any { isPlug(it) }
+        PlugButtons -> ctx.server.withTrait(TraitIds.BUTTON).isNotEmpty()
+        PlugRemotes -> ctx.server.withTrait(TraitIds.REMOTE_CODES).isNotEmpty()
         VentilationValves -> ctx.server.withTrait(TraitIds.VENTILATION_ROOM).isNotEmpty() && AppPage.Ventilation in ctx.pages
         ClimateZones -> ctx.installation?.zones?.isNotEmpty() == true
         ClimateDevices -> ctx.server.withTrait(TraitIds.CLIMATE).isNotEmpty()
@@ -264,7 +277,7 @@ fun blockTitle(b: DashboardBlock, ctx: HomeContext): String {
         BlockKind.Zones -> b.string("group") ?: stringResource(kind.label)
         BlockKind.ClimateZones -> b.string("group") ?: stringResource(Res.string.installation_group_default)
         BlockKind.ClimateDevices -> b.string("source")?.let { climateGroupName(it) } ?: stringResource(kind.label)
-        BlockKind.LightRoom, BlockKind.ShutterRoom ->
+        BlockKind.LightRoom, BlockKind.ShutterRoom, BlockKind.PlugRoom ->
             listOf(stringResource(kind.label), ctx.rooms.firstOrNull { it.id == b.long("room_id") }?.name ?: stringResource(Res.string.block_no_room)).joinToString(" · ")
         BlockKind.Pages -> b.strings("pages").mapNotNull { id -> AppPage.entries.firstOrNull { it.name == id } }.takeIf { it.isNotEmpty() }
             ?.map { stringResource(it.label) }?.joinToString(" · ") ?: stringResource(kind.label)
@@ -335,6 +348,10 @@ fun BlockContent(b: DashboardBlock, ctx: HomeContext, editing: Boolean) {
             val list = ctx.server.withTrait(TraitIds.COVER).filter { it.roomId == b.long("room_id") }
             if (list.isNotEmpty()) ShutterRoomCard(ctx.serverId, ctx.rooms.firstOrNull { it.id == b.long("room_id") }, list) { id -> openDevice(ctx, id) }
         }
+        BlockKind.PlugSummary -> PlugSummaryCard(ctx)
+        BlockKind.PlugRoom -> PlugRoomCard(ctx, b.long("room_id"))
+        BlockKind.PlugButtons -> PlugButtonsCard(ctx)
+        BlockKind.PlugRemotes -> PlugRemotesCard(ctx)
         BlockKind.VentilationValves -> ValvesCard(ctx.server) { id -> openDevice(ctx, id) }
         BlockKind.ClimateZones -> ctx.installation?.let { ClimateGroupCard(ctx.serverId, it, b.string("group"), ctx.nav.openZone) }
         BlockKind.ClimateDevices -> ClimateDevicesBlock(ctx, b.string("source"))
@@ -427,6 +444,11 @@ private fun pageSummary(page: AppPage, ctx: HomeContext): Triple<String, Color, 
             val covers = d.withTrait(TraitIds.COVER)
             val open = covers.count { it.available && (it.stateAs(CoverPositionState.serializer())?.position ?: 0) > 0 }
             Triple(pluralStringResource(Res.plurals.shutters_open_of, open, open, covers.size), Fz.colors.shutter, page.icon)
+        }
+        AppPage.Plugs -> {
+            val plugs = d.modules.filter { isPlug(it) }
+            val on = plugs.count { isOn(it) }
+            Triple(pluralStringResource(Res.plurals.plugs_on_of, on, on, plugs.size), Fz.colors.warning, page.icon)
         }
         AppPage.Ventilation -> {
             val level = ventilationLevel(d.withTrait(TraitIds.VENTILATION_ROOM).mapNotNull { it.stateAs(VentilationRoomState.serializer()) })

@@ -5,8 +5,10 @@
 //! - Plugs (SP mini, SP2, SP3, SP3S, SP4…): `plug`, a relay, with its power when it measures it.
 //! - Power strips (MP1): `outlet:1` to `outlet:4`.
 //! - A1, and the RM pro and RM4 with their sensor: `sensor`, temperature and humidity.
-//! - RM remotes: each code imported from Home Assistant (`codes` of the form) is a button,
-//!   `code:<device>/<command>`; a list of codes (a toggle) sends the next one at each press.
+//! - RM remotes: `learner` learns the codes (infrared, and radio on the RM pro and RM4 pro); each
+//!   device they drive (a TV, a fan) is `remote:<id>` with its buttons (see [remotes]). Codes
+//!   learned elsewhere come in by the form (`codes`); a button with several codes (a toggle)
+//!   sends the next one at each press.
 //!
 //! The hardware is found by its hello, sent to the network by Breezone (`discovery.udp`).
 
@@ -16,8 +18,11 @@ use base64::Engine;
 use breezone_module_sdk::{device, host, json, module, Described, DeviceInfo, Driver, Error, Found, Result, State, Value};
 use std::cell::RefCell;
 
+mod remotes;
 #[cfg(test)]
 mod tests;
+
+use remotes::{Button, Imported, Learning};
 
 const PORT: u16 = 80;
 /// The key and vector every device starts with.
@@ -28,8 +33,8 @@ const ANSWER_MS: u32 = 1500;
 const TRIES: usize = 3;
 /// What a command says when the device forgot the session (logged out, key expired).
 const EXPIRED: &str = "session expired";
-/// Codes kept from the form, at most.
-const MAX_CODES: usize = 200;
+/// How long the device listens for a code or searches a frequency, in seconds.
+const LEARN_S: i64 = 30;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Family {
@@ -59,6 +64,10 @@ impl Family {
     /// Its commands framed with their length (RM mini 3 of the new firmware, RM4).
     fn framed(self) -> bool {
         matches!(self, Family::RmMiniB | Family::Rm4Mini | Family::Rm4Pro)
+    }
+    /// It learns radio codes too.
+    fn radio(self) -> bool {
+        matches!(self, Family::RmPro | Family::Rm4Pro)
     }
     fn measures_power(self) -> bool {
         matches!(self, Family::Sp2s | Family::Sp3s | Family::Sp4b)
@@ -198,17 +207,9 @@ impl Session {
     }
 }
 
-/// A code imported from Home Assistant: one button.
-#[derive(Debug, Clone, PartialEq)]
-struct Code {
-    reference: String,
-    name: String,
-    packets: Vec<Vec<u8>>,
-}
-
-/// The codes of a Home Assistant file (`{"data": {device: {command: code or [codes]}}}`), or of
-/// its `data` alone, or of one device (`{command: code}`); codes in base64.
-fn codes_of(text: &str) -> std::result::Result<Vec<Code>, String> {
+/// The codes of a file (`{"data": {device: {command: code or [codes]}}}`, the format of python-broadlink's users), or of
+/// its `data` alone, or of one device (`{command: code}`, put in « Télécommande »); codes in base64.
+fn codes_of(text: &str) -> std::result::Result<Vec<Imported>, String> {
     if text.trim().is_empty() {
         return Ok(vec![]);
     }
@@ -223,32 +224,23 @@ fn codes_of(text: &str) -> std::result::Result<Vec<Code>, String> {
         let packets: Vec<Vec<u8>> = list.iter().filter_map(|c| STANDARD.decode(c.as_str()?.trim()).ok()).filter(|p| p.len() >= 4).collect();
         (!packets.is_empty() && packets.len() == list.len()).then_some(packets)
     };
+    let short = |t: &str| t.trim().chars().take(remotes::MAX_NAME).collect::<String>();
     let mut out = vec![];
     let mut bad = vec![];
-    let mut add = |dev: Option<&str>, cmd: &str, c: &Value| match decode(c) {
-        Some(packets) => out.push(Code {
-            reference: match dev {
-                Some(d) => format!("code:{d}/{cmd}"),
-                None => format!("code:{cmd}"),
-            },
-            name: match dev {
-                Some(d) => format!("{d} · {cmd}"),
-                None => cmd.to_string(),
-            },
-            packets,
-        }),
-        None => bad.push(cmd.to_string()),
+    let mut add = |dev: &str, cmd: &str, c: &Value| match decode(c) {
+        Some(packets) if !dev.trim().is_empty() && !cmd.trim().is_empty() => out.push((short(dev), short(cmd), packets)),
+        _ => bad.push(cmd.to_string()),
     };
     for (k, val) in map {
         match val.as_object() {
-            Some(commands) => commands.iter().for_each(|(cmd, c)| add(Some(k), cmd, c)),
-            None => add(None, k, val),
+            Some(commands) => commands.iter().for_each(|(cmd, c)| add(k, cmd, c)),
+            None => add("Télécommande", k, val),
         }
     }
     if !bad.is_empty() {
         return Err(format!("codes not in base64: {}", bad.join(", ")));
     }
-    out.truncate(MAX_CODES);
+    out.truncate(remotes::MAX_BUTTONS);
     Ok(out)
 }
 
@@ -322,7 +314,10 @@ fn mp1_message(code: u8, mask: u8, on: bool) -> Vec<u8> {
 pub struct Broadlink {
     host: String,
     device_id: Option<String>,
-    codes: Vec<Code>,
+    /// The codes of the form and their text, merged into the devices at the first need.
+    codes_text: String,
+    codes: Vec<Imported>,
+    imported: RefCell<bool>,
     session: RefCell<Option<Session>>,
     /// Whether the remote has a sensor that answers (RM4 with its cable, RM pro), once asked.
     sensor: RefCell<Option<bool>>,
@@ -431,30 +426,195 @@ impl Broadlink {
         }
     }
 
-    /// A command (0x6a, or `kind`) and its payload decrypted.
-    fn command(&self, s: &mut Session, kind: u16, payload: &[u8]) -> Result<Vec<u8>> {
+    /// A command (0x6a, or `kind`): its payload decrypted, or the error the device answered (a
+    /// session it forgot is an error of the call).
+    fn command_or_code(&self, s: &mut Session, kind: u16, payload: &[u8]) -> Result<std::result::Result<Vec<u8>, i16>> {
         let packet = s.packet(kind, payload);
         let resp = self.exchange(s, &packet, Some(s.count))?;
-        opened(&s.key, &resp).map_err(|c| match c {
-            -2 | -7 => Error::Unreachable(EXPIRED.into()),
-            c => refused(c),
-        })
+        match opened(&s.key, &resp) {
+            Err(-2 | -7) => Err(Error::Unreachable(EXPIRED.into())),
+            other => Ok(other),
+        }
     }
 
-    /// A command of a remote, framed its way; what it answered after its header.
-    fn remote(&self, s: &mut Session, code: u32, data: &[u8]) -> Result<Vec<u8>> {
+    fn command(&self, s: &mut Session, kind: u16, payload: &[u8]) -> Result<Vec<u8>> {
+        self.command_or_code(s, kind, payload)?.map_err(refused)
+    }
+
+    /// A command of a remote, framed its way: what it answered after its header, or the error it
+    /// answered (no code learned yet).
+    fn remote_or_code(&self, s: &mut Session, code: u32, data: &[u8]) -> Result<std::result::Result<Vec<u8>, i16>> {
         let mut p = vec![];
         if s.family.framed() {
             p.extend(((data.len() + 4) as u16).to_le_bytes());
         }
         p.extend(code.to_le_bytes());
         p.extend(data);
-        let payload = self.command(s, 0x6a, &p)?;
-        if s.family.framed() {
-            let len = payload.get(..2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize).unwrap_or(0);
-            Ok(payload.get(6..(len + 2).min(payload.len())).unwrap_or_default().to_vec())
+        let framed = s.family.framed();
+        Ok(self.command_or_code(s, 0x6a, &p)?.map(|payload| {
+            if framed {
+                let len = payload.get(..2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize).unwrap_or(0);
+                payload.get(6..(len + 2).min(payload.len())).unwrap_or_default().to_vec()
+            } else {
+                payload.get(4..).unwrap_or_default().to_vec()
+            }
+        }))
+    }
+
+    fn remote(&self, s: &mut Session, code: u32, data: &[u8]) -> Result<Vec<u8>> {
+        self.remote_or_code(s, code, data)?.map_err(refused)
+    }
+
+    /// The devices it drives by codes, those of the form merged in once.
+    fn remotes(&self) -> Result<Vec<remotes::Remote>> {
+        if !*self.imported.borrow() {
+            remotes::import(&self.codes_text, &self.codes)?;
+            *self.imported.borrow_mut() = true;
+        }
+        Ok(remotes::load())
+    }
+
+    /// The remote of this session, or why not.
+    fn rm(s: &Session) -> Result<()> {
+        if s.family.remote() {
+            Ok(())
         } else {
-            Ok(payload.get(4..).unwrap_or_default().to_vec())
+            Err(Error::Invalid("not a Broadlink remote".into()))
+        }
+    }
+
+    /// Starts learning a code for a button of a device (made if new).
+    fn learn(&self, params: &State) -> Result<()> {
+        let remote = remotes::name(params.get("remote"), "device")?;
+        let button = remotes::name(params.get("button"), "button")?;
+        let radio = params.get("radio").and_then(Value::as_bool).unwrap_or(false);
+        let toggle = params.get("toggle").and_then(Value::as_bool).unwrap_or(false);
+        let all = self.remotes()?;
+        let known = all.iter().find(|r| r.name.to_lowercase() == remote.to_lowercase());
+        if toggle && known.and_then(|r| r.button(&button)).is_none() {
+            return Err(Error::Invalid(format!("{remote} has no button {button} yet: learn its first code")));
+        }
+        if !toggle && known.is_none_or(|r| r.button(&button).is_none()) && remotes::count(&all) >= remotes::MAX_BUTTONS {
+            return Err(Error::Invalid(format!("{} buttons at most", remotes::MAX_BUTTONS)));
+        }
+        self.with_session(|me, s| {
+            Broadlink::rm(s)?;
+            if Learning::load().is_some_and(|l| l.step == "sweeping") {
+                let _ = me.remote_or_code(s, 0x1e, &[]);
+                Learning::clear();
+            }
+            if radio && !s.family.radio() {
+                return Err(Error::Unsupported(format!("the Broadlink {} learns infrared codes only", s.model)));
+            }
+            me.remote(s, if radio { 0x19 } else { 3 }, &[])?;
+            let mut l = Learning {
+                step: String::new(),
+                remote: known.map_or(remote.clone(), |r| r.name.clone()),
+                button: button.clone(),
+                radio,
+                toggle,
+                since: 0,
+                frequency: vec![],
+                code: vec![],
+            };
+            l.go(if radio { "sweeping" } else { "listening" });
+            Ok(())
+        })
+    }
+
+    /// Asks the device where the learning is: a frequency found, a code received, or the time up.
+    fn check(&self) -> Result<()> {
+        if !Learning::load().is_some_and(|l| l.waiting()) {
+            return Ok(());
+        }
+        self.with_session(|me, s| {
+            Broadlink::rm(s)?;
+            let Some(mut l) = Learning::load() else { return Ok(()) };
+            let late = host::now() - l.since > LEARN_S;
+            match l.step.as_str() {
+                "sweeping" => {
+                    let found = me.remote_or_code(s, 0x1a, &[])?.ok().filter(|d| d.first() == Some(&1));
+                    match found {
+                        Some(d) => {
+                            l.frequency = d.get(1..5).map(<[u8]>::to_vec).unwrap_or_default();
+                            me.remote(s, 0x1b, &l.frequency.clone())?;
+                            l.go("press");
+                        }
+                        None if late => {
+                            let _ = me.remote_or_code(s, 0x1e, &[]);
+                            l.go("failed");
+                        }
+                        None => {}
+                    }
+                }
+                _ => match me.remote_or_code(s, 4, &[])?.ok().filter(|d| d.len() >= 4 && d.iter().any(|b| *b != 0)) {
+                    Some(code) => {
+                        l.code = code;
+                        l.go("received");
+                    }
+                    None if late => l.go("failed"),
+                    None => {}
+                },
+            }
+            Ok(())
+        })
+    }
+
+    /// Keeps the code received under its button (the next code of a toggle, or the only one).
+    fn save_learned(&self) -> Result<()> {
+        let Some(l) = Learning::load().filter(|l| l.step == "received") else { return Err(Error::Invalid("no code received to save".into())) };
+        let mut all = self.remotes()?;
+        let r = remotes::named(&mut all, &l.remote);
+        match r.buttons.iter_mut().find(|b| b.name == l.button) {
+            Some(b) if l.toggle => b.packets.push(l.code.clone()),
+            Some(b) => b.packets = vec![l.code.clone()],
+            None => r.buttons.push(Button { name: l.button.clone(), packets: vec![l.code.clone()] }),
+        }
+        remotes::save(r)?;
+        remotes::save_index(&all);
+        Learning::clear();
+        Ok(())
+    }
+
+    /// An action on the buttons of a device it drives by codes.
+    fn on_remote(&self, id: &str, action: &str, params: &State) -> Result<()> {
+        let mut all = self.remotes()?;
+        let at = all.iter().position(|r| r.id == id).ok_or_else(|| Error::Invalid(format!("unknown device remote:{id}")))?;
+        let button = remotes::name(params.get("button"), "button")?;
+        let r = &mut all[at];
+        let Some(b) = r.button(&button).cloned() else { return Err(Error::Invalid(format!("{} has no button {button}", r.name))) };
+        match action {
+            "press" => {
+                let packet = remotes::next_packet(r, &b);
+                self.with_session(|me, s| {
+                    Broadlink::rm(s)?;
+                    me.remote(s, 2, &packet).map(|_| ())
+                })
+            }
+            "rename" => {
+                let to = remotes::name(params.get("to"), "new name")?;
+                if to != button && r.button(&to).is_some() {
+                    return Err(Error::Invalid(format!("{} already has a button {to}", r.name)));
+                }
+                if let Some(x) = r.buttons.iter_mut().find(|x| x.name == button) {
+                    x.name = to;
+                }
+                host::store_set(&format!("next:{}/{button}", r.id), None);
+                remotes::save(r)
+            }
+            "delete" => {
+                r.buttons.retain(|x| x.name != button);
+                host::store_set(&format!("next:{}/{button}", r.id), None);
+                if r.buttons.is_empty() {
+                    remotes::forget(r);
+                    all.remove(at);
+                } else {
+                    remotes::save(r)?;
+                }
+                remotes::save_index(&all);
+                Ok(())
+            }
+            _ => Err(Error::Invalid(format!("unknown action remote.codes.{action}"))),
         }
     }
 
@@ -564,16 +724,6 @@ impl Broadlink {
         *self.sensor.borrow_mut() = Some(known);
         known
     }
-
-    /// The next packet of a code (a toggle sends each one in turn), remembered in the store.
-    fn next_packet(code: &Code) -> Vec<u8> {
-        let key = format!("next:{}", code.reference);
-        let at = host::store_get(&key).and_then(|b| String::from_utf8(b).ok()).and_then(|t| t.parse::<usize>().ok()).unwrap_or(0) % code.packets.len();
-        if code.packets.len() > 1 {
-            host::store_set(&key, Some((at + 1).to_string().as_bytes()));
-        }
-        code.packets[at].clone()
-    }
 }
 
 impl Driver for Broadlink {
@@ -583,8 +733,9 @@ impl Driver for Broadlink {
             return Err(Error::Invalid("invalid Broadlink address".into()));
         }
         let device_id = config["device_id"].as_str().filter(|d| !d.is_empty()).map(str::to_ascii_lowercase);
-        let codes = codes_of(config["codes"].as_str().unwrap_or_default()).map_err(Error::Invalid)?;
-        Ok(Broadlink { host: host_, device_id, codes, session: RefCell::new(None), sensor: RefCell::new(None) })
+        let codes_text = config["codes"].as_str().unwrap_or_default().to_string();
+        let codes = codes_of(&codes_text).map_err(Error::Invalid)?;
+        Ok(Broadlink { host: host_, device_id, codes_text, codes, imported: RefCell::new(false), session: RefCell::new(None), sensor: RefCell::new(None) })
     }
 
     fn describe(&self) -> Result<Described> {
@@ -604,8 +755,9 @@ impl Driver for Broadlink {
             devices.push(device("sensor", "environment.sensor", &["environment.sensor@1"], format!("{name} · ambiance")));
         }
         if family.remote() {
-            for c in &self.codes {
-                devices.push(device(c.reference.clone(), "generic.button", &["generic.button@1"], c.name.clone()));
+            devices.push(device("learner", "remote.learner", &["remote.learner@1"], name.clone()));
+            for r in self.remotes()? {
+                devices.push(device(r.reference(), "remote.codes", &["remote.codes@1"], r.name.clone()));
             }
         }
         Ok(Described { model: format!("Broadlink {model}"), firmware: None, devices, identity: Some(mac_text(&mac)) })
@@ -634,7 +786,20 @@ impl Driver for Broadlink {
                 }
             }
             if s.family.remote() {
-                out.extend(me.codes.iter().map(|c| (c.reference.clone(), State::new())));
+                let all = me.remotes()?;
+                let mut learner = State::new();
+                learner.insert("remotes".into(), json!(all.iter().map(|r| r.name.clone()).collect::<Vec<_>>()));
+                // A learning left alone (the page closed) ends when the device stops listening.
+                let learning = Learning::load().filter(|l| !(l.waiting() && host::now() - l.since > 2 * LEARN_S));
+                learner.insert("learning".into(), json!(learning.as_ref().map(|l| l.step.clone())));
+                learner.insert("learning_remote".into(), json!(learning.as_ref().map(|l| l.remote.clone())));
+                learner.insert("learning_button".into(), json!(learning.as_ref().map(|l| l.button.clone())));
+                out.push(("learner".to_string(), learner));
+                for r in &all {
+                    let mut st = State::new();
+                    st.insert("buttons".into(), json!(r.buttons.iter().map(|b| b.name.clone()).collect::<Vec<_>>()));
+                    out.push((r.reference(), st));
+                }
             }
             Ok(out)
         })
@@ -655,16 +820,24 @@ impl Driver for Broadlink {
                     me.command(s, 0x6a, &mp1_message(2, 1 << (n - 1), on)).map(|_| ())
                 })
             }
-            (r, "generic.button", "press") => {
-                let code = self.codes.iter().find(|c| c.reference == r).ok_or_else(|| Error::Invalid(format!("unknown code {r}")))?;
-                let packet = Broadlink::next_packet(code);
+            ("learner", "remote.learner", "learn") => self.learn(params),
+            ("learner", "remote.learner", "check") => self.check(),
+            ("learner", "remote.learner", "test") => {
+                let Some(l) = Learning::load().filter(|l| l.step == "received") else { return Err(Error::Invalid("no code received to try".into())) };
                 self.with_session(|me, s| {
-                    if !s.family.remote() {
-                        return Err(Error::Invalid("not a Broadlink remote".into()));
-                    }
-                    me.remote(s, 2, &packet).map(|_| ())
+                    Broadlink::rm(s)?;
+                    me.remote(s, 2, &l.code).map(|_| ())
                 })
             }
+            ("learner", "remote.learner", "save") => self.save_learned(),
+            ("learner", "remote.learner", "cancel") => {
+                if Learning::load().is_some_and(|l| l.step == "sweeping") {
+                    let _ = self.with_session(|me, s| me.remote_or_code(s, 0x1e, &[]).map(|_| ()));
+                }
+                Learning::clear();
+                Ok(())
+            }
+            (r, "remote.codes", a) if r.starts_with("remote:") => self.on_remote(&r["remote:".len()..], a, params),
             _ => Err(Error::Invalid(format!("unknown action {trait_name}.{action} on {reference}"))),
         }
     }
@@ -673,7 +846,8 @@ impl Driver for Broadlink {
         let s = self.session.borrow();
         Ok(json!({
             "host": self.host,
-            "codes": self.codes.len(),
+            "remotes": remotes::load().iter().map(|r| json!({"name": r.name, "buttons": r.buttons.len()})).collect::<Vec<_>>(),
+            "learning": Learning::load().map(|l| l.step),
             "session": s.as_ref().map(|s| json!({"devtype": format!("0x{:04x}", s.devtype), "model": s.model, "family": format!("{:?}", s.family), "mac": mac_text(&s.mac)})),
         }))
     }

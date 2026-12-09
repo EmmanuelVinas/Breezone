@@ -126,6 +126,11 @@
         }
       }
     },
+    "settings": {
+      "type": "array",
+      "description": "Blocks it adds to its own detail in Settings › Modules (blocks of contracts/ui.json: `items`, `flow`…), drawn with the devices of that source only.",
+      "items": { "type": "object", "required": ["block"], "properties": { "block": { "type": "string", "description": "One of the blocks of contracts/ui.json; its parameters beside it." } } }
+    },
     "optional_calls": { "type": "array", "items": { "enum": ["rooms", "scenes", "picture", "forecast", "listen", "unlock", "diagnostic", "probe", "schedules", "forget", "identify", "history"] } }
   }
 }

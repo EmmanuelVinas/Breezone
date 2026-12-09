@@ -22,7 +22,8 @@
       "switch.relay@1.0",
       "energy.power@1.0",
       "environment.sensor@1.0",
-      "generic.button@1.0"
+      "remote.learner@1.0",
+      "remote.codes@1.0"
     ]
   },
   "models": [
@@ -46,9 +47,9 @@
       "type": "string",
       "optional": true,
       "label": {
-        "en": "IR/RF codes (Home Assistant file broadlink_remote_…_codes, optional)",
-        "es": "Códigos IR/RF (archivo broadlink_remote_…_codes de Home Assistant, opcional)",
-        "fr": "Codes IR/RF (fichier broadlink_remote_…_codes de Home Assistant, facultatif)"
+        "en": "Codes learned elsewhere to import (JSON, base64 codes, optional)",
+        "es": "Códigos aprendidos en otro sitio que importar (JSON, códigos en base64, opcional)",
+        "fr": "Codes appris ailleurs à importer (JSON, codes en base64, facultatif)"
       }
     }
   ],
@@ -69,5 +70,56 @@
     "identify",
     "diagnostic"
   ],
-  "read_every_s": 10
+  "read_every_s": 10,
+  "settings": [
+    {
+      "block": "flow",
+      "trait": "remote.learner",
+      "start": "learn",
+      "state": "learning",
+      "context": [
+        "learning_remote",
+        "learning_button"
+      ],
+      "poll": "check",
+      "waiting": [
+        "listening",
+        "sweeping",
+        "press"
+      ],
+      "steps": {
+        "listening": [
+          "cancel"
+        ],
+        "sweeping": [
+          "cancel"
+        ],
+        "press": [
+          "cancel"
+        ],
+        "received": [
+          "save",
+          "test",
+          "cancel"
+        ],
+        "failed": [
+          "cancel"
+        ]
+      }
+    },
+    {
+      "block": "items",
+      "trait": "remote.codes",
+      "field": "buttons",
+      "param": "button",
+      "actions": [
+        "press",
+        "rename",
+        "delete"
+      ],
+      "confirm": [
+        "delete"
+      ]
+    }
+  ]
 }

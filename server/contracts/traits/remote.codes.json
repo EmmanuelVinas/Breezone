@@ -1,0 +1,27 @@
+{
+  "trait": "remote.codes",
+  "version": 1,
+  "revision": 0,
+  "label": { "fr": "Télécommande à codes", "en": "Code remote", "es": "Mando por códigos" },
+  "state": [
+    { "name": "buttons", "type": "list", "history": false, "label": { "fr": "Boutons", "en": "Buttons", "es": "Botones" } }
+  ],
+  "actions": [
+    { "name": "press", "label": { "fr": "Appuyer", "en": "Press", "es": "Pulsar" }, "params": [
+      { "name": "button", "type": "string", "values_from": "buttons", "label": { "fr": "Bouton", "en": "Button", "es": "Botón" } }
+    ] },
+    { "name": "rename", "label": { "fr": "Renommer", "en": "Rename", "es": "Renombrar" }, "params": [
+      { "name": "button", "type": "string", "values_from": "buttons", "label": { "fr": "Bouton", "en": "Button", "es": "Botón" } },
+      { "name": "to", "type": "string", "label": { "fr": "Nouveau nom", "en": "New name", "es": "Nuevo nombre" } }
+    ] },
+    { "name": "delete", "label": { "fr": "Supprimer", "en": "Delete", "es": "Eliminar" }, "params": [
+      { "name": "button", "type": "string", "values_from": "buttons", "label": { "fr": "Bouton", "en": "Button", "es": "Botón" } }
+    ] }
+  ],
+  "ui": {
+    "kind": "remote",
+    "card": [
+      { "widget": "buttons", "field": "buttons", "action": "press", "param": "button" }
+    ]
+  }
+}
