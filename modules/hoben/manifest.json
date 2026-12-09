@@ -1,0 +1,74 @@
+{
+  "id": "hoben",
+  "version": "1.0.0",
+  "name": {
+    "en": "Hoben pellet stove",
+    "es": "Estufa de pellets Hoben",
+    "fr": "Poêle à granulés Hoben"
+  },
+  "description": {
+    "en": "Hoben (Inovalp) pellet stoves and the stoves built on them, such as the Fondis Modbox Granulés, through the MyHoben service",
+    "es": "Estufas de pellets Hoben (Inovalp) y las que se basan en ellas, como la Fondis Modbox Granulés, a través del servicio MyHoben",
+    "fr": "Poêles à granulés Hoben (Inovalp) et ceux qui en sont issus, comme le Fondis Modbox Granulés, par le service MyHoben"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.9"
+  },
+  "provides": {
+    "traits": [
+      "climate.zone@1.0",
+      "generic.sensor@1.0"
+    ]
+  },
+  "models": [
+    "Hoben",
+    "Fondis Modbox Granulés"
+  ],
+  "config": [
+    {
+      "name": "identifier",
+      "type": "password",
+      "label": {
+        "en": "MyHoben identifier (Wi-Fi menu of the stove)",
+        "es": "Identificador MyHoben (menú Wi-Fi de la estufa)",
+        "fr": "Identifiant MyHoben (menu Wi-Fi du poêle)"
+      }
+    },
+    {
+      "name": "code",
+      "type": "integer",
+      "optional": true,
+      "label": {
+        "en": "Authorisation code, if MyHoben asks for one",
+        "es": "Código de autorización, si MyHoben lo pide",
+        "fr": "Code d'autorisation, si MyHoben en demande un"
+      }
+    },
+    {
+      "name": "override_minutes",
+      "type": "integer",
+      "optional": true,
+      "label": {
+        "en": "How long a setpoint changed here lasts (minutes, 180 by default)",
+        "es": "Duración de una consigna cambiada aquí (minutos, 180 por defecto)",
+        "fr": "Durée d'une consigne changée ici (minutes, 180 par défaut)"
+      }
+    }
+  ],
+  "permissions": {
+    "network": {
+      "lan": false,
+      "hosts": [
+        "myhoben.fr"
+      ]
+    }
+  },
+  "cloud": true,
+  "read_every_s": 60,
+  "optional_calls": [
+    "diagnostic"
+  ]
+}

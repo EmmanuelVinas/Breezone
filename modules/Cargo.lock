@@ -190,6 +190,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "breezone-module-hoben"
+version = "1.0.0"
+dependencies = [
+ "breezone-module-sdk",
+]
+
+[[package]]
 name = "breezone-module-homekit"
 version = "1.0.1"
 dependencies = [

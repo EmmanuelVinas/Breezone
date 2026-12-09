@@ -463,7 +463,8 @@ pub mod host {
     }
 
     /// A WebSocket (`ws://`, `wss://`: a device of the local network may have its own certificate) or TCP stream (`tcp://host:port`) kept open by Breezone: each message
-    /// comes to [`super::Driver::on_message`] with the number returned.
+    /// comes to [`super::Driver::on_message`] with the number returned. `tls://host:port` is a TCP
+    /// stream over TLS (a service's real certificate checked): interface 1.9.
     pub fn subscribe(url: &str) -> Result<u32> {
         imp::subscribe(url).map_err(Error::Unreachable)
     }

@@ -61,7 +61,9 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
   `on-message`, `diagnostic`, and the optional calls), `probe`, and `pair` (the steps of the
   appairage when the manifest's `pairing` is `button` or `code`: `Driver::pair` in the SDK,
   `modules/hue/` as an example). Subscriptions take `ws://`, `wss://` (a device of the local
-  network may have its own certificate) and `tcp://`.
+  network may have its own certificate), `tcp://` and `tls://` (a protocol of its own over TLS, a
+  service's real certificate checked; interface 1.9: `"api": "^1.9"`, `modules/hoben/` as an
+  example).
 - An account that is an OAuth 2 one declares `"oauth": {"token_url": "https://…"}` in its
   manifest, with `client_id`, `client_secret` and `refresh_token` in its form: `host::access_token()`
   gives a valid access, which Breezone renews itself (one renewal at a time) and whose new refresh
