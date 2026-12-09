@@ -89,14 +89,27 @@ const SCAN_PARALLEL: usize = 128;
 /// found at 1.5 s; the former 400 ms missed devices).
 const CONNECT_WITHIN: Duration = Duration::from_millis(1500);
 
-/// The ports of `ports` open at `host`.
-async fn open_ports(host: &str, ports: &[u16]) -> Vec<u16> {
-    let checked = futures_util::future::join_all(ports.iter().map(|p| async move { is_open(host, *p).await.then_some(*p) })).await;
-    checked.into_iter().flatten().collect()
+/// The ports of `ports` open at `host`, and whether something answers there at all (a port
+/// open or refused).
+async fn open_ports(host: &str, ports: &[u16]) -> (Vec<u16>, bool) {
+    let checked = futures_util::future::join_all(ports.iter().map(|p| reach(host, *p))).await;
+    let alive = checked.iter().any(|r| *r != Reach::Silent);
+    (ports.iter().zip(checked).filter(|(_, r)| *r == Reach::Open).map(|(p, _)| *p).collect(), alive)
 }
 
-async fn is_open(host: &str, port: u16) -> bool {
-    matches!(tokio::time::timeout(CONNECT_WITHIN, TcpStream::connect(format!("{host}:{port}"))).await, Ok(Ok(_)))
+#[derive(PartialEq)]
+enum Reach {
+    Open,
+    Refused,
+    Silent,
+}
+
+async fn reach(host: &str, port: u16) -> Reach {
+    match tokio::time::timeout(CONNECT_WITHIN, TcpStream::connect(format!("{host}:{port}"))).await {
+        Ok(Ok(_)) => Reach::Open,
+        Ok(Err(e)) if e.kind() == std::io::ErrorKind::ConnectionRefused => Reach::Refused,
+        _ => Reach::Silent,
+    }
 }
 
 /// Checks whether `host:port` is an Airzone WebServer. Any HTTP service may listen on port
@@ -210,24 +223,23 @@ pub struct Heard {
     pub reply: Vec<u8>,
 }
 
-/// Sends each hello (port, datagram) to the whole network and to each address of `hosts` (from a
-/// container on Docker's own network no broadcast reaches the local network), and keeps the
-/// answers that come from those addresses and ports within `wait`, one per address and port.
-pub async fn hello(hellos: &[(u16, Vec<u8>)], hosts: &[Ipv4Addr], wait: Duration) -> Vec<Heard> {
+/// Sends each hello (port, datagram) to the whole network of `hosts` and to each address of
+/// `asked` (from a container on Docker's own network no broadcast reaches the local network), and
+/// keeps the answers that come from `hosts` and those ports within `wait`, one per address and port.
+pub async fn hello(hellos: &[(u16, Vec<u8>)], hosts: &[Ipv4Addr], asked: &[Ipv4Addr], wait: Duration) -> Vec<Heard> {
     if hellos.is_empty() || hosts.is_empty() {
         return vec![];
     }
     let Ok(socket) = tokio::net::UdpSocket::bind("0.0.0.0:0").await else { return vec![] };
     let _ = socket.set_broadcast(true);
     let directed = hosts.iter().max().map(|h| Ipv4Addr::from(u32::from(*h).saturating_add(1)));
+    let until = tokio::time::Instant::now() + wait;
     for (port, data) in hellos {
-        for to in [Ipv4Addr::BROADCAST].into_iter().chain(directed).chain(hosts.iter().copied()) {
-            let _ = socket.send_to(data, (to, *port)).await;
-        }
+        let to = [Ipv4Addr::BROADCAST].into_iter().chain(directed).chain(asked.iter().copied()).map(|ip| SocketAddr::from((ip, *port))).collect::<Vec<_>>();
+        crate::mdns::send_all(&socket, data, &to, until).await;
     }
     let mut heard: Vec<Heard> = vec![];
     let mut buf = vec![0u8; 2048];
-    let until = tokio::time::Instant::now() + wait;
     loop {
         let (n, from) = match tokio::time::timeout_at(until, socket.recv_from(&mut buf)).await {
             Err(_) => break,
@@ -277,24 +289,7 @@ fn heard_products(heard: &[Heard], candidates: &[Candidate], found: &[Product]) 
 /// `candidates`: modules of the library not installed, whose hardware is looked for too.
 pub async fn scan_products(subnet: &str, airzone_port: u16, quiet: &[std::net::Ipv4Addr], candidates: &[Candidate]) -> Result<Vec<Product>, String> {
     let hosts = hosts_in(subnet)?;
-    // Meanwhile, the services the installed modules and those of the library announce by mDNS.
-    let announced = tokio::spawn({
-        let hosts = hosts.clone();
-        let mut services: Vec<String> = crate::modules::announced_services();
-        services.extend(candidates.iter().flat_map(|c| c.mdns.iter().map(|h| h.service.clone())));
-        services.sort();
-        services.dedup();
-        async move { crate::mdns::browse(&services.iter().map(String::as_str).collect::<Vec<_>>(), Duration::from_secs(2), &hosts).await }
-    });
-    // Meanwhile, the hellos of the modules whose hardware answers only UDP.
-    let heard = tokio::spawn({
-        let hosts: Vec<Ipv4Addr> = hosts.iter().filter(|h| !quiet.contains(h)).copied().collect();
-        let mut hellos: Vec<(u16, Vec<u8>)> = crate::modules::udp_hellos();
-        hellos.extend(candidates.iter().flat_map(|c| c.udp.iter().filter_map(|u| Some((u.port, u.bytes()?)))));
-        hellos.sort();
-        hellos.dedup();
-        async move { hello(&hellos, &hosts, Duration::from_secs(2)).await }
-    });
+    let listened: Vec<Ipv4Addr> = hosts.iter().filter(|h| !quiet.contains(h)).copied().collect();
     // Every port a module wants open before its probe, checked once per address.
     let mut ports: Vec<u16> =
         crate::modules::manifests().flat_map(|m| m.discovery.tcp.iter().copied()).chain(candidates.iter().flat_map(|c| c.hints.iter().map(|h| h.port))).collect();
@@ -311,7 +306,7 @@ pub async fn scan_products(subnet: &str, airzone_port: u16, quiet: &[std::net::I
         tasks.push(tokio::spawn(async move {
             let _permit = limit.acquire().await.ok()?;
             let host = host.to_string();
-            let (airzone, open) = tokio::join!(probe(&host, airzone_port), open_ports(&host, &ports));
+            let (airzone, (open, alive)) = tokio::join!(probe(&host, airzone_port), open_ports(&host, &ports));
             // Each module with a port open here is asked.
             let installed = crate::modules::identify_at(&host, &open).await;
             let mut found = vec![];
@@ -361,17 +356,33 @@ pub async fn scan_products(subnet: &str, airzone_port: u16, quiet: &[std::net::I
                     }
                 }
             }
-            Some(found)
+            Some((found, alive.then_some(host)))
         }));
     }
     let mut found = vec![];
+    let mut alive: Vec<Ipv4Addr> = vec![];
     for t in tasks {
-        if let Ok(Some(f)) = t.await {
+        if let Ok(Some((f, host))) = t.await {
             found.extend(f);
+            alive.extend(host.and_then(|h| h.parse().ok()));
         }
     }
+    // Then the services announced by mDNS and the UDP hellos (hardware that answers only UDP): to
+    // the whole network, and directly to the addresses that answered only. Asked before, the
+    // hundreds of addresses nobody is at filled the system's queue and stalled the sends.
+    let mut services: Vec<String> = crate::modules::announced_services();
+    services.extend(candidates.iter().flat_map(|c| c.mdns.iter().map(|h| h.service.clone())));
+    services.sort();
+    services.dedup();
+    let mut hellos: Vec<(u16, Vec<u8>)> = crate::modules::udp_hellos();
+    hellos.extend(candidates.iter().flat_map(|c| c.udp.iter().filter_map(|u| Some((u.port, u.bytes()?)))));
+    hellos.sort();
+    hellos.dedup();
+    let (announced, heard) = tokio::join!(
+        crate::mdns::browse(&services.iter().map(String::as_str).collect::<Vec<_>>(), Duration::from_secs(2), &alive),
+        hello(&hellos, &listened, &alive, Duration::from_secs(2)),
+    );
     let probed: Vec<String> = found.iter().map(|p| ip_of(&p.host).to_string()).collect();
-    let announced = announced.await.unwrap_or_default();
     // A Hue bridge (and others) also answers as a HomeKit accessory: the module that probed it is
     // better. An accessory answers once per interface: kept once.
     let mut by_mdns = crate::modules::identify_announced(&announced).await;
@@ -380,7 +391,6 @@ pub async fn scan_products(subnet: &str, airzone_port: u16, quiet: &[std::net::I
     by_mdns.dedup_by(|a, b| a.driver == b.driver && (a.device_id.is_some() && a.device_id == b.device_id || a.host == b.host));
     found.extend(by_mdns);
     found.extend(announced_products(&announced, &candidates, &found));
-    let heard = heard.await.unwrap_or_default();
     let mut by_udp = crate::modules::identify_heard(&heard).await;
     by_udp.retain(|p| !found.iter().any(|f| ip_of(&f.host) == ip_of(&p.host)));
     found.extend(by_udp);
@@ -566,7 +576,7 @@ mod tests {
                 let _ = stranger.send_to(b"not me", from).await;
             }
         });
-        let heard = hello(&[(port, b"hello".to_vec())], &[Ipv4Addr::LOCALHOST], Duration::from_millis(500)).await;
+        let heard = hello(&[(port, b"hello".to_vec())], &[Ipv4Addr::LOCALHOST], &[Ipv4Addr::LOCALHOST], Duration::from_millis(500)).await;
         assert_eq!(heard.len(), 1, "once per address and port, never from another port");
         assert_eq!((heard[0].ip, heard[0].port, heard[0].reply.as_slice()), (Ipv4Addr::LOCALHOST, port, &b"I am a device"[..]));
         // A candidate of the library is proposed there, not where something is found already.
@@ -582,7 +592,7 @@ mod tests {
         let found = heard_products(&heard, std::slice::from_ref(&c), &[]);
         assert_eq!((found[0].driver, found[0].host.as_str(), found[0].port), ("broadlink", "127.0.0.1", port));
         assert!(heard_products(&heard, &[c], &found).is_empty());
-        assert!(hello(&[], &[Ipv4Addr::LOCALHOST], Duration::from_millis(10)).await.is_empty());
+        assert!(hello(&[], &[Ipv4Addr::LOCALHOST], &[Ipv4Addr::LOCALHOST], Duration::from_millis(10)).await.is_empty());
     }
 
     #[test]

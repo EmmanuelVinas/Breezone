@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::time::Duration;
 use tokio::net::UdpSocket;
+use tokio::time::Instant;
 
 const PTR: u16 = 12;
 const TXT: u16 = 16;
@@ -161,11 +162,19 @@ async fn listen(socket: &UdpSocket, within: Duration, records: &mut Records) {
 }
 
 /// A follow-up question, to the group and to everyone who answered.
-async fn ask(socket: &UdpSocket, group: SocketAddr, records: &Records, questions: &[(&str, u16)]) {
+async fn ask(socket: &UdpSocket, group: SocketAddr, records: &Records, questions: &[(&str, u16)], until: Instant) {
     let q = query(questions);
-    let _ = socket.send_to(&q, group).await;
-    for ip in &records.responders {
-        let _ = socket.send_to(&q, SocketAddr::from((*ip, 5353))).await;
+    let to = std::iter::once(group).chain(records.responders.iter().map(|ip| SocketAddr::from((*ip, 5353)))).collect::<Vec<_>>();
+    send_all(socket, &q, &to, until).await;
+}
+
+/// Sends `data` to each address in turn until `until`. A send can wait forever for the socket to
+/// be writable (macOS, with many addresses nobody answers ARP for): it never outlasts the answers.
+pub(crate) async fn send_all(socket: &UdpSocket, data: &[u8], to: &[SocketAddr], until: Instant) {
+    for addr in to {
+        if tokio::time::timeout_at(until, socket.send_to(data, *addr)).await.is_err() {
+            return;
+        }
     }
 }
 
@@ -181,10 +190,8 @@ pub async fn browse(services: &[&str], within: Duration, hosts: &[Ipv4Addr]) -> 
     let mut records = Records { services: services.iter().map(|s| full(s)).collect(), ..Default::default() };
     let names = records.services.clone();
     let question = query(&names.iter().map(|s| (s.as_str(), PTR)).collect::<Vec<_>>());
-    let _ = socket.send_to(&question, group).await;
-    for host in hosts {
-        let _ = socket.send_to(&question, SocketAddr::from((*host, 5353))).await;
-    }
+    let to = std::iter::once(group).chain(hosts.iter().map(|h| SocketAddr::from((*h, 5353)))).collect::<Vec<_>>();
+    send_all(&socket, &question, &to, Instant::now() + within).await;
     listen(&socket, within, &mut records).await;
     // Some answer the service only: ask them their address and description.
     let missing: Vec<String> = records
@@ -196,13 +203,13 @@ pub async fn browse(services: &[&str], within: Duration, hosts: &[Ipv4Addr]) -> 
         .collect();
     if !missing.is_empty() {
         let questions: Vec<(&str, u16)> = missing.iter().flat_map(|i| [(i.as_str(), SRV), (i.as_str(), TXT)]).collect();
-        ask(&socket, group, &records, &questions).await;
+        ask(&socket, group, &records, &questions, Instant::now() + within / 2).await;
         listen(&socket, within / 2, &mut records).await;
     }
     let hosts: Vec<String> = records.srv.iter().filter(|(i, (h, _))| !records.a.contains_key(h) && !records.via.contains_key(*i)).map(|(_, (h, _))| h.clone()).collect();
     if !hosts.is_empty() {
         let questions: Vec<(&str, u16)> = hosts.iter().map(|h| (h.as_str(), A)).collect();
-        ask(&socket, group, &records, &questions).await;
+        ask(&socket, group, &records, &questions, Instant::now() + within / 2).await;
         listen(&socket, within / 2, &mut records).await;
     }
     found(&records)
