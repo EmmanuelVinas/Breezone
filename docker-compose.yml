@@ -51,7 +51,7 @@ services:
   # configuration (see radio/README.md). A coordinator or controller on the network needs nothing more; a USB stick needs
   # `devices`.
   radio:
-    image: ${RADIO_IMAGE:-ghcr.io/emmanuelvinas/breezone-radio}:${RADIO_VERSION:-0.1.1}
+    image: ${RADIO_IMAGE:-ghcr.io/emmanuelvinas/breezone-radio}:${RADIO_VERSION:-0.2.0}
     container_name: breezone-radio
     restart: unless-stopped
     environment:
@@ -80,6 +80,25 @@ services:
         # The Zigbee2MQTT module reaches Zigbee at zigbee:8080.
         aliases: [zigbee]
     mem_limit: 160m
+
+  # Alpha, with Matter: routes to the Thread networks that border routers (smart speakers, TV boxes, SLZB…) announce on the
+  # local network. Some NAS kernels ignore these announcements, which leaves Thread devices out of reach; this service
+  # listens for them and adds the routes itself. Linux only, next to no memory.
+  thread:
+    profiles: ["matter"]
+    image: ${RADIO_IMAGE:-ghcr.io/emmanuelvinas/breezone-radio}:${RADIO_VERSION:-0.2.0}
+    container_name: breezone-thread
+    restart: unless-stopped
+    network_mode: host
+    cap_add: [NET_ADMIN, NET_RAW]
+    entrypoint: ["/app/thread-routes"]
+    environment:
+      # Interfaces to listen on, comma separated (default: every physical one).
+      THREAD_INTERFACES: ${THREAD_INTERFACES:-}
+    volumes:
+      # Breezone shows the routes it finds (Modules › Matter).
+      - radio_setup:/app/setup
+    mem_limit: 16m
 
   # Alpha: Matter through the server Home Assistant uses, apart so that its failures stay its own. Off unless asked for
   # (COMPOSE_PROFILES=matter): it takes about 300 MB. Linux only: Matter needs the network of the host (IPv6, mDNS).

@@ -8,6 +8,9 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- Thread devices behind a border router already in the home (smart speaker, TV box…) are reached
+  even on hosts whose kernel ignores the route it announces: a `thread` service of the radio image,
+  started with Matter, keeps those routes itself, and Breezone reads them (`GET /api/thread`).
 - The address of a Zigbee network coordinator can be changed from the module's page: the radio
   container takes the new one and keeps the Zigbee network and its devices.
 
