@@ -19,6 +19,7 @@ import {
   MusicLibrary,
   SpeakerStage,
 } from "@/components/ambiance"
+import { FlowBlock, ItemsBlock } from "@/components/module-blocks"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 
@@ -30,6 +31,8 @@ const KNOWN = new Set([
   "mixer",
   "pads",
   "library",
+  "items",
+  "flow",
 ])
 
 /** The deck the library loads on, chosen by the MUSIQUE button of a deck. */
@@ -237,9 +240,28 @@ function ModuleDeviceBlock({
   )
 }
 
+/** The devices of the module, those of the installation chosen. */
+function useModuleDevices(module: string) {
+  const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
+  const goes = useGoesWithChosen()
+  return (devices.data ?? []).filter((d) => d.source === module && goes(d))
+}
+
+function TraitBlock({ module, block }: { module: string; block: UiBlock }) {
+  const devices = useModuleDevices(module)
+  return block.block === "items" ? (
+    <ItemsBlock devices={devices} block={block} />
+  ) : (
+    <FlowBlock devices={devices} block={block} />
+  )
+}
+
 function Block({ module, block }: { module: string; block: UiBlock }) {
   if (!KNOWN.has(block.block)) return <UnknownBlock />
   switch (block.block) {
+    case "items":
+    case "flow":
+      return <TraitBlock module={module} block={block} />
     case "devices":
       return <DevicesBlock module={module} block={block} />
     case "library":

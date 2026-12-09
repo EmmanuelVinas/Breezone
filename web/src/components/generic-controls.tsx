@@ -45,6 +45,7 @@ const KNOWN = new Set([
   "button",
   "color",
   "remote",
+  "buttons",
 ])
 
 type Piece = {
@@ -257,6 +258,28 @@ function PieceControl({
             </DialogContent>
           </Dialog>
         </>
+      )
+    }
+    case "buttons": {
+      const entries = Array.isArray(value)
+        ? value.filter((v): v is string => typeof v === "string")
+        : []
+      if (!entries.length) return null
+      return (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {entries.map((b) => (
+            <Button
+              key={b}
+              variant="outline"
+              className="h-10 min-w-0 justify-center truncate rounded-xl px-2"
+              disabled={disabled}
+              onClick={() => send(b)}
+              title={b}
+            >
+              <span className="truncate">{b}</span>
+            </Button>
+          ))}
+        </div>
       )
     }
     case "toggle":

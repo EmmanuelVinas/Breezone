@@ -169,6 +169,12 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
   `contracts/ui.json` (`devices`, `console`, `deck`, `mixer`, `pads`, `library`), which each client
   draws with its own components (`GET /api/ui/pages`). No HTML, no code of interface: a client that
   does not know a block says so in its place.
+- Screens of its own in its detail of Settings › Modules: `settings` of its manifest, blocks drawn
+  there with the devices of that source only. `items` lists the entries of a list field of each
+  device with a trait (the buttons of a remote), with actions on each; `flow` is a step by step
+  (an action starts it with its parameters asked in a form, an enum field says each step in the
+  words of its values, `poll` is sent every two seconds while it waits for the user). Broadlink
+  learns its codes so (`remote.learner@1`, `remote.codes@1`).
 - The network scan: a module lists `identify` in `optional_calls` and implements
   `Driver::identify(host, announced)`, which gives a `Found` (model, note, device id, firmware,
   MAC, flags for its appairage, whether it is supported). It is asked for an address where one of

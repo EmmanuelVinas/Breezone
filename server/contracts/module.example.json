@@ -39,5 +39,6 @@
       "when": { "kind": "switch" },
       "blocks": [{ "block": "devices", "kind": "switch", "style": "list" }]
     }
-  ]
+  ],
+  "settings": [{ "block": "devices", "kind": "switch", "style": "list" }]
 }

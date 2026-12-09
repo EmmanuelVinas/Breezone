@@ -794,6 +794,12 @@ pub mod testing {
         with(|b| *b = Bench::default());
     }
 
+    /// Puts another store in place of the bench's and gives back the one it had: each source has
+    /// a store of its own in Breezone, to play two sources of one module in a test.
+    pub fn swap_store(other: HashMap<String, Vec<u8>>) -> HashMap<String, Vec<u8>> {
+        with(|b| std::mem::replace(&mut b.store, other))
+    }
+
     /// Answers the requests `method` whose address contains `url` (the last given wins).
     pub fn answer(method: &str, url: &str, status: u16, body: impl Into<Vec<u8>>) {
         with(|b| b.answers.push((method.to_string(), url.to_string(), status, body.into())));

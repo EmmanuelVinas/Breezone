@@ -72,6 +72,7 @@ import {
 } from "@/components/module-config"
 import { brand } from "@/lib/brands"
 import { HardwareSchedulesCard } from "@/components/hardware-schedules"
+import { SettingsBlock } from "@/components/module-blocks"
 import { GROUPS, GroupDetail, groupId } from "@/components/module-group"
 import { RealtimeCard } from "@/components/realtime-areas"
 import { Badge } from "@/components/ui/badge"
@@ -1000,7 +1001,7 @@ const DRIVER: Record<
       "marche et arrêt, codes infrarouges et radio des télécommandes RM"
     ),
     note: t(
-      "Les codes se collent depuis Home Assistant (fichier .storage/broadlink_remote_…_codes) : chacun devient un bouton. Un appareil verrouillé dans l'application Broadlink refuse Breezone : désactivez « Verrouiller l'appareil »."
+      "Les codes s'apprennent ici, rangés par appareil (téléviseur, ventilateur…) : infrarouge sur tous les RM, radio aussi sur les RM pro et RM4 pro. Ceux appris ailleurs s'importent (fichier JSON, codes en base64). Un appareil verrouillé dans l'application Broadlink refuse Breezone : désactivez « Verrouiller l'appareil »."
     ),
   },
   anker: {
@@ -1547,6 +1548,9 @@ function SourceDetail({
       {has(manifest, "schedules") && (
         <HardwareSchedulesCard sourceId={source.id} devices={devices} />
       )}
+      {manifest?.settings?.map((b, i) => (
+        <SettingsBlock key={i} block={b} devices={devices} />
+      ))}
       {has(manifest, "unlock") && (
         <RensonKey
           sourceId={source.id}

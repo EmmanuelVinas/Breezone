@@ -13,6 +13,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -66,6 +68,7 @@ import com.breezone.app.ui.components.FzSlider
 import com.breezone.app.ui.decimalSeparator
 import com.breezone.app.ui.icons.FzIcons
 import com.breezone.app.ui.theme.Fz
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -76,7 +79,7 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 /** The widgets this version of the app knows; any other shows its field as a value. */
-private val KNOWN = setOf("value", "toggle", "slider", "stepper", "gauge", "enum", "button", "color", "remote")
+private val KNOWN = setOf("value", "toggle", "slider", "stepper", "gauge", "enum", "button", "color", "remote", "buttons")
 
 /** The colours offered by the « color » widget (no colour picker in Compose Multiplatform). */
 private val SWATCHES = listOf("#ffffff", "#ffd8a8", "#ffa94d", "#ff6b6b", "#f06595", "#cc5de8", "#5c7cfa", "#22b8cf", "#51cf66", "#fcc419")
@@ -222,6 +225,18 @@ private fun RemoteControl(d: DeviceView, piece: Piece, state: JsonObject, ctx: H
     }
 }
 
+/** One button per entry of a list field (the buttons of a remote driven by codes). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ButtonGrid(value: JsonElement?, enabled: Boolean, press: (String) -> Unit) {
+    val entries = (value as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        entries.forEach { b ->
+            OutlinedButton(onClick = { press(b) }, enabled = enabled, shape = RoundedCornerShape(12.dp)) { Text(b, maxLines = 1) }
+        }
+    }
+}
+
 @Composable
 private fun PieceControl(d: DeviceView, piece: Piece, state: JsonObject, ctx: HomeContext, inline: Boolean = false) {
     val (trait, w) = piece
@@ -237,6 +252,7 @@ private fun PieceControl(d: DeviceView, piece: Piece, state: JsonObject, ctx: Ho
     val kind = if (w.widget in KNOWN && w.action != null) w.widget else "value"
     when (kind) {
         "remote" -> RemoteControl(d, piece, state, ctx, inline, send)
+        "buttons" -> ButtonGrid(value, enabled) { b -> ctx.hub.act(ctx.serverId, d, trait.trait, w.action ?: "press", JsonObject(mapOf((w.param ?: "button") to JsonPrimitive(b)))) }
         "toggle" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(name, fontSize = 13.sp, color = Fz.colors.muted, modifier = Modifier.weight(1f))
             Switch(checked = (value as? JsonPrimitive)?.booleanOrNull == true, enabled = enabled, onCheckedChange = { send(JsonPrimitive(it)) })

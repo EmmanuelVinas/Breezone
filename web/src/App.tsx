@@ -48,6 +48,9 @@ const SolarPage = lazy(() =>
 const LightsPage = lazy(() =>
   import("@/pages/lights").then((m) => ({ default: m.LightsPage }))
 )
+const PlugsPage = lazy(() =>
+  import("@/pages/plugs").then((m) => ({ default: m.PlugsPage }))
+)
 const VentilationPage = lazy(() =>
   import("@/pages/ventilation").then((m) => ({ default: m.VentilationPage }))
 )
@@ -94,6 +97,7 @@ function Protected() {
           <Route path="/solaire" element={<SolarPage />} />
           <Route path="/lumieres" element={<LightsPage />} />
           <Route path="/volets" element={<ShuttersPage />} />
+          <Route path="/prises" element={<PlugsPage />} />
           <Route path="/cameras" element={<CamerasPage />} />
           <Route path="/ventilation" element={<VentilationPage />} />
           <Route path="/m/:module/:page" element={<ModulePage />} />

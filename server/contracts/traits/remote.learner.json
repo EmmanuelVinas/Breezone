@@ -1,0 +1,34 @@
+{
+  "trait": "remote.learner",
+  "version": 1,
+  "revision": 0,
+  "label": { "fr": "Apprentissage de codes", "en": "Code learning", "es": "Aprendizaje de códigos" },
+  "state": [
+    { "name": "remotes", "type": "list", "history": false, "label": { "fr": "Appareils", "en": "Devices", "es": "Aparatos" } },
+    { "name": "learning", "type": "enum", "optional": true, "values": ["listening", "sweeping", "press", "received", "failed"], "value_labels": {
+      "listening": { "fr": "Pointez la télécommande vers le boîtier et appuyez une fois sur le bouton.", "en": "Point the remote at the box and press the button once.", "es": "Apunte el mando hacia el aparato y pulse el botón una vez." },
+      "sweeping": { "fr": "Maintenez le bouton de la télécommande appuyé près du boîtier : sa fréquence est recherchée.", "en": "Hold the remote's button down near the box: its frequency is being searched.", "es": "Mantenga pulsado el botón del mando cerca del aparato: se busca su frecuencia." },
+      "press": { "fr": "Fréquence trouvée. Relâchez, puis appuyez brièvement sur le bouton.", "en": "Frequency found. Let go, then press the button briefly.", "es": "Frecuencia encontrada. Suelte y pulse el botón brevemente." },
+      "received": { "fr": "Code reçu. Essayez-le, puis enregistrez-le.", "en": "Code received. Try it, then save it.", "es": "Código recibido. Pruébelo y guárdelo." },
+      "failed": { "fr": "Aucun code reçu. Recommencez, plus près du boîtier.", "en": "No code received. Try again, closer to the box.", "es": "No se ha recibido ningún código. Vuelva a intentarlo, más cerca del aparato." }
+    }, "label": { "fr": "Apprentissage", "en": "Learning", "es": "Aprendizaje" } },
+    { "name": "learning_remote", "type": "string", "history": false, "optional": true, "label": { "fr": "Appareil en apprentissage", "en": "Device being learnt", "es": "Aparato en aprendizaje" } },
+    { "name": "learning_button", "type": "string", "history": false, "optional": true, "label": { "fr": "Bouton en apprentissage", "en": "Button being learnt", "es": "Botón en aprendizaje" } }
+  ],
+  "actions": [
+    { "name": "learn", "label": { "fr": "Apprendre un code", "en": "Learn a code", "es": "Aprender un código" }, "params": [
+      { "name": "remote", "type": "string", "values_from": "remotes", "label": { "fr": "Appareil (existant ou nouveau)", "en": "Device (existing or new)", "es": "Aparato (existente o nuevo)" } },
+      { "name": "button", "type": "string", "label": { "fr": "Nom du bouton", "en": "Name of the button", "es": "Nombre del botón" } },
+      { "name": "radio", "type": "bool", "optional": true, "label": { "fr": "Télécommande radio (RF)", "en": "Radio remote (RF)", "es": "Mando de radio (RF)" } },
+      { "name": "toggle", "type": "bool", "optional": true, "label": { "fr": "2ᵉ code d'un bouton qui bascule", "en": "2nd code of a toggling button", "es": "2.º código de un botón que alterna" } }
+    ] },
+    { "name": "check", "label": { "fr": "Vérifier", "en": "Check", "es": "Comprobar" }, "params": [] },
+    { "name": "test", "label": { "fr": "Essayer", "en": "Try", "es": "Probar" }, "params": [] },
+    { "name": "save", "label": { "fr": "Enregistrer", "en": "Save", "es": "Guardar" }, "params": [] },
+    { "name": "cancel", "label": { "fr": "Annuler", "en": "Cancel", "es": "Cancelar" }, "params": [] }
+  ],
+  "ui": {
+    "kind": "other",
+    "primary": "learning"
+  }
+}

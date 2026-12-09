@@ -220,7 +220,7 @@ pub fn type_of(kind: &str, traits: &[String]) -> &'static str {
         "camera"
     } else if has("media.player") {
         "speaker"
-    } else if kind == "remote" || has("button") {
+    } else if kind == "remote" || has("button") || has("remote.codes") {
         "remote"
     } else {
         "other"

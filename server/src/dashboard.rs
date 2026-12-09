@@ -24,6 +24,7 @@ pub const PAGES: &[&str] = &[
     "charging",
     "shutters",
     "solar",
+    "plugs",
     "mobile",
     "mobile_energy",
     "mobile_solar",
@@ -32,6 +33,7 @@ pub const PAGES: &[&str] = &[
     "mobile_shutters",
     "mobile_ventilation",
     "mobile_climate",
+    "mobile_plugs",
 ];
 
 /// A type of block: lower case words joined by "_" (the clients define them).

@@ -211,7 +211,7 @@ avec un identifiant stable. Les routes des zones restent celles qui les pilotent
 | Méthode | Chemin | Description |
 |---------|--------|-------------|
 | GET 🔒 | `/api/traits` | Catalogue des traits : `[{trait, version, revision, since?, label{fr,en,es}, state:[champ], actions:[{name, label, params:[champ]}], forecast?, ui?}]`, champ = `{name, type (bool·integer·number·string·enum), unit?, values?, value_labels?, min?, max?, optional, label}` (`value_labels` : `{valeur: label}` pour chaque valeur d'un `enum`). Sert aussi de descripteur pour un trait inconnu du client | ; `revision` : ajouts facultatifs depuis la version majeure, `since` : révision d'apparition d'un champ ou d'une action, `ui` : `{kind, primary?, card:[widget], detail:[widget]}`, widget = `{widget, field?, action?, param?, params?, when?, forecast?}` (mots de `GET /api/ui`)
-| GET 🔒 | `/api/ui` | Mots de la présentation des traits : `{kinds:[{id, icon, page?, label}], widgets:{nom: description}, blocks:{nom: description}, icons:[nom]}` (`contracts/ui.json`). Un client qui ne connaît pas un widget affiche le champ en `value` ; un genre inconnu va dans `other` ; un bloc inconnu laisse à sa place un message demandant une mise à jour |
+| GET 🔒 | `/api/ui` | Mots de la présentation des traits : `{kinds:[{id, icon, page?, label}], widgets:{nom: description}, blocks:{nom: description}, icons:[nom]}` (`contracts/ui.json`). Un client qui ne connaît pas un widget affiche le champ en `value` ; un genre inconnu va dans `other` ; un bloc inconnu laisse à sa place un message demandant une mise à jour. Les blocs `settings` du manifeste d'un module (`GET /api/modules`) se dessinent dans sa fiche de Réglages › Modules, avec les appareils de la source |
 | GET 🔒 | `/api/ui/pages` | Pages ajoutées par les modules activés (`pages` de leur manifeste) : `[{module, id, label{fr,en,es}, icon, blocks:[{block, …paramètres}]}]`, seulement celles dont l'utilisateur voit un appareil du genre `when.kind`. Le web les montre à `/m/{module}/{id}`, l'app dans sa barre ; chacun les dessine avec ses propres composants (blocs de `GET /api/ui`) |
 | GET 🔒 | `/api/services` | Catalogue des contrats de service : `[{service, version, revision, since?, label, queries:[{name, label, params:[champ], list?, result:[champ]}]}]` (`contracts/services/`) : ce que répond un module de service (couleur des jours Tempo, météo, relevés du compteur) |
 | GET 🔒 | `/api/devices` | Appareils visibles par l'utilisateur : `[{id, kind, traits, source, source_id, installation_id, reference, name, room_id, role, measures:{device_id, room_id}, position, available, state, can_control}]` (`state` : valeurs décrites par le catalogue ; `available` faux si la source ne fournit plus l'appareil ; `can_control` : l'utilisateur peut le piloter — une zone selon ses droits sur l'installation, un appareil de module s'il est administrateur) |
@@ -438,12 +438,17 @@ des choix. Lecture toutes les 5 s ; préréglages relus toutes les dix minutes.
 
 Pilote `broadlink` (prises SP, multiprises MP1, capteurs A1, télécommandes RM mini 3, RM pro et
 RM4 ; UDP port 80 chiffré en AES-128, sans compte) : `config: {host, device_id?, codes?}`
-(`device_id` : l'adresse MAC ; `codes` : le fichier `broadlink_remote_…_codes` de Home Assistant,
-ou son seul `data`, codes en base64). Trouvé par la recherche réseau, qui envoie son hello UDP.
-Appareils : `plug` (`switch.relay@1`, avec `energy.power@1` pour les SP2, SP3S et SP4 qui la
-mesurent), `outlet:1` à `outlet:4` (MP1), `sensor` (`environment.sensor@1` : `temperature`,
-`humidity` ; A1, RM pro, RM4 avec son câble), `code:<appareil>/<commande>` (`generic.button@1`, un par
-code importé ; une liste de codes envoie le suivant à chaque appui). Actions `set {on}` et `press`.
+(`device_id` : l'adresse MAC ; `codes` : JSON `{appareil: {commande: code ou [codes]}}`, éventuellement
+sous `data`, codes en base64, fusionnés une fois dans les appareils à chaque nouveau texte). Trouvé par
+la recherche réseau, qui envoie son hello UDP. Appareils : `plug` (`switch.relay@1`, avec
+`energy.power@1` pour les SP2, SP3S et SP4 qui la mesurent), `outlet:1` à `outlet:4` (MP1), `sensor`
+(`environment.sensor@1` : `temperature`, `humidity` ; A1, RM pro, RM4 avec son câble). Sur une RM :
+`learner` (`remote.learner@1` : `remotes`, `learning` ; actions `learn {remote, button, radio?,
+toggle?}`, `check`, `test`, `save`, `cancel` ; la radio sur les RM pro et RM4 pro seulement, la
+fréquence d'abord) et un `remote:<id>` par appareil piloté (`remote.codes@1` : `buttons` ; actions
+`press {button}`, `rename {button, to}`, `delete {button}` ; un bouton à plusieurs codes envoie le
+suivant à chaque appui ; l'appareil disparaît avec son dernier bouton). Codes gardés dans le stockage
+de la source. Les écrans d'apprentissage sont les blocs `settings` du manifeste (`flow`, `items`).
 Un appareil verrouillé dans l'application Broadlink refuse la session. Lecture toutes les 10 s.
 
 Pilote `homekit` (accessoires et ponts HomeKit en IP : passerelle Legrand Home + Control, VELUX App
@@ -528,11 +533,12 @@ sans pièce) ou `{type}` (un type d'appareil), avec `hidden` (appareils masqués
 `{routine_ids?}` (aucune : toutes). Un client ignore un type qu'il ne connaît pas.
 
 `?page=` choisit la page (vue d'ensemble par défaut) : `overview`, `energy`, `climate`, `lights`,
-`ventilation`, `charging`, `shutters`, `solar` (les pages du web), `mobile`, l'accueil de l'app, et
+`ventilation`, `charging`, `shutters`, `plugs`, `solar` (les pages du web), `mobile`, l'accueil de l'app, et
 `mobile_energy`, `mobile_solar`, `mobile_charging`, `mobile_lights`, `mobile_shutters`,
-`mobile_ventilation`, `mobile_climate`, les pages de l'app, que chacun arrange dans l'app à part de
+`mobile_plugs`, `mobile_ventilation`, `mobile_climate`, les pages de l'app, que chacun arrange dans l'app à part de
 celles du web. Les pages du web ajoutent `light_room` `{room_id}` (les lumières d'une pièce, `null` :
-sans pièce), `shutter_room` `{room_id}`, `ventilation_valves`, `solar_kpis`, `climate_zones`
+sans pièce), `shutter_room` `{room_id}`, `plug_summary`, `plug_room` `{room_id}`, `plug_buttons`,
+`plug_remotes` (la page Prises et télécommandes), `ventilation_valves`, `solar_kpis`, `climate_zones`
 `{group}` (un groupe de zones de l'installation, `null` : sans groupe), `climate_devices` `{source}`
 (les chauffages d'un module, un poêle Hoben ; l'app les montre tous sans `source`) et `light_scenes` `{wide?}`
 (les scènes sur plusieurs pièces seulement) ; l'app, `charger_page` `{device_id?}` (la borne de sa

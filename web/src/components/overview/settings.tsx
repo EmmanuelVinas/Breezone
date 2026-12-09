@@ -197,6 +197,10 @@ function available(home: Home): BlockType[] {
     if (b === "light_scenes" || b === "light_panel" || b === "light_room")
       return has("light@1")
     if (b === "shutter_room") return home.devices.some(isCover)
+    if (b === "plug_summary" || b === "plug_room")
+      return home.devices.some((d) => deviceType(d).id === "switch")
+    if (b === "plug_buttons") return has("button@1")
+    if (b === "plug_remotes") return has("remote.codes@1")
     if (b === "ventilation_valves") return has("ventilation.room@1")
     if (b === "climate_zones") return (home.installation?.zones.length ?? 0) > 0
     if (b === "climate_devices") return home.devices.some(isModuleClimate)
@@ -222,7 +226,11 @@ export function complete(b: DashboardBlock) {
       (c.view === "comfort" || chartSeries(c).length > 0)
     )
   if (b.type === "group") return "room_id" in c || "type" in c
-  if (b.type === "light_room" || b.type === "shutter_room")
+  if (
+    b.type === "light_room" ||
+    b.type === "shutter_room" ||
+    b.type === "plug_room"
+  )
     return "room_id" in c
   if (b.type === "climate_zones") return "group" in c
   if (b.type === "climate_devices") return typeof c.source === "string"
@@ -836,11 +844,14 @@ function Settings({
       )
     }
     case "light_room":
-    case "shutter_room": {
+    case "shutter_room":
+    case "plug_room": {
       const members = home.devices.filter(
         block.type === "light_room"
           ? (d) => d.traits.includes("light@1")
-          : isCover
+          : block.type === "plug_room"
+            ? (d) => deviceType(d).id === "switch"
+            : isCover
       )
       return (
         <Field label={t("Pièce")}>

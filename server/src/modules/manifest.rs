@@ -74,6 +74,10 @@ pub struct Manifest {
     /// app draw them with their own components.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pages: Vec<Page>,
+    /// The blocks it adds to its own detail in Settings › Modules (the codes of a remote, a
+    /// learning), drawn there with the devices of that source only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub settings: Vec<serde_json::Map<String, serde_json::Value>>,
 }
 
 /// A page a module adds to the menu of the web and the app.
@@ -115,6 +119,9 @@ fn check_blocks(at: &str, blocks: &[serde_json::Map<String, serde_json::Value>],
                 errors.push(format!("{here}: unknown kind {kind}"));
             }
         }
+        if let Some(t) = b.get("trait") {
+            check_trait_block(&here, name, t, b, errors);
+        }
         if let Some(parts) = b.get("parts") {
             match serde_json::from_value::<Vec<serde_json::Map<String, serde_json::Value>>>(parts.clone()) {
                 Ok(parts) if name == "console" => check_blocks(&here, &parts, errors),
@@ -122,6 +129,62 @@ fn check_blocks(at: &str, blocks: &[serde_json::Map<String, serde_json::Value>],
                 Err(_) => errors.push(format!("{here}: parts is a list of blocks")),
             }
         }
+    }
+}
+
+/// The trait a block works with (`items`, `flow`) and the fields and actions it names.
+fn check_trait_block(here: &str, name: &str, t: &serde_json::Value, b: &serde_json::Map<String, serde_json::Value>, errors: &mut Vec<String>) {
+    let Some(tr) = t.as_str().and_then(|t| crate::traits::catalog().iter().find(|x| x.name == t)) else {
+        errors.push(format!("{here}: unknown trait {t}"));
+        return;
+    };
+    let words = |k: &str| -> Vec<String> {
+        match b.get(k) {
+            Some(serde_json::Value::String(s)) => vec![s.clone()],
+            Some(serde_json::Value::Array(a)) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
+            _ => vec![],
+        }
+    };
+    let mut actions: Vec<String> = ["actions", "confirm", "start", "poll"].iter().flat_map(|k| words(k)).collect();
+    if let Some(steps) = b.get("steps").and_then(|s| s.as_object()) {
+        actions.extend(steps.values().flat_map(|v| v.as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from))));
+    }
+    for a in actions.iter().filter(|a| tr.action(a).is_none()) {
+        errors.push(format!("{here}: {} has no action {a}", tr.name));
+    }
+    let field = |k: &str| b.get(k).and_then(|f| f.as_str()).map(|f| (f, tr.state.iter().find(|x| x.name == f)));
+    for f in words("context").iter().filter(|f| !tr.state.iter().any(|x| &x.name == *f)) {
+        errors.push(format!("{here}: {} has no field {f}", tr.name));
+    }
+    match name {
+        "items" => match field("field") {
+            Some((_, Some(f))) if f.kind == "list" => {}
+            _ => errors.push(format!("{here}: field names a list of {}", tr.name)),
+        },
+        "flow" => {
+            let state = match field("state") {
+                Some((_, Some(f))) if f.kind == "enum" => Some(f),
+                _ => {
+                    errors.push(format!("{here}: state names an enum of {}", tr.name));
+                    None
+                }
+            };
+            if b.get("start").and_then(|s| s.as_str()).is_none() {
+                errors.push(format!("{here}: no start action"));
+            }
+            let values = |k: &str| -> Vec<String> {
+                match b.get(k) {
+                    Some(serde_json::Value::Object(m)) => m.keys().cloned().collect(),
+                    _ => words(k),
+                }
+            };
+            if let Some(f) = state {
+                for v in values("steps").into_iter().chain(values("waiting")).filter(|v| !f.values.contains(v)) {
+                    errors.push(format!("{here}: {v} is not a value of {}", f.name));
+                }
+            }
+        }
+        _ => {}
     }
 }
 
@@ -535,6 +598,14 @@ impl Manifest {
             }
             check_blocks(&at, &page.blocks, &mut page_errors);
         }
+        check_blocks("settings", &self.settings, &mut page_errors);
+        for b in &self.settings {
+            if let Some(t) = b.get("trait").and_then(|t| t.as_str()) {
+                if !self.provides.traits.iter().any(|p| p.split('@').next() == Some(t)) {
+                    page_errors.push(format!("settings: {t} is not in provides.traits"));
+                }
+            }
+        }
         page_errors.into_iter().for_each(&mut fail);
         if errors.is_empty() {
             Ok(())
@@ -606,6 +677,25 @@ mod tests {
         let errors = m.validate().unwrap_err();
         assert_eq!(errors.len(), 9, "{errors:#?}");
         assert!(errors.iter().any(|e| e.contains("unknown block hologram")) && errors.iter().any(|e| e.contains("unknown block radar")), "{errors:#?}");
+    }
+
+    #[test]
+    fn settings_blocks_name_what_the_module_provides() {
+        let m = Manifest::parse(include_str!("../../../modules/broadlink/manifest.json")).unwrap();
+        assert_eq!(m.settings.iter().map(|b| b["block"].as_str().unwrap()).collect::<Vec<_>>(), ["flow", "items"]);
+        let block = |v: serde_json::Value| v.as_object().unwrap().clone();
+        let mut bad = m.clone();
+        bad.settings = vec![
+            block(serde_json::json!({"block": "items", "trait": "light", "field": "on", "actions": ["press"]})),
+            block(serde_json::json!({"block": "flow", "trait": "remote.learner", "state": "remotes", "steps": {"dancing": ["jump"]}})),
+            block(serde_json::json!({"block": "items", "trait": "teleporter", "field": "x"})),
+        ];
+        let errors = bad.validate().unwrap_err();
+        // light: not provided, no press, `on` is not a list; learner: no start, `remotes` is not an
+        // enum, no action jump; teleporter: unknown, not provided.
+        assert_eq!(errors.len(), 8, "{errors:#?}");
+        assert!(errors.iter().any(|e| e.contains("light is not in provides.traits")), "{errors:#?}");
+        assert!(errors.iter().any(|e| e.contains("unknown trait")), "{errors:#?}");
     }
 
     #[test]

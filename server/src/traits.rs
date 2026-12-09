@@ -44,6 +44,8 @@ const FILES: &[(&str, &str)] = &[
     ("switch.relay.json", include_str!("../contracts/traits/switch.relay.json")),
     ("ventilation.room.json", include_str!("../contracts/traits/ventilation.room.json")),
     ("ventilation.unit.json", include_str!("../contracts/traits/ventilation.unit.json")),
+    ("remote.codes.json", include_str!("../contracts/traits/remote.codes.json")),
+    ("remote.learner.json", include_str!("../contracts/traits/remote.learner.json")),
     ("network.mesh.json", include_str!("../contracts/traits/network.mesh.json")),
     ("zigbee.bridge.json", include_str!("../contracts/traits/zigbee.bridge.json")),
 ];
@@ -346,9 +348,12 @@ mod tests {
             if let Some(b) = &w.when {
                 assert_eq!(field(b).map(|f| f.kind.as_str()), Some("bool"), "{at}: when {b} is not a bool field");
             }
-            let needs_action = ["toggle", "slider", "stepper", "enum", "color"].contains(&w.widget.as_str());
+            let needs_action = ["toggle", "slider", "stepper", "enum", "color", "buttons"].contains(&w.widget.as_str());
             assert!(!needs_action || (w.action.is_some() && w.param.is_some() && w.field.is_some()), "{at}: needs a field, an action and its param");
             assert!(w.widget != "button" || w.action.is_some(), "{at}: a button runs an action");
+            if w.widget == "buttons" {
+                assert_eq!(w.field.as_deref().and_then(field).map(|f| f.kind.as_str()), Some("list"), "{at}: the buttons of a list field");
+            }
         }
     }
 

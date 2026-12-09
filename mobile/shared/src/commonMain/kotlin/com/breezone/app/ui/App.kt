@@ -91,6 +91,7 @@ import com.breezone.app.ui.screens.LightsScreen
 import com.breezone.app.ui.screens.SettingsScreen
 import com.breezone.app.ui.screens.ShutterScreen
 import com.breezone.app.ui.screens.ShuttersScreen
+import com.breezone.app.ui.screens.PlugsScreen
 import com.breezone.app.ui.screens.SolarScreen
 import com.breezone.app.ui.screens.VentilationRoomScreen
 import com.breezone.app.ui.screens.VentilationScreen
@@ -118,6 +119,7 @@ import org.koin.compose.koinInject
 @Serializable data class ChargeProfilesRoute(val serverId: String)
 @Serializable data class LightRoute(val serverId: String, val deviceId: Long)
 @Serializable data class ShuttersRoute(val serverId: String)
+@Serializable data class PlugsRoute(val serverId: String)
 @Serializable data class ShutterRoute(val serverId: String, val deviceId: Long)
 @Serializable data class VentilationRoute(val serverId: String)
 @Serializable data class VentilationRoomRoute(val serverId: String, val deviceId: Long)
@@ -137,6 +139,7 @@ internal fun AppPage.route(c: CurrentInstallation): Any = when (this) {
     AppPage.Charging -> ChargingRoute(c.serverId)
     AppPage.Lights -> LightsRoute(c.serverId)
     AppPage.Shutters -> ShuttersRoute(c.serverId)
+    AppPage.Plugs -> PlugsRoute(c.serverId)
     AppPage.Ventilation -> VentilationRoute(c.serverId)
     AppPage.Cameras -> CamerasRoute(c.serverId)
     AppPage.Settings -> SettingsRoute
@@ -303,6 +306,10 @@ fun App() {
                     composable<ShuttersRoute> { entry ->
                         val r = entry.toRoute<ShuttersRoute>()
                         ShuttersScreen(r.serverId, layoutOf(r.serverId), homeNav(r.serverId), onBack = null)
+                    }
+                    composable<PlugsRoute> { entry ->
+                        val r = entry.toRoute<PlugsRoute>()
+                        PlugsScreen(r.serverId, layoutOf(r.serverId), homeNav(r.serverId), onBack = null)
                     }
                     composable<ShutterRoute> { entry ->
                         val r = entry.toRoute<ShutterRoute>()

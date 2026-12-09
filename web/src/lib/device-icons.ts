@@ -40,7 +40,7 @@ export const TYPES: DeviceType[] = [
   { id: "door", label: t("Portes"), icon: DoorOpen },
   { id: "ventilation", label: t("Ventilation"), icon: Fan },
   { id: "room-air", label: t("Ventilation des pièces"), icon: Wind },
-  { id: "switch", label: t("Prises et boutons"), icon: Power },
+  { id: "switch", label: t("Prises et télécommandes"), icon: Power },
   { id: "solar", label: t("Solaire"), icon: SolarPanel },
   { id: "battery", label: t("Batterie"), icon: BatteryMedium },
   { id: "energy", label: t("Énergie"), icon: Zap },

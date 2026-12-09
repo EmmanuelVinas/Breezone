@@ -48,6 +48,10 @@ export type BlockType =
   | "solar_kpis"
   | "climate_zones"
   | "climate_devices"
+  | "plug_summary"
+  | "plug_room"
+  | "plug_buttons"
+  | "plug_remotes"
 
 export type EnergyFlow = "solar" | "home" | "battery" | "grid"
 
@@ -88,6 +92,10 @@ export const BLOCK_LABEL: Record<BlockType, string> = {
   solar_kpis: t("Chiffres du solaire"),
   climate_zones: t("Zones de climatisation"),
   climate_devices: t("Chauffages d'un module"),
+  plug_summary: t("Prises : chiffres du jour"),
+  plug_room: t("Prises d'une pièce"),
+  plug_buttons: t("Boutons sans fil"),
+  plug_remotes: t("Télécommandes à codes"),
 }
 
 /** Where a type of block comes from: the page it is a part of (the menu of blocks groups them). */
@@ -128,6 +136,10 @@ export const BLOCK_GROUP: Record<BlockType, string> = {
   solar_kpis: t("Solaire"),
   climate_zones: t("Confort thermique"),
   climate_devices: t("Confort thermique"),
+  plug_summary: t("Prises et télécommandes"),
+  plug_room: t("Prises et télécommandes"),
+  plug_buttons: t("Prises et télécommandes"),
+  plug_remotes: t("Prises et télécommandes"),
 }
 
 export const FLOW_LABEL: Record<EnergyFlow, string> = {
@@ -181,6 +193,10 @@ export const DEFAULT_SIZE: Record<BlockType, DashboardSize> = {
   solar_kpis: "full",
   climate_zones: "full",
   climate_devices: "full",
+  plug_summary: "full",
+  plug_room: "full",
+  plug_buttons: "full",
+  plug_remotes: "full",
 }
 
 export const newId = () => Math.random().toString(36).slice(2, 10)
@@ -396,6 +412,21 @@ export function shuttersLayout(
   return roomsOf(rooms, covers).map((r) =>
     fixed(`room-${r}`, "shutter_room", { room_id: r })
   )
+}
+
+/** The plugs page as it comes: the day's figures, a block per room, the buttons, the remotes. */
+export function plugsLayout(
+  rooms: Room[],
+  plugs: DeviceView[]
+): DashboardBlock[] {
+  return [
+    fixed("summary", "plug_summary"),
+    ...roomsOf(rooms, plugs).map((r) =>
+      fixed(`room-${r}`, "plug_room", { room_id: r })
+    ),
+    fixed("buttons", "plug_buttons"),
+    fixed("remotes", "plug_remotes"),
+  ]
 }
 
 /** The ventilation page as it comes: the house, then its valves. */

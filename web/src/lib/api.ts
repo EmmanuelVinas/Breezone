@@ -1203,6 +1203,8 @@ export type ModuleManifest = {
   /** The calls it answers beyond reading and driving: rooms, scenes, unlock… */
   optional_calls?: string[]
   discovery?: { mdns?: { service: string }[]; tcp?: number[] }
+  /** Blocks it adds to its own detail in Settings › Modules (`items`, `flow`…). */
+  settings?: UiBlock[]
 }
 
 /** A module of this server, and whether it runs now. */
@@ -1501,6 +1503,7 @@ export type DashboardPage =
   | "charging"
   | "shutters"
   | "solar"
+  | "plugs"
 
 export type DashboardSize = "quarter" | "half" | "full"
 

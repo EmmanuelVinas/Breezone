@@ -85,6 +85,12 @@ import {
   EnergySurplusBlock,
 } from "./energy-blocks"
 import { PERIOD_DAYS } from "@/components/energy/sections"
+import {
+  PlugButtonsBlock,
+  PlugRemotesBlock,
+  PlugRoomBlock,
+  PlugSummaryBlock,
+} from "@/pages/plugs"
 import { useOverview } from "./context"
 import type { EnergyFlow, GroupConfig } from "./model"
 import {
@@ -392,6 +398,8 @@ const TYPE_PAGE: Record<string, string> = {
   charger: "/recharge",
   solar: "/solaire",
   energy: "/energie",
+  switch: "/prises",
+  remote: "/prises",
 }
 
 function GroupBlock({ config }: { config: GroupConfig }) {
@@ -1260,6 +1268,18 @@ export function BlockView({
           room={typeof c.room_id === "number" ? c.room_id : null}
         />
       )
+    case "plug_summary":
+      return <PlugSummaryBlock />
+    case "plug_room":
+      return (
+        <PlugRoomBlock
+          room={typeof c.room_id === "number" ? c.room_id : null}
+        />
+      )
+    case "plug_buttons":
+      return <PlugButtonsBlock />
+    case "plug_remotes":
+      return <PlugRemotesBlock />
     case "shutter_room":
       return (
         <ShutterRoomBlock
