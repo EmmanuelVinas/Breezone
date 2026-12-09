@@ -1,5 +1,6 @@
 //! Shelly, second generation and later (Plus, Pro, Gen3, Gen4): local RPC API over HTTP
-//! (`/rpc/<Method>`), no account and no cloud.
+//! (`/rpc/<Method>`), no account and no cloud. The first generation (Shelly 1, 2.5, Plug S, EM,
+//! Dimmer…) has an API of its own: `gen1`.
 //!
 //! Components turned into devices:
 //! * `em:N` (Pro 3EM, three phases) → `energy.power@1`, with `energy.meter@1` from `emdata:N`;
@@ -14,7 +15,9 @@
 //! what Breezone could not record (`history`).
 
 use breezone_module_sdk::{device, host, json, module, unsupported, Described, DeviceInfo, Driver, Error, Found, History, HistoryPoint, Map, Result, State, Value};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+
+mod gen1;
 
 /// Shelly models by firmware application (`app` of `/shelly`): the name shown, and a note when the
 /// profile changes what the device exposes. Others of the second generation and later are
@@ -52,6 +55,9 @@ struct Identified {
 }
 
 fn identify(info: &Value) -> Option<Identified> {
+    if gen1::is_gen1(info) {
+        return gen1::identify(info);
+    }
     let field = |k: &str| info.get(k).and_then(Value::as_str).map(str::to_string);
     let app = field("app")?;
     let generation = info["gen"].as_u64().unwrap_or(2);
@@ -223,6 +229,8 @@ pub struct Shelly {
     /// The WebSocket kept with the Shelly, once asked (`None`: not yet, or it refused).
     socket: Cell<Option<u32>>,
     socket_tried: Cell<bool>,
+    /// Its generation, once known: `Some(None)` second or later, `Some(Some(type))` first.
+    first: RefCell<Option<Option<String>>>,
 }
 
 impl Shelly {
@@ -236,6 +244,76 @@ impl Shelly {
             Error::Invalid(m) => Error::Invalid(format!("{method}: {m}")),
             other => other,
         })
+    }
+
+    /// A first generation call (`/status`, `/relay/0?turn=on`…).
+    fn get(&self, path: &str) -> Result<Value> {
+        let answer = host::request("GET", &format!("http://{}/{path}", self.host), &[], None, 5000)?;
+        if !(200..300).contains(&answer.status) {
+            return Err(Error::Invalid(format!("/{path}: HTTP {}", answer.status)));
+        }
+        answer.json()
+    }
+
+    /// The `type` of a first generation device at this address, `None` for a later one.
+    fn first_generation(&self) -> Result<Option<String>> {
+        if let Some(known) = self.first.borrow().clone() {
+            return Ok(known);
+        }
+        let info = self.get("shelly")?;
+        let first = gen1::is_gen1(&info).then(|| info["type"].as_str().unwrap_or_default().to_string());
+        *self.first.borrow_mut() = Some(first.clone());
+        Ok(first)
+    }
+
+    fn status_of(map: Value, what: &str) -> Result<Map<String, Value>> {
+        match map {
+            Value::Object(m) => Ok(m),
+            _ => Err(Error::Invalid(format!("{what}: not an object"))),
+        }
+    }
+
+    fn describe_first(&self, kind: &str) -> Result<Described> {
+        let info = self.get("shelly")?;
+        let Identified { id, model, note, firmware, supported } = gen1::identify(&info).ok_or_else(|| Error::Invalid("not a Shelly".into()))?;
+        if !supported {
+            return Err(Error::Invalid(format!("{model}: {}", note.unwrap_or_default())));
+        }
+        if self.device_id.as_ref().is_some_and(|expected| *expected != id) {
+            return Err(Error::Invalid(format!("another device answers at this address ({id}): scan the network again")));
+        }
+        let settings = self.get("settings")?;
+        let status = Self::status_of(self.get("status")?, "/status")?;
+        let shown = match &note {
+            Some(n) => format!("{model} ({n})"),
+            None => model.clone(),
+        };
+        Ok(Described { model: shown, firmware, devices: gen1::devices_of(kind, &model, &settings, &status), identity: Some(id) })
+    }
+
+    fn act_first(&self, kind: &str, reference: &str, trait_name: &str, action: &str, params: &State) -> Result<()> {
+        let path = match (component(reference), trait_name, action) {
+            (Some(("relay", n)), "switch.relay", "set") => {
+                let on = params.get("on").and_then(Value::as_bool).ok_or_else(|| Error::Invalid("`on` is required".into()))?;
+                format!("relay/{n}?turn={}", if on { "on" } else { "off" })
+            }
+            (Some(("roller", n)), "cover.position", "set") => {
+                let p = params.get("position").and_then(Value::as_i64).ok_or_else(|| Error::Invalid("`position` is required".into()))?;
+                match p.clamp(0, 100) {
+                    100 => format!("roller/{n}?go=open"),
+                    0 => format!("roller/{n}?go=close"),
+                    p => format!("roller/{n}?go=to_pos&roller_pos={p}"),
+                }
+            }
+            (Some(("roller", n)), "cover.position", "stop") => format!("roller/{n}?go=stop"),
+            (Some((endpoint @ ("light" | "color" | "white"), n)), "light", "set") => {
+                let query = gen1::light_query(kind, endpoint, params).ok_or_else(|| Error::Invalid("nothing to set".into()))?;
+                format!("{endpoint}/{n}?{query}")
+            }
+            _ => return Err(Error::Unsupported(format!("{reference}: {trait_name}.{action}"))),
+        };
+        self.get(&path)?;
+        Ok(())
     }
 
     fn status(&self) -> Result<Map<String, Value>> {
@@ -272,11 +350,19 @@ impl Driver for Shelly {
             return Err(Error::Invalid("invalid Shelly address".into()));
         }
         let device_id = config["device_id"].as_str().map(str::trim).filter(|d| !d.is_empty()).map(str::to_string);
-        Ok(Shelly { host, device_id, socket: Cell::new(None), socket_tried: Cell::new(false) })
+        Ok(Shelly { host, device_id, socket: Cell::new(None), socket_tried: Cell::new(false), first: RefCell::new(None) })
     }
 
     fn describe(&self) -> Result<Described> {
-        let info = self.rpc("Shelly.GetDeviceInfo", "")?;
+        let info = match self.rpc("Shelly.GetDeviceInfo", "") {
+            Ok(info) => info,
+            // No RPC: a first generation one?
+            Err(e) => match self.first_generation() {
+                Ok(Some(kind)) => return self.describe_first(&kind),
+                _ => return Err(e),
+            },
+        };
+        *self.first.borrow_mut() = Some(None);
         let Identified { id, model, note, firmware, .. } = identify(&info).ok_or_else(|| Error::Invalid("not a Shelly".into()))?;
         if self.device_id.as_ref().is_some_and(|expected| *expected != id) {
             return Err(Error::Invalid(format!("another device answers at this address ({id}): scan the network again")));
@@ -297,12 +383,26 @@ impl Driver for Shelly {
     }
 
     fn read(&self) -> Result<Vec<(String, State)>> {
-        let states = states_of(&self.status()?);
+        if let Some(Some(kind)) = self.first.borrow().clone() {
+            return Ok(gen1::states_of(&kind, &Self::status_of(self.get("status")?, "/status")?));
+        }
+        let status = match self.status() {
+            Ok(status) => status,
+            Err(e) => match self.first.borrow().is_none().then(|| self.first_generation()) {
+                Some(Ok(Some(_))) => return self.read(),
+                _ => return Err(e),
+            },
+        };
+        let states = states_of(&status);
         self.listen();
         Ok(states)
     }
 
     fn act(&self, reference: &str, trait_name: &str, action: &str, params: &State) -> Result<()> {
+        if matches!(component(reference), Some(("relay" | "roller" | "light" | "color" | "white", _))) {
+            let kind = self.first_generation()?.ok_or_else(|| Error::Unsupported(format!("{reference}: not a first generation device")))?;
+            return self.act_first(&kind, reference, trait_name, action, params);
+        }
         match (component(reference), trait_name, action) {
             (Some(("switch", n)), "switch.relay", "set") => {
                 let on = params.get("on").and_then(Value::as_bool).ok_or_else(|| Error::Invalid("`on` is required".into()))?;
@@ -322,6 +422,13 @@ impl Driver for Shelly {
     }
 
     fn diagnostic(&self) -> Result<Value> {
+        if let Ok(Some(_)) = self.first_generation() {
+            let mut info = self.get("shelly")?;
+            if let Some(o) = info.as_object_mut() {
+                o.remove("mac");
+            }
+            return Ok(json!({"info": info, "status": self.get("status")?}));
+        }
         let mut info = self.rpc("Shelly.GetDeviceInfo", "")?;
         if let Some(o) = info.as_object_mut() {
             o.remove("mac");
@@ -352,6 +459,9 @@ impl Driver for Shelly {
 }
 
 module!(Shelly);
+
+#[cfg(test)]
+mod gen1_tests;
 
 #[cfg(test)]
 mod history_tests {
@@ -467,12 +577,12 @@ mod tests {
     }
 
     #[test]
-    fn another_device_at_the_address_and_a_first_generation_are_refused() {
+    fn another_device_at_the_address_is_refused() {
         testing::reset();
         testing::answer_json("GET", "/rpc/Shelly.GetDeviceInfo", &info("Pro3EM"));
         let s: Shelly = testing::open(json!({"host": "192.168.1.40", "device_id": "shellyplus1-ffff"}), None);
         assert!(matches!(s.describe(), Err(Error::Invalid(m)) if m.contains("another device")));
-        assert!(identify(&json!({"type": "SHEM-3", "mac": "A4CF12F3AB01"})).is_none(), "first generation: another API");
+        assert!(identify(&json!({"type": "SHEM-3", "mac": "A4CF12F3AB01"})).is_some_and(|i| i.supported), "first generation: its own API");
         for bad in [json!({"host": "evil.example/x?y"}), json!({})] {
             assert!(Shelly::open(bad, None).is_err());
         }

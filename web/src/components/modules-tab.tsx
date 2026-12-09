@@ -1846,7 +1846,7 @@ function AddModuleDialog({
           <DialogTitle>{t("Ajouter un module")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Breezone cherche sur le réseau les produits qu'il sait piloter : WebServers Airzone, Shelly (Plus, Pro, Gen3, Gen4), bornes V2C Trydan, clés Wi-Fi Hoymiles, micro-onduleurs Deye, prises et compteurs Anker SOLIX, ponts Philips Hue, passerelles Delta Dore Tydom, VMC Renson Healthbox, accessoires HomeKit (Legrand, VELUX…), modules ESPHome et Tasmota, prises Kasa et caméras Reolink. Serveurs Matter, Zigbee2MQTT et brokers MQTT compris. Les prises et ampoules Tapo s'ajoutent par leur adresse."
+              "Breezone cherche sur le réseau les produits qu'il sait piloter : WebServers Airzone, Shelly, bornes V2C Trydan, clés Wi-Fi Hoymiles, micro-onduleurs Deye, prises et compteurs Anker SOLIX, ponts Philips Hue, passerelles Delta Dore Tydom, VMC Renson Healthbox, accessoires HomeKit (Legrand, VELUX…), modules ESPHome et Tasmota, prises Kasa et caméras Reolink. Serveurs Matter, Zigbee2MQTT et brokers MQTT compris. Les prises et ampoules Tapo s'ajoutent par leur adresse."
             )}
           </DialogDescription>
         </DialogHeader>

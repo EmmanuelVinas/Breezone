@@ -40,7 +40,7 @@ que la climatisation.
 | Climatisation et chauffage | **Airzone** (WebServer) | API locale du WebServer ; compte Airzone facultatif (import, programmations) |
 | Lumières | **Philips Hue** (pont) : lumières, pièces et scènes de l'application Hue | API locale du pont, ajouté avec son bouton |
 | Volets, stores, fenêtres de toit | **Legrand** Home + Control (avec Netatmo), **VELUX** App Control (KIG 300), et les autres accessoires **HomeKit** | HomeKit, en local, appairé avec le code de l'accessoire ; appuis des télécommandes affichés |
-| Prises, relais, compteurs d'énergie | **Shelly** Plus, Pro, Gen3 et Gen4 (Pro 3EM, Pro EM, relais, prises…) | API RPC locale, sans Shelly Cloud |
+| Prises, relais, compteurs d'énergie | **Shelly** toutes générations : Plus, Pro, Gen3, Gen4 (Pro 3EM, Pro EM, relais, prises…) et première génération (1, 1PM, 2.5 en relais ou volet, Plug S, EM, 3EM, Dimmer, RGBW2, Duo, Bulb) | API locale (RPC, ou HTTP pour la première génération), sans Shelly Cloud ; pas encore les modèles sur pile de la première génération |
 | Panneaux solaires | Micro-onduleurs **Hoymiles** (DTU Wi-Fi) | API locale du DTU : production par onduleur et par panneau |
 | Recharge de voiture | **V2C Trydan** | API locale de la borne : marche, arrêt, courant, mode dynamique, verrou |
 | Enceintes | **Sonos** (S1 et S2) : lecture, volume, favoris et groupes de tout le réseau Sonos | API locale des enceintes, sans compte Sonos |

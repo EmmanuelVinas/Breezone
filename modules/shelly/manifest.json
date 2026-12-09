@@ -1,10 +1,10 @@
 {
   "id": "shelly",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "name": {
-    "en": "Shelly (Plus, Pro, Gen3, Gen4)",
-    "es": "Shelly (Plus, Pro, Gen3, Gen4)",
-    "fr": "Shelly (Plus, Pro, Gen3, Gen4)"
+    "en": "Shelly",
+    "es": "Shelly",
+    "fr": "Shelly"
   },
   "roles": [
     "driver"
@@ -16,7 +16,9 @@
     "traits": [
       "energy.power@1.0",
       "energy.meter@1.0",
-      "switch.relay@1.0"
+      "switch.relay@1.0",
+      "light@1.0",
+      "cover.position@1.0"
     ]
   },
   "models": [
@@ -36,7 +38,25 @@
     "Shelly Pro 4PM",
     "Shelly 1 Gen3",
     "Shelly 1PM Gen3",
-    "Shelly PM Mini Gen3"
+    "Shelly PM Mini Gen3",
+    "Shelly 1",
+    "Shelly 1PM",
+    "Shelly 1L",
+    "Shelly 2",
+    "Shelly 2.5 (relais ou volet)",
+    "Shelly 4Pro",
+    "Shelly Plug",
+    "Shelly Plug S",
+    "Shelly Plug US",
+    "Shelly EM",
+    "Shelly 3EM",
+    "Shelly Dimmer",
+    "Shelly Dimmer 2",
+    "Shelly RGBW2",
+    "Shelly Bulb",
+    "Shelly Bulb RGBW",
+    "Shelly Duo",
+    "Shelly Vintage"
   ],
   "config": [
     {

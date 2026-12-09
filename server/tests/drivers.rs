@@ -1024,7 +1024,7 @@ async fn modules_are_listed_and_loaded_only_when_used() {
     // The drivers' forms come from the manifests.
     let (_, drivers) = server.call("GET", "/api/drivers", t, None).await;
     let shelly = drivers.as_array().unwrap().iter().find(|d| d["id"] == "shelly").unwrap();
-    assert_eq!(shelly["provides"], json!(["energy.power@1", "energy.meter@1", "switch.relay@1"]));
+    assert_eq!(shelly["provides"], json!(["energy.power@1", "energy.meter@1", "switch.relay@1", "light@1", "cover.position@1"]));
     assert_eq!(shelly["config"][0]["name"], "host");
 
     // A source that runs loads its module; switched off, it no longer does.

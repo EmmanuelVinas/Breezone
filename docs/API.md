@@ -388,10 +388,14 @@ la Trydan, ni la clé Hoymiles n'y répondent.
 Le scanner interroge chaque adresse pour toutes les marques à la fois (128 adresses en parallèle,
 environ 3 s pour un /24) : port 3000 pour Airzone, `GET /shelly` sur le port 80 pour Shelly, `GET /RealTimeData` sur le port 80 pour la Trydan, `AppInfoData` sur le port 10081 pour une clé Hoymiles.
 
-Pilote `shelly` (Plus, Pro, Gen3, Gen4, API RPC locale) : `config: {host, device_id?}`. Avec
+Pilote `shelly` (Plus, Pro, Gen3, Gen4 par l'API RPC locale ; première génération par son API HTTP) : `config: {host, device_id?}`. Avec
 `device_id` (fourni par le scanner), un autre appareil qui répondrait à cette adresse est refusé.
 Les modèles sont reconnus par leur application (`Shelly Pro 3EM`, en triphasé ou en monophasé à
-3 voies, `Shelly Plus Plug S`…) ; la 1re génération est détectée mais pas encore prise en charge. Composants lus :
+3 voies, `Shelly Plus Plug S`…). La 1re génération est reconnue par le `type` de `/shelly` : `relay:N`
+(`/relay/N`, avec la puissance et l'énergie de `meters[N]`), `roller:N` (Shelly 2 / 2.5 en mode volet,
+`cover.position`), `emeter:N` (EM) ou `emeters` (3EM, trois phases), `light:N`, `color:0` et `white:N`
+(Dimmer, Duo, Vintage, Bulb, RGBW2, `light`) ; ses modèles sur pile (H&T, Door/Window, Flood…) ne
+parlent que CoIoT (UDP) et ne sont pas encore pris en charge, pas plus qu'un appareil protégé par mot de passe. Composants lus (2e génération et suivantes) :
 `em:N` (Pro 3EM, `energy.power` + `energy.meter`), `em1:N` (Pro EM), `switch:N` (`switch.relay`,
 avec puissance et énergie s'ils sont mesurés), `pm1:N`. Lecture toutes les 5 s.
 
