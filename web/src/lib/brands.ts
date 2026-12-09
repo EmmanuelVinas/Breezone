@@ -23,6 +23,7 @@ export const BRAND: Record<string, string> = {
   webos: "LG webOS",
   samsungtv: "Samsung",
   wled: "WLED",
+  broadlink: "Broadlink",
   tplink: "TP-Link",
   reolink: "Reolink",
   generic_camera: "Caméra générique",

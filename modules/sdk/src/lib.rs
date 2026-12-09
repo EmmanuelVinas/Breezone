@@ -508,15 +508,17 @@ pub mod host {
 
     /// The Wake-on-LAN packet of `mac` (`aa:bb:cc:dd:ee:ff`, or with dashes, or none), broadcast
     /// on the local network (port 9): what wakes a TV in standby. `near`, the device's last IPv4
-    /// address, sends it also to the broadcast address of its network (`192.168.1.255`), the one
-    /// that leaves a container on Docker's own network. Needs `permissions.network.udp_broadcast`;
-    /// interface 1.10.
+    /// address, sends it also to the broadcast address of its network (`192.168.1.255`) and to that
+    /// address itself: from a container on Docker's own network no broadcast reaches the local
+    /// network, but the packet sent to the device does while the network still knows its MAC.
+    /// Needs `permissions.network.udp_broadcast`; interface 1.10.
     pub fn wake_on_lan(mac: &str, near: Option<&str>) -> Result<()> {
         let packet = magic_packet(mac).ok_or_else(|| Error::Invalid(format!("{mac}: not a MAC address")))?;
         let mut targets = vec!["255.255.255.255".to_string()];
         if let Some(ip) = near.and_then(|h| h.split(':').next()?.parse::<std::net::Ipv4Addr>().ok()).filter(|ip| ip.is_private()) {
             let [a, b, c, _] = ip.octets();
             targets.push(format!("{a}.{b}.{c}.255"));
+            targets.push(ip.to_string());
         }
         // Either way may be closed (no network of the host, no directed broadcast): one is enough.
         let mut failed = None;

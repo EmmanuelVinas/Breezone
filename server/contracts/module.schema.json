@@ -66,7 +66,8 @@
         "mdns": { "type": "array", "items": { "type": "object", "required": ["service"], "additionalProperties": false, "properties": { "service": { "$ref": "#/$defs/mdns" }, "txt": { "type": "object", "additionalProperties": { "type": "string" } } } } },
         "http": { "type": "array", "items": { "type": "object", "required": ["port", "path"], "additionalProperties": false, "properties": { "port": { "type": "integer", "minimum": 1, "maximum": 65535 }, "path": { "type": "string", "pattern": "^/" }, "json_has": { "type": "array", "items": { "type": "string" } }, "contains": { "type": "string" } } } },
         "tcp": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 65535 } },
-        "mac_oui": { "type": "array", "items": { "type": "string", "pattern": "^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){2}$" } }
+        "mac_oui": { "type": "array", "items": { "type": "string", "pattern": "^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){2}$" } },
+        "udp": { "type": "array", "description": "A hello sent to the network during a search (interface 1.10): each answer from port is given to identify, announced = {udp: {port, reply}} (hexadecimal).", "items": { "type": "object", "required": ["port", "hello"], "additionalProperties": false, "properties": { "port": { "type": "integer", "minimum": 1, "maximum": 65535 }, "hello": { "type": "string", "pattern": "^([0-9A-Fa-f]{2}){1,512}$" } } } }
       }
     },
     "permissions": {

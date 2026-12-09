@@ -145,10 +145,15 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
 - UDP (interface 1.10: `"api": "^1.10"`): `host::udp("udp://host:port")`, each `host::send` one
   datagram, each datagram received to `on_message` (or `host::receive` during a call). A broadcast
   address (`udp://255.255.255.255:port`, or the `.255` of a private network) needs
-  `"permissions": {"network": {"udp_broadcast": true}}`; `host::wake_on_lan(mac)` sends the magic
-  packet so (`modules/samsungtv/`, `modules/webos/`), to `255.255.255.255` and to the broadcast
-  address of the device's network (the one that leaves a container on Docker's own network). The
-  bench keeps the addresses opened (`testing::subscribed`).
+  `"permissions": {"network": {"udp_broadcast": true}}`; `host::wake_on_lan(mac, near)` sends the
+  magic packet so (`modules/samsungtv/`, `modules/webos/`), to `255.255.255.255`, to the `.255`
+  of the device's network and to the device itself. A broadcast reaches the local network only from
+  the host's network (`network_mode: host`): from Docker's own network, only what is sent to an
+  address gets through. The bench keeps the addresses opened (`testing::subscribed`).
+- Hardware that answers only a UDP hello (Broadlink): `discovery.udp` of the manifest,
+  `[{"port": 80, "hello": "<hex>"}]`. During a search Breezone sends the hello to the whole network
+  and to each address of it (the way that works from a container), then asks `identify` of each
+  one that answers from that port, with `announced` = `{"udp": {"port": 80, "reply": "<hex>"}}`.
 - A folder of the server to offer, read only (the albums of a table of ambience):
   `permissions.folder` names the environment variable an administrator sets to it, always one of
   the module's own (`BREEZONE_<ID>_…`: `"BREEZONE_AMBIANCE_MUSIC"`). The module never opens it:

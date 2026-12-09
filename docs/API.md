@@ -436,6 +436,16 @@ faire : RGB, blanc, température de blanc), `seg:N` (une lumière par segment, s
 (`transition_ms` devient la transition de WLED ; une couleur ou un blanc choisi allume) et `set {value}`
 des choix. Lecture toutes les 5 s ; préréglages relus toutes les dix minutes.
 
+Pilote `broadlink` (prises SP, multiprises MP1, capteurs A1, télécommandes RM mini 3, RM pro et
+RM4 ; UDP port 80 chiffré en AES-128, sans compte) : `config: {host, device_id?, codes?}`
+(`device_id` : l'adresse MAC ; `codes` : le fichier `broadlink_remote_…_codes` de Home Assistant,
+ou son seul `data`, codes en base64). Trouvé par la recherche réseau, qui envoie son hello UDP.
+Appareils : `plug` (`switch.relay@1`, avec `energy.power@1` pour les SP2, SP3S et SP4 qui la
+mesurent), `outlet:1` à `outlet:4` (MP1), `sensor` (`environment.sensor@1` : `temperature`,
+`humidity` ; A1, RM pro, RM4 avec son câble), `code:<appareil>/<commande>` (`generic.button@1`, un par
+code importé ; une liste de codes envoie le suivant à chaque appui). Actions `set {on}` et `press`.
+Un appareil verrouillé dans l'application Broadlink refuse la session. Lecture toutes les 10 s.
+
 Pilote `homekit` (accessoires et ponts HomeKit en IP : passerelle Legrand Home + Control, VELUX App
 Control…) : Breezone est un contrôleur HomeKit. Il s'appaire avec le code de l'accessoire (SRP-6a,
 Ed25519), puis lit et pilote l'accessoire en local, par des sessions chiffrées (X25519,

@@ -302,7 +302,7 @@ async fn candidates(state: &AppState) -> Vec<crate::discovery::Candidate> {
             }
             let Some(best) = entry.best(&host, env!("CARGO_PKG_VERSION"), &fits) else { continue };
             let m = &best.manifest;
-            if !m.has(crate::modules::manifest::Role::Driver) || (m.discovery.http.is_empty() && m.discovery.mdns.is_empty()) {
+            if !m.has(crate::modules::manifest::Role::Driver) || (m.discovery.http.is_empty() && m.discovery.mdns.is_empty() && m.discovery.udp.is_empty()) {
                 continue;
             }
             out.push(crate::discovery::Candidate {
@@ -310,6 +310,7 @@ async fn candidates(state: &AppState) -> Vec<crate::discovery::Candidate> {
                 name: m.name.fr.clone(),
                 hints: m.discovery.http.clone(),
                 mdns: m.discovery.mdns.clone(),
+                udp: m.discovery.udp.clone(),
                 install: crate::discovery::Install { repository: repo.id, repository_name: repo.name.clone(), official: repo.official, version: m.version.clone() },
             });
         }

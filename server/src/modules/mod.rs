@@ -342,6 +342,34 @@ pub async fn identify_announced(announced: &[crate::mdns::Service]) -> Vec<crate
     found
 }
 
+/// The UDP hellos (port, datagram) of the installed modules whose hardware answers only them.
+pub fn udp_hellos() -> Vec<(u16, Vec<u8>)> {
+    manifests().filter(|m| m.has(Role::Driver) && identifies(m)).flat_map(|m| m.discovery.udp.iter().filter_map(|u| Some((u.port, u.bytes()?)))).collect()
+}
+
+/// What the installed modules say of the hardware that answered their UDP hello: `identify` with
+/// `announced` = `{"udp": {"port", "reply"}}` (the answer in hexadecimal).
+pub async fn identify_heard(heard: &[crate::discovery::Heard]) -> Vec<crate::discovery::Product> {
+    #[cfg_attr(not(feature = "wasm"), allow(unused_mut))]
+    let mut found = vec![];
+    for h in heard {
+        for m in manifests().filter(|m| m.has(Role::Driver) && identifies(m) && m.discovery.udp.iter().any(|u| u.port == h.port)) {
+            #[cfg(feature = "wasm")]
+            {
+                let Some(dir) = installed_dir(&m.id) else { continue };
+                let host = h.ip.to_string();
+                let announce = serde_json::json!({"udp": {"port": h.port, "reply": hex::encode(&h.reply)}});
+                if let Some(said) = wasm::identify(m, &dir, &host, Some(&announce)).await {
+                    found.push(found_product(m, &host, h.port, &said));
+                }
+            }
+            #[cfg(not(feature = "wasm"))]
+            let _ = m;
+        }
+    }
+    found
+}
+
 /// Where the installed modules are kept: `<data>/modules/<id>/<version>/`.
 pub fn modules_dir(data_dir: &std::path::Path) -> std::path::PathBuf {
     data_dir.join("modules")

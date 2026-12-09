@@ -2892,6 +2892,14 @@ const en: Record<string, string> = {
     "on and off, brightness, color, white, effect, palette and preset",
   "Avec plusieurs segments, chacun devient une lumière. Les effets, palettes et préréglages se créent dans l'interface de WLED.":
     "With several segments, each becomes a light. Effects, palettes and presets are made in WLED's own interface.",
+  "UDP local chiffré, sans compte Broadlink : trouvé par la recherche réseau":
+    "Local encrypted UDP, no Broadlink account: found by the network search",
+  "marche et arrêt des prises et multiprises, puissance (SP2, SP3S, SP4), température et humidité (A1, RM pro, RM4 avec son câble)":
+    "on and off of plugs and power strips, power (SP2, SP3S, SP4), temperature and humidity (A1, RM pro, RM4 with its cable)",
+  "marche et arrêt, codes infrarouges et radio des télécommandes RM":
+    "on and off, infrared and radio codes of the RM remotes",
+  "Les codes se collent depuis Home Assistant (fichier .storage/broadlink_remote_…_codes) : chacun devient un bouton. Un appareil verrouillé dans l'application Broadlink refuse Breezone : désactivez « Verrouiller l'appareil ».":
+    "Codes are pasted from Home Assistant (file .storage/broadlink_remote_…_codes): each becomes a button. A device locked in the Broadlink app refuses Breezone: turn off “Lock device”.",
 }
 
 export default en
