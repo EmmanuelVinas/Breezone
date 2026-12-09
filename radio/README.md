@@ -35,6 +35,20 @@ rewrites the `port: tcp://…` line of `configuration.yaml` alone and starts it 
 its key are kept. It also leaves `zigbee/coordinator`, the address in use (empty for a USB stick,
 which has nothing to move).
 
+## Thread routes
+
+`thread-routes` (in this folder, MIT) is not run by the entrypoint: the `thread` service of
+`docker-compose.yml` starts it from the same image, on the host's network with `NET_ADMIN` and
+`NET_RAW`. Thread border routers announce the prefix of their Thread network in their router
+advertisements (route information option, RFC 4191); some kernels never take it (no
+`CONFIG_IPV6_ROUTE_INFO`, or `accept_ra_rt_info_max_plen` at 0). It listens to them (link-local
+sources, hop limit 255, unique local prefixes only), sends a router solicitation at start, and keeps
+each route with its lifetime, at metric 1100 beside the kernel's own. Of several routers offering a
+prefix, the one in use is kept while it announces it. It writes `thread/routes` in the shared folder,
+one line per route (`prefix/len router interface seconds-left`, `-` for ever), and `thread/ready`
+while it runs; on its way out it removes its routes. `THREAD_INTERFACES` limits the interfaces
+(default: the physical ones).
+
 ## The networks' keys
 
 Each configuration is written once and holds the key of its network: `configuration.yaml` in the

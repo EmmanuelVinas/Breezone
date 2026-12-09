@@ -218,7 +218,7 @@ services:
       - radio_setup:/radio-setup
 
   radio:
-    image: ghcr.io/emmanuelvinas/breezone-radio:0.1.1
+    image: ghcr.io/emmanuelvinas/breezone-radio:0.2.0
     container_name: breezone-radio
     restart: unless-stopped
     environment:
