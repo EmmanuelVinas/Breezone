@@ -1,0 +1,71 @@
+{
+  "id": "androidtv",
+  "version": "1.0.0",
+  "name": {
+    "en": "Android TV / Google TV",
+    "es": "Android TV / Google TV",
+    "fr": "Android TV / Google TV"
+  },
+  "description": {
+    "en": "TVs and players with Android TV or Google TV (TCL, Sony, Philips, Hisense, Xiaomi, Chromecast with Google TV, Nvidia Shield…), on the local network: power, volume, apps and remote",
+    "es": "Televisores y reproductores con Android TV o Google TV (TCL, Sony, Philips, Hisense, Xiaomi, Chromecast con Google TV, Nvidia Shield…), en la red local: encendido, volumen, aplicaciones y mando",
+    "fr": "Téléviseurs et boîtiers sous Android TV ou Google TV (TCL, Sony, Philips, Hisense, Xiaomi, Chromecast avec Google TV, Nvidia Shield…), sur le réseau local : marche, volume, applications et télécommande"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.11"
+  },
+  "provides": {
+    "traits": [
+      "media.tv@1.0"
+    ]
+  },
+  "models": [
+    "TCL, Sony Bravia, Philips, Hisense, Xiaomi (Android TV, Google TV)",
+    "Chromecast with Google TV",
+    "Nvidia Shield TV"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
+    }
+  ],
+  "pairing": "code",
+  "pairing_code": {
+    "length": 6,
+    "alphabet": "hex",
+    "help": {
+      "en": "Type the code of 6 characters the TV now shows on its screen (digits and letters A to F).",
+      "es": "Escriba el código de 6 caracteres que el televisor muestra ahora en pantalla (cifras y letras de la A a la F).",
+      "fr": "Saisissez le code de 6 caractères que le téléviseur affiche maintenant à l'écran (chiffres et lettres de A à F)."
+    }
+  },
+  "discovery": {
+    "tcp": [
+      6466
+    ],
+    "mdns": [
+      {
+        "service": "_androidtvremote2._tcp"
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify",
+    "diagnostic"
+  ],
+  "read_every_s": 5
+}

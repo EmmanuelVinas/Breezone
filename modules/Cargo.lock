@@ -105,6 +105,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "breezone-module-androidtv"
+version = "1.0.0"
+dependencies = [
+ "breezone-module-sdk",
+ "sha2 0.11.1",
+]
+
+[[package]]
 name = "breezone-module-anker"
 version = "1.0.1"
 dependencies = [

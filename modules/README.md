@@ -63,7 +63,15 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
   `modules/hue/` as an example). Subscriptions take `ws://`, `wss://` (a device of the local
   network may have its own certificate), `tcp://` and `tls://` (a protocol of its own over TLS, a
   service's real certificate checked; interface 1.9: `"api": "^1.9"`, `modules/hoben/` as an
-  example).
+  example). A `code` pairing asks HomeKit's 8 digits unless the manifest says which code:
+  `"pairing_code": {"length": 6, "alphabet": "hex", "help": {"fr": …, "en": …, "es": …}}`.
+- A device that knows its clients by their certificate (interface 1.11: `"api": "^1.11"`):
+  `host::tls_identity(name)` makes a certificate of the module's own (RSA 2048, signed by itself,
+  in PEM), which the module keeps in its source's secret; `host::subscribe_tls(url, certificate,
+  key)` opens `tls://host:port` showing it, to a device of the local network only;
+  `host::peer_rsa_key(subscription)` and `host::rsa_key(certificate)` give the RSA public keys
+  (modulus, exponent) of the device and of that certificate. `modules/androidtv/` pairs so with the
+  code the TV shows; the bench answers with `testing::set_rsa_keys`.
 - An account that is an OAuth 2 one declares `"oauth": {"token_url": "https://…"}` in its
   manifest, with `client_id`, `client_secret` and `refresh_token` in its form: `host::access_token()`
   gives a valid access, which Breezone renews itself (one renewal at a time) and whose new refresh

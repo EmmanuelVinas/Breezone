@@ -1,0 +1,12 @@
+[package]
+name = "breezone-module-androidtv"
+version = "1.0.0"
+edition.workspace = true
+description = "Android TV and Google TV (TCL, Sony, Philips, Hisense…), on the local network, paired with the code the TV shows"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }
+sha2 = "0.11.1"
