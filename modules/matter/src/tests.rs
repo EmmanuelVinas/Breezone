@@ -31,7 +31,8 @@ fn others() -> Value {
         "2/29/0": device_type(15), "2/59/1": 0, "2/59/65532": 22,
         "3/29/0": device_type(514), "3/514/0": 0,
         "4/29/0": device_type(514), "4/258/14": 2500,
-        "5/29/0": device_type(263), "5/1030/0": 1, "5/1030/1": 1
+        "5/29/0": device_type(263), "5/1030/0": 1, "5/1030/1": 1,
+        "6/29/0": device_type(118), "6/92/1": 2
     }})
 }
 
@@ -63,6 +64,7 @@ fn devices_and_their_states() {
             ("2/3", "other", "Remote · 3"),
             ("2/4", "shutter", "Remote · 4"),
             ("2/5", "sensor", "Remote · 5"),
+            ("2/6", "sensor", "Remote · 6"),
         ]
     );
     let s = testing::check(&m, MANIFEST);
@@ -72,6 +74,7 @@ fn devices_and_their_states() {
     assert_eq!((&s["1/3"]["on"], &s["1/4"]["open"], &s["1/5"]["temperature"]), (&json!(true), &json!(false), &json!(21.5)));
     assert_eq!((&s["2/1"]["buttons"], &s["2/4"]["position"]), (&json!(2), &json!(75)));
     assert_eq!((&s["2/5"]["presence"], &s["2/5"]["battery"]), (&json!(true), &json!(80.0)));
+    assert_eq!((&s["2/6"]["smoke"], &s["2/6"]["battery"]), (&json!(true), &json!(80.0)));
 }
 
 #[test]
@@ -111,12 +114,57 @@ fn colours_both_ways() {
     assert_eq!((&last["args"]["payload"]["hue"], &last["args"]["payload"]["saturation"]), (&json!(85), &json!(254)));
 }
 
+/// An Aqara E1 radiator valve shared by an M3 hub: a bridged thermostat that only heats, trimmed.
+fn aqara_m3() -> Value {
+    json!({"node_id": 7, "available": true, "is_bridge": true, "attributes": {
+        "0/29/0": device_type(22), "0/40/1": "Aqara", "0/40/3": "Aqara Hub M3",
+        "1/29/0": device_type(14),
+        "2/29/0": device_type(769), "2/57/5": "Radiateur chambre", "2/57/1": "Aqara",
+        "2/47/12": 174,
+        "2/513/0": 1950, "2/513/18": 2100, "2/513/21": 500, "2/513/22": 3000,
+        "2/513/27": 2, "2/513/28": 4, "2/513/65532": 1
+    }})
+}
+
+#[test]
+fn a_radiator_valve_is_a_climate_zone() {
+    let m = server(json!([aqara_m3()]));
+    let described = m.describe().unwrap();
+    let valve = described.devices.iter().find(|d| d.reference == "7/2").unwrap();
+    assert_eq!((valve.kind.as_str(), valve.name.as_str(), valve.traits.clone()), ("climate.zone", "Radiateur chambre", vec!["climate.zone@1".to_string()]));
+    let s = &testing::check(&m, MANIFEST)["7/2"];
+    assert_eq!((&s["on"], &s["room_temp"], &s["setpoint"], &s["heat_setpoint"]), (&json!(true), &json!(19.5), &json!(21.0), &json!(21.0)));
+    assert_eq!((&s["mode"], &s["demand"], &s["battery"]), (&json!("heating"), &json!(true), &json!(87.0)));
+    assert!(s.get("temperature").is_none(), "its temperature is that of the zone");
+
+    m.act("7/2", "climate.zone", "set", &params(json!({"setpoint": 22.5}))).unwrap();
+    m.act("7/2", "climate.zone", "set", &params(json!({"on": false, "setpoint": 40}))).unwrap();
+    assert!(m.act("7/2", "climate.zone", "set", &params(json!({"mode": "cooling"}))).is_err(), "a valve only heats");
+    assert!(m.act("7/2", "climate.zone", "set", &params(json!({"cool_setpoint": 24}))).is_err());
+    let sent: Vec<Value> = testing::sent().iter().map(|(_, d)| serde_json::from_slice(d).unwrap()).collect();
+    assert_eq!((&sent[1]["command"], &sent[1]["args"]), (&json!("write_attribute"), &json!({"node_id": 7, "attribute_path": "2/513/18", "value": 2250})));
+    assert_eq!((&sent[2]["args"]["attribute_path"], &sent[2]["args"]["value"]), (&json!("2/513/28"), &json!(0)));
+    assert_eq!((&sent[3]["args"]["attribute_path"], &sent[3]["args"]["value"]), (&json!("2/513/18"), &json!(3000)));
+    assert_eq!(sent.len(), 4);
+
+    m.on_message(1, &bytes(json!({"event": "attribute_updated", "data": [7, "2/513/28", 0]}))).unwrap();
+    let s = &testing::check(&m, MANIFEST)["7/2"];
+    assert_eq!((&s["on"], &s["mode"], &s["demand"]), (&json!(false), &json!("stop"), &json!(false)));
+    m.act("7/2", "climate.zone", "set", &params(json!({"on": true}))).unwrap();
+    let last: Value = serde_json::from_slice(&testing::sent().last().unwrap().1).unwrap();
+    assert_eq!((&last["args"]["attribute_path"], &last["args"]["value"]), (&json!("2/513/28"), &json!(4)));
+}
+
 #[test]
 fn nothing_of_another_server_shows() {
     server(json!([bridge()])).describe().unwrap();
     let other = server(json!([]));
     assert_eq!(other.describe().unwrap().devices.len(), 1);
     assert!(other.act("1/3", "switch.relay", "set", &params(json!({"on": false}))).is_err());
+    server(json!([aqara_m3()])).describe().unwrap();
+    let other = server(json!([bridge()]));
+    assert!(other.describe().unwrap().devices.iter().all(|d| d.reference != "7/2" && d.name != "Radiateur chambre"));
+    assert!(other.act("7/2", "climate.zone", "set", &params(json!({"setpoint": 20}))).is_err());
 }
 
 #[test]

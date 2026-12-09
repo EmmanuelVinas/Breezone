@@ -342,6 +342,7 @@ data class ClimateZoneState(
     val sleep: Long? = null,
     val demand: Boolean = false,
     val airQuality: ClimateZoneAirQuality? = null,
+    val battery: Double? = null,
 )
 
 /** Heating & cooling (`climate.zone@1`): action `set`. */
@@ -856,6 +857,20 @@ data class SensorPresenceState(
     val battery: Double? = null,
 )
 
+/** Smoke detector (`sensor.smoke@1`): state. */
+@Serializable
+data class SensorSmokeState(
+    val smoke: Boolean = false,
+    val battery: Double? = null,
+)
+
+/** Vibration sensor (`sensor.vibration@1`): state. */
+@Serializable
+data class SensorVibrationState(
+    val vibration: Boolean = false,
+    val battery: Double? = null,
+)
+
 /** Solar forecast (`solar.forecast@1`): state. */
 @Serializable
 data class SolarForecastState(
@@ -1009,13 +1024,13 @@ data class ZigbeeBridgePair(
 )
 
 /** Traits described by this version (`trait@version`). */
-val TRAITS = listOf("audio.deck@1", "audio.mixer@1", "button@1", "camera@1", "climate.zone@1", "cover.position@1", "energy.battery@1", "energy.meter@1", "ev.charger@1", "gateway@1", "light@1", "light.show@1", "media.player@1", "solar.inverter@1", "solar.panel@1", "energy.power@1", "environment.sensor@1", "generic.button@1", "generic.number@1", "generic.select@1", "generic.sensor@1", "generic.switch@1", "sensor.contact@1", "sensor.leak@1", "sensor.motion@1", "sensor.presence@1", "solar.forecast@1", "switch.relay@1", "ventilation.room@1", "ventilation.unit@1", "network.mesh@1", "zigbee.bridge@1")
+val TRAITS = listOf("audio.deck@1", "audio.mixer@1", "button@1", "camera@1", "climate.zone@1", "cover.position@1", "energy.battery@1", "energy.meter@1", "ev.charger@1", "gateway@1", "light@1", "light.show@1", "media.player@1", "solar.inverter@1", "solar.panel@1", "energy.power@1", "environment.sensor@1", "generic.button@1", "generic.number@1", "generic.select@1", "generic.sensor@1", "generic.switch@1", "sensor.contact@1", "sensor.leak@1", "sensor.motion@1", "sensor.presence@1", "sensor.smoke@1", "sensor.vibration@1", "solar.forecast@1", "switch.relay@1", "ventilation.room@1", "ventilation.unit@1", "network.mesh@1", "zigbee.bridge@1")
 
 /** Highest revision of each trait known to this version. */
-val TRAIT_REVISIONS = mapOf("audio.deck@1" to 7, "audio.mixer@1" to 2, "button@1" to 1, "camera@1" to 1, "climate.zone@1" to 0, "cover.position@1" to 0, "energy.battery@1" to 0, "energy.meter@1" to 0, "ev.charger@1" to 2, "gateway@1" to 0, "light@1" to 1, "light.show@1" to 1, "media.player@1" to 8, "solar.inverter@1" to 0, "solar.panel@1" to 0, "energy.power@1" to 0, "environment.sensor@1" to 0, "generic.button@1" to 0, "generic.number@1" to 0, "generic.select@1" to 0, "generic.sensor@1" to 1, "generic.switch@1" to 0, "sensor.contact@1" to 0, "sensor.leak@1" to 0, "sensor.motion@1" to 0, "sensor.presence@1" to 0, "solar.forecast@1" to 0, "switch.relay@1" to 0, "ventilation.room@1" to 0, "ventilation.unit@1" to 0, "network.mesh@1" to 0, "zigbee.bridge@1" to 0)
+val TRAIT_REVISIONS = mapOf("audio.deck@1" to 7, "audio.mixer@1" to 2, "button@1" to 1, "camera@1" to 1, "climate.zone@1" to 1, "cover.position@1" to 0, "energy.battery@1" to 0, "energy.meter@1" to 0, "ev.charger@1" to 2, "gateway@1" to 0, "light@1" to 1, "light.show@1" to 1, "media.player@1" to 8, "solar.inverter@1" to 0, "solar.panel@1" to 0, "energy.power@1" to 0, "environment.sensor@1" to 0, "generic.button@1" to 0, "generic.number@1" to 0, "generic.select@1" to 0, "generic.sensor@1" to 1, "generic.switch@1" to 0, "sensor.contact@1" to 0, "sensor.leak@1" to 0, "sensor.motion@1" to 0, "sensor.presence@1" to 0, "sensor.smoke@1" to 0, "sensor.vibration@1" to 0, "solar.forecast@1" to 0, "switch.relay@1" to 0, "ventilation.room@1" to 0, "ventilation.unit@1" to 0, "network.mesh@1" to 0, "zigbee.bridge@1" to 0)
 
 /** Kind of device each trait makes (its `ui.kind`). */
-val TRAIT_KINDS = mapOf("audio.deck" to "other", "audio.mixer" to "other", "button" to "remote", "camera" to "camera", "climate.zone" to "climate", "cover.position" to "shutter", "energy.battery" to "battery", "energy.meter" to "energy", "ev.charger" to "charger", "gateway" to "other", "light" to "light", "light.show" to "light", "media.player" to "speaker", "solar.inverter" to "solar", "solar.panel" to "solar", "energy.power" to "energy", "environment.sensor" to "sensor", "generic.button" to "other", "generic.number" to "other", "generic.select" to "other", "generic.sensor" to "other", "generic.switch" to "other", "sensor.contact" to "sensor", "sensor.leak" to "sensor", "sensor.motion" to "sensor", "sensor.presence" to "sensor", "solar.forecast" to "solar", "switch.relay" to "switch", "ventilation.room" to "room-air", "ventilation.unit" to "ventilation", "network.mesh" to "other", "zigbee.bridge" to "other")
+val TRAIT_KINDS = mapOf("audio.deck" to "other", "audio.mixer" to "other", "button" to "remote", "camera" to "camera", "climate.zone" to "climate", "cover.position" to "shutter", "energy.battery" to "battery", "energy.meter" to "energy", "ev.charger" to "charger", "gateway" to "other", "light" to "light", "light.show" to "light", "media.player" to "speaker", "solar.inverter" to "solar", "solar.panel" to "solar", "energy.power" to "energy", "environment.sensor" to "sensor", "generic.button" to "other", "generic.number" to "other", "generic.select" to "other", "generic.sensor" to "other", "generic.switch" to "other", "sensor.contact" to "sensor", "sensor.leak" to "sensor", "sensor.motion" to "sensor", "sensor.presence" to "sensor", "sensor.smoke" to "sensor", "sensor.vibration" to "sensor", "solar.forecast" to "solar", "switch.relay" to "switch", "ventilation.room" to "room-air", "ventilation.unit" to "ventilation", "network.mesh" to "other", "zigbee.bridge" to "other")
 
 /** Kinds of devices, in the order of lists (`contracts/ui.json`). */
 val KIND_IDS = listOf("climate", "charger", "light", "shutter", "window", "door", "ventilation", "room-air", "switch", "solar", "battery", "energy", "sensor", "camera", "speaker", "remote", "other")

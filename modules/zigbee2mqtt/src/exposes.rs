@@ -13,12 +13,32 @@ pub struct Light {
     pub color_temp: Option<(String, f64, f64)>,
 }
 
+/// A radiator valve or a thermostat: the properties of its `climate` expose.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Climate {
+    pub local: Option<String>,
+    /// Property, lowest, highest, step.
+    pub heat: Option<(String, f64, f64, f64)>,
+    pub cool: Option<(String, f64, f64, f64)>,
+    /// `system_mode` and the values it takes.
+    pub mode: Option<(String, Vec<String>)>,
+    /// `running_state`: `idle`, `heat`, `cool`.
+    pub running: Option<String>,
+    /// `pi_heating_demand`, in percent.
+    pub demand: Option<String>,
+}
+
+/// Breezone's modes and Zigbee2MQTT's `system_mode`.
+const MODES: [(&str, &str); 7] =
+    [("stop", "off"), ("heating", "heat"), ("cooling", "cool"), ("auto", "auto"), ("fan", "fan_only"), ("dry", "dry"), ("aux_heating", "emergency_heating")];
+
 /// One value a device publishes, and what it fills.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Part {
     Switch(Value),
     Light(Light),
     Cover(String),
+    Climate(Climate),
     /// A number of `environment.sensor`, `energy.power` or `energy.meter`: field, property.
     Number(&'static str, String),
     /// A yes or no: field, property, whether the device says the opposite (a contact says closed).
@@ -48,12 +68,15 @@ impl Device {
                 Part::Switch(_) => "switch.relay@1",
                 Part::Light(_) => "light@1",
                 Part::Cover(_) => "cover.position@1",
+                Part::Climate(_) => "climate.zone@1",
                 Part::Number("power", _) => "energy.power@1",
                 Part::Number("energy_in", _) => "energy.meter@1",
                 Part::Number(..) => "environment.sensor@1",
                 Part::Detector("presence", ..) => "sensor.presence@1",
                 Part::Detector("motion", ..) => "sensor.motion@1",
                 Part::Detector("open", ..) => "sensor.contact@1",
+                Part::Detector("smoke", ..) => "sensor.smoke@1",
+                Part::Detector("vibration", ..) => "sensor.vibration@1",
                 Part::Detector(..) => "sensor.leak@1",
                 Part::Buttons(_) => "button@1",
                 Part::GenericSensor(_) => "generic.sensor@1",
@@ -65,7 +88,9 @@ impl Device {
             }
         }
         let has = |t: &str| traits.iter().any(|x| x.starts_with(t));
-        let kind = if has("light") {
+        let kind = if has("climate.") {
+            "climate.zone"
+        } else if has("light") {
             "light"
         } else if has("cover.") {
             "shutter"
@@ -113,6 +138,39 @@ impl Device {
                     s.insert("position".into(), json!(number(p)?.round().clamp(0.0, 100.0) as i64));
                     s.insert("stoppable".into(), json!(true));
                 }
+                Part::Climate(c) => {
+                    let mode = c.mode.as_ref().and_then(|(p, _)| published.get(p)?.as_str());
+                    let on = mode.is_none_or(|m| m != "off");
+                    let room = c.local.as_deref().and_then(number);
+                    let heat = c.heat.as_ref().and_then(|(p, ..)| number(p));
+                    let cool = c.cool.as_ref().and_then(|(p, ..)| number(p));
+                    let setpoint = if mode == Some("cool") { cool.or(heat) } else { heat.or(cool) };
+                    if room.is_none() && setpoint.is_none() {
+                        return None;
+                    }
+                    s.insert("on".into(), json!(on));
+                    let mut put = |field: &str, v: Option<f64>| {
+                        if let Some(v) = v {
+                            s.insert(field.into(), json!(v));
+                        }
+                    };
+                    put("room_temp", room);
+                    put("setpoint", setpoint);
+                    put("heat_setpoint", heat);
+                    put("cool_setpoint", cool);
+                    if let Some(m) = mode.and_then(|m| MODES.iter().find(|(_, z)| *z == m)) {
+                        s.insert("mode".into(), json!(m.0));
+                    }
+                    let running = c.running.as_deref().and_then(|p| published.get(p)?.as_str());
+                    let pi = c.demand.as_deref().and_then(number);
+                    // Without either, as a valve does: on, and the room below its setpoint.
+                    let demand = match (running, pi) {
+                        (Some(r), _) => matches!(r, "heat" | "cool"),
+                        (None, Some(pi)) => pi > 0.0,
+                        (None, None) => on && matches!((room, setpoint), (Some(r), Some(sp)) if r < sp),
+                    };
+                    s.insert("demand".into(), json!(demand));
+                }
                 Part::Number(field, p) => match number(p) {
                     Some(v) => {
                         s.insert((*field).into(), json!(v));
@@ -144,7 +202,7 @@ impl Device {
             }
         }
         // The battery belongs to the sensors: no other trait has a field for it.
-        if self.parts.iter().any(|p| matches!(p, Part::Detector(..) | Part::Number("temperature" | "humidity" | "pressure" | "co2" | "illuminance", _))) {
+        if self.parts.iter().any(|p| matches!(p, Part::Climate(_) | Part::Detector(..) | Part::Number("temperature" | "humidity" | "pressure" | "co2" | "illuminance", _))) {
             if let Some(b) = number("battery") {
                 s.insert("battery".into(), json!(b.clamp(0.0, 100.0)));
             }
@@ -187,6 +245,41 @@ impl Device {
                     // `position_left` goes with `state_left`.
                     out.insert(p.replacen("position", "state", 1), json!("STOP"));
                 }
+                (Part::Climate(c), "climate.zone", "set") => {
+                    let wanted = match (params.get("mode").and_then(Value::as_str), on) {
+                        (Some(m), _) => Some(MODES.iter().find(|(b, _)| *b == m)?.1),
+                        (None, Some(false)) => Some("off"),
+                        (None, Some(true)) => None,
+                        (None, None) => None,
+                    };
+                    if let Some((p, values)) = &c.mode {
+                        let has = |v: &str| values.iter().any(|x| x == v);
+                        let value = match wanted {
+                            Some(v) if has(v) => v,
+                            Some(_) => return None,
+                            // Switched on: to heat when it can, else its first mode that is not off.
+                            None if on == Some(true) => {
+                                ["heat", "auto", "cool"].into_iter().find(|v| has(v)).or_else(|| values.iter().map(String::as_str).find(|v| *v != "off"))?
+                            }
+                            None => "",
+                        };
+                        if !value.is_empty() {
+                            out.insert(p.clone(), json!(value));
+                        }
+                    } else if wanted.is_some_and(|v| v != "heat") {
+                        return None;
+                    }
+                    let to = |range: &(String, f64, f64, f64), v: f64, out: &mut State| {
+                        let (p, low, high, step) = range;
+                        let v = if *step > 0.0 { (v / step).round() * step } else { v };
+                        out.insert(p.clone(), json!(v.clamp(*low, *high)));
+                    };
+                    for (param, ranges) in [("setpoint", [&c.heat, &c.cool]), ("heat_setpoint", [&c.heat, &None]), ("cool_setpoint", [&c.cool, &None])] {
+                        if let Some(v) = params.get(param).and_then(Value::as_f64) {
+                            to(ranges.into_iter().flatten().next()?, v, &mut out);
+                        }
+                    }
+                }
                 (Part::GenericSelect(f), "generic.select", "set") => {
                     out.insert(f["property"].as_str()?.to_string(), params.get("value")?.clone());
                 }
@@ -211,6 +304,21 @@ fn feature<'a>(expose: &'a Value, name: &str) -> Option<&'a Value> {
 
 fn property(expose: &Value) -> Option<String> {
     expose["property"].as_str().map(str::to_string)
+}
+
+/// A `climate` expose with a temperature or a setpoint; `current_heating_setpoint` is that of the Tuya valves.
+fn climate(expose: &Value) -> Option<Climate> {
+    let named = |names: &[&str]| names.iter().find_map(|n| feature(expose, n));
+    let range = |f: &Value| Some((property(f)?, f["value_min"].as_f64().unwrap_or(5.0), f["value_max"].as_f64().unwrap_or(35.0), f["value_step"].as_f64().unwrap_or(0.0)));
+    let c = Climate {
+        local: named(&["local_temperature"]).and_then(property),
+        heat: named(&["occupied_heating_setpoint", "current_heating_setpoint"]).and_then(range),
+        cool: named(&["occupied_cooling_setpoint"]).and_then(range),
+        mode: named(&["system_mode"]).and_then(|f| Some((property(f)?, f["values"].as_array()?.iter().filter_map(Value::as_str).map(str::to_string).collect()))),
+        running: named(&["running_state"]).and_then(property),
+        demand: named(&["pi_heating_demand"]).and_then(property),
+    };
+    (c.local.is_some() || c.heat.is_some() || c.cool.is_some()).then_some(c)
 }
 
 /// `single`, `1_double`, `button_2_hold` are a press of a button; any other value is a button of
@@ -256,6 +364,7 @@ pub fn devices_of(device: &Value) -> Vec<Device> {
             }),
             "switch" => feature(e, "state").map(|f| Part::Switch(f.clone())),
             "cover" => feature(e, "position").and_then(property).map(Part::Cover),
+            "climate" => climate(e).map(Part::Climate),
             _ => None,
         };
         if let Some(part) = actuator {
@@ -278,8 +387,10 @@ pub fn devices_of(device: &Value) -> Vec<Device> {
                 "occupancy" => Part::Detector("motion", p, false),
                 "contact" => Part::Detector("open", p, true),
                 "water_leak" => Part::Detector("leak", p, false),
+                "smoke" => Part::Detector("smoke", p, false),
+                "vibration" => Part::Detector("vibration", p, false),
                 "action" => Part::Buttons(buttons(f["values"].as_array().map(Vec::as_slice).unwrap_or_default())),
-                "smoke" | "carbon_monoxide" | "gas" | "vibration" => {
+                "carbon_monoxide" | "gas" => {
                     alarms.push(f);
                     continue;
                 }

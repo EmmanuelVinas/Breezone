@@ -1,0 +1,22 @@
+{
+  "trait": "sensor.vibration",
+  "version": 1,
+  "revision": 0,
+  "label": {"fr": "Capteur de vibration", "en": "Vibration sensor", "es": "Sensor de vibración"},
+  "state": [
+    { "name": "vibration", "type": "bool", "label": {"fr": "Vibration", "en": "Vibration", "es": "Vibración"} },
+    { "name": "battery", "type": "number", "unit": "%", "history": false, "optional": true, "label": {"fr": "Batterie", "en": "Battery", "es": "Batería"} }
+  ],
+  "actions": [],
+  "ui": {
+    "kind": "sensor",
+    "primary": "vibration",
+    "card": [
+      {"widget": "value", "field": "vibration"}
+    ],
+    "detail": [
+      {"widget": "value", "field": "vibration"},
+      {"widget": "value", "field": "battery"}
+    ]
+  }
+}

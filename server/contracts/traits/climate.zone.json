@@ -1,7 +1,8 @@
 {
   "trait": "climate.zone",
   "version": 1,
-  "revision": 0,
+  "revision": 1,
+  "since": {"battery": 1},
   "label": { "fr": "Confort thermique", "en": "Heating & cooling", "es": "Climatización" },
   "state": [
     { "name": "on", "type": "bool", "label": { "fr": "Allumée", "en": "On", "es": "Encendida" } },
@@ -14,7 +15,8 @@
     { "name": "speed", "type": "integer", "optional": true, "label": { "fr": "Ventilation", "en": "Fan speed", "es": "Ventilación" } },
     { "name": "sleep", "type": "integer", "unit": "min", "optional": true, "label": { "fr": "Veille", "en": "Sleep", "es": "Reposo" } },
     { "name": "demand", "type": "bool", "label": { "fr": "En demande", "en": "In demand", "es": "En demanda" } },
-    { "name": "air_quality", "type": "enum", "optional": true, "values": ["good", "regular", "bad"], "value_labels": { "good": { "fr": "Bonne", "en": "Good", "es": "Buena" }, "regular": { "fr": "Moyenne", "en": "Fair", "es": "Regular" }, "bad": { "fr": "Mauvaise", "en": "Poor", "es": "Mala" } }, "label": { "fr": "Qualité de l'air", "en": "Air quality", "es": "Calidad del aire" } }
+    { "name": "air_quality", "type": "enum", "optional": true, "values": ["good", "regular", "bad"], "value_labels": { "good": { "fr": "Bonne", "en": "Good", "es": "Buena" }, "regular": { "fr": "Moyenne", "en": "Fair", "es": "Regular" }, "bad": { "fr": "Mauvaise", "en": "Poor", "es": "Mala" } }, "label": { "fr": "Qualité de l'air", "en": "Air quality", "es": "Calidad del aire" } },
+    { "name": "battery", "type": "number", "unit": "%", "history": false, "optional": true, "label": { "fr": "Batterie", "en": "Battery", "es": "Batería" } }
   ],
   "actions": [
     {
@@ -45,6 +47,7 @@
       {"widget": "enum", "field": "mode", "action": "set", "param": "mode"},
       {"widget": "value", "field": "room_temp"},
       {"widget": "value", "field": "humidity"},
+      {"widget": "value", "field": "battery"},
       {"widget": "chart", "field": "room_temp"}
     ]
   }

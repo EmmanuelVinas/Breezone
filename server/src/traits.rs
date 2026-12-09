@@ -35,6 +35,8 @@ const FILES: &[(&str, &str)] = &[
     ("sensor.leak.json", include_str!("../contracts/traits/sensor.leak.json")),
     ("sensor.motion.json", include_str!("../contracts/traits/sensor.motion.json")),
     ("sensor.presence.json", include_str!("../contracts/traits/sensor.presence.json")),
+    ("sensor.smoke.json", include_str!("../contracts/traits/sensor.smoke.json")),
+    ("sensor.vibration.json", include_str!("../contracts/traits/sensor.vibration.json")),
     ("solar.forecast.json", include_str!("../contracts/traits/solar.forecast.json")),
     ("switch.relay.json", include_str!("../contracts/traits/switch.relay.json")),
     ("ventilation.room.json", include_str!("../contracts/traits/ventilation.room.json")),
