@@ -1,0 +1,63 @@
+{
+  "id": "webos",
+  "version": "1.0.0",
+  "name": {
+    "en": "LG webOS TV",
+    "es": "Televisor LG webOS",
+    "fr": "Téléviseur LG webOS"
+  },
+  "description": {
+    "en": "LG TVs with webOS (2014 and later), on the local network: power off, volume, inputs, apps and remote",
+    "es": "Televisores LG con webOS (2014 y posteriores), en la red local: apagado, volumen, entradas, aplicaciones y mando",
+    "fr": "Téléviseurs LG sous webOS (2014 et après), sur le réseau local : extinction, volume, entrées, applications et télécommande"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.3"
+  },
+  "provides": {
+    "traits": [
+      "media.tv@1.0"
+    ]
+  },
+  "models": [
+    "LG OLED, QNED, NanoCell, UHD (webOS)"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
+    }
+  ],
+  "pairing": "button",
+  "discovery": {
+    "tcp": [
+      3000
+    ],
+    "http": [
+      {
+        "port": 3000,
+        "path": "/",
+        "contains": "Hello world"
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify",
+    "probe",
+    "diagnostic"
+  ],
+  "read_every_s": 5
+}

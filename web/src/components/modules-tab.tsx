@@ -37,6 +37,7 @@ import {
   Library,
   Pencil,
   Zap,
+  Tv,
 } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
 import { toast } from "sonner"
@@ -932,6 +933,57 @@ const DRIVER: Record<
     ),
     note: t(
       "Sur platform.tuya.com : créez un projet cloud (Smart Home, même centre de données que votre compte), notez l'Access ID et l'Access Secret, puis liez le compte de l'application (Devices › Link App Account) et copiez son UID. Les codes qu'un appareil envoie sans correspondance dans Breezone apparaissent dans le diagnostic du module."
+    ),
+  },
+  webos: {
+    icon: Tv,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "API locale du téléviseur (port 3001) : ajouté en l'acceptant sur son écran, sans compte LG"
+    ),
+    every: t("toutes les 5 s"),
+    reads: t(
+      "allumé ou en veille, volume, son coupé, entrée, application, chaîne, listes des entrées et des applications"
+    ),
+    writes: t(
+      "extinction, volume, son coupé, entrée, application à lancer, touches de la télécommande"
+    ),
+    note: t(
+      "Le téléviseur éteint ne répond plus : il apparaît en veille. L'allumer à distance demande le Wake-on-LAN, pas encore proposé. Activez « LG Connect Apps » (ou « Mobile TV On ») dans les réglages réseau du téléviseur."
+    ),
+  },
+  samsungtv: {
+    icon: Tv,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "API locale du téléviseur (ports 8001, 8002 et 9197) : ajouté en l'autorisant sur son écran, sans compte Samsung"
+    ),
+    every: t("toutes les 5 s"),
+    reads: t(
+      "allumé ou en veille, volume, son coupé, application en cours, liste des applications"
+    ),
+    writes: t(
+      "extinction, volume, son coupé, entrée HDMI, application à lancer, touches de la télécommande"
+    ),
+    note: t(
+      "Le téléviseur ne dit pas quelle entrée il affiche. L'allumer depuis une veille profonde demande le Wake-on-LAN, pas encore proposé. Si la demande n'apparaît pas : Réglages › Général › Gestionnaire de périphériques externes › Gestionnaire de connexion des périphériques."
+    ),
+  },
+  wled: {
+    icon: Lightbulb,
+    tone: "bg-warning/15 text-warning",
+    connection: t(
+      "API JSON locale du contrôleur WLED : sans compte ni mot de passe"
+    ),
+    every: t("toutes les 5 s"),
+    reads: t(
+      "marche et arrêt, intensité, couleur et blanc du ruban et de chaque segment, effet, palette et préréglage en cours"
+    ),
+    writes: t(
+      "marche et arrêt, intensité, couleur, blanc, effet, palette et préréglage"
+    ),
+    note: t(
+      "Avec plusieurs segments, chacun devient une lumière. Les effets, palettes et préréglages se créent dans l'interface de WLED."
     ),
   },
   anker: {
@@ -1922,9 +1974,13 @@ function AddModuleDialog({
                 {t("Ajouter « {name} »", { name: linking.model })}
               </div>
               <p className="text-xs text-muted-foreground">
-                {t(
-                  "Appuyez sur le bouton rond, au centre du pont Hue, puis cliquez sur « Ajouter » dans les 30 secondes. Vos lampes, pièces et scènes restent comme dans l'application Hue."
-                )}
+                {linking.driver === "hue"
+                  ? t(
+                      "Appuyez sur le bouton rond, au centre du pont Hue, puis cliquez sur « Ajouter » dans les 30 secondes. Vos lampes, pièces et scènes restent comme dans l'application Hue."
+                    )
+                  : t(
+                      "Cliquez sur « Ajouter », puis acceptez Breezone sur l'écran du téléviseur avec sa télécommande, dans les 30 secondes."
+                    )}
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button

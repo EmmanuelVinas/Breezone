@@ -610,6 +610,10 @@
     <string name="kind_switches">Prises et boutons</string>
     <string name="kind_battery">Batterie</string>
     <string name="kind_speakers">Enceintes</string>
+    <string name="kind_tvs">Téléviseurs</string>
+    <string name="remote_open">Télécommande</string>
+    <string name="remote_volume">Vol</string>
+    <string name="remote_channel">Ch</string>
     <string name="module_page_gone">Cette page n’existe plus : son module a été retiré ou désactivé.</string>
     <string name="module_page_update">Cette partie de la page demande une version plus récente de l’app.</string>
     <string name="module_pad">Pad %1$d</string>

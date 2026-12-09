@@ -407,6 +407,35 @@ source, chiffré, jamais renvoyé. Chaque lampe devient un appareil `light@1` : 
 color_temp?, color?}` : régler l'intensité, le blanc ou la couleur allume la lampe. Lecture toutes les
 5 s. Les lampes, pièces et scènes restent gérées par l'application Hue.
 
+Pilote `webos` (téléviseurs LG sous webOS, API « second écran » en WebSocket : `wss://tv:3001`, ou
+`ws://tv:3000` sur les plus anciens) : `config: {host, device_id?}` ; ajouté par `pairing: button`
+(étape `link`) : le téléviseur demande sur son écran s'il accepte Breezone, puis donne une clé, secret
+de la source, chiffré, jamais renvoyée. Un appareil `tv` (`media.tv@1`) : `on`, `volume`, `muted`,
+`input`, `inputs`, `app`, `apps`, `channel` (sur la télévision en direct). Actions `set {on?, volume?,
+muted?}` (l'allumage ne marche que sur un téléviseur qui répond encore, écran éteint : sinon il faut
+le Wake-on-LAN, pas encore proposé), `select_input {input}`, `launch_app {app}`, `key {key}` (touches
+par le socket de pointeur du téléviseur, à sa seule adresse). Éteint, le téléviseur ne répond plus : il
+est lu `on: false`. Lecture toutes les 5 s ; listes des entrées et applications gardées dix minutes.
+
+Pilote `samsungtv` (téléviseurs Samsung sous Tizen, 2016 et après) : `config: {host, device_id?}`
+(l'adresse MAC Wi-Fi) ; ajouté par `pairing: button` (étape `link`) : le téléviseur demande sur son
+écran s'il autorise Breezone, puis donne un jeton, secret de la source, chiffré, jamais renvoyé (le
+réglage « Notification d'accès » du téléviseur doit être sur « Première fois seulement »). Un appareil
+`tv` (`media.tv@1`) : `on`, `volume`, `muted` (UPnP `RenderingControl`, port 9197 : il ne répond plus
+en veille, ce qui donne `on`), `app` (application en cours, par l'API REST du port 8001), `apps`,
+`inputs` (TV, HDMI 1 à 4 ; l'entrée affichée n'est pas connue). Actions `set {on?, volume?, muted?}`
+(extinction par la touche Power ; allumage depuis la veille profonde : Wake-on-LAN, pas encore
+proposé), `select_input {input}`, `launch_app {app}`, `key {key}` (WebSocket `wss://tv:8002`).
+Lecture toutes les 5 s ; liste des applications gardée dix minutes.
+
+Pilote `wled` (contrôleurs de LED WLED 0.13 et après, API JSON locale sans mot de passe) :
+`config: {host, device_id?}` (l'adresse MAC). Appareils : `light` (`light@1`, tout le ruban : `on` et
+`brightness` généraux, `color`, `color_temp`, `mode` du segment principal, selon ce que le ruban sait
+faire : RGB, blanc, température de blanc), `seg:N` (une lumière par segment, s'il y en a plusieurs),
+`effect`, `palette` et `preset` (`generic.select@1` : `value`, `options`). Actions `set` de `light`
+(`transition_ms` devient la transition de WLED ; une couleur ou un blanc choisi allume) et `set {value}`
+des choix. Lecture toutes les 5 s ; préréglages relus toutes les dix minutes.
+
 Pilote `homekit` (accessoires et ponts HomeKit en IP : passerelle Legrand Home + Control, VELUX App
 Control…) : Breezone est un contrôleur HomeKit. Il s'appaire avec le code de l'accessoire (SRP-6a,
 Ed25519), puis lit et pilote l'accessoire en local, par des sessions chiffrées (X25519,

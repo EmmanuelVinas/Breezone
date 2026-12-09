@@ -2861,6 +2861,37 @@ const en: Record<string, string> = {
   "L'appareil ne répond plus : le contrôleur l'oublie directement.":
     "The device no longer answers: the controller forgets it straight away.",
   "Retirer de Z-Wave": "Remove from Z-Wave",
+  Téléviseurs: "TVs",
+  Télécommande: "Remote",
+  "en veille": "in standby",
+  Vol: "Vol",
+  Ch: "Ch",
+  "API locale du téléviseur (port 3001) : ajouté en l'acceptant sur son écran, sans compte LG":
+    "Local API of the TV (port 3001): added by accepting it on its screen, no LG account",
+  "allumé ou en veille, volume, son coupé, entrée, application, chaîne, listes des entrées et des applications":
+    "on or in standby, volume, mute, input, app, channel, lists of inputs and apps",
+  "extinction, volume, son coupé, entrée, application à lancer, touches de la télécommande":
+    "power off, volume, mute, input, app to launch, remote keys",
+  "Le téléviseur éteint ne répond plus : il apparaît en veille. L'allumer à distance demande le Wake-on-LAN, pas encore proposé. Activez « LG Connect Apps » (ou « Mobile TV On ») dans les réglages réseau du téléviseur.":
+    "A TV switched off no longer answers: it shows in standby. Turning it on remotely needs Wake-on-LAN, not offered yet. Turn on “LG Connect Apps” (or “Mobile TV On”) in the TV's network settings.",
+  "API locale du téléviseur (ports 8001, 8002 et 9197) : ajouté en l'autorisant sur son écran, sans compte Samsung":
+    "Local API of the TV (ports 8001, 8002 and 9197): added by allowing it on its screen, no Samsung account",
+  "allumé ou en veille, volume, son coupé, application en cours, liste des applications":
+    "on or in standby, volume, mute, running app, list of apps",
+  "extinction, volume, son coupé, entrée HDMI, application à lancer, touches de la télécommande":
+    "power off, volume, mute, HDMI input, app to launch, remote keys",
+  "Le téléviseur ne dit pas quelle entrée il affiche. L'allumer depuis une veille profonde demande le Wake-on-LAN, pas encore proposé. Si la demande n'apparaît pas : Réglages › Général › Gestionnaire de périphériques externes › Gestionnaire de connexion des périphériques.":
+    "The TV does not say which input it shows. Turning it on from deep standby needs Wake-on-LAN, not offered yet. If no prompt shows: Settings › General › External Device Manager › Device Connection Manager.",
+  "Cliquez sur « Ajouter », puis acceptez Breezone sur l'écran du téléviseur avec sa télécommande, dans les 30 secondes.":
+    "Click “Add”, then accept Breezone on the TV screen with its remote, within 30 seconds.",
+  "API JSON locale du contrôleur WLED : sans compte ni mot de passe":
+    "Local JSON API of the WLED controller: no account, no password",
+  "marche et arrêt, intensité, couleur et blanc du ruban et de chaque segment, effet, palette et préréglage en cours":
+    "on and off, brightness, color and white of the strip and of each segment, current effect, palette and preset",
+  "marche et arrêt, intensité, couleur, blanc, effet, palette et préréglage":
+    "on and off, brightness, color, white, effect, palette and preset",
+  "Avec plusieurs segments, chacun devient une lumière. Les effets, palettes et préréglages se créent dans l'interface de WLED.":
+    "With several segments, each becomes a light. Effects, palettes and presets are made in WLED's own interface.",
 }
 
 export default en

@@ -701,6 +701,54 @@ export type MediaPlayerClearQueue = {
   stream?: number
 }
 
+/** TV (`media.tv@1`): state. */
+export type MediaTvState = {
+  /** On */
+  on: boolean
+  /** Volume (%) */
+  volume: number | null
+  /** Muted */
+  muted: boolean | null
+  /** Input */
+  input: string | null
+  /** Inputs */
+  inputs: string[] | null
+  /** App */
+  app: string | null
+  /** Apps */
+  apps: string[] | null
+  /** Channel */
+  channel: string | null
+  /** Programme */
+  title: string | null
+  /** Playing */
+  playing: boolean | null
+  /** Model */
+  model: string | null
+}
+
+/** TV (`media.tv@1`): action `set`. */
+export type MediaTvSet = {
+  on?: boolean
+  volume?: number
+  muted?: boolean
+}
+
+/** TV (`media.tv@1`): action `select_input`. */
+export type MediaTvSelectInput = {
+  input: string
+}
+
+/** TV (`media.tv@1`): action `launch_app`. */
+export type MediaTvLaunchApp = {
+  app: string
+}
+
+/** TV (`media.tv@1`): action `key`. */
+export type MediaTvKey = {
+  key: "up" | "down" | "left" | "right" | "ok" | "back" | "home" | "menu" | "play_pause" | "volume_up" | "volume_down" | "channel_up" | "channel_down" | "mute" | "info"
+}
+
 /** Solar inverter (`solar.inverter@1`): state. */
 export type SolarInverterState = {
   /** Production today (kWh) */
@@ -1012,14 +1060,14 @@ export type ZigbeeBridgePair = {
 }
 
 /** Traits described by this version (`trait@version`). */
-export const TRAITS = ["audio.deck@1", "audio.mixer@1", "button@1", "camera@1", "climate.zone@1", "cover.position@1", "energy.battery@1", "energy.meter@1", "ev.charger@1", "fan@1", "gateway@1", "light@1", "light.show@1", "lock@1", "media.player@1", "solar.inverter@1", "solar.panel@1", "energy.power@1", "environment.sensor@1", "generic.button@1", "generic.number@1", "generic.select@1", "generic.sensor@1", "generic.switch@1", "sensor.contact@1", "sensor.leak@1", "sensor.motion@1", "sensor.presence@1", "sensor.smoke@1", "sensor.vibration@1", "solar.forecast@1", "switch.relay@1", "ventilation.room@1", "ventilation.unit@1", "network.mesh@1", "zigbee.bridge@1"] as const
+export const TRAITS = ["audio.deck@1", "audio.mixer@1", "button@1", "camera@1", "climate.zone@1", "cover.position@1", "energy.battery@1", "energy.meter@1", "ev.charger@1", "fan@1", "gateway@1", "light@1", "light.show@1", "lock@1", "media.player@1", "media.tv@1", "solar.inverter@1", "solar.panel@1", "energy.power@1", "environment.sensor@1", "generic.button@1", "generic.number@1", "generic.select@1", "generic.sensor@1", "generic.switch@1", "sensor.contact@1", "sensor.leak@1", "sensor.motion@1", "sensor.presence@1", "sensor.smoke@1", "sensor.vibration@1", "solar.forecast@1", "switch.relay@1", "ventilation.room@1", "ventilation.unit@1", "network.mesh@1", "zigbee.bridge@1"] as const
 
 /** Highest revision of each trait known to this version. */
-export const TRAIT_REVISIONS: Record<string, number> = { "audio.deck@1": 7, "audio.mixer@1": 2, "button@1": 1, "camera@1": 1, "climate.zone@1": 1, "cover.position@1": 0, "energy.battery@1": 0, "energy.meter@1": 0, "ev.charger@1": 2, "fan@1": 0, "gateway@1": 0, "light@1": 1, "light.show@1": 1, "lock@1": 0, "media.player@1": 8, "solar.inverter@1": 0, "solar.panel@1": 0, "energy.power@1": 0, "environment.sensor@1": 0, "generic.button@1": 0, "generic.number@1": 0, "generic.select@1": 0, "generic.sensor@1": 1, "generic.switch@1": 0, "sensor.contact@1": 0, "sensor.leak@1": 0, "sensor.motion@1": 0, "sensor.presence@1": 0, "sensor.smoke@1": 0, "sensor.vibration@1": 0, "solar.forecast@1": 0, "switch.relay@1": 0, "ventilation.room@1": 0, "ventilation.unit@1": 0, "network.mesh@1": 0, "zigbee.bridge@1": 0 }
+export const TRAIT_REVISIONS: Record<string, number> = { "audio.deck@1": 7, "audio.mixer@1": 2, "button@1": 1, "camera@1": 1, "climate.zone@1": 1, "cover.position@1": 0, "energy.battery@1": 0, "energy.meter@1": 0, "ev.charger@1": 2, "fan@1": 0, "gateway@1": 0, "light@1": 1, "light.show@1": 1, "lock@1": 0, "media.player@1": 8, "media.tv@1": 0, "solar.inverter@1": 0, "solar.panel@1": 0, "energy.power@1": 0, "environment.sensor@1": 0, "generic.button@1": 0, "generic.number@1": 0, "generic.select@1": 0, "generic.sensor@1": 1, "generic.switch@1": 0, "sensor.contact@1": 0, "sensor.leak@1": 0, "sensor.motion@1": 0, "sensor.presence@1": 0, "sensor.smoke@1": 0, "sensor.vibration@1": 0, "solar.forecast@1": 0, "switch.relay@1": 0, "ventilation.room@1": 0, "ventilation.unit@1": 0, "network.mesh@1": 0, "zigbee.bridge@1": 0 }
 
 /** Kind of device each trait makes (its `ui.kind`). */
-export const TRAIT_KINDS: Record<string, string> = { "audio.deck": "other", "audio.mixer": "other", "button": "remote", "camera": "camera", "climate.zone": "climate", "cover.position": "shutter", "energy.battery": "battery", "energy.meter": "energy", "ev.charger": "charger", "fan": "other", "gateway": "other", "light": "light", "light.show": "light", "lock": "other", "media.player": "speaker", "solar.inverter": "solar", "solar.panel": "solar", "energy.power": "energy", "environment.sensor": "sensor", "generic.button": "other", "generic.number": "other", "generic.select": "other", "generic.sensor": "other", "generic.switch": "other", "sensor.contact": "sensor", "sensor.leak": "sensor", "sensor.motion": "sensor", "sensor.presence": "sensor", "sensor.smoke": "sensor", "sensor.vibration": "sensor", "solar.forecast": "solar", "switch.relay": "switch", "ventilation.room": "room-air", "ventilation.unit": "ventilation", "network.mesh": "other", "zigbee.bridge": "other" }
+export const TRAIT_KINDS: Record<string, string> = { "audio.deck": "other", "audio.mixer": "other", "button": "remote", "camera": "camera", "climate.zone": "climate", "cover.position": "shutter", "energy.battery": "battery", "energy.meter": "energy", "ev.charger": "charger", "fan": "other", "gateway": "other", "light": "light", "light.show": "light", "lock": "other", "media.player": "speaker", "media.tv": "tv", "solar.inverter": "solar", "solar.panel": "solar", "energy.power": "energy", "environment.sensor": "sensor", "generic.button": "other", "generic.number": "other", "generic.select": "other", "generic.sensor": "other", "generic.switch": "other", "sensor.contact": "sensor", "sensor.leak": "sensor", "sensor.motion": "sensor", "sensor.presence": "sensor", "sensor.smoke": "sensor", "sensor.vibration": "sensor", "solar.forecast": "solar", "switch.relay": "switch", "ventilation.room": "room-air", "ventilation.unit": "ventilation", "network.mesh": "other", "zigbee.bridge": "other" }
 
 /** Kinds of devices, in the order of lists (`contracts/ui.json`). */
-export const KINDS = ["climate", "charger", "light", "shutter", "window", "door", "ventilation", "room-air", "switch", "solar", "battery", "energy", "sensor", "camera", "speaker", "remote", "other"] as const
+export const KINDS = ["climate", "charger", "light", "shutter", "window", "door", "ventilation", "room-air", "switch", "solar", "battery", "energy", "sensor", "camera", "speaker", "tv", "remote", "other"] as const
 export type KindId = (typeof KINDS)[number]

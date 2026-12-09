@@ -106,3 +106,36 @@ async fn the_days_of_a_zone_are_kept_once_its_readings_go() {
     assert_eq!(left, 0, "the readings went, their day stays");
     assert_eq!(rollup::zone_days(&db, inst.id, 1, 2, 0).await.unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn a_removed_source_takes_its_blocks_off_the_pages() {
+    let db = database().await;
+    let home = db::insert_installation(&db, "Maison", "127.0.0.1", 1, false).await.unwrap().id;
+    let tv = db::insert_source(&db, "samsungtv", "Salon", "{}").await.unwrap();
+    let plug = db::insert_source(&db, "shelly", "Prise", "{}").await.unwrap();
+    db::ensure_source_device(&db, tv, "samsungtv", "tv", "media.tv").await.unwrap();
+    db::ensure_source_device(&db, plug, "shelly", "switch:0", "switch").await.unwrap();
+    let id = |source: i64| {
+        let db = db.clone();
+        async move { sqlx::query_scalar::<_, i64>("SELECT id FROM devices WHERE source_id = ?").bind(source).fetch_one(&db).await.unwrap() }
+    };
+    let (tv_device, plug_device) = (id(tv).await, id(plug).await);
+    let layout = serde_json::json!({"version": 1, "blocks": [
+        {"id": "a", "type": "device", "size": "quarter", "config": {"device_id": tv_device}},
+        {"id": "b", "type": "chart", "size": "half", "config": {"device_id": plug_device, "curves": ["power"]}},
+        {"id": "c", "type": "weather", "size": "full", "config": {}}
+    ]});
+    db::set_dashboard(&db, home, "overview", None, &layout.to_string()).await.unwrap();
+    db::set_dashboard(&db, home, "mobile", None, &layout.to_string()).await.unwrap();
+
+    assert!(db::delete_source(&db, tv).await.unwrap());
+    for page in ["overview", "mobile"] {
+        let left: serde_json::Value = serde_json::from_str(&db::dashboard(&db, home, page, None).await.unwrap().unwrap()).unwrap();
+        let ids: Vec<&str> = left["blocks"].as_array().unwrap().iter().map(|b| b["id"].as_str().unwrap()).collect();
+        assert_eq!(ids, ["b", "c"], "{page}: the TV's block is gone, the others stay");
+    }
+    // A device gone from its source goes from the pages too.
+    db::delete_source_devices(&db, plug, &["switch:0".to_string()]).await.unwrap();
+    let left: serde_json::Value = serde_json::from_str(&db::dashboard(&db, home, "overview", None).await.unwrap().unwrap()).unwrap();
+    assert_eq!(left["blocks"].as_array().unwrap().len(), 1);
+}

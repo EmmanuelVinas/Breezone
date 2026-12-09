@@ -281,6 +281,16 @@ function look(
         tone: playing ? "text-primary" : null,
       }
     }
+    case "tv": {
+      const on = s.on === true
+      const words = (v: unknown) => (typeof v === "string" && v ? v : null)
+      return {
+        ...none,
+        text: on ? t("allumé") : t("en veille"),
+        value: on ? (words(s.app) ?? words(s.input)) : null,
+        tone: on ? "text-primary" : null,
+      }
+    }
     default: {
       // A kind this version does not know: what its traits' descriptors say sums it up.
       const p = num(s.power)
@@ -662,11 +672,12 @@ function DeviceBlock({ id, curve }: { id: number; curve?: string }) {
     }
   }
   if (curve) return <MeasureTile d={d} curve={curve} />
-  // A kind this version does not know, or a speaker: its controls as its traits describe them.
-  if (["other", "speaker"].includes(deviceType(d).id))
+  // A kind this version does not know, a speaker or a TV: its controls as its traits describe them.
+  if (["other", "speaker", "tv"].includes(deviceType(d).id))
     return (
-      <Card className="h-full rounded-3xl">
-        <CardContent className="grid gap-3">
+      <Card className="h-full min-w-0 rounded-3xl">
+        {/* One column that may shrink: a long name is cut, not the card. */}
+        <CardContent className="grid min-w-0 grid-cols-1 gap-3">
           <DeviceLine d={d} />
           <GenericControls d={d} />
         </CardContent>

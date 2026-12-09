@@ -1,0 +1,26 @@
+{
+  "trait": "media.tv",
+  "version": 1,
+  "revision": 0,
+  "label": {"fr": "Téléviseur", "en": "TV", "es": "Televisor"},
+  "state": [
+    {"name": "on", "type": "bool", "label": {"fr": "Allumé", "en": "On", "es": "Encendido"}},
+    {"name": "volume", "type": "integer", "unit": "%", "min": 0, "max": 100, "optional": true, "label": {"fr": "Volume", "en": "Volume", "es": "Volumen"}},
+    {"name": "muted", "type": "bool", "history": false, "optional": true, "label": {"fr": "Son coupé", "en": "Muted", "es": "Silenciado"}},
+    {"name": "input", "type": "string", "history": false, "optional": true, "values_from": "inputs", "label": {"fr": "Entrée", "en": "Input", "es": "Entrada"}},
+    {"name": "inputs", "type": "list", "history": false, "optional": true, "label": {"fr": "Entrées", "en": "Inputs", "es": "Entradas"}},
+    {"name": "app", "type": "string", "optional": true, "values_from": "apps", "label": {"fr": "Application", "en": "App", "es": "Aplicación"}},
+    {"name": "apps", "type": "list", "history": false, "optional": true, "label": {"fr": "Applications", "en": "Apps", "es": "Aplicaciones"}},
+    {"name": "channel", "type": "string", "history": false, "optional": true, "label": {"fr": "Chaîne", "en": "Channel", "es": "Canal"}},
+    {"name": "title", "type": "string", "history": false, "optional": true, "label": {"fr": "Programme", "en": "Programme", "es": "Programa"}},
+    {"name": "playing", "type": "bool", "history": false, "optional": true, "label": {"fr": "En lecture", "en": "Playing", "es": "Reproduciendo"}},
+    {"name": "model", "type": "string", "history": false, "optional": true, "label": {"fr": "Modèle", "en": "Model", "es": "Modelo"}}
+  ],
+  "actions": [
+    {"name": "set", "label": {"fr": "Régler", "en": "Set", "es": "Ajustar"}, "params": [{"name": "on", "type": "bool", "optional": true, "label": {"fr": "Allumé", "en": "On", "es": "Encendido"}}, {"name": "volume", "type": "integer", "unit": "%", "min": 0, "max": 100, "optional": true, "label": {"fr": "Volume", "en": "Volume", "es": "Volumen"}}, {"name": "muted", "type": "bool", "optional": true, "label": {"fr": "Son coupé", "en": "Muted", "es": "Silenciado"}}]},
+    {"name": "select_input", "label": {"fr": "Choisir l'entrée", "en": "Choose the input", "es": "Elegir la entrada"}, "params": [{"name": "input", "type": "string", "values_from": "inputs", "label": {"fr": "Entrée", "en": "Input", "es": "Entrada"}}]},
+    {"name": "launch_app", "label": {"fr": "Lancer une application", "en": "Launch an app", "es": "Abrir una aplicación"}, "params": [{"name": "app", "type": "string", "values_from": "apps", "label": {"fr": "Application", "en": "App", "es": "Aplicación"}}]},
+    {"name": "key", "label": {"fr": "Touche", "en": "Key", "es": "Tecla"}, "params": [{"name": "key", "type": "enum", "values": ["up", "down", "left", "right", "ok", "back", "home", "menu", "play_pause", "volume_up", "volume_down", "channel_up", "channel_down", "mute", "info"], "value_labels": {"up": {"fr": "Haut", "en": "Up", "es": "Arriba"}, "down": {"fr": "Bas", "en": "Down", "es": "Abajo"}, "left": {"fr": "Gauche", "en": "Left", "es": "Izquierda"}, "right": {"fr": "Droite", "en": "Right", "es": "Derecha"}, "ok": {"fr": "OK", "en": "OK", "es": "OK"}, "back": {"fr": "Retour", "en": "Back", "es": "Atrás"}, "home": {"fr": "Accueil", "en": "Home", "es": "Inicio"}, "menu": {"fr": "Menu", "en": "Menu", "es": "Menú"}, "play_pause": {"fr": "Lecture / pause", "en": "Play / pause", "es": "Reproducir / pausa"}, "volume_up": {"fr": "Volume +", "en": "Volume up", "es": "Volumen +"}, "volume_down": {"fr": "Volume −", "en": "Volume down", "es": "Volumen −"}, "channel_up": {"fr": "Chaîne +", "en": "Channel up", "es": "Canal +"}, "channel_down": {"fr": "Chaîne −", "en": "Channel down", "es": "Canal −"}, "mute": {"fr": "Son coupé", "en": "Mute", "es": "Silencio"}, "info": {"fr": "Infos", "en": "Info", "es": "Info"}}, "label": {"fr": "Touche", "en": "Key", "es": "Tecla"}}]}
+  ],
+  "ui": {"kind": "tv", "primary": "app", "card": [{"widget": "toggle", "field": "on", "action": "set", "param": "on"}, {"widget": "value", "field": "app"}, {"widget": "value", "field": "input"}, {"widget": "slider", "field": "volume", "action": "set", "param": "volume"}, {"widget": "remote", "action": "key", "param": "key"}], "detail": [{"widget": "toggle", "field": "on", "action": "set", "param": "on"}, {"widget": "value", "field": "title"}, {"widget": "value", "field": "channel"}, {"widget": "slider", "field": "volume", "action": "set", "param": "volume"}, {"widget": "toggle", "field": "muted", "action": "set", "param": "muted"}, {"widget": "remote", "action": "key", "param": "key"}, {"widget": "enum", "field": "app", "action": "launch_app", "param": "app"}, {"widget": "enum", "field": "input", "action": "select_input", "param": "input"}]}
+}
