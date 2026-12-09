@@ -1,5 +1,11 @@
 // English texts of the web UI, keyed by the French text (src/lib/i18n.ts).
 const en: Record<string, string> = {
+  "Coordinateur Zigbee": "Zigbee coordinator",
+  "Si le coordinateur a changé d'adresse, donnez la nouvelle : le réseau Zigbee et ses appareils sont gardés.":
+    "If the coordinator's address changed, give the new one: the Zigbee network and its devices are kept.",
+  "Changer l'adresse": "Change the address",
+  "Le Zigbee redémarre avec la nouvelle adresse.":
+    "Zigbee is starting again with the new address.",
   "Activer le Zigbee": "Turn Zigbee on",
   "Démarrage du Zigbee… cela peut prendre une minute.":
     "Starting Zigbee… this may take a minute.",
@@ -1003,7 +1009,6 @@ const en: Record<string, string> = {
   "Saisissez le code HomeKit à 8 chiffres : celui qui vient de s'afficher sur l'écran de l'appareil s'il en a un, sinon celui imprimé sur l'appareil ou sa notice. Rien ne change dans l'application du fabricant : vos équipements restent configurés comme aujourd'hui.":
     "Type the 8-digit HomeKit code: the one just shown on the device's screen if it has one, else the one printed on the device or its manual. Nothing changes in the manufacturer's app: your equipment stays set up as it is.",
   "Démarrage de l'appairage…": "Starting the pairing…",
-  "Code d'appairage": "Pairing code",
   Lumières: "Lights",
   "ne répond pas": "not answering",
   éteinte: "off",

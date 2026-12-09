@@ -203,6 +203,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/sources", get(sources::list).post(sources::create))
         .route("/api/sources/{id}", put(sources::update).delete(sources::delete))
         .route("/api/zigbee/setup", get(zigbee::get).post(zigbee::post))
+        .route("/api/zigbee/setup/coordinator", put(zigbee::move_coordinator))
         .route("/api/zwave/setup", get(zwave::get).post(zwave::post))
         .route("/api/mqtt/broker", get(mqtt::get).put(mqtt::put))
         .route("/api/sources/{id}/refresh", post(sources::refresh))

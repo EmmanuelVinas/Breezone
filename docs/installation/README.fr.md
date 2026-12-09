@@ -224,7 +224,7 @@ services:
       - radio_setup:/radio-setup
 
   radio:
-    image: ghcr.io/emmanuelvinas/breezone-radio:0.1.0
+    image: ghcr.io/emmanuelvinas/breezone-radio:0.1.1
     container_name: breezone-radio
     restart: unless-stopped
     environment:
@@ -253,7 +253,8 @@ Le `docker-compose.yml` complet du dépôt l'a déjà (service `radio`), sur le 
 Docker : ces deux variables n'y sont pas nécessaires.
 
 - **Zigbee** : *Réglages › Modules*, ajoutez Zigbee2MQTT, « Activer le Zigbee » : Breezone propose
-  les coordinateurs réseau qu'il trouve (SMLIGHT SLZB…), ou demande leur adresse.
+  les coordinateurs réseau qu'il trouve (SMLIGHT SLZB…), ou demande leur adresse. Si le
+  coordinateur change d'adresse, la nouvelle se donne dans la fiche du module, sans perdre le réseau.
 - **Z-Wave** : ajoutez MQTT, « Z-Wave (alpha) » : donnez le contrôleur, `/dev/…` pour une clé USB
   confiée au service `radio`, ou `tcp://adresse:port` pour un contrôleur sur le réseau (ser2net).
   Breezone allume son broker et ajoute le module MQTT ; les appareils s'ajoutent ensuite depuis le

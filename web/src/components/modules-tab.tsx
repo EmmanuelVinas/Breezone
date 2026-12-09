@@ -61,7 +61,10 @@ import { deviceType } from "@/lib/device-icons"
 import { GenericControls } from "@/components/generic-controls"
 import { Confirm } from "@/components/confirm"
 import { MqttBrokerCard, ZWaveSetupCard } from "@/components/mqtt-broker"
-import { ZigbeeSetupCard } from "@/components/zigbee-setup"
+import {
+  ZigbeeCoordinatorCard,
+  ZigbeeSetupCard,
+} from "@/components/zigbee-setup"
 import { AddNetworkDevice, NetworkView } from "@/components/network-view"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
@@ -1567,6 +1570,7 @@ function SourceDetail({
       {has(manifest, "schedules") && (
         <HardwareSchedulesCard sourceId={source.id} devices={devices} />
       )}
+      {mesh && host && <ZigbeeCoordinatorCard host={host} />}
       {manifest?.settings?.map((b, i) => (
         <SettingsBlock key={i} block={b} devices={devices} />
       ))}

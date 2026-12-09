@@ -6,6 +6,11 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The address of a Zigbee network coordinator can be changed from the module's page: the radio
+  container takes the new one and keeps the Zigbee network and its devices.
+
 ## [0.17.0] - 2026-12-09
 
 The first stable release of 0.17: everything of its betas below, above all Hoben pellet stoves
