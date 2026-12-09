@@ -64,6 +64,7 @@ const APPLIED: &[(&str, &str)] = &[
     ("0057_device_source_name.sql", "ae9647533f434a150afae30cd9d9259831c9968b6360886fbeab49139f93372e"),
     ("0058_web_theme.sql", "099646324f65558d44a9c4c795c143695dcf53561f9ca90677b68bebac64afa8"),
     ("0059_news_and_first_steps.sql", "48ce98d74270eb3e27e5e1a85d09ba9996b3c05b98513121f8f1284de1f8ad00"),
+    ("0060_plug_settings.sql", "832aa3763145d9d2de71b8ee79bd78acd90dabe742111febca885e76b89e29a2"),
 ];
 
 #[test]

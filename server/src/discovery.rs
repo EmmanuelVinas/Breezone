@@ -116,7 +116,7 @@ async fn reach(host: &str, port: u16) -> Reach {
 /// 3000: only answers carrying the Airzone signature (`mac` / `ws_type`, or HVAC zones) count.
 /// The WebServer's own description answers fast; the zones are only counted, briefly.
 pub async fn probe(host: &str, port: u16) -> Option<Found> {
-    if !is_open(host, port).await {
+    if reach(host, port).await != Reach::Open {
         return None;
     }
     let client = AirzoneClient::new(host, port);
@@ -364,7 +364,7 @@ pub async fn scan_products(subnet: &str, airzone_port: u16, quiet: &[std::net::I
     for t in tasks {
         if let Ok(Some((f, host))) = t.await {
             found.extend(f);
-            alive.extend(host.and_then(|h| h.parse().ok()));
+            alive.extend(host.and_then(|h| h.parse::<Ipv4Addr>().ok()));
         }
     }
     // Then the services announced by mDNS and the UDP hellos (hardware that answers only UDP): to
@@ -378,10 +378,8 @@ pub async fn scan_products(subnet: &str, airzone_port: u16, quiet: &[std::net::I
     hellos.extend(candidates.iter().flat_map(|c| c.udp.iter().filter_map(|u| Some((u.port, u.bytes()?)))));
     hellos.sort();
     hellos.dedup();
-    let (announced, heard) = tokio::join!(
-        crate::mdns::browse(&services.iter().map(String::as_str).collect::<Vec<_>>(), Duration::from_secs(2), &alive),
-        hello(&hellos, &listened, &alive, Duration::from_secs(2)),
-    );
+    let services: Vec<&str> = services.iter().map(String::as_str).collect();
+    let (announced, heard) = tokio::join!(crate::mdns::browse(&services, Duration::from_secs(2), &alive), hello(&hellos, &listened, &alive, Duration::from_secs(2)),);
     let probed: Vec<String> = found.iter().map(|p| ip_of(&p.host).to_string()).collect();
     // A Hue bridge (and others) also answers as a HomeKit accessory: the module that probed it is
     // better. An accessory answers once per interface: kept once.
