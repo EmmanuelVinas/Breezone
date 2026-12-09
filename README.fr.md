@@ -141,8 +141,9 @@ exemple) :
    dès que le Zigbee a démarré.
 
 Les coordinateurs ne sont trouvés seuls que si Breezone est sur le réseau de la machine
-(`network_mode: host`, avec alors `BREEZONE_ZIGBEE_HOST=127.0.0.1:8088` dans `.env`). Une adresse
-erronée se corrige pour l'instant en supprimant le volume `zigbee_data`. Vous pouvez aussi mettre
+(`network_mode: host`, avec alors `BREEZONE_ZIGBEE_HOST=127.0.0.1:8088` dans `.env`). Si le
+coordinateur change d'adresse, donnez la nouvelle dans la fiche du module (carte « Coordinateur
+Zigbee ») : le réseau et ses appareils sont gardés. Vous pouvez aussi mettre
 `ZIGBEE_COORDINATOR=<adresse>` dans `.env` ; le jeton est alors donné par
 `docker logs breezone-radio`.
 

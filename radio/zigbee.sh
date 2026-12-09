@@ -64,4 +64,48 @@ fi
 
 touch "$setup/configured"
 
-exec /app/zigbee2mqtt-rs --data "$data" --external-devices "$data/external"
+# The coordinator's address as configured, for Breezone to show (none for a USB stick).
+current() {
+    sed -n 's|^  port: tcp://\([A-Za-z0-9.:-]*\)$|\1|p' "$config" | head -n 1
+}
+
+# A new address left by Breezone (settings › Zigbee): only the port line changes, the network and
+# its key stay as they are.
+move() {
+    [ -f "$setup/move" ] || return 0
+    to=$(sed -n 's/^COORDINATOR=//p' "$setup/move" | head -n 1)
+    rm -f "$setup/move"
+    case $to in *:*) ;; *) to=$to:6638 ;; esac
+    case $to in
+        :* | *[!A-Za-z0-9.:-]*) echo "Zigbee: refused coordinator address: $to" >&2; return 0 ;;
+    esac
+    if [ -z "$(current)" ]; then
+        echo "Zigbee: the coordinator is not on the network, its address is left as it is." >&2
+        return 0
+    fi
+    umask 077
+    sed "s|^  port: tcp://.*\$|  port: tcp://$to|" "$config" > "$config.new" && mv "$config.new" "$config"
+    echo "Zigbee: coordinator now at $to."
+}
+
+child=
+trap 'if [ -n "$child" ]; then kill -TERM "$child" 2>/dev/null; wait "$child"; fi; exit 0' TERM INT
+while :; do
+    move
+    now=$(current)
+    printf 'COORDINATOR=%s\n' "$now" > "$setup/coordinator.new" && mv "$setup/coordinator.new" "$setup/coordinator"
+    /app/zigbee2mqtt-rs --data "$data" --external-devices "$data/external" &
+    child=$!
+    # zigbee2mqtt-rs waits for its coordinator without end: a new address is watched for meanwhile.
+    while kill -0 "$child" 2>/dev/null && [ ! -f "$setup/move" ]; do
+        sleep 2 &
+        wait $!
+    done
+    if [ ! -f "$setup/move" ]; then
+        wait "$child"
+        exit $?
+    fi
+    kill -TERM "$child" 2>/dev/null
+    wait "$child" || true
+    child=
+done

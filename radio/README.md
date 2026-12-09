@@ -27,6 +27,14 @@ interface is then in `docker logs breezone-radio`), `ZWAVE_SERIAL=<port>` with `
 
 A USB stick is given to the `radio` service with `devices` in `docker-compose.yml`.
 
+## Moving the Zigbee coordinator
+
+When a network coordinator changes address, Breezone (the module's page) leaves `zigbee/move`
+(`COORDINATOR=host[:port]`) in the shared folder. `zigbee.sh` watches for it, stops zigbee2mqtt-rs,
+rewrites the `port: tcp://…` line of `configuration.yaml` alone and starts it again: the network and
+its key are kept. It also leaves `zigbee/coordinator`, the address in use (empty for a USB stick,
+which has nothing to move).
+
 ## The networks' keys
 
 Each configuration is written once and holds the key of its network: `configuration.yaml` in the

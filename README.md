@@ -135,8 +135,9 @@ From a clone of the `alpha-gde` branch, with a network coordinator (such as a SM
    has started.
 
 Coordinators are only found by themselves when Breezone is on the host network
-(`network_mode: host`, then with `BREEZONE_ZIGBEE_HOST=127.0.0.1:8088` in `.env`). For now a wrong
-address is fixed by removing the `zigbee_data` volume. You can also set
+(`network_mode: host`, then with `BREEZONE_ZIGBEE_HOST=127.0.0.1:8088` in `.env`). If the
+coordinator's address changes, give the new one in the module's page (« Zigbee coordinator » card):
+the network and its devices are kept. You can also set
 `ZIGBEE_COORDINATOR=<address>` in `.env`; the token is then given by `docker logs breezone-radio`.
 
 Not yet tried with a real coordinator. Details in [radio/README.md](radio/README.md).

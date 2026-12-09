@@ -7,6 +7,13 @@ import { errorText } from "@/lib/format"
 import { t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 
 /** Turns Zigbee on in the radio container: pick the coordinator, wait for it to start, add the module. */
@@ -127,5 +134,73 @@ export function ZigbeeSetupCard({
         </form>
       )}
     </div>
+  )
+}
+
+/** The coordinator moved (new address or port): the container takes the new one and keeps its network. */
+export function ZigbeeCoordinatorCard({ host }: { host: string }) {
+  const qc = useQueryClient()
+  const setup = useQuery({
+    queryKey: ["zigbee-setup"],
+    queryFn: api.zigbeeSetup,
+    refetchOnWindowFocus: false,
+    refetchInterval: (q) => (q.state.data?.moving ? 3000 : false),
+  })
+  const [typed, setTyped] = useState<string>()
+  const move = useMutation({
+    mutationFn: (to: string) => api.moveZigbeeCoordinator(to),
+    onSuccess: (s) => {
+      qc.setQueryData(["zigbee-setup"], s)
+      setTyped(undefined)
+      toast.success(t("Le Zigbee redémarre avec la nouvelle adresse."))
+    },
+    onError: (e) => toast.error(errorText(e)),
+  })
+  const data = setup.data
+  // Only the module of this radio container, with a coordinator on the network.
+  if (!data?.configured || !data.coordinator || data.host !== host) return null
+  const value = typed ?? data.coordinator
+  return (
+    <Card className="rounded-3xl">
+      <CardHeader>
+        <CardTitle>{t("Coordinateur Zigbee")}</CardTitle>
+        <CardDescription>
+          {t(
+            "Si le coordinateur a changé d'adresse, donnez la nouvelle : le réseau Zigbee et ses appareils sont gardés."
+          )}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          className="flex flex-wrap gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            move.mutate(value.trim())
+          }}
+        >
+          <Input
+            className="min-w-40 flex-1 font-mono"
+            value={value}
+            aria-label={t("Adresse du coordinateur")}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+          <Button
+            type="submit"
+            variant="outline"
+            disabled={
+              data.moving ||
+              move.isPending ||
+              !value.trim() ||
+              value.trim() === data.coordinator
+            }
+          >
+            {(data.moving || move.isPending) && (
+              <Loader2 className="animate-spin" />
+            )}
+            {t("Changer l'adresse")}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   )
 }

@@ -51,7 +51,7 @@ services:
   # configuration (see radio/README.md). A coordinator or controller on the network needs nothing more; a USB stick needs
   # `devices`.
   radio:
-    image: ${RADIO_IMAGE:-ghcr.io/emmanuelvinas/breezone-radio}:${RADIO_VERSION:-0.1.0}
+    image: ${RADIO_IMAGE:-ghcr.io/emmanuelvinas/breezone-radio}:${RADIO_VERSION:-0.1.1}
     container_name: breezone-radio
     restart: unless-stopped
     environment:
