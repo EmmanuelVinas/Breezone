@@ -374,6 +374,13 @@ class Hub(
         }
     }
 
+    /** Changes some settings of a device; the new view replaces the old one at once. */
+    suspend fun updateDevice(serverId: String, id: Long, fields: JsonObject): Boolean {
+        val after = attempt(serverId) { updateDevice(id, fields) } ?: return false
+        updateDevices(serverId) { d -> d.copy(devices = d.devices.map { if (it.id == after.id) after else it }) }
+        return true
+    }
+
     /** A call to a server whose failure is said in [messages] (null then). */
     suspend fun <T> attempt(serverId: String, call: suspend BreezoneApi.() -> T): T? {
         val api = apis[serverId] ?: return null

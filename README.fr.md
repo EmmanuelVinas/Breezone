@@ -62,7 +62,8 @@ Ouvrez une issue.
 
 - **Une page par type d'appareil** : climatisation (zones, consigne, mode, ventilation, veille,
   groupes), lumières (intensité, blanc, couleurs, scènes Hue), volets (ouvrir, fermer, position),
-  énergie (la maison en ce moment, la journée, usage par usage), solaire (chaque panneau), recharge,
+  prises et télécommandes (ce qui est branché, minuterie, arrêt de sécurité, prises jamais éteintes par
+  les scènes, favoris), énergie (la maison en ce moment, la journée, usage par usage), solaire (chaque panneau), recharge,
   ventilation.
 - **Pièces** : les mêmes pièces pour tous les modules ; celles des applications Hue et Renson peuvent
   être reprises telles quelles.

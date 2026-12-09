@@ -160,7 +160,7 @@ function TimerIcon({
 }
 
 /** "dans 1 h 58", refreshed every 30 s. */
-function useCountdown(ts: number) {
+export function useCountdown(ts: number) {
   const [now, setNow] = useState(() => Date.now() / 1000)
   useEffect(() => {
     const tick = setInterval(() => setNow(Date.now() / 1000), 30_000)

@@ -91,6 +91,7 @@ import com.breezone.app.ui.screens.LightsScreen
 import com.breezone.app.ui.screens.SettingsScreen
 import com.breezone.app.ui.screens.ShutterScreen
 import com.breezone.app.ui.screens.ShuttersScreen
+import com.breezone.app.ui.screens.PlugScreen
 import com.breezone.app.ui.screens.PlugsScreen
 import com.breezone.app.ui.screens.SolarScreen
 import com.breezone.app.ui.screens.VentilationRoomScreen
@@ -121,6 +122,7 @@ import org.koin.compose.koinInject
 @Serializable data class ShuttersRoute(val serverId: String)
 @Serializable data class PlugsRoute(val serverId: String)
 @Serializable data class ShutterRoute(val serverId: String, val deviceId: Long)
+@Serializable data class PlugRoute(val serverId: String, val deviceId: Long)
 @Serializable data class VentilationRoute(val serverId: String)
 @Serializable data class VentilationRoomRoute(val serverId: String, val deviceId: Long)
 @Serializable data class CamerasRoute(val serverId: String)
@@ -222,6 +224,7 @@ fun App() {
                 when (d.deviceKind) {
                     DeviceKind.Light -> nav.navigate(LightRoute(serverId, d.id))
                     DeviceKind.Shutter, DeviceKind.Window, DeviceKind.Door -> nav.navigate(ShutterRoute(serverId, d.id))
+                    DeviceKind.Switch -> nav.navigate(PlugRoute(serverId, d.id))
                     DeviceKind.RoomAir -> nav.navigate(VentilationRoomRoute(serverId, d.id))
                     DeviceKind.Camera -> if (d.stateAs(CameraState.serializer())?.live == true) nav.navigate(CameraLiveRoute(serverId, d.id)) else c?.let { switchTo(nav, AppPage.Cameras.route(it)) }
                     DeviceKind.Climate -> d.zoneRef()?.let { (sys, zone) -> d.installationId?.let { nav.navigate(ZoneRoute(serverId, it, sys, zone)) } }
@@ -310,6 +313,10 @@ fun App() {
                     composable<PlugsRoute> { entry ->
                         val r = entry.toRoute<PlugsRoute>()
                         PlugsScreen(r.serverId, layoutOf(r.serverId), homeNav(r.serverId), onBack = null)
+                    }
+                    composable<PlugRoute> { entry ->
+                        val r = entry.toRoute<PlugRoute>()
+                        PlugScreen(r.serverId, r.deviceId, onBack = { nav.popBackStack() })
                     }
                     composable<ShutterRoute> { entry ->
                         val r = entry.toRoute<ShutterRoute>()

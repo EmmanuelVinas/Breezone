@@ -317,7 +317,7 @@ pub async fn run_due(state: &AppState) {
                 } else {
                     let mut out = vec![];
                     for id in members {
-                        let r = crate::devices::act(state, id, &input, &who).await;
+                        let r = crate::devices::act_unless_kept(state, id, &input, &who).await;
                         out.push(ActionResult { ok: r.is_ok(), error: r.err().map(|e| e.message) });
                     }
                     out

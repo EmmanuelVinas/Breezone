@@ -241,6 +241,14 @@ export type DeviceView = {
   state: Record<string, unknown> | null
   /** This user may drive it. */
   can_control: boolean
+  /** Plugs: what is plugged in: light, heater, fan, appliance, media, pump, fridge or other (light: also shown with the lights). */
+  usage: string | null
+  /** Plugs: left on by « all off », the scenes and the automations. */
+  keep_on: boolean
+  /** Plugs: switched off after so many minutes on without a break. */
+  auto_off: number | null
+  /** A switch on the home. */
+  favorite: boolean
 }
 
 /** An Airzone installation, with its zones. */

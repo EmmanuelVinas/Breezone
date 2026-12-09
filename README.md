@@ -61,7 +61,8 @@ Modbus SunSpec inverters, EZVIZ cameras, garden watering… A common device is m
 ## Features
 
 - **A page per kind of device**: climate (zones, setpoint, mode, fan speed, sleep, groups), lights
-  (brightness, white, colours, Hue scenes), shutters (open, close, position), energy (the home now,
+  (brightness, white, colours, Hue scenes), shutters (open, close, position), plugs and remotes (what is plugged in, a timer,
+  a safety stop, plugs never switched off by scenes, favourites), energy (the home now,
   the day, use by use), solar (each panel), charging, ventilation.
 - **Rooms**: the same rooms for every module; those of the Hue and Renson apps can be taken as they
   are.

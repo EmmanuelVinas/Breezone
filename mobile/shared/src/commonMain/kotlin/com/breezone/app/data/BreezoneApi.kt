@@ -298,6 +298,10 @@ class BreezoneApi(
 
     suspend fun deleteRoutine(id: Long) = callUnit(HttpMethod.Delete, "/api/routines/$id")
     suspend fun runRoutine(id: Long): RunResult = call(HttpMethod.Post, "/api/routines/$id/run")
+    /** Changes some of a device's settings: only the fields given (`null` clears one). */
+    suspend fun updateDevice(id: Long, fields: JsonObject): DeviceView =
+        call(HttpMethod.Put, "/api/devices/$id", FzJson.encodeToString(JsonObject.serializer(), fields))
+
     suspend fun timers(): List<Timer> = call(HttpMethod.Get, "/api/timers")
     suspend fun createTimer(input: TimerInput): Timer =
         call(HttpMethod.Post, "/api/timers", FzJson.encodeToString(TimerInput.serializer(), input))

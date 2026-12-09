@@ -1952,6 +1952,10 @@ mod tests {
             available: true,
             state: serde_json::Value::Null,
             can_control: true,
+            usage: None,
+            keep_on: false,
+            auto_off: None,
+            favorite: false,
         };
         let kinds = vec!["speaker".to_string()];
         assert!(may_drive("ambiance", &kinds, &device("sonos", "media.player", &["media.player@1"], Some(3))));

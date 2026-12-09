@@ -553,6 +553,10 @@ mod tests {
             available: true,
             state: serde_json::Value::Null,
             can_control: true,
+            usage: None,
+            keep_on: false,
+            auto_off: None,
+            favorite: false,
         };
         let rooms = HashMap::from([(7, "Buanderie".to_string())]);
         let m = measures(&[plug(1, Some("Lave-linge"), Some(7)), plug(2, None, Some(7)), plug(3, None, None)], &rooms);

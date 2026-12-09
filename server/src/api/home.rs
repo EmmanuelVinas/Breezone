@@ -95,6 +95,18 @@ pub struct DeviceInput {
     /// Its name on the energy page (empty or null: that of what it measures).
     #[serde(default, deserialize_with = "present")]
     pub energy_label: Option<Option<String>>,
+    /// Plugs only: what is plugged in (one of `USAGES`, null: nothing said).
+    #[serde(default, deserialize_with = "present")]
+    pub usage: Option<Option<String>>,
+    /// Plugs only: left on by « all off », the scenes and the automations.
+    #[serde(default)]
+    pub keep_on: Option<bool>,
+    /// Plugs only: minutes on before it is switched off (null: never).
+    #[serde(default, deserialize_with = "present")]
+    pub auto_off: Option<Option<i64>>,
+    /// A switch on the home.
+    #[serde(default)]
+    pub favorite: Option<bool>,
 }
 
 /// Names a device and puts it in a room: like renaming a zone, it needs the right to edit the zones
@@ -161,6 +173,23 @@ pub async fn update_device(State(state): State<AppState>, user: AuthUser, Path(i
     if let Some(label) = &input.energy_label {
         let label: Option<String> = label.as_deref().map(str::trim).filter(|l| !l.is_empty()).map(|l| l.chars().take(60).collect());
         db::set_energy_label(&state.db, id, label.as_deref()).await?;
+    }
+    if input.usage.is_some() || input.keep_on.is_some() || input.auto_off.is_some() || input.favorite.is_some() {
+        let usage = input.usage.clone().unwrap_or(device.usage.clone()).filter(|u| !u.is_empty());
+        let keep_on = input.keep_on.unwrap_or(device.keep_on);
+        let auto_off = input.auto_off.unwrap_or(device.auto_off);
+        let favorite = input.favorite.unwrap_or(device.favorite);
+        if usage.as_deref().is_some_and(|u| !devices::USAGES.contains(&u)) {
+            return Err(ApiError::bad_request("unknown usage"));
+        }
+        if auto_off.is_some_and(|m| !(1..=devices::AUTO_OFF_MAX).contains(&m)) {
+            return Err(ApiError::bad_request(format!("auto_off: 1 to {} minutes", devices::AUTO_OFF_MAX)));
+        }
+        let relay = devices::get(&state, id).await?.is_some_and(|d| d.has_trait("switch.relay@1"));
+        if !relay && (usage.is_some() || keep_on || auto_off.is_some()) {
+            return Err(ApiError::bad_request("only a plug or a relay has a usage, a lock or a safety stop"));
+        }
+        db::set_plug_settings(&state.db, id, usage.as_deref(), keep_on, auto_off, favorite).await?;
     }
     // One grid for the whole home: the one that was becomes what fills its gaps, Linky too.
     if role == Some("grid") {

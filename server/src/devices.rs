@@ -47,6 +47,14 @@ pub struct DeviceView {
     pub state: Value,
     /// The user who asked may drive it (set by [`for_user`]; `true` inside the server).
     pub can_control: bool,
+    /// What a plug feeds: one of [`USAGES`] (« light » also shows it with the lights).
+    pub usage: Option<String>,
+    /// Left on by « all off », the scenes and the automations.
+    pub keep_on: bool,
+    /// Switched off after so many minutes on without a break.
+    pub auto_off: Option<i64>,
+    /// A switch on the home.
+    pub favorite: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -61,6 +69,18 @@ impl DeviceView {
     pub fn has_trait(&self, id: &str) -> bool {
         self.traits.iter().any(|t| t == id)
     }
+}
+
+/// What a plug may feed (its icon; « light » also shows it with the lights).
+pub const USAGES: &[&str] = &["light", "heater", "fan", "appliance", "media", "pump", "fridge", "other"];
+
+/// The longest a safety stop waits (a day).
+pub const AUTO_OFF_MAX: i64 = 24 * 60;
+
+/// An action a device kept on is spared from when it does not come from its own controls: a relay
+/// switched off.
+pub fn spared(view: &DeviceView, input: &ActionInput) -> bool {
+    view.keep_on && input.trait_name == "switch.relay" && input.action == "set" && input.params.get("on") == Some(&Value::Bool(false))
 }
 
 /// Roles of an energy measure.
@@ -111,6 +131,10 @@ fn view(d: db::Device, zone: Option<&ZoneView>, from_source: Option<&SourceDevic
         measures: Measures { device_id: d.measures_device_id, room_id: d.measures_room_id, label: d.energy_label.clone() },
         position: d.position,
         can_control: true,
+        usage: d.usage.clone(),
+        keep_on: d.keep_on,
+        auto_off: d.auto_off,
+        favorite: d.favorite,
         kind: d.kind,
         source: d.source,
     };
@@ -370,6 +394,16 @@ pub async fn apply(state: &AppState, view: &DeviceView, input: &ActionInput, act
 /// checked by the caller.
 pub async fn act(state: &AppState, id: i64, input: &ActionInput, actor: &str) -> ApiResult<()> {
     let view = get(state, id).await?.ok_or_else(|| ApiError::not_found("device not found"))?;
+    check_action(&view, input)?;
+    apply(state, &view, input, actor).await
+}
+
+/// Like [`act`], for what drives many devices at once (a scene, a group): a device kept on stays on.
+pub async fn act_unless_kept(state: &AppState, id: i64, input: &ActionInput, actor: &str) -> ApiResult<()> {
+    let view = get(state, id).await?.ok_or_else(|| ApiError::not_found("device not found"))?;
+    if spared(&view, input) {
+        return Ok(());
+    }
     check_action(&view, input)?;
     apply(state, &view, input, actor).await
 }

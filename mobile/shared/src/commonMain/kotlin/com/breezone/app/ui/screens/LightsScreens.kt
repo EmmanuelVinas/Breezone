@@ -112,13 +112,17 @@ private fun describe(s: LightState): String = when {
 
 /** Sets a light: what is asked shows at once (a white asked turns its colour mode to white). */
 internal fun Hub.setLight(serverId: String, d: DeviceView, params: JsonObject) =
-    act(serverId, d, "light", "set", params, optimistic = if ("color_temp" in params) JsonObject(params + ("mode" to JsonPrimitive("white"))) else params)
+    if (d.isLampPlug) {
+        act(serverId, d, "switch.relay", "set", params, optimistic = params)
+    } else {
+        act(serverId, d, "light", "set", params, optimistic = if ("color_temp" in params) JsonObject(params + ("mode" to JsonPrimitive("white"))) else params)
+    }
 
 /** The scenes of the lights, and all of them off at once. */
 @Composable
 internal fun LightScenesRow(serverId: String, data: ServerDevices) {
     val hub = koinInject<Hub>()
-    val on = data.withTrait(TraitIds.LIGHT).filter { it.available && it.stateAs(LightState.serializer())?.on == true }
+    val on = data.lights().filter { it.available && it.stateAs(LightState.serializer())?.on == true }
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(data.scenes, key = { "${it.sourceId}/${it.id}" }) { scene ->
             AssistChip(
@@ -129,7 +133,7 @@ internal fun LightScenesRow(serverId: String, data: ServerDevices) {
         }
         item(key = "all-off") {
             AssistChip(
-                onClick = { on.filter { it.usable }.forEach { hub.setLight(serverId, it, buildJsonObject { put("on", false) }) } },
+                onClick = { on.filter { it.usable && !it.keepOn }.forEach { hub.setLight(serverId, it, buildJsonObject { put("on", false) }) } },
                 enabled = on.any { it.usable },
                 label = { Text(stringResource(Res.string.lights_all_off)) },
                 leadingIcon = { Icon(FzIcons.Power, null, Modifier.size(16.dp)) },
@@ -153,7 +157,7 @@ internal fun LightRoomCard(serverId: String, room: Room?, list: List<DeviceView>
             Switch(
                 checked = lit > 0,
                 enabled = reachable.isNotEmpty(),
-                onCheckedChange = { on -> reachable.forEach { hub.setLight(serverId, it, buildJsonObject { put("on", on) }) } },
+                onCheckedChange = { on -> reachable.filter { on || !it.keepOn }.forEach { hub.setLight(serverId, it, buildJsonObject { put("on", on) }) } },
                 modifier = Modifier.padding(start = 10.dp),
             )
         },
@@ -166,7 +170,7 @@ internal fun LightRoomCard(serverId: String, room: Room?, list: List<DeviceView>
 fun LightsScreen(serverId: String, installationId: Long?, nav: HomeNav, onBack: (() -> Unit)?) {
     val hub = koinInject<Hub>()
     val data = installationDevices(serverId, installationId)
-    val lights = data.withTrait(TraitIds.LIGHT)
+    val lights = data.lights()
     val on = lights.filter { it.available && it.stateAs(LightState.serializer())?.on == true }
     PageBoard(
         serverId = serverId,
@@ -177,7 +181,7 @@ fun LightsScreen(serverId: String, installationId: Long?, nav: HomeNav, onBack: 
         onBack = onBack,
         nav = nav,
         generated = { ctx ->
-            val list = ctx.server.withTrait(TraitIds.LIGHT)
+            val list = ctx.server.lights()
             listOf(fixedBlock("scenes", BlockTypes.LIGHT_SCENES)) +
                 groupByRoom(list, ctx.rooms).map { (room, _) -> fixedBlock("room-${room?.id}", BlockTypes.LIGHT_ROOM, config = mapOf("room_id" to (room?.id?.let(::JsonPrimitive) ?: JsonNull))) }
         },

@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNamingStrategy
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -172,6 +173,9 @@ data class Timer(
     val kind get() = target["kind"]?.jsonPrimitive?.contentOrNull
     val sceneId get() = target["routine_id"]?.jsonPrimitive?.longOrNull?.takeIf { kind == "scene" }
     val installationId get() = target["installation_id"]?.jsonPrimitive?.longOrNull
+    val deviceId get() = target["device_id"]?.jsonPrimitive?.longOrNull?.takeIf { kind == "device" }
+    /** What a timer on a relay does: true switches it on, false off, null anything else. */
+    val switchesOn get() = (target["params"] as? JsonObject)?.get("on")?.jsonPrimitive?.booleanOrNull
 }
 
 @Serializable

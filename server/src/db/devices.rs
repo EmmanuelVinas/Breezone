@@ -60,6 +60,14 @@ pub struct Device {
     pub measures_room_id: Option<i64>,
     /// The name of a consumption measure on the energy page, when not that of what it measures.
     pub energy_label: Option<String>,
+    /// What a plug feeds (see [`crate::devices::USAGES`]).
+    pub usage: Option<String>,
+    /// Left on by « all off », the scenes and the automations.
+    pub keep_on: bool,
+    /// Switched off after so many minutes on without a break.
+    pub auto_off: Option<i64>,
+    /// A switch on the home.
+    pub favorite: bool,
 }
 
 /// The home has one measure of the whole of it at the grid: the others become what fills its gaps.
@@ -76,6 +84,23 @@ pub async fn has_grid_measure(db: &Db) -> sqlx::Result<bool> {
 pub async fn set_device_role(db: &Db, id: i64, role: Option<&str>, device: Option<i64>, room: Option<i64>) -> sqlx::Result<()> {
     sqlx::query("UPDATE devices SET role = ?, measures_device_id = ?, measures_room_id = ? WHERE id = ?").bind(role).bind(device).bind(room).bind(id).execute(db).await?;
     Ok(())
+}
+
+pub async fn set_plug_settings(db: &Db, id: i64, usage: Option<&str>, keep_on: bool, auto_off: Option<i64>, favorite: bool) -> sqlx::Result<()> {
+    sqlx::query("UPDATE devices SET usage = ?, keep_on = ?, auto_off = ?, favorite = ? WHERE id = ?")
+        .bind(usage)
+        .bind(keep_on)
+        .bind(auto_off)
+        .bind(favorite)
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// The devices switched off after a while on: `(id, minutes)`.
+pub async fn auto_off_devices(db: &Db) -> sqlx::Result<Vec<(i64, i64)>> {
+    sqlx::query_as("SELECT id, auto_off FROM devices WHERE auto_off IS NOT NULL").fetch_all(db).await
 }
 
 pub async fn set_energy_label(db: &Db, id: i64, label: Option<&str>) -> sqlx::Result<()> {

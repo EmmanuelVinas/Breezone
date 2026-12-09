@@ -287,6 +287,9 @@ pub(super) fn undo(trait_name: &str, action: &str, keys: &[String], before: &Map
 
 pub(super) async fn apply(state: &AppState, ctx: &Context, device_id: i64, input: &ActionInput, actor: &str) -> ApiResult<()> {
     let view = ctx.device(device_id).ok_or_else(|| ApiError::not_found("device not found"))?;
+    if devices::spared(view, input) {
+        return Ok(());
+    }
     devices::check_action(view, input)?;
     devices::apply(state, view, input, actor).await
 }

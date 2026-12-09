@@ -30,6 +30,7 @@ import { Switch } from "@/components/ui/switch"
 import { errorText } from "@/lib/format"
 import { glow, kelvinColor } from "@/lib/light-color"
 import { hasSettings, panelLight } from "@/lib/light-panel"
+import { isLampPlug } from "@/lib/plug-usage"
 
 /** The state of a light, as `light@1` describes it. */
 type LightState = {
@@ -77,16 +78,20 @@ const SWATCHES = [
   "#f783ac",
 ]
 
+/** The trait a light is switched with: its own, or the relay of a plug said to feed a lamp. */
+const lightTrait = (d: DeviceView) =>
+  d.traits.includes("light@1") ? "light" : "switch.relay"
+
 function useSet() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({
-      id,
+      light,
       params,
     }: {
-      id: number
+      light: DeviceView
       params: Record<string, unknown>
-    }) => api.act(id, "light", "set", params),
+    }) => api.act(light.id, lightTrait(light), "set", params),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["devices"] }),
     onError: (e) => toast.error(errorText(e)),
   })
@@ -152,9 +157,7 @@ export function LightCard({
             disabled={!canDrive || !light.available}
             loading={set.isPending}
             onClick={(e) => e.stopPropagation()}
-            onCheckedChange={(on) =>
-              set.mutate({ id: light.id, params: { on } })
-            }
+            onCheckedChange={(on) => set.mutate({ light, params: { on } })}
             aria-label={light.name}
           />
         </div>
@@ -172,7 +175,7 @@ export function LightCard({
               onValueChange={([v]) => setDraft(v)}
               onValueCommit={([v]) =>
                 set.mutate(
-                  { id: light.id, params: { brightness: v } },
+                  { light, params: { brightness: v } },
                   { onSettled: () => setDraft(null) }
                 )
               }
@@ -464,7 +467,7 @@ function sceneRoom(scene: SceneView, lights: DeviceView[]) {
   return rooms.size === 1 ? only : null
 }
 
-const isLight = (d: DeviceView) => d.traits.includes("light@1")
+const isLight = (d: DeviceView) => d.traits.includes("light@1") || isLampPlug(d)
 
 /** The scenes over several rooms (or with no light known here): shown above the rooms. */
 export function wideScenes(scenes: SceneView[], lights: DeviceView[]) {
@@ -479,9 +482,12 @@ export function wideScenes(scenes: SceneView[], lights: DeviceView[]) {
 function useSwitchMany() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (input: { ids: number[]; on: boolean }) =>
+    mutationFn: (input: { lights: DeviceView[]; on: boolean }) =>
       Promise.all(
-        input.ids.map((id) => api.act(id, "light", "set", { on: input.on }))
+        input.lights
+          // A plug kept on (a lamp that must stay lit) stays on.
+          .filter((d) => input.on || !d.keep_on)
+          .map((d) => api.act(d.id, lightTrait(d), "set", { on: input.on }))
       ),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["devices"] }),
     onError: (e) => toast.error(errorText(e)),
@@ -522,9 +528,7 @@ export function LightRoomBlock({ room }: { room: number | null }) {
             variant="ghost"
             size="sm"
             disabled={!drivable.length || many.isPending}
-            onClick={() =>
-              many.mutate({ ids: drivable.map((d) => d.id), on: true })
-            }
+            onClick={() => many.mutate({ lights: drivable, on: true })}
           >
             <Power /> {t("Tout allumer")}
           </Button>
@@ -532,9 +536,7 @@ export function LightRoomBlock({ room }: { room: number | null }) {
             variant="ghost"
             size="sm"
             disabled={!drivable.length || many.isPending}
-            onClick={() =>
-              many.mutate({ ids: drivable.map((d) => d.id), on: false })
-            }
+            onClick={() => many.mutate({ lights: drivable, on: false })}
           >
             {t("Tout éteindre")}
           </Button>
@@ -638,9 +640,7 @@ export function LightsPage() {
             variant="outline"
             size="sm"
             disabled={many.isPending || lit.length === 0}
-            onClick={() =>
-              many.mutate({ ids: lit.map((d) => d.id), on: false })
-            }
+            onClick={() => many.mutate({ lights: lit, on: false })}
           >
             <Power /> {t("Tout éteindre")}
           </Button>

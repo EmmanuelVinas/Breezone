@@ -2,33 +2,61 @@ package com.breezone.app.ui.screens
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.breezone.app.data.BlockTypes
+import com.breezone.app.data.DeviceHistory
 import com.breezone.app.data.DeviceView
 import com.breezone.app.data.EnergyPowerState
 import com.breezone.app.data.Hub
 import com.breezone.app.data.MobilePages
+import com.breezone.app.data.ServerDevices
 import com.breezone.app.data.SwitchRelayState
+import com.breezone.app.data.Timer
+import com.breezone.app.data.TimerInput
 import com.breezone.app.data.TraitIds
 import com.breezone.app.data.fixedBlock
 import com.breezone.app.resources.*
+import com.breezone.app.ui.clock
+import com.breezone.app.ui.components.CommandIndicator
 import com.breezone.app.ui.components.DeviceGroupCard
+import com.breezone.app.ui.components.Sparkline
 import com.breezone.app.ui.components.groupByRoom
 import com.breezone.app.ui.home.DeviceEntry
 import com.breezone.app.ui.home.DeviceKind
@@ -39,11 +67,15 @@ import com.breezone.app.ui.home.PageBoard
 import com.breezone.app.ui.home.deviceKind
 import com.breezone.app.ui.home.installationDevices
 import com.breezone.app.ui.icons.FzIcons
+import com.breezone.app.ui.theme.Fz
 import com.breezone.app.ui.theme.TempStyle
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -72,9 +104,9 @@ fun isOn(d: DeviceView) = d.available && d.stateAs(SwitchRelayState.serializer()
 
 private fun power(d: DeviceView) = if (isOn(d)) d.stateAs(EnergyPowerState.serializer())?.power ?: 0.0 else 0.0
 
+/** Switches the plugs off, but those kept on: a box or a freezer is left alone. */
 private fun Hub.turnOff(serverId: String, plugs: List<DeviceView>) {
-    val off = buildJsonObject { put("on", false) }
-    plugs.filter { it.usable && isOn(it) }.forEach { act(serverId, it, "switch.relay", "set", off, optimistic = off) }
+    plugs.filter { it.usable && isOn(it) && !it.keepOn }.forEach { setRelay(serverId, it, false) }
 }
 
 @Composable
@@ -186,5 +218,237 @@ fun PlugsScreen(serverId: String, installationId: Long?, nav: HomeNav, onBack: (
                 if (data.loaded && data.modules.none(::isPlugsDevice)) item(key = "empty", contentType = "note") { SectionCard { Muted(stringResource(Res.string.plugs_empty)) } }
             },
         )
+    }
+}
+
+/** What can be plugged in, as the server names it, with its label and icon. */
+enum class PlugUsage(val id: String, val label: StringResource, val icon: ImageVector) {
+    Light("light", Res.string.plug_usage_light, FzIcons.Lamp),
+    Heater("heater", Res.string.plug_usage_heater, FzIcons.Heater),
+    Fan("fan", Res.string.plug_usage_fan, FzIcons.Fan),
+    Appliance("appliance", Res.string.plug_usage_appliance, FzIcons.WashingMachine),
+    Media("media", Res.string.plug_usage_media, FzIcons.Tv),
+    Pump("pump", Res.string.plug_usage_pump, FzIcons.Droplets),
+    Fridge("fridge", Res.string.plug_usage_fridge, FzIcons.Refrigerator),
+    Other("other", Res.string.plug_usage_other, FzIcons.Plug),
+}
+
+fun plugIcon(d: DeviceView): ImageVector = PlugUsage.entries.firstOrNull { it.id == d.usage }?.icon ?: FzIcons.Power
+
+fun Hub.setRelay(serverId: String, d: DeviceView, on: Boolean) {
+    val p = buildJsonObject { put("on", on) }
+    act(serverId, d, "switch.relay", "set", p, optimistic = p)
+}
+
+/** Switches a plug; one kept on asks first before going off. */
+@Composable
+fun rememberRelaySwitch(hub: Hub, serverId: String, d: DeviceView): (Boolean) -> Unit {
+    var asking by remember { mutableStateOf(false) }
+    if (asking) {
+        ConfirmDialog(
+            title = stringResource(Res.string.plug_off_confirm_title, d.name),
+            confirm = stringResource(Res.string.plug_off_confirm),
+            text = stringResource(Res.string.plug_off_confirm_text),
+            onConfirm = {
+                asking = false
+                hub.setRelay(serverId, d, false)
+            },
+            onDismiss = { asking = false },
+        )
+    }
+    return { on -> if (!on && d.keepOn) asking = true else hub.setRelay(serverId, d, on) }
+}
+
+/** The plugs set as favourites, each with its switch. */
+@Composable
+internal fun FavoritesCard(ctx: HomeContext) {
+    val list = ctx.server.modules.filter { it.favorite }.sortedBy { it.position }
+    if (list.isEmpty()) return
+    DeviceGroupCard(stringResource(Res.string.block_favorites), list.size.toString()) {
+        list.forEach { DeviceEntry(it, ctx) }
+    }
+}
+
+private val AUTO_OFF_CHOICES = listOf(30L, 60, 120, 240, 480, 720)
+private val ON_FOR = listOf(30L, 60, 120)
+
+@Composable
+private fun minutesText(m: Long) = if (m < 60 || m % 60 != 0L) stringResource(Res.string.plug_minutes, m.toInt()) else stringResource(Res.string.plug_hours, (m / 60).toInt())
+
+private fun relayTimer(deviceId: Long, on: Boolean) = buildJsonObject {
+    put("kind", "device")
+    put("device_id", deviceId)
+    put("trait", "switch.relay")
+    put("action", "set")
+    putJsonObject("params") { put("on", on) }
+}
+
+/** A plug on its own: its switch, a timer, what it draws, and (for an admin) its settings. */
+@Composable
+fun PlugScreen(serverId: String, deviceId: Long, onBack: () -> Unit) {
+    val hub = koinInject<Hub>()
+    val all by hub.devices.collectAsState()
+    val status by hub.deviceStatus.collectAsState()
+    val data = all[serverId] ?: ServerDevices()
+    val d = data.devices.firstOrNull { it.id == deviceId }
+    LaunchedEffect(serverId) { hub.followDevices(serverId) }
+    val room = data.rooms.firstOrNull { it.id == d?.roomId }
+    val admin = hub.server(serverId)?.user?.isAdmin == true
+    val scope = rememberCoroutineScope()
+    var timers by remember { mutableStateOf<List<Timer>>(emptyList()) }
+    var timersRead by remember { mutableStateOf(0) }
+    LaunchedEffect(serverId, deviceId, timersRead) {
+        timers = hub.attempt(serverId) { timers() }.orEmpty().filter { it.deviceId == deviceId }.sortedBy { it.runAt }
+    }
+    val measures = d?.has(TraitIds.POWER) == true
+    var history by remember { mutableStateOf<DeviceHistory?>(null) }
+    LaunchedEffect(serverId, deviceId, measures) {
+        if (measures) history = hub.attempt(serverId) { deviceHistory(deviceId, 24, 96) }
+    }
+    val plan: (Long, Boolean) -> Unit = { delay, on ->
+        scope.launch {
+            hub.attempt(serverId) { createTimer(TimerInput(delay, relayTimer(deviceId, on))) }
+            timersRead++
+        }
+    }
+    Scaffold(topBar = {
+        FzTopBar(d?.name ?: stringResource(Res.string.kind_switches), listOfNotNull(room?.name, d?.let { brandOf(it.source) }).joinToString(" · "), onBack) {
+            CommandIndicator(status["$serverId/$deviceId"], Modifier.padding(end = 16.dp))
+        }
+    }) { padding ->
+        if (d == null) return@Scaffold
+        val on = isOn(d)
+        val switch = rememberRelaySwitch(hub, serverId, d)
+        FzPullRefresh({ hub.reload(serverId) }, Modifier.fillMaxSize(), top = padding.calculateTopPadding()) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "main", contentType = "main") {
+                    SectionCard {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            FilledIconToggleButton(checked = on, onCheckedChange = switch, enabled = d.usable, modifier = Modifier.size(72.dp)) {
+                                Icon(plugIcon(d), null, Modifier.size(32.dp))
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    when {
+                                        !d.available -> stringResource(Res.string.device_unavailable)
+                                        on -> stringResource(Res.string.switch_on)
+                                        else -> stringResource(Res.string.switch_off)
+                                    },
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 20.sp,
+                                )
+                                if (measures) Muted(formatPower(power(d)))
+                                if (d.keepOn) Caption(stringResource(Res.string.plug_keep_on))
+                                d.autoOff?.let { Caption("${stringResource(Res.string.plug_auto_off)} · ${minutesText(it)}") }
+                            }
+                        }
+                    }
+                }
+                item(key = "timer", contentType = "timer") {
+                    SectionCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(FzIcons.Timer, null, Modifier.size(18.dp), tint = Fz.colors.warning)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(Res.string.plug_timer), fontWeight = FontWeight.Medium)
+                        }
+                        timers.forEach { t ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    stringResource(if (t.switchesOn == true) Res.string.plug_on_at else Res.string.plug_off_at, clock(t.runAt)),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = {
+                                    scope.launch {
+                                        hub.attempt(serverId) { cancelTimer(t.id) }
+                                        timersRead++
+                                    }
+                                }) { Text(stringResource(Res.string.common_cancel)) }
+                            }
+                        }
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ON_FOR.forEach { m ->
+                                AssistChip(
+                                    onClick = {
+                                        hub.setRelay(serverId, d, true)
+                                        plan(m, false)
+                                    },
+                                    enabled = d.usable,
+                                    label = { Text(stringResource(Res.string.plug_on_for, minutesText(m))) },
+                                )
+                            }
+                            if (on) {
+                                AssistChip(onClick = { plan(60, false) }, enabled = d.usable, label = { Text(stringResource(Res.string.plug_off_in, minutesText(60))) })
+                            }
+                        }
+                    }
+                }
+                val points = history?.series?.get("power")
+                if (measures && points != null && points.size > 1) {
+                    item(key = "power", contentType = "measure") {
+                        SectionCard {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(Res.string.plug_power), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                                Text(formatPower(power(d)), fontWeight = FontWeight.SemiBold)
+                            }
+                            Sparkline(points, Fz.colors.warning, Modifier.fillMaxWidth().height(72.dp))
+                        }
+                    }
+                }
+                if (admin) {
+                    item(key = "settings", contentType = "settings") {
+                        PlugSettings(d) { fields -> scope.launch { hub.updateDevice(serverId, d.id, fields) } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlugSettings(d: DeviceView, save: (JsonObject) -> Unit) {
+    SectionCard {
+        Text(stringResource(Res.string.plug_settings), fontWeight = FontWeight.SemiBold)
+        Text(stringResource(Res.string.plug_usage_title), fontWeight = FontWeight.Medium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PlugUsage.entries.forEach { u ->
+                val selected = d.usage == u.id
+                FilterChip(
+                    selected = selected,
+                    onClick = { save(buildJsonObject { if (selected) put("usage", JsonNull) else put("usage", u.id) }) },
+                    label = { Text(stringResource(u.label)) },
+                    leadingIcon = { Icon(u.icon, null, Modifier.size(16.dp)) },
+                )
+            }
+        }
+        Caption(stringResource(Res.string.plug_usage_hint))
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(Res.string.plug_auto_off), fontWeight = FontWeight.Medium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = d.autoOff == null, onClick = { save(buildJsonObject { put("auto_off", JsonNull) }) }, label = { Text(stringResource(Res.string.plug_auto_off_never)) })
+            AUTO_OFF_CHOICES.forEach { m ->
+                FilterChip(selected = d.autoOff == m, onClick = { save(buildJsonObject { put("auto_off", m) }) }, label = { Text(minutesText(m)) })
+            }
+        }
+        Caption(stringResource(Res.string.plug_auto_off_hint))
+        Spacer(Modifier.height(8.dp))
+        SettingSwitch(FzIcons.Lock, stringResource(Res.string.plug_keep_on), stringResource(Res.string.plug_keep_on_hint), d.keepOn) { v -> save(buildJsonObject { put("keep_on", v) }) }
+        SettingSwitch(FzIcons.Star, stringResource(Res.string.plug_favorite), stringResource(Res.string.plug_favorite_hint), d.favorite) { v -> save(buildJsonObject { put("favorite", v) }) }
+    }
+}
+
+@Composable
+private fun SettingSwitch(icon: ImageVector, title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(18.dp), tint = Fz.colors.muted)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Medium)
+            Caption(hint)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }

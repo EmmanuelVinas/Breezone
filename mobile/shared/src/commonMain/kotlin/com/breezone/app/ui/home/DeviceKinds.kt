@@ -39,6 +39,8 @@ import com.breezone.app.ui.components.CommandIndicator
 import com.breezone.app.ui.components.IconBadge
 import com.breezone.app.ui.formatTemp
 import com.breezone.app.ui.icons.FzIcons
+import com.breezone.app.ui.screens.plugIcon
+import com.breezone.app.ui.screens.rememberRelaySwitch
 import com.breezone.app.ui.label
 import com.breezone.app.ui.screens.LightRow
 import com.breezone.app.ui.screens.ShutterRow
@@ -48,8 +50,6 @@ import com.breezone.app.ui.screens.formatPower
 import com.breezone.app.ui.screens.setLight
 import com.breezone.app.ui.theme.Fz
 import com.breezone.app.ui.tone
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -131,8 +131,9 @@ fun DeviceEntry(d: DeviceView, ctx: HomeContext) {
         DeviceKind.Switch -> {
             val on = d.available && d.stateAs(SwitchRelayState.serializer())?.on == true
             val power = d.stateAs(EnergyPowerState.serializer())?.power
+            val switch = rememberRelaySwitch(hub, ctx.serverId, d)
             DeviceLine(
-                icon = FzIcons.Power,
+                icon = plugIcon(d),
                 color = Fz.colors.warning,
                 active = on,
                 name = d.name,
@@ -141,12 +142,10 @@ fun DeviceEntry(d: DeviceView, ctx: HomeContext) {
                     on -> listOfNotNull(stringResource(Res.string.switch_on), power?.takeIf { it > 0 }?.let(::formatPower)).joinToString(" · ")
                     else -> stringResource(Res.string.switch_off)
                 },
-                onClick = null,
+                onClick = open,
             ) {
                 CommandIndicator(status, Modifier.padding(end = 6.dp))
-                Switch(checked = on, enabled = d.usable, onCheckedChange = { v ->
-                    hub.act(ctx.serverId, d, "switch.relay", "set", buildJsonObject { put("on", v) }, optimistic = buildJsonObject { put("on", v) })
-                })
+                Switch(checked = on, enabled = d.usable, onCheckedChange = switch)
             }
         }
         DeviceKind.Speaker, DeviceKind.Tv, DeviceKind.Other -> GenericEntry(d, ctx)

@@ -928,6 +928,23 @@ export type DeviceInput = {
   measures_room_id?: number | null
   /** Its name on the energy page (empty or null: that of what it measures). */
   energy_label?: string | null
+  /** Plugs: what is plugged in (null: nothing said). */
+  usage?:
+    | "light"
+    | "heater"
+    | "fan"
+    | "appliance"
+    | "media"
+    | "pump"
+    | "fridge"
+    | "other"
+    | null
+  /** Plugs: left on by « all off », the scenes and the automations. */
+  keep_on?: boolean
+  /** Plugs: minutes on before it is switched off (null: never). */
+  auto_off?: number | null
+  /** A switch on the home. */
+  favorite?: boolean
 }
 
 export type DriverInfo = {

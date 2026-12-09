@@ -2912,6 +2912,46 @@ const en: Record<string, string> = {
   "{n} allumée sur {total}": "{n} on out of {total}",
   "{n} allumées sur {total}": "{n} on out of {total}",
   "Pas encore de mesure aujourd'hui": "No reading yet today",
+  "Allumer {name}": "Switch on {name}",
+  "Éteindre {name}": "Switch off {name}",
+  "S'allume à {time}": "Switches on at {time}",
+  "S'éteint à {time}": "Switches off at {time}",
+  Minuterie: "Timer",
+  "Allumer {time}": "On for {time}",
+  "Éteindre dans…": "Switch off in…",
+  "Réglages de la prise": "Plug settings",
+  "Ce qui est branché et comment la prise se comporte":
+    "What is plugged in and how the plug behaves",
+  "Ce qui est branché": "What is plugged in",
+  "L'icône suit ce choix. Une prise « Lampe » apparaît aussi dans Lumières.":
+    "The icon follows this choice. A “Lamp” plug also shows in Lights.",
+  "Nom de sa consommation dans « En ce moment » et « Où va l'énergie » ; vide : le nom de la prise":
+    "Name of its consumption in “Right now” and “Where the energy goes”; empty: the plug's name",
+  "Rangement sur cette page et dans la vue d'ensemble":
+    "Where it sits on this page and in the overview",
+  "Arrêt de sécurité": "Safety stop",
+  "Éteinte après ce temps allumée sans interruption":
+    "Switched off after being on this long without a break",
+  Jamais: "Never",
+  "Ne pas éteindre": "Keep on",
+  "Ignorée par « Tout éteindre », les scènes et les automatismes ; l'éteindre à la main demande une confirmation":
+    "Skipped by “Turn all off”, scenes and automations; switching it off by hand asks first",
+  "Favori sur l'accueil": "Favourite on the home",
+  "Un bouton marche / arrêt sur la vue d'ensemble et dans l'app":
+    "An on / off switch on the overview and in the app",
+  "Programmations et automatismes": "Schedules and automations",
+  "Ceux qui touchent une prise se gèrent dans Programmations et Routines":
+    "Those that touch a plug are managed in Schedules and Routines",
+  Lampe: "Lamp",
+  Ventilateur: "Fan",
+  Électroménager: "Appliance",
+  "Box, TV": "Router, TV",
+  Pompe: "Pump",
+  "Éteindre « {name} » ?": "Switch off “{name}”?",
+  "Cette prise est réglée pour ne pas être éteinte (une box, un congélateur…).":
+    "This plug is set to stay on (a router, a freezer…).",
+  "Aussi dans Lumières": "Also in Lights",
+  "Arrêt après {time}": "Off after {time}",
   "Aucune prise ne mesure sa consommation": "No plug measures its consumption",
   "Plus gros poste": "Biggest consumer",
   "Tout éteindre dans la pièce": "Turn all off in the room",

@@ -2943,6 +2943,46 @@ const es: Record<string, string> = {
   "{n} allumée sur {total}": "{n} encendido de {total}",
   "{n} allumées sur {total}": "{n} encendidos de {total}",
   "Pas encore de mesure aujourd'hui": "Aún sin medida hoy",
+  "Allumer {name}": "Encender {name}",
+  "Éteindre {name}": "Apagar {name}",
+  "S'allume à {time}": "Se enciende a las {time}",
+  "S'éteint à {time}": "Se apaga a las {time}",
+  Minuterie: "Temporizador",
+  "Allumer {time}": "Encender {time}",
+  "Éteindre dans…": "Apagar en…",
+  "Réglages de la prise": "Ajustes del enchufe",
+  "Ce qui est branché et comment la prise se comporte":
+    "Lo que está enchufado y cómo se comporta el enchufe",
+  "Ce qui est branché": "Lo que está enchufado",
+  "L'icône suit ce choix. Une prise « Lampe » apparaît aussi dans Lumières.":
+    "El icono sigue esta elección. Un enchufe «Lámpara» también aparece en Luces.",
+  "Nom de sa consommation dans « En ce moment » et « Où va l'énergie » ; vide : le nom de la prise":
+    "Nombre de su consumo en «Ahora mismo» y «Adónde va la energía»; vacío: el nombre del enchufe",
+  "Rangement sur cette page et dans la vue d'ensemble":
+    "Su lugar en esta página y en la vista general",
+  "Arrêt de sécurité": "Parada de seguridad",
+  "Éteinte après ce temps allumée sans interruption":
+    "Se apaga tras estar encendido este tiempo sin interrupción",
+  Jamais: "Nunca",
+  "Ne pas éteindre": "No apagar",
+  "Ignorée par « Tout éteindre », les scènes et les automatismes ; l'éteindre à la main demande une confirmation":
+    "Ignorado por «Apagar todo», las escenas y las automatizaciones; apagarlo a mano pide confirmación",
+  "Favori sur l'accueil": "Favorito en el inicio",
+  "Un bouton marche / arrêt sur la vue d'ensemble et dans l'app":
+    "Un interruptor en la vista general y en la app",
+  "Programmations et automatismes": "Programaciones y automatizaciones",
+  "Ceux qui touchent une prise se gèrent dans Programmations et Routines":
+    "Las que afectan a un enchufe se gestionan en Programaciones y Rutinas",
+  Lampe: "Lámpara",
+  Ventilateur: "Ventilador",
+  Électroménager: "Electrodoméstico",
+  "Box, TV": "Router, TV",
+  Pompe: "Bomba",
+  "Éteindre « {name} » ?": "¿Apagar «{name}»?",
+  "Cette prise est réglée pour ne pas être éteinte (une box, un congélateur…).":
+    "Este enchufe está configurado para no apagarse (un router, un congelador…).",
+  "Aussi dans Lumières": "También en Luces",
+  "Arrêt après {time}": "Apagado tras {time}",
   "Aucune prise ne mesure sa consommation": "Ningún enchufe mide su consumo",
   "Plus gros poste": "Mayor consumo",
   "Tout éteindre dans la pièce": "Apagar todo en la habitación",
