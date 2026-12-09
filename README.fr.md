@@ -140,10 +140,20 @@ Les coordinateurs ne sont trouvés seuls que si Breezone est sur le réseau de l
 (`network_mode: host`, avec alors `BREEZONE_ZIGBEE_HOST=127.0.0.1:8088` dans `.env`). Une adresse
 erronée se corrige pour l'instant en supprimant le volume `zigbee_data`. Vous pouvez aussi mettre
 `ZIGBEE_COORDINATOR=<adresse>` dans `.env` ; le jeton est alors donné par
-`docker logs breezone-zigbee`.
+`docker logs breezone-radio`.
 
 Pas encore essayé avec un vrai coordinateur. Détails (en anglais) dans
-[zigbee/README.md](zigbee/README.md).
+[radio/README.md](radio/README.md).
+
+### Z-Wave (alpha)
+
+Le Z-Wave tourne dans le même conteneur radio que le Zigbee, avec [zwave-bridge](https://github.com/pulzar-net/zwave-bridge) (Rust), et passe par le broker MQTT de Breezone.
+
+1. Pour une clé USB, confiez-la au service `radio` (`devices` dans `docker-compose.yml`). Un contrôleur sur le réseau (ser2net) n'a besoin de rien.
+2. Dans Breezone, Modules › Ajouter un module, choisissez MQTT : « Z-Wave (alpha) » demande le contrôleur (`/dev/…` ou `tcp://adresse:port`), allume le broker et ajoute le module MQTT.
+3. Ajoutez les appareils depuis le contrôleur Z-Wave, dans l'onglet Réseau du module (inclusion simple, PIN S2 ou SmartStart).
+
+Essayé pour l'instant avec le simulateur de zwave-bridge seulement.
 
 ### Matter (alpha)
 

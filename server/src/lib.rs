@@ -11,6 +11,7 @@ pub mod auth;
 pub mod automations;
 pub mod backfill;
 pub mod backup;
+pub mod broker;
 pub mod capabilities;
 pub mod charging;
 pub mod cloud;
@@ -342,6 +343,12 @@ pub async fn run(cfg: Config) -> anyhow::Result<()> {
     let data_dir = cfg.data_dir.clone();
     let state = init_state(cfg).await?;
     spawn_background(&state);
+    broker::resume(&state).await;
+    // The radio container published on this machine: the Zigbee2MQTT module may reach it.
+    #[cfg(feature = "wasm")]
+    if let Some(port) = api::zigbee_local_port() {
+        modules::wasm::own_service(port, true);
+    }
     report_update(&state, &data_dir, own);
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     tracing::info!("Breezone {own} listening on http://{addr}");

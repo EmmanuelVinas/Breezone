@@ -1,0 +1,96 @@
+{
+  "id": "tuya",
+  "version": "1.0.0",
+  "name": {
+    "en": "Tuya · Smart Life (cloud)",
+    "es": "Tuya · Smart Life (cloud)",
+    "fr": "Tuya · Smart Life (cloud)"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "switch.relay@1.0",
+      "energy.power@1.0",
+      "light@1.1",
+      "cover.position@1.0",
+      "climate.zone@1.1",
+      "fan@1.0",
+      "environment.sensor@1.0",
+      "sensor.contact@1.0",
+      "sensor.motion@1.0",
+      "sensor.presence@1.0",
+      "sensor.smoke@1.0",
+      "sensor.leak@1.0",
+      "sensor.vibration@1.0",
+      "generic.sensor@1.1"
+    ]
+  },
+  "models": [
+    "Prises, multiprises et interrupteurs Tuya / Smart Life",
+    "Ampoules et rubans Tuya",
+    "Volets et rideaux Tuya",
+    "Thermostats, têtes thermostatiques et climatiseurs Tuya",
+    "Ventilateurs Tuya",
+    "Capteurs Tuya (température, porte, mouvement, présence, fumée, fuite, vibration)"
+  ],
+  "permissions": {
+    "network": {
+      "lan": false,
+      "hosts": [
+        "*.tuyaeu.com",
+        "*.tuyaus.com",
+        "*.tuyacn.com",
+        "*.tuyain.com"
+      ]
+    }
+  },
+  "read_every_s": 60,
+  "cloud": true,
+  "optional_calls": [
+    "diagnostic"
+  ],
+  "config": [
+    {
+      "name": "access_id",
+      "type": "string",
+      "label": {
+        "fr": "Access ID du projet cloud (platform.tuya.com)",
+        "en": "Access ID of the cloud project (platform.tuya.com)",
+        "es": "Access ID del proyecto cloud (platform.tuya.com)"
+      }
+    },
+    {
+      "name": "access_secret",
+      "type": "password",
+      "label": {
+        "fr": "Access Secret du projet",
+        "en": "Access Secret of the project",
+        "es": "Access Secret del proyecto"
+      }
+    },
+    {
+      "name": "uid",
+      "type": "string",
+      "label": {
+        "fr": "UID du compte de l'appli Smart Life ou Tuya lié au projet",
+        "en": "UID of the Smart Life or Tuya app account linked to the project",
+        "es": "UID de la cuenta de la app Smart Life o Tuya vinculada al proyecto"
+      }
+    },
+    {
+      "name": "region",
+      "type": "string",
+      "optional": true,
+      "label": {
+        "fr": "Centre de données : eu (par défaut), weu, us, ueaz, cn ou in",
+        "en": "Data center: eu (the default), weu, us, ueaz, cn or in",
+        "es": "Centro de datos: eu (por defecto), weu, us, ueaz, cn o in"
+      }
+    }
+  ]
+}

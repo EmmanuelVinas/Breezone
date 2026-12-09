@@ -2184,8 +2184,8 @@ const es: Record<string, string> = {
   "toutes les 30 min": "cada 30 min",
   "puissance prévue maintenant, production prévue aujourd'hui, restant à produire et demain":
     "potencia prevista ahora, producción prevista hoy, la que queda y mañana",
-  "Breezone cherche sur le réseau les produits qu'il sait piloter : WebServers Airzone, Shelly (Plus, Pro, Gen3, Gen4), bornes V2C Trydan, clés Wi-Fi Hoymiles, micro-onduleurs Deye, prises et compteurs Anker SOLIX, ponts Philips Hue, passerelles Delta Dore Tydom, VMC Renson Healthbox, accessoires HomeKit (Legrand, VELUX…), modules ESPHome et Tasmota, prises Kasa et caméras Reolink. Serveurs Matter et Zigbee2MQTT compris. Les prises et ampoules Tapo s'ajoutent par leur adresse.":
-    "Breezone busca en la red los productos que sabe controlar: WebServers Airzone, Shelly (Plus, Pro, Gen3, Gen4), cargadores V2C Trydan, llaves Wi-Fi Hoymiles, microinversores Deye, enchufes y contadores Anker SOLIX, puentes Philips Hue, pasarelas Delta Dore Tydom, ventilación Renson Healthbox, accesorios HomeKit (Legrand, VELUX…), módulos ESPHome y Tasmota, enchufes Kasa y cámaras Reolink. Incluidos los servidores Matter y Zigbee2MQTT. Los enchufes y bombillas Tapo se añaden por su dirección.",
+  "Breezone cherche sur le réseau les produits qu'il sait piloter : WebServers Airzone, Shelly (Plus, Pro, Gen3, Gen4), bornes V2C Trydan, clés Wi-Fi Hoymiles, micro-onduleurs Deye, prises et compteurs Anker SOLIX, ponts Philips Hue, passerelles Delta Dore Tydom, VMC Renson Healthbox, accessoires HomeKit (Legrand, VELUX…), modules ESPHome et Tasmota, prises Kasa et caméras Reolink. Serveurs Matter, Zigbee2MQTT et brokers MQTT compris. Les prises et ampoules Tapo s'ajoutent par leur adresse.":
+    "Breezone busca en la red los productos que sabe controlar: WebServers Airzone, Shelly (Plus, Pro, Gen3, Gen4), cargadores V2C Trydan, llaves Wi-Fi Hoymiles, microinversores Deye, enchufes y contadores Anker SOLIX, puentes Philips Hue, pasarelas Delta Dore Tydom, ventilación Renson Healthbox, accesorios HomeKit (Legrand, VELUX…), módulos ESPHome y Tasmota, enchufes Kasa y cámaras Reolink. Incluidos los servidores Matter y Zigbee2MQTT y los brokers MQTT. Los enchufes y bombillas Tapo se añaden por su dirección.",
   Capteurs: "Sensores",
   "Personne détectée": "Persona detectada",
   "Véhicule détecté": "Vehículo detectado",
@@ -2844,6 +2844,54 @@ const es: Record<string, string> = {
     "El encendido y el apagado se hacen en la aplicación del fabricante.",
   "Chauffages d'un module": "Calefacción de un módulo",
   Module: "Módulo",
+  "Broker MQTT de Breezone": "Broker MQTT de Breezone",
+  "Donnez à vos appareils cette adresse, cet utilisateur et ce mot de passe :":
+    "Dé a sus aparatos esta dirección, este usuario y esta contraseña:",
+  "Le broker ne tourne pas : le port est peut-être déjà pris.":
+    "El broker no está funcionando: puede que el puerto ya esté ocupado.",
+  "Arrêter le broker": "Detener el broker",
+  "Pas de broker MQTT chez vous ? Breezone peut en faire tourner un, protégé par un mot de passe.":
+    "¿No tiene broker MQTT en casa? Breezone puede ejecutar uno, protegido por contraseña.",
+  "Activer le broker de Breezone": "Activar el broker de Breezone",
+  "Broker MQTT du réseau local, ou celui de Breezone : les appareils s'annoncent eux-mêmes (découverte MQTT standard)":
+    "Broker MQTT de la red local, o el de Breezone: los aparatos se anuncian solos (descubrimiento MQTT estándar)",
+  "prises, lumières, volets, thermostats, ventilateurs, serrures, capteurs et télécommandes annoncés sur le broker":
+    "enchufes, luces, persianas, termostatos, ventiladores, cerraduras, sensores y mandos anunciados en el broker",
+  "marche et arrêt, intensité et couleur, position des volets, consigne et mode, vitesse des ventilateurs, verrouillage":
+    "encendido y apagado, intensidad y color, posición de las persianas, consigna y modo, velocidad de los ventiladores, bloqueo",
+  "Les appareils Zigbee2MQTT, ESPHome, Tasmota et Shelly sont laissés à leur propre module, sauf si la case du module MQTT est cochée.":
+    "Los aparatos Zigbee2MQTT, ESPHome, Tasmota y Shelly se dejan a su propio módulo, salvo si la casilla del módulo MQTT está marcada.",
+  "Cloud de Tuya, par un projet gratuit de platform.tuya.com lié au compte de l'application Smart Life ou Tuya":
+    "Cloud de Tuya, mediante un proyecto gratuito de platform.tuya.com vinculado a la cuenta de la app Smart Life o Tuya",
+  "prises et multiprises avec leur puissance, lumières, volets, thermostats, climatiseurs, ventilateurs et capteurs":
+    "enchufes y regletas con su potencia, luces, persianas, termostatos, aires acondicionados, ventiladores y sensores",
+  "marche et arrêt, intensité, blanc et couleur, position et arrêt des volets, consigne et mode, vitesse des ventilateurs":
+    "encendido y apagado, intensidad, blanco y color, posición y parada de las persianas, consigna y modo, velocidad de los ventiladores",
+  "Sur platform.tuya.com : créez un projet cloud (Smart Home, même centre de données que votre compte), notez l'Access ID et l'Access Secret, puis liez le compte de l'application (Devices › Link App Account) et copiez son UID. Les codes qu'un appareil envoie sans correspondance dans Breezone apparaissent dans le diagnostic du module.":
+    "En platform.tuya.com: cree un proyecto cloud (Smart Home, mismo centro de datos que su cuenta), anote el Access ID y el Access Secret, luego vincule la cuenta de la app (Devices › Link App Account) y copie su UID. Los códigos que un aparato envía sin correspondencia en Breezone aparecen en el diagnóstico del módulo.",
+  "Z-Wave (alpha)": "Z-Wave (alfa)",
+  "Z-Wave est actif. Ajoutez vos appareils depuis la passerelle Z-Wave du module MQTT (onglet Réseau).":
+    "Z-Wave está activo. Añada sus aparatos desde la pasarela Z-Wave del módulo MQTT (pestaña Red).",
+  "Démarrage du contrôleur Z-Wave…": "Arrancando el controlador Z-Wave…",
+  "Breezone pilote une clé ou un contrôleur Z-Wave par son broker MQTT. Donnez son adresse sur le réseau (tcp://adresse:port) ou, pour une clé USB confiée au conteneur radio, son chemin (/dev/…).":
+    "Breezone controla una llave o un controlador Z-Wave a través de su broker MQTT. Indique su dirección en la red (tcp://dirección:puerto) o, para una llave USB asignada al contenedor radio, su ruta (/dev/…).",
+  "Contrôleur Z-Wave": "Controlador Z-Wave",
+  "Activer Z-Wave": "Activar Z-Wave",
+  "Ajouter un appareil Z-Wave": "Añadir un aparato Z-Wave",
+  "En attente de l'appareil : appuyez sur son bouton d'inclusion (souvent trois appuis rapides, voir sa notice). Breezone écoute pendant une minute.":
+    "Esperando el aparato: pulse su botón de inclusión (a menudo tres pulsaciones rápidas, vea su manual). Breezone escucha durante un minuto.",
+  "Pour un appareil sécurisé (S2), donnez son code PIN : les 5 chiffres soulignés sur son étiquette. Pour SmartStart, le texte de son QR code (90…) : il s'ajoutera seul une fois branché. Sinon, laissez vide.":
+    "Para un aparato seguro (S2), indique su PIN: las 5 cifras subrayadas en su etiqueta. Para SmartStart, el texto de su código QR (90…): se añadirá solo una vez conectado. Si no, déjelo vacío.",
+  "Cet appareil demande son code PIN (5 chiffres sur son étiquette) : réessayez avec.":
+    "Este aparato pide su PIN (5 cifras en su etiqueta): vuelva a intentarlo con él.",
+  "L'appareil n'a pas été ajouté. Rapprochez-le du contrôleur et réessayez ; un appareil qui appartenait à un autre réseau doit d'abord en être retiré.":
+    "El aparato no se ha añadido. Acérquelo al controlador e inténtelo de nuevo; un aparato que pertenecía a otra red debe retirarse primero de ella.",
+  "Retirer « {name} » de Z-Wave ?": "¿Retirar «{name}» de Z-Wave?",
+  "Breezone lance le retrait : appuyez sur le bouton d'inclusion de l'appareil dans la minute.":
+    "Breezone inicia la retirada: pulse el botón de inclusión del aparato en el minuto siguiente.",
+  "L'appareil ne répond plus : le contrôleur l'oublie directement.":
+    "El aparato ya no responde: el controlador lo olvida directamente.",
+  "Retirer de Z-Wave": "Retirar de Z-Wave",
 }
 
 export default es

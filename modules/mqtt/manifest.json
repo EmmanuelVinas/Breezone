@@ -1,0 +1,21 @@
+{
+  "id": "mqtt",
+  "version": "1.0.0",
+  "name": {"fr": "MQTT", "en": "MQTT", "es": "MQTT"},
+  "roles": ["driver"],
+  "requires": {"api": "^1.7"},
+  "provides": {"traits": ["switch.relay@1.0", "light@1.1", "cover.position@1.0", "climate.zone@1.1", "energy.power@1.0", "energy.meter@1.0", "environment.sensor@1.0", "sensor.motion@1.0", "sensor.presence@1.0", "sensor.contact@1.0", "sensor.leak@1.0", "sensor.smoke@1.0", "sensor.vibration@1.0", "button@1.1", "generic.sensor@1.1", "generic.number@1.0", "generic.select@1.0", "generic.button@1.0", "fan@1.0", "lock@1.0", "gateway@1.0", "network.mesh@1.0"]},
+  "models": ["MQTT"],
+  "discovery": {"tcp": [1883]},
+  "config": [
+    {"name": "host", "type": "string", "label": {"fr": "Adresse du broker MQTT (ajoutez :port s'il n'est pas 1883)", "en": "Address of the MQTT broker (add :port if not 1883)", "es": "Dirección del broker MQTT (añada :puerto si no es 1883)"}},
+    {"name": "user", "type": "string", "optional": true, "label": {"fr": "Utilisateur (s'il y en a un)", "en": "User (if any)", "es": "Usuario (si lo hay)"}},
+    {"name": "password", "type": "password", "optional": true, "label": {"fr": "Mot de passe (s'il y en a un)", "en": "Password (if any)", "es": "Contraseña (si la hay)"}},
+    {"name": "prefix", "type": "string", "optional": true, "label": {"fr": "Préfixe de découverte : celui de vos appareils, homeassistant le plus souvent (par défaut)", "en": "Discovery prefix: that of your devices, most often homeassistant (the default)", "es": "Prefijo de descubrimiento: el de sus aparatos, casi siempre homeassistant (por defecto)"}},
+    {"name": "keep_known", "type": "bool", "optional": true, "label": {"fr": "Garder aussi les appareils de Zigbee2MQTT, ESPHome, Tasmota et Shelly (déjà suivis par leur propre module)", "en": "Also keep the devices of Zigbee2MQTT, ESPHome, Tasmota and Shelly (already followed by their own module)", "es": "Conservar también los aparatos de Zigbee2MQTT, ESPHome, Tasmota y Shelly (ya seguidos por su propio módulo)"}}
+  ],
+  "permissions": {"network": {"lan": true}, "memory_mb": 32},
+  "read_every_s": 10,
+  "describe_each_read": true,
+  "optional_calls": ["identify", "diagnostic"]
+}

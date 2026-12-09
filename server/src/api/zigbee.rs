@@ -1,6 +1,6 @@
-//! Turning Zigbee on from the settings. The Zigbee container runs apart and waits: Breezone leaves
-//! it a request (which coordinator) in a folder they share, and the container writes its own
-//! configuration, with the key of the Zigbee network that Breezone never sees.
+//! Turning Zigbee on from the settings. zigbee2mqtt-rs runs in the radio container and waits:
+//! Breezone leaves it a request (which coordinator) in a folder they share, and the container
+//! writes its own configuration, with the key of the Zigbee network that Breezone never sees.
 
 use crate::auth::AdminUser;
 use crate::error::{ApiError, ApiResult};
@@ -16,12 +16,23 @@ use std::time::Duration;
 const SERVICES: [&str; 3] = ["_slzb-06._tcp", "_zigstar_gw._tcp", "_zigbee-coordinator._tcp"];
 
 fn folder() -> PathBuf {
-    std::env::var_os("BREEZONE_ZIGBEE_SETUP").map(PathBuf::from).unwrap_or_else(|| "/zigbee-setup".into())
+    std::env::var_os("BREEZONE_ZIGBEE_SETUP").map(PathBuf::from).unwrap_or_else(|| "/radio-setup/zigbee".into())
 }
 
 /// Where Breezone reaches the container.
 fn address() -> String {
     std::env::var("BREEZONE_ZIGBEE_HOST").unwrap_or_else(|_| "zigbee:8080".into())
+}
+
+/// The port of Zigbee when the radio container is published on this machine (`127.0.0.1:8088`,
+/// Breezone on the host network).
+pub fn local_port() -> Option<u16> {
+    port_on_this_machine(&address())
+}
+
+fn port_on_this_machine(address: &str) -> Option<u16> {
+    let (host, port) = address.rsplit_once(':')?;
+    matches!(host, "127.0.0.1" | "localhost" | "[::1]").then(|| port.parse().ok()).flatten()
 }
 
 #[derive(Serialize)]
@@ -32,7 +43,7 @@ pub struct Coordinator {
 
 #[derive(Serialize)]
 pub struct Setup {
-    /// The Zigbee container is there and shares its folder.
+    /// The radio container is there and shares its folder.
     available: bool,
     /// It already has a configuration (its own, or a request it took).
     configured: bool,
@@ -85,7 +96,7 @@ fn request_file(coordinator: &str, channel: u8, token: &str) -> Option<String> {
 pub async fn post(_admin: AdminUser, State(_): State<AppState>, Json(input): Json<Request>) -> ApiResult<Json<Setup>> {
     let dir = folder();
     if !dir.join("ready").exists() {
-        return Err(ApiError::conflict("the Zigbee container is not there"));
+        return Err(ApiError::conflict("the radio container is not there"));
     }
     if dir.join("configured").exists() {
         return Err(ApiError::conflict("Zigbee is already configured"));
@@ -113,5 +124,14 @@ mod tests {
             assert!(request_file(bad, 11, "t").is_none(), "{bad:?}");
         }
         assert!(request_file("host", 5, "t").is_none());
+    }
+
+    #[test]
+    fn zigbee_on_this_machine_has_its_port() {
+        assert_eq!(port_on_this_machine("127.0.0.1:8088"), Some(8088));
+        assert_eq!(port_on_this_machine("localhost:8088"), Some(8088));
+        for elsewhere in ["zigbee:8080", "192.168.1.20:8088", "127.0.0.1", "127.0.0.1:x"] {
+            assert_eq!(port_on_this_machine(elsewhere), None, "{elsewhere}");
+        }
     }
 }

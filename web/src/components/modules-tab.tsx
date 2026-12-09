@@ -59,6 +59,7 @@ import { traitOf } from "@/lib/generic-device"
 import { deviceType } from "@/lib/device-icons"
 import { GenericControls } from "@/components/generic-controls"
 import { Confirm } from "@/components/confirm"
+import { MqttBrokerCard, ZWaveSetupCard } from "@/components/mqtt-broker"
 import { ZigbeeSetupCard } from "@/components/zigbee-setup"
 import { AddNetworkDevice, NetworkView } from "@/components/network-view"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -897,6 +898,40 @@ const DRIVER: Record<
     ),
     writes: t(
       "marche et arrêt des relais, intensité, température de blanc et couleur des lumières"
+    ),
+  },
+  mqtt: {
+    icon: Cpu,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "Broker MQTT du réseau local, ou celui de Breezone : les appareils s'annoncent eux-mêmes (découverte MQTT standard)"
+    ),
+    every: t("en direct"),
+    reads: t(
+      "prises, lumières, volets, thermostats, ventilateurs, serrures, capteurs et télécommandes annoncés sur le broker"
+    ),
+    writes: t(
+      "marche et arrêt, intensité et couleur, position des volets, consigne et mode, vitesse des ventilateurs, verrouillage"
+    ),
+    note: t(
+      "Les appareils Zigbee2MQTT, ESPHome, Tasmota et Shelly sont laissés à leur propre module, sauf si la case du module MQTT est cochée."
+    ),
+  },
+  tuya: {
+    icon: Cloud,
+    tone: "bg-cool/15 text-cool",
+    connection: t(
+      "Cloud de Tuya, par un projet gratuit de platform.tuya.com lié au compte de l'application Smart Life ou Tuya"
+    ),
+    every: t("toutes les minutes (le cloud limite les appels)"),
+    reads: t(
+      "prises et multiprises avec leur puissance, lumières, volets, thermostats, climatiseurs, ventilateurs et capteurs"
+    ),
+    writes: t(
+      "marche et arrêt, intensité, blanc et couleur, position et arrêt des volets, consigne et mode, vitesse des ventilateurs"
+    ),
+    note: t(
+      "Sur platform.tuya.com : créez un projet cloud (Smart Home, même centre de données que votre compte), notez l'Access ID et l'Access Secret, puis liez le compte de l'application (Devices › Link App Account) et copiez son UID. Les codes qu'un appareil envoie sans correspondance dans Breezone apparaissent dans le diagnostic du module."
     ),
   },
   anker: {
@@ -1811,7 +1846,7 @@ function AddModuleDialog({
           <DialogTitle>{t("Ajouter un module")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Breezone cherche sur le réseau les produits qu'il sait piloter : WebServers Airzone, Shelly (Plus, Pro, Gen3, Gen4), bornes V2C Trydan, clés Wi-Fi Hoymiles, micro-onduleurs Deye, prises et compteurs Anker SOLIX, ponts Philips Hue, passerelles Delta Dore Tydom, VMC Renson Healthbox, accessoires HomeKit (Legrand, VELUX…), modules ESPHome et Tasmota, prises Kasa et caméras Reolink. Serveurs Matter et Zigbee2MQTT compris. Les prises et ampoules Tapo s'ajoutent par leur adresse."
+              "Breezone cherche sur le réseau les produits qu'il sait piloter : WebServers Airzone, Shelly (Plus, Pro, Gen3, Gen4), bornes V2C Trydan, clés Wi-Fi Hoymiles, micro-onduleurs Deye, prises et compteurs Anker SOLIX, ponts Philips Hue, passerelles Delta Dore Tydom, VMC Renson Healthbox, accessoires HomeKit (Legrand, VELUX…), modules ESPHome et Tasmota, prises Kasa et caméras Reolink. Serveurs Matter, Zigbee2MQTT et brokers MQTT compris. Les prises et ampoules Tapo s'ajoutent par leur adresse."
             )}
           </DialogDescription>
         </DialogHeader>
@@ -1862,6 +1897,8 @@ function AddModuleDialog({
             !existing.data?.some((x) => x.driver === "zigbee2mqtt") && (
               <ZigbeeSetupCard onDone={added} />
             )}
+          {driver === "mqtt" && <MqttBrokerCard onDone={added} />}
+          {driver === "mqtt" && <ZWaveSetupCard onDone={added} />}
           {configuring && configuringInfo && (
             <AddWithConfig
               key={`${configuring.driver}-${configuring.host ?? ""}`}

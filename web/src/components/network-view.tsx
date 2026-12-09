@@ -31,6 +31,21 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 
+/** A Z-Wave network rather than Matter: its hub says so. */
+function isZWave(gateway: DeviceView) {
+  const nodes = gateway.state?.nodes
+  return (
+    Array.isArray(nodes) &&
+    nodes.some(
+      (n) =>
+        typeof n === "object" &&
+        n !== null &&
+        (n as MeshNode).role === "hub" &&
+        (n as MeshNode).network === "zwave"
+    )
+  )
+}
+
 /** An action on the network of a gateway, then the devices read again. */
 function useMeshAction(gateway: DeviceView) {
   const qc = useQueryClient()
@@ -63,6 +78,7 @@ export function AddNetworkDevice({ gateway }: { gateway: DeviceView }) {
     before.current = adding
   }, [adding])
   if (typeof adding !== "string") return null
+  const zwave = isZWave(gateway)
   const reason = gateway.state?.add_error
   return (
     <>
@@ -72,15 +88,27 @@ export function AddNetworkDevice({ gateway }: { gateway: DeviceView }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Ajouter un appareil Matter")}</DialogTitle>
+            <DialogTitle>
+              {zwave
+                ? t("Ajouter un appareil Z-Wave")
+                : t("Ajouter un appareil Matter")}
+            </DialogTitle>
             <DialogDescription>
               {adding === "running"
-                ? t(
-                    "Ajout en cours… cela peut prendre jusqu'à trois minutes. Laissez l'appareil allumé."
-                  )
-                : t(
-                    "L'appareil doit déjà être sur votre réseau. Ajoutez-le d'abord avec l'application de sa marque, puis choisissez « Partager » ou « Lier à un autre service »."
-                  )}
+                ? zwave
+                  ? t(
+                      "En attente de l'appareil : appuyez sur son bouton d'inclusion (souvent trois appuis rapides, voir sa notice). Breezone écoute pendant une minute."
+                    )
+                  : t(
+                      "Ajout en cours… cela peut prendre jusqu'à trois minutes. Laissez l'appareil allumé."
+                    )
+                : zwave
+                  ? t(
+                      "Pour un appareil sécurisé (S2), donnez son code PIN : les 5 chiffres soulignés sur son étiquette. Pour SmartStart, le texte de son QR code (90…) : il s'ajoutera seul une fois branché. Sinon, laissez vide."
+                    )
+                  : t(
+                      "L'appareil doit déjà être sur votre réseau. Ajoutez-le d'abord avec l'application de sa marque, puis choisissez « Partager » ou « Lier à un autre service »."
+                    )}
             </DialogDescription>
           </DialogHeader>
           {adding === "running" ? (
@@ -95,10 +123,18 @@ export function AddNetworkDevice({ gateway }: { gateway: DeviceView }) {
             >
               {adding === "failed" && (
                 <p className="text-sm text-destructive">
-                  {t(
-                    "L'appareil n'a pas été ajouté. Vérifiez qu'il est sur le même réseau et que le partage est encore ouvert."
-                  )}
-                  {typeof reason === "string" && (
+                  {zwave && reason === "PIN"
+                    ? t(
+                        "Cet appareil demande son code PIN (5 chiffres sur son étiquette) : réessayez avec."
+                      )
+                    : zwave
+                      ? t(
+                          "L'appareil n'a pas été ajouté. Rapprochez-le du contrôleur et réessayez ; un appareil qui appartenait à un autre réseau doit d'abord en être retiré."
+                        )
+                      : t(
+                          "L'appareil n'a pas été ajouté. Vérifiez qu'il est sur le même réseau et que le partage est encore ouvert."
+                        )}
+                  {typeof reason === "string" && reason !== "PIN" && (
                     <span className="block text-muted-foreground">
                       {reason}
                     </span>
@@ -109,14 +145,19 @@ export function AddNetworkDevice({ gateway }: { gateway: DeviceView }) {
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 aria-label={t("Code d'appairage")}
-                placeholder="1234-567-8901"
+                placeholder={zwave ? "12345" : "1234-567-8901"}
               />
-              <p className="text-sm text-muted-foreground">
-                {t(
-                  "Les 11 chiffres donnés par l'application, ou le texte du QR code (MT:…)."
-                )}
-              </p>
-              <Button type="submit" disabled={!code.trim() || act.isPending}>
+              {!zwave && (
+                <p className="text-sm text-muted-foreground">
+                  {t(
+                    "Les 11 chiffres donnés par l'application, ou le texte du QR code (MT:…)."
+                  )}
+                </p>
+              )}
+              <Button
+                type="submit"
+                disabled={(!zwave && !code.trim()) || act.isPending}
+              >
                 {t("Ajouter")}
               </Button>
             </form>
@@ -176,6 +217,7 @@ export function NetworkView({
       return own.length > 1 ? `${own[0].name} +${own.length - 1}` : own[0].name
     if (node.role === "hub") {
       if (node.network === "zigbee") return t("Coordinateur")
+      if (node.network === "zwave") return t("Contrôleur Z-Wave")
       if (node.network === "thread") return t("Routeur de bordure Thread")
       return t("Point d'accès Wi-Fi")
     }
@@ -215,6 +257,7 @@ export function NetworkView({
   )
   const picked = tree.find((p) => p.node.id === selected)
   const canManage = typeof state.adding === "string" && !!picked?.node.ref
+  const zwave = isZWave(gateway)
 
   return (
     <div className="grid gap-4">
@@ -365,24 +408,42 @@ export function NetworkView({
           </CardHeader>
           {canManage && (
             <CardContent className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                onClick={() =>
-                  act.mutate({
-                    action: "ping",
-                    params: { node: picked.node.ref },
-                  })
-                }
-              >
-                {t("Tester la connexion")}
-              </Button>
+              {!zwave && (
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    act.mutate({
+                      action: "ping",
+                      params: { node: picked.node.ref },
+                    })
+                  }
+                >
+                  {t("Tester la connexion")}
+                </Button>
+              )}
               <Confirm
-                title={t("Retirer « {name} » de Matter ?", {
-                  name: named(picked.node),
-                })}
-                description={t(
-                  "L'appareil quitte le réseau Matter de Breezone. Pour le retrouver, il faudra l'ajouter de nouveau avec un code."
-                )}
+                title={
+                  zwave
+                    ? t("Retirer « {name} » de Z-Wave ?", {
+                        name: named(picked.node),
+                      })
+                    : t("Retirer « {name} » de Matter ?", {
+                        name: named(picked.node),
+                      })
+                }
+                description={
+                  zwave
+                    ? picked.node.online
+                      ? t(
+                          "Breezone lance le retrait : appuyez sur le bouton d'inclusion de l'appareil dans la minute."
+                        )
+                      : t(
+                          "L'appareil ne répond plus : le contrôleur l'oublie directement."
+                        )
+                    : t(
+                        "L'appareil quitte le réseau Matter de Breezone. Pour le retrouver, il faudra l'ajouter de nouveau avec un code."
+                      )
+                }
                 onConfirm={() => {
                   act.mutate({
                     action: "remove",
@@ -391,7 +452,9 @@ export function NetworkView({
                   setSelected(undefined)
                 }}
               >
-                <Button variant="outline">{t("Retirer de Matter")}</Button>
+                <Button variant="outline">
+                  {zwave ? t("Retirer de Z-Wave") : t("Retirer de Matter")}
+                </Button>
               </Confirm>
             </CardContent>
           )}

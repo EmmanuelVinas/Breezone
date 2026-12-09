@@ -15,6 +15,7 @@ mod live;
 mod mcp;
 pub mod media;
 mod modules;
+mod mqtt;
 pub(crate) mod price;
 mod routines;
 mod schedules;
@@ -26,6 +27,13 @@ mod tokens;
 mod weather;
 mod ws;
 mod zigbee;
+
+/// The port of Zigbee published on this machine, if `BREEZONE_ZIGBEE_HOST` says so.
+pub fn zigbee_local_port() -> Option<u16> {
+    zigbee::local_port()
+}
+
+mod zwave;
 
 use crate::AppState;
 use axum::extract::Request;
@@ -195,6 +203,8 @@ pub fn router() -> Router<AppState> {
         .route("/api/sources", get(sources::list).post(sources::create))
         .route("/api/sources/{id}", put(sources::update).delete(sources::delete))
         .route("/api/zigbee/setup", get(zigbee::get).post(zigbee::post))
+        .route("/api/zwave/setup", get(zwave::get).post(zwave::post))
+        .route("/api/mqtt/broker", get(mqtt::get).put(mqtt::put))
         .route("/api/sources/{id}/refresh", post(sources::refresh))
         .route("/api/sources/{id}/locate", post(sources::locate))
         .route("/api/sources/{id}/rooms", post(sources::take_rooms))

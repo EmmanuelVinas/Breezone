@@ -89,9 +89,9 @@ pub struct Permissions {
 }
 
 impl Permissions {
-    fn allows_ip(&self, ip: IpAddr) -> bool {
+    fn allows_ip(&self, ip: IpAddr, port: u16) -> bool {
         if ip.is_loopback() {
-            return self.loopback;
+            return self.loopback || (self.lan && own_port(port));
         }
         self.lan
             && match ip {
@@ -118,7 +118,7 @@ impl Permissions {
         let host = url.host_str().ok_or("no host")?.trim_start_matches('[').trim_end_matches(']').to_string();
         let port = url.port_or_known_default().ok_or("no port")?;
         if let Ok(ip) = host.parse::<IpAddr>() {
-            return if self.allows_ip(ip) { Ok(vec![SocketAddr::new(ip, port)]) } else { Err(format!("{host}: not allowed for this module")) };
+            return if self.allows_ip(ip, port) { Ok(vec![SocketAddr::new(ip, port)]) } else { Err(format!("{host}: not allowed for this module")) };
         }
         let named = self.allows_name(&host);
         let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), port)).await.map_err(|e| format!("{host}: {e}"))?.collect();
@@ -126,7 +126,7 @@ impl Permissions {
             return Err(format!("{host}: not found"));
         }
         // A declared host of the Internet, or a local name whose every address is allowed.
-        if named || addrs.iter().all(|a| self.allows_ip(a.ip())) {
+        if named || addrs.iter().all(|a| self.allows_ip(a.ip(), a.port())) {
             Ok(addrs)
         } else {
             Err(format!("{host}: not allowed for this module"))
@@ -1079,6 +1079,8 @@ fn engine() -> &'static Engine {
 pub struct WasmModule {
     id: Arc<str>,
     read_every: Duration,
+    /// `describe_each_read` of its manifest.
+    describe_each_read: bool,
     /// The calls it answers beyond the required ones (`optional_calls` of its manifest).
     optional: Vec<String>,
     component: Component,
@@ -1137,6 +1139,7 @@ impl WasmModule {
             pairing: Default::default(),
             id: id.into(),
             read_every: Duration::ZERO,
+            describe_each_read: false,
             optional: vec![],
             component,
             linker: Arc::new(linker),
@@ -1561,6 +1564,10 @@ impl Driver for WasmSource {
         crate::accounts::is_cloud(&self.module.id)
     }
 
+    fn describe_each_read(&self) -> bool {
+        self.module.describe_each_read
+    }
+
     fn describe(&self) -> DriverFuture<'_, Described> {
         Box::pin(async move {
             let d = guest!(self, call_describe).await?;
@@ -1709,6 +1716,24 @@ impl Driver for WasmSource {
     }
 }
 
+/// Ports of the machine itself that a module of the local network may reach: Breezone's own
+/// services (its MQTT broker, the radio container published on the host), nothing else of it.
+static OWN_PORTS: std::sync::Mutex<std::collections::BTreeSet<u16>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+
+fn own_port(port: u16) -> bool {
+    OWN_PORTS.lock().unwrap_or_else(|e| e.into_inner()).contains(&port)
+}
+
+/// Opens (or closes) a port of the machine itself to the modules of the local network.
+pub fn own_service(port: u16, open: bool) {
+    let mut ports = OWN_PORTS.lock().unwrap_or_else(|e| e.into_inner());
+    if open {
+        ports.insert(port);
+    } else {
+        ports.remove(&port);
+    }
+}
+
 /// The machine itself is reachable by the modules (tests and development only).
 static LOOPBACK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -1758,6 +1783,7 @@ pub async fn loaded(m: &crate::modules::manifest::Manifest, dir: &Path) -> Resul
         .map_err(|e| format!("{}: {e}", m.id))?
         .with_optional_calls(&m.optional_calls);
     module.read_every = Duration::from_secs(u64::from(m.read_every_s.unwrap_or(0)));
+    module.describe_each_read = m.describe_each_read;
     let module = Arc::new(module);
     loaded.insert(key, module.clone());
     Ok(module)
@@ -1878,6 +1904,18 @@ mod tests {
         }
         assert!(ws_request("ws://192.168.1.80/", &[h("Bad Name", "x")]).is_err());
         assert!(ws_request("ws://192.168.1.80/", &[h("X-Ok", "line\nbreak")]).is_err());
+    }
+
+    #[test]
+    fn the_machine_itself_only_for_breezone_s_own_services() {
+        let lan = Permissions { lan: true, ..Default::default() };
+        let localhost: IpAddr = "127.0.0.1".parse().unwrap();
+        assert!(!lan.allows_ip(localhost, 41883));
+        own_service(41883, true);
+        assert!(lan.allows_ip(localhost, 41883) && !lan.allows_ip(localhost, 41884));
+        assert!(!Permissions::default().allows_ip(localhost, 41883), "the local network is asked for");
+        own_service(41883, false);
+        assert!(!lan.allows_ip(localhost, 41883));
     }
 
     #[test]

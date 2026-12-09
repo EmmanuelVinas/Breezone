@@ -18,6 +18,8 @@ export const BRAND: Record<string, string> = {
   ezviz: "EZVIZ",
   esphome: "ESPHome",
   tasmota: "Tasmota",
+  mqtt: "MQTT",
+  tuya: "Tuya",
   tplink: "TP-Link",
   reolink: "Reolink",
   generic_camera: "Caméra générique",

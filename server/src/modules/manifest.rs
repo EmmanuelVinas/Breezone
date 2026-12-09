@@ -52,6 +52,10 @@ pub struct Manifest {
     /// Reaches the hardware through its maker's cloud (its devices may be the twins of local ones).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cloud: bool,
+    /// Its devices may change at any reading, under the same references (a broker or a bridge
+    /// whose devices gain entities as they announce them): described at each reading.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub describe_each_read: bool,
     /// A service the core uses by itself (the protocol of the Airzone WebServer): never switched
     /// off, not listed in Settings › Accounts and services.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

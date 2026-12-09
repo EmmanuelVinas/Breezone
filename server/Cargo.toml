@@ -25,6 +25,9 @@ path = "src/bin/module_publish.rs"
 
 [dependencies]
 tokio = { version = "1", features = ["full"] }
+rmqtt = { version = "0.24", default-features = false, features = ["plugin", "retain"], optional = true }
+rmqtt-acl = { version = "0.24", optional = true }
+rmqtt-retainer = { version = "0.24", default-features = false, features = ["ram", "sled"], optional = true }
 axum = { version = "0.8", features = ["ws"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -80,7 +83,9 @@ symphonia = { version = "0.5", default-features = false, features = ["mp3", "aac
 retina = "0.4.22"
 
 [features]
-default = ["wasm"]
+default = ["wasm", "broker"]
+# The MQTT broker a home without one may turn on (settings).
+broker = ["dep:rmqtt", "dep:rmqtt-acl", "dep:rmqtt-retainer"]
 wasm = ["dep:wasmtime", "dep:wasmtime-wasi", "dep:tokio-tungstenite", "dep:tokio-rustls", "dep:webpki-roots", "dep:webrtc-dtls", "dep:webrtc-util"]
 
 # Built for a small memory footprint at run time (100 MB), not for the size of the binary: the

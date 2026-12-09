@@ -100,12 +100,32 @@ fn doc(text: &str, indent: &str) -> String {
     format!("{indent}/** {text} */\n")
 }
 
+/// The entries of an object by name: the same files whatever the order serde_json keeps.
+fn by_name(v: &Value) -> Vec<(&String, &Value)> {
+    let mut entries: Vec<_> = v.as_object().unwrap().iter().collect();
+    entries.sort_by(|a, b| a.0.cmp(b.0));
+    entries
+}
+
+/// A value with its objects' keys in order, written the same way whatever serde_json keeps.
+fn sorted(v: Value) -> Value {
+    match v {
+        Value::Object(m) => {
+            let mut entries: Vec<_> = m.into_iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(&b.0));
+            Value::Object(entries.into_iter().map(|(k, v)| (k, sorted(v))).collect())
+        }
+        Value::Array(a) => Value::Array(a.into_iter().map(sorted).collect()),
+        v => v,
+    }
+}
+
 fn typescript(c: &Value) -> String {
     let mut out = format!("// {HEADER}\n\n");
-    for (name, a) in c["aliases"].as_object().unwrap() {
+    for (name, a) in by_name(&c["aliases"]) {
         out += &format!("export type {name} = {}\n\n", a["type"].as_str().unwrap());
     }
-    for (name, o) in c["objects"].as_object().unwrap() {
+    for (name, o) in by_name(&c["objects"]) {
         out += &doc(o["doc"].as_str().unwrap(), "");
         out += &format!("export type {name} = {{\n");
         for f in o["fields"].as_array().unwrap() {
@@ -150,8 +170,8 @@ fn example(c: &Value, ty: &str) -> Value {
 
 fn kotlin_samples(c: &Value) -> String {
     let mut out = format!("// {HEADER}\n\npackage com.breezone.app.data\n\n/** A sample of each view of the contract, every field filled: the app's models must read them. */\nobject ApiSamples {{\n");
-    for name in c["objects"].as_object().unwrap().keys() {
-        let sample = serde_json::to_string(&example(c, name)).unwrap().replace('$', "${'$'}");
+    for (name, _) in by_name(&c["objects"]) {
+        let sample = serde_json::to_string(&sorted(example(c, name))).unwrap().replace('$', "${'$'}");
         out += &format!(
             "    const val {} = \"\"\"{sample}\"\"\"\n",
             name.chars().fold(String::new(), |mut s, ch| {

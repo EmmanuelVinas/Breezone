@@ -4,8 +4,8 @@ services:
   breezone:
     build: .
     image: breezone:local
-  zigbee:
-    build: ./zigbee
-    image: breezone-zigbee:local
+  radio:
+    build: ./radio
+    image: breezone-radio:local
   mock-airzone:
     image: breezone:local

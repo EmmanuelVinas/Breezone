@@ -1777,6 +1777,22 @@ export type ChargeSolar = {
 /** "Charge now": up to `kw` (the charger's maximum without), until a time or `kwh` more. */
 export type ChargeNowInput = { kw?: number; until?: number; kwh?: number }
 
+export type MqttBroker = {
+  available: boolean
+  on: boolean
+  running: boolean
+  port: number
+  user: string
+  password: string | null
+  local_host: string
+}
+
+export type ZWaveSetup = {
+  available: boolean
+  configured: boolean
+  requested: boolean
+}
+
 export type ZigbeeSetup = {
   available: boolean
   configured: boolean
@@ -2099,8 +2115,14 @@ export const api = {
       `/api/modules/next?version=${encodeURIComponent(version)}`
     ),
   sources: () => request<SourceView[]>("GET", "/api/sources"),
-  /** The Zigbee container of the installation, to turn it on from the settings. */
+  /** Zigbee in the radio container, to turn it on from the settings. */
   zigbeeSetup: () => request<ZigbeeSetup>("GET", "/api/zigbee/setup"),
+  zwaveSetup: () => request<ZWaveSetup>("GET", "/api/zwave/setup"),
+  startZWave: (serial: string) =>
+    request<ZWaveSetup>("POST", "/api/zwave/setup", { serial }),
+  mqttBroker: () => request<MqttBroker>("GET", "/api/mqtt/broker"),
+  setMqttBroker: (on: boolean) =>
+    request<MqttBroker>("PUT", "/api/mqtt/broker", { on }),
   startZigbee: (coordinator: string) =>
     request<ZigbeeSetup>("POST", "/api/zigbee/setup", { coordinator }),
   createSource: (input: SourceInput) =>

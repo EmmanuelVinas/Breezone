@@ -115,6 +115,9 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
   to be asked the rest (keep each answer short). Only what the hardware measured: Breezone fills
   the gaps of its history with it, the counters counted back from the value after the gap.
   `modules/shelly/` is an example (`EM1Data.GetData`, a record a minute).
+- Devices whose entities come one by one (a bridge announcing each value the first time it
+  reports): `"describe_each_read": true` in the manifest makes Breezone describe the source again
+  after each read, so a device gains the traits of its late entities. `modules/mqtt/` uses it.
 - A bridge whose devices come and go (a Zigbee coordinator): when a reading gives the state of a
   reference it did not describe, Breezone describes the source again, once for that reference, so
   that a device just paired shows up by itself. `modules/tasmota/` is an example.

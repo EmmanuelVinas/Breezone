@@ -1,0 +1,31 @@
+{
+  "trait": "lock",
+  "version": 1,
+  "revision": 0,
+  "label": {"fr": "Serrure", "en": "Lock", "es": "Cerradura"},
+  "state": [
+    {"name": "locked", "type": "bool", "label": {"fr": "Verrouillée", "en": "Locked", "es": "Cerrada con llave"}},
+    {"name": "status", "type": "enum", "values": ["locked", "unlocked", "locking", "unlocking", "open", "opening", "jammed"], "value_labels": {"locked": {"fr": "Verrouillée", "en": "Locked", "es": "Cerrada con llave"}, "unlocked": {"fr": "Déverrouillée", "en": "Unlocked", "es": "Sin cerrar"}, "locking": {"fr": "Se verrouille", "en": "Locking", "es": "Cerrándose"}, "unlocking": {"fr": "Se déverrouille", "en": "Unlocking", "es": "Abriéndose"}, "open": {"fr": "Ouverte", "en": "Open", "es": "Abierta"}, "opening": {"fr": "S'ouvre", "en": "Opening", "es": "Abriéndose"}, "jammed": {"fr": "Bloquée", "en": "Jammed", "es": "Bloqueada"}}, "optional": true, "label": {"fr": "État", "en": "State", "es": "Estado"}},
+    {"name": "openable", "type": "bool", "optional": true, "history": false, "label": {"fr": "Peut ouvrir la porte", "en": "Can open the door", "es": "Puede abrir la puerta"}},
+    {"name": "battery", "type": "number", "unit": "%", "min": 0, "max": 100, "optional": true, "label": {"fr": "Batterie", "en": "Battery", "es": "Batería"}}
+  ],
+  "actions": [
+    {
+      "name": "set",
+      "label": {"fr": "Verrouiller ou déverrouiller", "en": "Lock or unlock", "es": "Cerrar o abrir con llave"},
+      "params": [{"name": "locked", "type": "bool", "label": {"fr": "Verrouillée", "en": "Locked", "es": "Cerrada con llave"}}]
+    },
+    {"name": "open", "label": {"fr": "Ouvrir la porte", "en": "Open the door", "es": "Abrir la puerta"}, "params": []}
+  ],
+  "ui": {
+    "kind": "other",
+    "primary": "locked",
+    "card": [{"widget": "toggle", "field": "locked", "action": "set", "param": "locked"}],
+    "detail": [
+      {"widget": "toggle", "field": "locked", "action": "set", "param": "locked"},
+      {"widget": "value", "field": "status"},
+      {"widget": "value", "field": "battery"},
+      {"widget": "button", "action": "open", "when": "openable"}
+    ]
+  }
+}
