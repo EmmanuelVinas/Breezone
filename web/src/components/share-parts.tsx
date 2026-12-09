@@ -59,7 +59,7 @@ export const PARTS: {
 }[] = [
   {
     id: "climate",
-    label: t("Climatisation"),
+    label: t("Confort thermique"),
     icon: Thermometer,
     types: ["climate"],
   },
@@ -323,7 +323,7 @@ export function ShareRoomsPicker({
   )
 }
 
-/** « Climatisation, Lumières en pilotage · Énergie en lecture seule » */
+/** « Confort thermique, Lumières en pilotage · Énergie en lecture seule » */
 export function sharePartsSummary(parts: SharePart[]) {
   const names = (p: SharePart["permission"]) =>
     parts
@@ -507,7 +507,7 @@ export function ReceivedDialog({
   )
 }
 
-/** « Climatisation, Lumières, Volets · 3 pièces » for a server that shares parts. */
+/** « Confort thermique, Lumières, Volets · 3 pièces » for a server that shares parts. */
 export function receivedSummary(node: BreezoneNode) {
   const shared = node.shared
   if (!shared) return null

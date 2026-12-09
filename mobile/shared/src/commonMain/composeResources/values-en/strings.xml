@@ -404,7 +404,7 @@
     <!-- Modules: house, lights, shutters, ventilation -->
     <string name="device_unavailable">Unavailable</string>
     <string name="house_title">Home</string>
-    <string name="house_climate">Air conditioning</string>
+    <string name="house_climate">Heating &amp; cooling</string>
     <string name="house_lights">Lights</string>
     <string name="house_shutters">Shutters</string>
     <string name="house_ventilation">Ventilation</string>
@@ -942,6 +942,12 @@
     <string name="block_ventilation_valves_hint">The air of each ventilated room</string>
     <string name="block_climate_zones">Air conditioning zones</string>
     <string name="block_climate_zones_hint">A group of zones, its modes and all on</string>
+    <string name="climate_device_on">On</string>
+    <string name="climate_device_off">Off</string>
+    <string name="climate_device_unavailable">Unavailable</string>
+    <string name="climate_devices_stoves">Stoves</string>
+    <string name="block_climate_devices">Heaters of a module</string>
+    <string name="block_climate_devices_hint">A stove or heater of a module: its setpoint and what it measures</string>
     <string name="block_charger_page">Charger and its plan</string>
     <string name="block_charger_page_hint">The charger, its plan, its power and its settings</string>
     <string name="kpis_used">Used</string>

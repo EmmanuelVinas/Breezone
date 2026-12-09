@@ -425,6 +425,19 @@ et totale, température, fréquence) qui peut être la production solaire de la 
 ses panneaux est un appareil `solar.panel@1` (puissance, tension, intensité, production). Une clé qui
 chiffre ses échanges (firmware récent) est reconnue mais pas encore prise en charge.
 
+Pilote `hoben` (poêles à granulés Hoben d'Inovalp, et ceux qui en sont issus comme le Fondis Modbox
+Granulés, par le service MyHoben : le poêle n'a pas d'accès local) : `config: {identifier, code?,
+override_minutes?}`. `identifier` est l'identifiant MyHoben du poêle (son menu Wi-Fi, avec ou sans
+tirets) ; `code` le code d'autorisation, si MyHoben en demande un pour un nouveau client ;
+`override_minutes` la durée d'une consigne changée depuis Breezone (15 à 1440, 180 par défaut). Chaque
+lecture, toutes les minutes, ouvre une connexion TLS à `myhoben.fr:465` et lit les 20 registres du
+poêle (Modbus relayé par le service). Seuls les poêles du profil V4 de MyHoben sont lus ; un autre dit
+son type dans l'erreur. Le poêle est un appareil `climate.zone@1` (`on`, `mode` `heating`/`stop`,
+`demand` pendant la combustion, `room_temp`, `setpoint`), avec des `generic.sensor@1` : état,
+puissance (%), température des fumées, défaut, mode et ventilation. `set` avec `setpoint` (5 à 30 °C,
+au demi-degré) écrit une dérogation, comme l'application ; `on` et le mode ne sont pas encore pris en
+charge (leur codage sur ces poêles n'est pas connu).
+
 Pilote `trydan` (borne V2C Trydan, API HTTP locale sans mot de passe : une adresse fixe est conseillée) :
 `config: {host, device_id?}` (`device_id` est l'`ID` de la borne, fourni par le scanner). La borne est un
 appareil `ev.charger@1` + `energy.power@1` : elle peut donc être une consommation de la page Énergie.
@@ -477,7 +490,8 @@ sans pièce) ou `{type}` (un type d'appareil), avec `hidden` (appareils masqués
 `mobile_ventilation`, `mobile_climate`, les pages de l'app, que chacun arrange dans l'app à part de
 celles du web. Les pages du web ajoutent `light_room` `{room_id}` (les lumières d'une pièce, `null` :
 sans pièce), `shutter_room` `{room_id}`, `ventilation_valves`, `solar_kpis`, `climate_zones`
-`{group}` (un groupe de zones de l'installation, `null` : sans groupe) et `light_scenes` `{wide?}`
+`{group}` (un groupe de zones de l'installation, `null` : sans groupe), `climate_devices` `{source}`
+(les chauffages d'un module, un poêle Hoben ; l'app les montre tous sans `source`) et `light_scenes` `{wide?}`
 (les scènes sur plusieurs pièces seulement) ; l'app, `charger_page` `{device_id?}` (la borne de sa
 page Recharge). L'app y ajoute ses propres types : `pages` (raccourcis des pages),
 `presence`, `zones` `{group?}` (cartes des zones, toutes sans `group`), `energy_flow`,

@@ -70,7 +70,7 @@ private enum class Group(val label: StringResource) {
 
 /** The filters of the sheet: the cards and the devices of a part of the home. */
 private enum class Category(val label: StringResource, val kinds: Set<BlockKind>, val devices: Set<DeviceKind>, val page: String) {
-    Climate(Res.string.house_climate, setOf(BlockKind.Zones, BlockKind.ClimateZones, BlockKind.ZoneHistory, BlockKind.AirQuality), setOf(DeviceKind.Climate, DeviceKind.Sensor), MobilePages.CLIMATE),
+    Climate(Res.string.house_climate, setOf(BlockKind.Zones, BlockKind.ClimateZones, BlockKind.ClimateDevices, BlockKind.ZoneHistory, BlockKind.AirQuality), setOf(DeviceKind.Climate, DeviceKind.Sensor), MobilePages.CLIMATE),
     Energy(
         Res.string.house_energy,
         setOf(
@@ -367,5 +367,6 @@ private fun BlockKind.hint() = when (this) {
     BlockKind.ShutterRoom -> Res.string.block_shutter_room_hint
     BlockKind.VentilationValves -> Res.string.block_ventilation_valves_hint
     BlockKind.ClimateZones -> Res.string.block_climate_zones_hint
+    BlockKind.ClimateDevices -> Res.string.block_climate_devices_hint
     BlockKind.ChargerPage -> Res.string.block_charger_page_hint
 }

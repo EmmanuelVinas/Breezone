@@ -95,7 +95,9 @@ import com.breezone.app.ui.screens.SolarNowCard
 import com.breezone.app.ui.screens.rememberSolarForecast
 import com.breezone.app.ui.screens.VentilationHouseCard
 import com.breezone.app.ui.screens.ChargerPanel
+import com.breezone.app.ui.screens.ClimateDevicesBlock
 import com.breezone.app.ui.screens.ClimateGroupCard
+import com.breezone.app.ui.screens.climateGroupName
 import com.breezone.app.ui.screens.EnergyHistoryCard
 import com.breezone.app.ui.screens.LightRoomCard
 import com.breezone.app.ui.screens.LightScenesRow
@@ -207,6 +209,7 @@ enum class BlockKind(
     ShutterRoom(BlockTypes.SHUTTER_ROOM, Res.string.block_shutter_room, FzIcons.Blinds, BlockSize.Full, BlockChoice.Room),
     VentilationValves(BlockTypes.VENTILATION_VALVES, Res.string.block_ventilation_valves, FzIcons.Fan, BlockSize.Full),
     ClimateZones(BlockTypes.CLIMATE_ZONES, Res.string.block_climate_zones, FzIcons.Thermometer, BlockSize.Full, BlockChoice.ZoneGroup),
+    ClimateDevices(BlockTypes.CLIMATE_DEVICES, Res.string.block_climate_devices, FzIcons.Flame, BlockSize.Full),
     ChargerPage(BlockTypes.CHARGER_PAGE, Res.string.block_charger_page, FzIcons.PlugZap, BlockSize.Full),
     ;
 
@@ -220,6 +223,7 @@ enum class BlockKind(
         ShutterRoom -> ctx.server.withTrait(TraitIds.COVER).isNotEmpty()
         VentilationValves -> ctx.server.withTrait(TraitIds.VENTILATION_ROOM).isNotEmpty() && AppPage.Ventilation in ctx.pages
         ClimateZones -> ctx.installation?.zones?.isNotEmpty() == true
+        ClimateDevices -> ctx.server.withTrait(TraitIds.CLIMATE).isNotEmpty()
         ChargerPage -> ctx.server.withTrait(TraitIds.CHARGER).isNotEmpty() && AppPage.Charging in ctx.pages
         Zones -> ctx.installation?.zones?.isNotEmpty() == true
         Room, Kind, Device -> ctx.devices.isNotEmpty()
@@ -259,6 +263,7 @@ fun blockTitle(b: DashboardBlock, ctx: HomeContext): String {
         BlockKind.Device, BlockKind.Chart -> ctx.devices.firstOrNull { it.id == b.long("device_id") }?.name ?: stringResource(kind.label)
         BlockKind.Zones -> b.string("group") ?: stringResource(kind.label)
         BlockKind.ClimateZones -> b.string("group") ?: stringResource(Res.string.installation_group_default)
+        BlockKind.ClimateDevices -> b.string("source")?.let { climateGroupName(it) } ?: stringResource(kind.label)
         BlockKind.LightRoom, BlockKind.ShutterRoom ->
             listOf(stringResource(kind.label), ctx.rooms.firstOrNull { it.id == b.long("room_id") }?.name ?: stringResource(Res.string.block_no_room)).joinToString(" · ")
         BlockKind.Pages -> b.strings("pages").mapNotNull { id -> AppPage.entries.firstOrNull { it.name == id } }.takeIf { it.isNotEmpty() }
@@ -332,6 +337,7 @@ fun BlockContent(b: DashboardBlock, ctx: HomeContext, editing: Boolean) {
         }
         BlockKind.VentilationValves -> ValvesCard(ctx.server) { id -> openDevice(ctx, id) }
         BlockKind.ClimateZones -> ctx.installation?.let { ClimateGroupCard(ctx.serverId, it, b.string("group"), ctx.nav.openZone) }
+        BlockKind.ClimateDevices -> ClimateDevicesBlock(ctx, b.string("source"))
         BlockKind.ChargerPage -> charger(b, ctx)?.let { ChargerPanel(ctx.serverId, it, ctx.nav.openChargeProfiles) } ?: Gone()
         null -> if (editing) Waiting(b, ctx, true)
     }

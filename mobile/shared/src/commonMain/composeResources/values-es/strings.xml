@@ -938,6 +938,12 @@
     <string name="block_ventilation_valves_hint">El aire de cada estancia ventilada</string>
     <string name="block_climate_zones">Zonas de climatización</string>
     <string name="block_climate_zones_hint">Un grupo de zonas, sus modos y encender todo</string>
+    <string name="climate_device_on">Encendida</string>
+    <string name="climate_device_off">Apagada</string>
+    <string name="climate_device_unavailable">No disponible</string>
+    <string name="climate_devices_stoves">Estufas</string>
+    <string name="block_climate_devices">Calefacción de un módulo</string>
+    <string name="block_climate_devices_hint">Una estufa o calefacción de un módulo: su consigna y lo que mide</string>
     <string name="block_charger_page">Cargador y su programa</string>
     <string name="block_charger_page_hint">El cargador, lo previsto, su potencia y sus ajustes</string>
     <string name="kpis_used">Consumido</string>

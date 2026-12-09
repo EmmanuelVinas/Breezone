@@ -643,7 +643,7 @@ const en: Record<string, string> = {
   "Breezone {version} est installé": "Breezone {version} is installed",
   "Breezone est à jour": "Breezone is up to date",
   bêta: "beta",
-  climatisation: "air conditioning",
+  "confort thermique": "heating & cooling",
   volets: "shutters",
   "orientation des lames": "slat tilt",
   lumières: "lights",
@@ -838,8 +838,8 @@ const en: Record<string, string> = {
   "Breezone ne fait que lire : utile si la borne a déjà sa pince de mesure et que ses réglages vous conviennent.":
     "Breezone only reads: useful if the charger already has its clamp and its settings suit you.",
   "Ce que fait le module": "What the module does",
-  "Climatisation · intégré à Breezone":
-    "Air conditioning · built into Breezone",
+  "Confort thermique · intégré à Breezone":
+    "Heating & cooling · built into Breezone",
   "Dernier relevé": "Last reading",
   Écrit: "Writes",
   "état, véhicule branché, puissance, énergie et durée de la session, intensité, pause, verrou":
@@ -1073,7 +1073,7 @@ const en: Record<string, string> = {
   "Pièces de « {name} »": "Rooms of “{name}”",
   "Cette installation est reliée par un autre serveur Breezone : ses pièces et leurs objets se règlent sur ce serveur-là. Choisissez une installation de ce serveur dans « Mes installations » pour régler les siennes.":
     "This installation is reached through another Breezone server: its rooms and their objects are set on that server. Choose an installation of this server in “My installations” to set its own.",
-  Climatisation: "Air conditioning",
+  "Confort thermique": "Heating & cooling",
   "Masquer les détails": "Hide the details",
   Détails: "Details",
   Erreurs: "Errors",
@@ -2436,6 +2436,14 @@ const en: Record<string, string> = {
   "Cloud d'Anker, par le compte lié (Réglages › Comptes et services) : la SolarBank n'a pas d'accès local":
     "Anker's cloud, through the linked account (Settings › Accounts and services): the SolarBank has no local access",
   "toutes les minutes": "every minute",
+  "Service MyHoben, par l'identifiant du poêle (menu Wi-Fi) : le poêle n'a pas d'accès local":
+    "MyHoben service, with the stove's identifier (Wi-Fi menu): the stove has no local access",
+  "température de la pièce, consigne, état, puissance, température des fumées, défaut, mode et ventilation":
+    "room temperature, setpoint, state, power, flue gas temperature, fault, mode and fan",
+  "consigne, pour la durée réglée (comme la dérogation de l'application)":
+    "setpoint, for the duration set (as the app's override)",
+  "Poêles Hoben et Fondis Modbox Granulés. La marche et l'arrêt restent dans l'application MyHoben pour l'instant. Si MyHoben demande un code d'autorisation, saisissez-le dans les réglages du poêle.":
+    "Hoben and Fondis Modbox Granulés stoves. Switching on and off stays in the MyHoben app for now. If MyHoben asks for an authorisation code, enter it in the stove's settings.",
   "charge de la batterie, puissance de charge ou de décharge, puissance des panneaux reliés et puissance envoyée à la maison":
     "battery charge, charging or discharging power, power of the panels connected and power sent to the home",
   "L'API est celle de l'application Anker, sans documentation d'Anker : elle peut changer sans prévenir. Le cloud met à jour une SolarBank 2 toutes les quelques minutes.":
@@ -2748,6 +2756,13 @@ const en: Record<string, string> = {
     "What runs on its own: at a time, with the sun or when something happens (Breezone's automations, for every device and the scenes), and the climate schedule saved at Airzone.",
   "Une scène regroupe plusieurs actions. Lancez-la tout de suite, plus tard une seule fois (minuterie) ou à heure fixe (programmation).":
     "A scene groups several actions. Start it now, later just once (timer) or at a set time (schedule).",
+  Poêles: "Stoves",
+  Allumé: "On",
+  Éteint: "Off",
+  "La marche et l'arrêt se font dans l'application du fabricant.":
+    "Switching it on and off is done in the maker's app.",
+  "Chauffages d'un module": "Heaters of a module",
+  Module: "Module",
 }
 
 export default en

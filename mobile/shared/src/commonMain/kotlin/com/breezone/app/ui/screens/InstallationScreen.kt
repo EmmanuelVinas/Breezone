@@ -50,7 +50,12 @@ import com.breezone.app.data.commandKey
 import com.breezone.app.resources.*
 import com.breezone.app.ui.color
 import com.breezone.app.ui.components.StatusDot
+import com.breezone.app.ui.components.ClimateDeviceCard
 import com.breezone.app.ui.components.ZoneCard
+import com.breezone.app.data.TraitIds
+import com.breezone.app.ui.home.HomeContext
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import com.breezone.app.ui.groupZones
 import com.breezone.app.ui.icon
 import com.breezone.app.ui.icons.FzIcons
@@ -159,6 +164,8 @@ private fun ClimatePage(serverId: String, installationId: Long, inst: Installati
         generated = { ctx ->
             groupZones(ctx.installation?.zones.orEmpty()).map { (group, _) ->
                 fixedBlock("group-${group.orEmpty()}", BlockTypes.CLIMATE_ZONES, config = mapOf("group" to (group?.let(::JsonPrimitive) ?: JsonNull)))
+            } + ctx.server.withTrait(TraitIds.CLIMATE).map { it.source }.distinct().map { source ->
+                fixedBlock("devices-$source", BlockTypes.CLIMATE_DEVICES, config = mapOf("source" to JsonPrimitive(source)))
             }
         },
         actions = { inst?.let { ConnectionMark(it) } },
@@ -167,7 +174,7 @@ private fun ClimatePage(serverId: String, installationId: Long, inst: Installati
                 item(key = TYPE_MESSAGE, contentType = TYPE_MESSAGE) { Muted(stringResource(Res.string.installation_not_found)) }
             } else {
                 item(key = TYPE_MODES, contentType = TYPE_MODES) { ClimateModes(serverId, inst, header = true, group = null) }
-                if (inst.zones.isEmpty()) {
+                if (inst.airzone && inst.zones.isEmpty()) {
                     item(key = TYPE_MESSAGE, contentType = TYPE_MESSAGE) {
                         Muted(
                             if (inst.connection.state == "offline") {
@@ -255,6 +262,49 @@ internal fun ClimateGroupCard(serverId: String, inst: Installation, group: Strin
                     )
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** The title of the devices of a module on the page (« Poêles »), its brand otherwise. */
+@Composable
+internal fun climateGroupName(source: String): String =
+    if (source == "hoben") stringResource(Res.string.climate_devices_stoves) else brandOf(source) ?: source
+
+/** The heating or cooling devices of a module (`source`; every module when none), with what they read. */
+@Composable
+internal fun ClimateDevicesBlock(ctx: HomeContext, source: String?) {
+    val climate = ctx.server.withTrait(TraitIds.CLIMATE).filter { source == null || it.source == source }
+    if (climate.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        climate.groupBy { it.source }.forEach { (src, devices) ->
+            val rooms = devices.mapNotNull { d -> ctx.rooms.firstOrNull { it.id == d.roomId }?.name }.distinct()
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Text(climateGroupName(src), style = MaterialTheme.typography.titleMedium)
+                Caption((rooms + listOfNotNull(brandOf(src))).joinToString(" · "))
+            }
+            devices.forEach { d ->
+                var trend by remember(d.id) { mutableStateOf<List<List<Double>>?>(null) }
+                LaunchedEffect(ctx.serverId, d.id) {
+                    while (true) {
+                        runCatching { ctx.hub.api(ctx.serverId)?.deviceHistory(d.id) }.getOrNull()?.let { trend = it.series["room_temp"] }
+                        delay(300_000)
+                    }
+                }
+                ClimateDeviceCard(
+                    device = d,
+                    sensors = ctx.server.withTrait(TraitIds.SENSOR).filter { it.source == d.source && it.sourceId == d.sourceId },
+                    status = ctx.deviceStatus["${ctx.serverId}/${d.id}"],
+                    onToggle = { on ->
+                        ctx.hub.act(ctx.serverId, d, "climate.zone", "set", buildJsonObject { put("on", on) }, buildJsonObject { put("on", on) })
+                    },
+                    onSetpoint = { v ->
+                        ctx.hub.act(ctx.serverId, d, "climate.zone", "set", buildJsonObject { put("setpoint", v) }, buildJsonObject { put("setpoint", v) })
+                    },
+                    onClick = { ctx.nav.openDevice(d) },
+                    trend = trend,
+                )
             }
         }
     }

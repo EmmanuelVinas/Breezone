@@ -15,6 +15,7 @@ import type {
   TraitInfo,
 } from "@/lib/api"
 import { deviceType, typeOrder } from "@/lib/device-icons"
+import { brand } from "@/lib/brands"
 import { isCover } from "@/lib/covers"
 import { groupZones } from "@/lib/format"
 import { t } from "@/lib/i18n"
@@ -62,6 +63,7 @@ import {
   chartFields,
   chartSeries,
   FLOW_LABEL,
+  isModuleClimate,
   measuredFlows,
   OUTDOOR,
   shown,
@@ -197,6 +199,7 @@ function available(home: Home): BlockType[] {
     if (b === "shutter_room") return home.devices.some(isCover)
     if (b === "ventilation_valves") return has("ventilation.room@1")
     if (b === "climate_zones") return (home.installation?.zones.length ?? 0) > 0
+    if (b === "climate_devices") return home.devices.some(isModuleClimate)
     if (b === "charger" || b === "charger_curve") return has("ev.charger@1")
     if (b === "solar_forecast") return has("solar.forecast@1")
     if (b.startsWith("solar_")) return has("solar.inverter@1")
@@ -222,6 +225,7 @@ export function complete(b: DashboardBlock) {
   if (b.type === "light_room" || b.type === "shutter_room")
     return "room_id" in c
   if (b.type === "climate_zones") return "group" in c
+  if (b.type === "climate_devices") return typeof c.source === "string"
   if (b.type === "light_panel")
     return typeof c.device_id === "number" || typeof c.room_id === "number"
   if (b.type === "energy" && Array.isArray(c.flows)) return c.flows.length > 0
@@ -868,6 +872,21 @@ function Settings({
               value: g.name ?? "",
               label: g.name ?? t("Zones"),
             }))}
+          />
+        </Field>
+      )
+    }
+    case "climate_devices": {
+      const sources = [
+        ...new Set(home.devices.filter(isModuleClimate).map((d) => d.source)),
+      ]
+      return (
+        <Field label={t("Module")}>
+          <Pick
+            value={typeof c.source === "string" ? c.source : undefined}
+            placeholder={t("Choisir")}
+            onChange={(v) => set({ source: v })}
+            choices={sources.map((s) => ({ value: s, label: brand(s) }))}
           />
         </Field>
       )

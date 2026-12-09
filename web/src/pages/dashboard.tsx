@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import {
+  goesWith,
   lastInstallationId,
   rememberInstallation,
 } from "@/lib/selected-installation"
@@ -38,7 +39,12 @@ import { PageHeader } from "@/components/app-shell"
 import { Board } from "@/components/overview/board"
 import { useOverview } from "@/components/overview/context"
 import { useHomeData } from "@/components/overview/home-data"
-import { climateLayout } from "@/components/overview/model"
+import { climateLayout, isModuleClimate } from "@/components/overview/model"
+import {
+  ClimateDeviceCard,
+  climateGroupName,
+} from "@/components/climate-device-card"
+import { brand } from "@/lib/brands"
 import { WeatherCard } from "@/components/weather-card"
 import { ConnectionDot } from "@/components/connection-badge"
 import { ZoneCard } from "@/components/zone-card"
@@ -395,6 +401,42 @@ export function ClimateZonesBlock({ group }: { group: string | null }) {
   )
 }
 
+/** The heating or cooling devices of a module (`source`: its driver), with what they read. */
+export function ClimateDevicesBlock({ source }: { source: string }) {
+  const { devices, rooms } = useOverview()
+  const mine = devices.filter((d) => d.source === source)
+  const climate = mine.filter(isModuleClimate)
+  if (climate.length === 0) return null
+  const where = [
+    ...new Set(
+      climate
+        .map((d) => rooms.find((r) => r.id === d.room_id)?.name)
+        .filter((n): n is string => !!n)
+    ),
+  ]
+  return (
+    <section className="mb-8">
+      <div className="mb-3 flex items-baseline gap-3">
+        <h2 className="text-lg font-semibold">{climateGroupName(source)}</h2>
+        <span className="text-sm text-muted-foreground">
+          {[...where, brand(source)].join(" · ")}
+        </span>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {climate.map((d) => (
+          <ClimateDeviceCard
+            key={d.id}
+            device={d}
+            sensors={mine.filter(
+              (x) => x.source_id === d.source_id && x.kind === "generic.sensor"
+            )}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function EmptyState() {
   const admin = currentUser()?.role === "admin"
   return (
@@ -461,7 +503,7 @@ function NoAirzone() {
 }
 
 /**
- * « Mes installations » (the cards, to choose one) or « Climatisation » (the zones of the one
+ * « Mes installations » (the cards, to choose one) or « Confort thermique » (the zones of the one
  * chosen), as in the mockups.
  */
 export function DashboardPage({
@@ -498,12 +540,22 @@ export function DashboardPage({
   })
 
   const all = useMemo(() => status.data ?? [], [status.data])
-  // Airzone is one integration among others: the climate shows the installations that have it.
-  const installations = useMemo(
-    () => (view === "climate" ? all.filter((i) => i.airzone) : all),
-    [all, view]
-  )
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
+  // Airzone is one integration among others: Confort thermique shows the installations that
+  // have it, or a device of a module that heats or cools (a pellet stove).
+  const installations = useMemo(
+    () =>
+      view === "climate"
+        ? all.filter(
+            (i) =>
+              i.airzone ||
+              (devices.data ?? []).some(
+                (d) => isModuleClimate(d) && goesWith(d, i, all)
+              )
+          )
+        : all,
+    [all, view, devices.data]
+  )
   const moduleDevices = (devices.data ?? []).filter(
     (d) => d.installation_id === null
   ).length
@@ -559,6 +611,10 @@ export function DashboardPage({
     />
   )
   if (view === "climate" && selected) {
+    const here = (devices.data ?? []).filter((d) => goesWith(d, selected, all))
+    const sources = [
+      ...new Set(here.filter(isModuleClimate).map((d) => d.source)),
+    ]
     const intro = (
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
@@ -572,15 +628,19 @@ export function DashboardPage({
             {!selected.enabled && (
               <Badge variant="secondary">{t("Désactivée")}</Badge>
             )}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-7"
-              onClick={() => refresh.mutate(selected.id)}
-              aria-label={t("Actualiser")}
-            >
-              <RefreshCw className={cn(refresh.isPending && "animate-spin")} />
-            </Button>
+            {selected.airzone && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                onClick={() => refresh.mutate(selected.id)}
+                aria-label={t("Actualiser")}
+              >
+                <RefreshCw
+                  className={cn(refresh.isPending && "animate-spin")}
+                />
+              </Button>
+            )}
             {selected.rights.admin && (
               <>
                 <Button
@@ -625,10 +685,10 @@ export function DashboardPage({
         )}
       </div>
     )
-    if (selected.zones.length === 0)
+    if (selected.airzone && selected.zones.length === 0 && !sources.length)
       return (
         <>
-          <PageHeader title={t("Climatisation")} />
+          <PageHeader title={t("Confort thermique")} />
           {intro}
           <div className="rounded-3xl border border-dashed p-10 text-center text-sm text-muted-foreground">
             {selected.connection.state === "offline"
@@ -653,9 +713,12 @@ export function DashboardPage({
       <>
         <Board
           page="climate"
-          title={t("Climatisation")}
-          data={{ ...home.page, installation: selected }}
-          generated={climateLayout(groups.map((g) => g.name))}
+          title={t("Confort thermique")}
+          data={{ ...home.page, installation: selected, devices: here }}
+          generated={climateLayout(
+            groups.map((g) => g.name),
+            sources
+          )}
           intro={intro}
         />
         {settingsDialog}
@@ -666,7 +729,9 @@ export function DashboardPage({
   return (
     <>
       <PageHeader
-        title={view === "climate" ? t("Climatisation") : t("Mes installations")}
+        title={
+          view === "climate" ? t("Confort thermique") : t("Mes installations")
+        }
         actions={
           view === "installations" &&
           selected?.rights.admin && (

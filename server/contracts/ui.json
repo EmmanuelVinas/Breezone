@@ -1,7 +1,7 @@
 {
   "doc": "The words of the presentation of traits (their `ui`), shared by the server, the web and the app: the kinds of devices in the order lists show them, the widgets a card or a detail is made of, the blocks the page of a module is made of, and the icons a kind or a page may have. A client that does not know a widget shows the field as a `value`; one that does not know a kind puts the device under `other`; one that does not know a block shows that it needs an update in its place. Growing these lists is an addition (a revision of the catalog), never a change.",
   "kinds": [
-    { "id": "climate", "icon": "thermometer", "page": "climate", "label": { "fr": "Climatisation", "en": "Air conditioning", "es": "Climatización" } },
+    { "id": "climate", "icon": "thermometer", "page": "climate", "label": { "fr": "Confort thermique", "en": "Heating & cooling", "es": "Climatización" } },
     { "id": "charger", "icon": "plug-zap", "page": "charging", "label": { "fr": "Recharge", "en": "Charging", "es": "Recarga" } },
     { "id": "light", "icon": "lightbulb", "page": "lights", "label": { "fr": "Lumières", "en": "Lights", "es": "Luces" } },
     { "id": "shutter", "icon": "blinds", "page": "shutters", "label": { "fr": "Volets", "en": "Shutters", "es": "Persianas" } },

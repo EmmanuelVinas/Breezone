@@ -656,7 +656,7 @@ fn ws_request(url: &str, headers: &[Header]) -> Result<tokio_tungstenite::tungst
     Ok(request)
 }
 
-/// Opens a subscription (`ws://`, `wss://` or `tcp://`) to an allowed address, and the task that hands its
+/// Opens a subscription (`ws://`, `wss://`, `tcp://` or `tls://`) to an allowed address, and the task that hands its
 /// messages to `messages` and writes what is sent on it.
 async fn subscribe(
     permissions: &Permissions,
@@ -665,17 +665,16 @@ async fn subscribe(
     id: u32,
     messages: tokio::sync::mpsc::UnboundedSender<(u32, Vec<u8>)>,
 ) -> Result<Subscription, String> {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
     if let Some(every) = url.strip_prefix("tick://") {
         return ticks(every, id, messages);
     }
     let parsed = reqwest::Url::parse(url).map_err(|e| e.to_string())?;
-    if parsed.scheme() == "tcp" && (!opening.headers.is_empty() || opening.binary) {
+    if matches!(parsed.scheme(), "tcp" | "tls") && (!opening.headers.is_empty() || opening.binary) {
         return Err("headers and binary frames: WebSocket only".into());
     }
     let addrs = permissions.resolve(&parsed).await?;
     let connect = tokio::time::timeout(Duration::from_secs(10), tokio::net::TcpStream::connect(&addrs[..]));
-    let (out, mut outgoing) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
+    let (out, outgoing) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
     let task = match parsed.scheme() {
         scheme @ ("ws" | "wss") => {
             let request = ws_request(url, opening.headers)?;
@@ -693,37 +692,62 @@ async fn subscribe(
                 websocket(ws, id, opening.binary, messages, outgoing)
             }
         }
-        "tcp" => {
+        "tcp" => stream(connect.await.map_err(|_| "no answer".to_string())?.map_err(|e| e.to_string())?, id, messages, outgoing),
+        // TLS over TCP to a service (its real certificate), or to a device of the local network
+        // (its own): the stream of a protocol of its own, as `tcp://` (1.9).
+        "tls" => {
             let tcp = connect.await.map_err(|_| "no answer".to_string())?.map_err(|e| e.to_string())?;
-            let (mut read, mut write) = tcp.into_split();
-            tokio::spawn(async move {
-                let mut buf = vec![0u8; 64 << 10];
-                loop {
-                    tokio::select! {
-                        n = read.read(&mut buf) => match n {
-                            Ok(0) | Err(_) => break,
-                            Ok(n) => {
-                                if messages.send((id, buf[..n].to_vec())).is_err() {
-                                    break;
-                                }
-                            }
-                        },
-                        sent = outgoing.recv() => match sent {
-                            Some(data) => {
-                                if write.write_all(&data).await.is_err() {
-                                    break;
-                                }
-                            }
-                            None => break,
-                        },
-                    }
-                }
-            })
+            let device = addrs.iter().all(|a| local(a.ip()));
+            let config = crate::tls::client_config(device).ok_or("no TLS")?;
+            let name = rustls::pki_types::ServerName::try_from(parsed.host_str().unwrap_or_default().to_string()).map_err(|e| e.to_string())?;
+            let tls = tokio::time::timeout(Duration::from_secs(10), tokio_rustls::TlsConnector::from(Arc::new(config)).connect(name, tcp))
+                .await
+                .map_err(|_| "no TLS answer".to_string())?
+                .map_err(|e| e.to_string())?;
+            stream(tls, id, messages, outgoing)
         }
         "dtls" => dtls(addrs[0], opening.headers, id, messages, outgoing).await?,
-        other => return Err(format!("{other}: only ws://, wss://, tcp://, dtls:// and tick://")),
+        other => return Err(format!("{other}: only ws://, wss://, tcp://, tls://, dtls:// and tick://")),
     };
     Ok(Subscription { out, task: task.abort_handle() })
+}
+
+/// The task of a byte stream (`tcp://`, `tls://`): what it reads goes to `messages`, in pieces; what
+/// is sent on it is written.
+fn stream<S>(
+    io: S,
+    id: u32,
+    messages: tokio::sync::mpsc::UnboundedSender<(u32, Vec<u8>)>,
+    mut outgoing: tokio::sync::mpsc::UnboundedReceiver<Vec<u8>>,
+) -> tokio::task::JoinHandle<()>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Send + 'static,
+{
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let (mut read, mut write) = tokio::io::split(io);
+    tokio::spawn(async move {
+        let mut buf = vec![0u8; 64 << 10];
+        loop {
+            tokio::select! {
+                n = read.read(&mut buf) => match n {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => {
+                        if messages.send((id, buf[..n].to_vec())).is_err() {
+                            break;
+                        }
+                    }
+                },
+                sent = outgoing.recv() => match sent {
+                    Some(data) => {
+                        if write.write_all(&data).await.is_err() || write.flush().await.is_err() {
+                            break;
+                        }
+                    }
+                    None => break,
+                },
+            }
+        }
+    })
 }
 
 /// Shortest beat of a `tick://` subscription.

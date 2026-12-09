@@ -63,7 +63,8 @@ import {
   SolarKpisBlock,
   TodayCurve,
 } from "@/pages/solar"
-import { ClimateZonesBlock } from "@/pages/dashboard"
+import { ClimateDevicesBlock, ClimateZonesBlock } from "@/pages/dashboard"
+import { ClimateDeviceCard } from "@/components/climate-device-card"
 import { SolarPanels } from "@/components/solar-panels"
 import { ZoneHistory } from "@/components/zone-history"
 import { AirQualityCard } from "@/components/air-quality"
@@ -90,6 +91,7 @@ import {
   chartSeries,
   FLOW_LABEL,
   groupDevices,
+  isModuleClimate,
   measuredFlows,
   shown,
   zoneOf,
@@ -643,6 +645,18 @@ function DeviceBlock({ id, curve }: { id: number; curve?: string }) {
           <div className="h-full *:h-full">
             <ZoneCard zone={zone} readOnly={!d.can_control} />
           </div>
+        )
+      if (isModuleClimate(d))
+        return (
+          <ClimateDeviceCard
+            device={d}
+            sensors={devices.filter(
+              (x) =>
+                x.source === d.source &&
+                x.source_id === d.source_id &&
+                x.kind === "generic.sensor"
+            )}
+          />
         )
       break
     }
@@ -1251,6 +1265,10 @@ export function BlockView({
           group={typeof c.group === "string" ? c.group : null}
         />
       )
+    case "climate_devices":
+      return typeof c.source === "string" ? (
+        <ClimateDevicesBlock source={c.source} />
+      ) : null
     case "light_panel":
       return <LightPanelBlock config={c} />
     case "charger":

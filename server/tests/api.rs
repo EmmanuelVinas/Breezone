@@ -451,7 +451,7 @@ async fn zones_are_devices_in_rooms() {
     assert_eq!(s, StatusCode::OK);
     let climate = traits.as_array().unwrap().iter().find(|t| t["trait"] == "climate.zone").unwrap();
     assert_eq!(climate["version"], 1);
-    assert_eq!(climate["label"]["fr"], "Climatisation");
+    assert_eq!(climate["label"]["fr"], "Confort thermique");
 
     // Every zone is a device of that trait, with its state.
     let (s, devices) = env.call("GET", "/api/devices", t, None).await;

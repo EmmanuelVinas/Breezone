@@ -414,7 +414,7 @@
     <!-- Modules: house, lights, shutters, ventilation -->
     <string name="device_unavailable">Indisponible</string>
     <string name="house_title">Maison</string>
-    <string name="house_climate">Climatisation</string>
+    <string name="house_climate">Confort thermique</string>
     <string name="house_lights">Lumières</string>
     <string name="house_shutters">Volets</string>
     <string name="house_ventilation">Ventilation</string>
@@ -957,6 +957,12 @@
     <string name="block_ventilation_valves_hint">L’air de chaque pièce ventilée</string>
     <string name="block_climate_zones">Zones de climatisation</string>
     <string name="block_climate_zones_hint">Un groupe de zones, ses modes et tout allumer</string>
+    <string name="climate_device_on">Allumé</string>
+    <string name="climate_device_off">Éteint</string>
+    <string name="climate_device_unavailable">Indisponible</string>
+    <string name="climate_devices_stoves">Poêles</string>
+    <string name="block_climate_devices">Chauffages d’un module</string>
+    <string name="block_climate_devices_hint">Un poêle ou un chauffage d’un module : sa consigne et ce qu’il mesure</string>
     <string name="block_charger_page">Borne et son programme</string>
     <string name="block_charger_page_hint">La borne, ce qui est prévu, sa puissance et ses réglages</string>
     <string name="kpis_used">Consommé</string>

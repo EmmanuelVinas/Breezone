@@ -128,6 +128,7 @@ object BlockTypes {
     const val VENTILATION_VALVES = "ventilation_valves"
     const val LINKY = "linky"
     const val CLIMATE_ZONES = "climate_zones"
+    const val CLIMATE_DEVICES = "climate_devices"
     /** The whole charger of the charging page (the app's only). */
     const val CHARGER_PAGE = "charger_page"
 }

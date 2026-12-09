@@ -411,5 +411,6 @@ fun brandOf(source: String): String? = when (source) {
     "anker", "anker_cloud" -> "Anker SOLIX"
     "deye" -> "Deye"
     "tydom" -> "Delta Dore Tydom"
+    "hoben" -> "Hoben"
     else -> null
 }

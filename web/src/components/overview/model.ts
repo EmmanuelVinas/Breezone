@@ -47,6 +47,7 @@ export type BlockType =
   | "ventilation_valves"
   | "solar_kpis"
   | "climate_zones"
+  | "climate_devices"
 
 export type EnergyFlow = "solar" | "home" | "battery" | "grid"
 
@@ -86,6 +87,7 @@ export const BLOCK_LABEL: Record<BlockType, string> = {
   ventilation_valves: t("Bouches de ventilation"),
   solar_kpis: t("Chiffres du solaire"),
   climate_zones: t("Zones de climatisation"),
+  climate_devices: t("Chauffages d'un module"),
 }
 
 /** Where a type of block comes from: the page it is a part of (the menu of blocks groups them). */
@@ -106,8 +108,8 @@ export const BLOCK_GROUP: Record<BlockType, string> = {
   energy_breakdown: t("Énergie"),
   energy_measures: t("Énergie"),
   energy_surplus: t("Énergie"),
-  zone_history: t("Climatisation"),
-  air_quality: t("Climatisation"),
+  zone_history: t("Confort thermique"),
+  air_quality: t("Confort thermique"),
   light_scenes: t("Lumières"),
   light_panel: t("Lumières"),
   charger: t("Recharge"),
@@ -124,7 +126,8 @@ export const BLOCK_GROUP: Record<BlockType, string> = {
   shutter_room: t("Volets"),
   ventilation_valves: t("Ventilation"),
   solar_kpis: t("Solaire"),
-  climate_zones: t("Climatisation"),
+  climate_zones: t("Confort thermique"),
+  climate_devices: t("Confort thermique"),
 }
 
 export const FLOW_LABEL: Record<EnergyFlow, string> = {
@@ -177,6 +180,7 @@ export const DEFAULT_SIZE: Record<BlockType, DashboardSize> = {
   ventilation_valves: "full",
   solar_kpis: "full",
   climate_zones: "full",
+  climate_devices: "full",
 }
 
 export const newId = () => Math.random().toString(36).slice(2, 10)
@@ -432,9 +436,24 @@ export function solarLayout(
   ]
 }
 
-/** The climate page as it comes: a block per group of zones of the installation. */
-export function climateLayout(groups: (string | null)[]): DashboardBlock[] {
-  return groups.map((g) =>
-    fixed(`group-${g ?? ""}`, "climate_zones", { group: g })
-  )
+/**
+ * The Confort thermique page as it comes: a block per group of zones of the installation, then
+ * a block per module that heats or cools (the pellet stoves).
+ */
+export function climateLayout(
+  groups: (string | null)[],
+  sources: string[] = []
+): DashboardBlock[] {
+  return [
+    ...groups.map((g) =>
+      fixed(`group-${g ?? ""}`, "climate_zones", { group: g })
+    ),
+    ...sources.map((s) =>
+      fixed(`devices-${s}`, "climate_devices", { source: s })
+    ),
+  ]
 }
+
+/** The heating or cooling devices of the modules (not the zones of Airzone). */
+export const isModuleClimate = (d: DeviceView) =>
+  d.kind === "climate.zone" && d.source !== "airzone"

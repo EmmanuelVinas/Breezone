@@ -22,6 +22,7 @@ export const BRAND: Record<string, string> = {
   reolink: "Reolink",
   generic_camera: "Caméra générique",
   forecast_solar: "Forecast.Solar",
+  hoben: "Hoben",
 }
 
 export const brand = (driver: string) => BRAND[driver] ?? driver

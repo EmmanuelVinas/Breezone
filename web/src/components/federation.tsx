@@ -79,7 +79,7 @@ const NODE_STATE: Record<NodeState, { label: string; tone: string }> = {
 /** Connection state of another Breezone server. */
 /** Names of what servers exchange (ADR 0012); unknown ones are shown as they come. */
 const CAPABILITY_LABEL: Record<string, string> = {
-  "climate.zone": t("climatisation"),
+  "climate.zone": t("confort thermique"),
   "cover.position": t("volets"),
   "cover.tilt": t("orientation des lames"),
   "light.onoff": t("lumières"),

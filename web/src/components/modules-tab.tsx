@@ -17,6 +17,7 @@ import {
   ToggleRight,
   EyeOff,
   Fan,
+  Flame,
   KeyRound,
   Lightbulb,
   Home,
@@ -802,6 +803,23 @@ const DRIVER: Record<
       "Le numéro de série du boîtier Wi-Fi est lu sur sa page web (identifiant admin). Si le boîtier ferme le port 8899, Breezone lit sa page web : puissance et production seulement, sans les panneaux. Le boîtier s'éteint la nuit avec les panneaux."
     ),
   },
+  hoben: {
+    icon: Flame,
+    tone: "bg-warning/15 text-warning",
+    connection: t(
+      "Service MyHoben, par l'identifiant du poêle (menu Wi-Fi) : le poêle n'a pas d'accès local"
+    ),
+    every: t("toutes les minutes"),
+    reads: t(
+      "température de la pièce, consigne, état, puissance, température des fumées, défaut, mode et ventilation"
+    ),
+    writes: t(
+      "consigne, pour la durée réglée (comme la dérogation de l'application)"
+    ),
+    note: t(
+      "Poêles Hoben et Fondis Modbox Granulés. La marche et l'arrêt restent dans l'application MyHoben pour l'instant. Si MyHoben demande un code d'autorisation, saisissez-le dans les réglages du poêle."
+    ),
+  },
   netatmo: {
     icon: Cloud,
     tone: "bg-cool/15 text-cool",
@@ -1476,7 +1494,7 @@ function AirzoneDetail({ children }: { children: ReactNode }) {
         tone="bg-heat/15 text-heat"
         name="Airzone"
         sub={[
-          t("Climatisation · intégré à Breezone"),
+          t("Confort thermique · intégré à Breezone"),
           installations.length === 1
             ? t("1 installation")
             : t("{n} installations", { n: installations.length }),

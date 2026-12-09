@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { lang, t } from "@/lib/i18n"
 import { uiIcon } from "@/lib/ui-icons"
+import { isModuleClimate } from "@/components/overview/model"
 import { useProfileLanguage } from "@/hooks/use-profile-language"
 
 type NavItem = {
@@ -80,7 +81,7 @@ const NAV: { title: string | null; items: NavItem[] }[] = [
       { to: "/maison", label: t("Vue d'ensemble"), icon: House, end: false },
       {
         to: "/climatisation",
-        label: t("Climatisation"),
+        label: t("Confort thermique"),
         icon: Thermometer,
         end: false,
         when: "climate",
@@ -358,12 +359,19 @@ export function AppShell({
     queryFn: api.uiPages,
     staleTime: 60_000,
   }).data
-  // Climatisation as soon as an installation has Airzone (its own or through another server).
-  const climate = !!useQuery({
+  // Confort thermique as soon as an installation has Airzone (its own or through another server),
+  // or a module has a device that heats or cools (a pellet stove).
+  const airzone = !!useQuery({
     queryKey: ["status"],
     queryFn: api.status,
     staleTime: 60_000,
   }).data?.some((i) => i.airzone)
+  const heaters = !!useQuery({
+    queryKey: ["devices"],
+    queryFn: api.devices,
+    staleTime: 60_000,
+  }).data?.some(isModuleClimate)
+  const climate = airzone || heaters
   const location = useLocation()
   const shown = (n: NavItem) =>
     n.when === undefined ||
@@ -404,7 +412,7 @@ export function AppShell({
   const onModules =
     location.pathname === "/settings" &&
     new URLSearchParams(location.search).get("tab") === "modules"
-  // A zone's page belongs to Climatisation.
+  // A zone's page belongs to Confort thermique.
   const active = (n: NavItem, isActive: boolean) =>
     n.to.startsWith("/settings")
       ? isActive && (n.to.includes("tab=modules") ? onModules : !onModules)

@@ -6,6 +6,21 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Hoben pellet stoves (Fondis, Supra… run by the MyHoben app): the `hoben` module reads the
+  stove through the MyHoben cloud (room temperature, setpoint, state, power, smoke, fault) and
+  sets the setpoint as an override for a set time (180 minutes by default); turning the stove on
+  or off is not offered yet.
+- Modules can subscribe to `tls://host:port` streams (module interface 1.9).
+
+### Changed
+
+- « Climatisation » becomes « Confort thermique » (« Heating & cooling »): the page also shows the
+  heating devices of the modules, in a block of their own under the zones (a stove: its state, its
+  24 h curve, its setpoint and what it reads), and shows up without Airzone as soon as there is one
+  (web, app).
+
 ## [0.17.0-beta.2] - 2026-12-08
 
 ### Fixed

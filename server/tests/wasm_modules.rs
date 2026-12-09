@@ -457,6 +457,58 @@ async fn a_secure_websocket_is_heard() {
     assert!(usual.connect(rustls::pki_types::ServerName::try_from("localhost").unwrap(), tcp).await.is_err());
 }
 
+/// A stream in TLS (`tls://`, interface 1.9: a protocol of its own, as MyHoben's): what the other
+/// end writes is heard, what the module sends reaches it.
+#[tokio::test]
+async fn a_stream_in_tls_is_heard() {
+    use breezone_server::drivers::{Heard, Sink};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let _serial = SERIAL.lock().await;
+    let cert = rcgen::generate_simple_self_signed(vec!["localhost".to_string()]).unwrap();
+    let key = rustls::pki_types::PrivateKeyDer::Pkcs8(cert.signing_key.serialize_der().into());
+    let config = rustls::ServerConfig::builder_with_provider(breezone_server::tls::provider())
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(vec![cert.cert.der().clone()], key)
+        .unwrap();
+    let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(config));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let received = Arc::new(Mutex::new(vec![]));
+    let seen = received.clone();
+    tokio::spawn(async move {
+        while let Ok((tcp, _)) = listener.accept().await {
+            let (acceptor, seen) = (acceptor.clone(), seen.clone());
+            tokio::spawn(async move {
+                let Ok(mut tls) = acceptor.accept(tcp).await else { return };
+                tls.write_all(b"hello").await.unwrap();
+                tls.flush().await.unwrap();
+                let mut buf = [0u8; 64];
+                while let Ok(n) = tls.read(&mut buf).await {
+                    if n == 0 {
+                        break;
+                    }
+                    seen.lock().unwrap().extend_from_slice(&buf[..n]);
+                }
+            });
+        }
+    });
+    let module = Arc::new(WasmModule::load("misbehave", &wasm("misbehave"), local(), None).unwrap());
+    let source = module.open(Some(9), &json!(format!("sub:tls://localhost:{port}")), None).await.unwrap();
+    let (tx, mut heard) = tokio::sync::mpsc::unbounded_channel();
+    source.listen(Sink::new(9, tx));
+    loop {
+        let h = tokio::time::timeout(std::time::Duration::from_secs(10), heard.recv()).await.expect("the module heard nothing").unwrap();
+        if h == Heard::Changed(9) {
+            break;
+        }
+    }
+    assert_eq!(source.read().await.unwrap()["sub"]["last"], "hello");
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert_eq!(received.lock().unwrap().as_slice(), b"ping");
+}
+
 /// The appairage of a module (`pair`): waiting for its button, then the source to add.
 #[tokio::test]
 async fn a_module_pairs() {
@@ -991,6 +1043,8 @@ async fn the_shipped_modules_load() {
         ("netatmo", json!({})),
         ("ezviz", json!({})),
         ("anker_cloud", json!({})),
+        // The service is reached at the first description, not before.
+        ("hoben", json!({"identifier": "1234abcd-0000-4000-8000-00000000beef"})),
         // The connection is opened at the first description, not before.
         ("esphome", json!({"host": "192.168.1.62"})),
         ("homekit", json!({"host": "192.168.1.25:5001", "device_id": "AA:BB:CC:DD:EE:FF"})),

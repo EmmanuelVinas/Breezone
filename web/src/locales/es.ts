@@ -650,7 +650,7 @@ const es: Record<string, string> = {
   "Breezone {version} est installé": "Breezone {version} está instalado",
   "Breezone est à jour": "Breezone está actualizado",
   bêta: "beta",
-  climatisation: "climatización",
+  "confort thermique": "climatización",
   volets: "persianas",
   "orientation des lames": "orientación de las lamas",
   lumières: "luces",
@@ -847,7 +847,8 @@ const es: Record<string, string> = {
   "Breezone ne fait que lire : utile si la borne a déjà sa pince de mesure et que ses réglages vous conviennent.":
     "Breezone solo lee: útil si el cargador ya tiene su pinza y sus ajustes le convienen.",
   "Ce que fait le module": "Lo que hace el módulo",
-  "Climatisation · intégré à Breezone": "Climatización · integrado en Breezone",
+  "Confort thermique · intégré à Breezone":
+    "Climatización · integrado en Breezone",
   "Dernier relevé": "Última lectura",
   Écrit: "Escribe",
   "état, véhicule branché, puissance, énergie et durée de la session, intensité, pause, verrou":
@@ -1083,7 +1084,7 @@ const es: Record<string, string> = {
   "Pièces de « {name} »": "Estancias de «{name}»",
   "Cette installation est reliée par un autre serveur Breezone : ses pièces et leurs objets se règlent sur ce serveur-là. Choisissez une installation de ce serveur dans « Mes installations » pour régler les siennes.":
     "Esta instalación se alcanza a través de otro servidor Breezone: sus estancias y sus objetos se configuran en ese servidor. Elija una instalación de este servidor en «Mis instalaciones» para configurar las suyas.",
-  Climatisation: "Climatización",
+  "Confort thermique": "Climatización",
   "Masquer les détails": "Ocultar los detalles",
   Détails: "Detalles",
   Erreurs: "Errores",
@@ -2464,6 +2465,14 @@ const es: Record<string, string> = {
   "Cloud d'Anker, par le compte lié (Réglages › Comptes et services) : la SolarBank n'a pas d'accès local":
     "Nube de Anker, por la cuenta vinculada (Ajustes › Cuentas y servicios): la SolarBank no tiene acceso local",
   "toutes les minutes": "cada minuto",
+  "Service MyHoben, par l'identifiant du poêle (menu Wi-Fi) : le poêle n'a pas d'accès local":
+    "Servicio MyHoben, con el identificador de la estufa (menú Wi-Fi): la estufa no tiene acceso local",
+  "température de la pièce, consigne, état, puissance, température des fumées, défaut, mode et ventilation":
+    "temperatura de la habitación, consigna, estado, potencia, temperatura de humos, fallo, modo y ventilación",
+  "consigne, pour la durée réglée (comme la dérogation de l'application)":
+    "consigna, durante el tiempo ajustado (como la derogación de la app)",
+  "Poêles Hoben et Fondis Modbox Granulés. La marche et l'arrêt restent dans l'application MyHoben pour l'instant. Si MyHoben demande un code d'autorisation, saisissez-le dans les réglages du poêle.":
+    "Estufas Hoben y Fondis Modbox Granulés. El encendido y el apagado siguen en la app MyHoben por ahora. Si MyHoben pide un código de autorización, introdúzcalo en los ajustes de la estufa.",
   "charge de la batterie, puissance de charge ou de décharge, puissance des panneaux reliés et puissance envoyée à la maison":
     "carga de la batería, potencia de carga o descarga, potencia de los paneles conectados y potencia enviada a la casa",
   "L'API est celle de l'application Anker, sans documentation d'Anker : elle peut changer sans prévenir. Le cloud met à jour une SolarBank 2 toutes les quelques minutes.":
@@ -2778,6 +2787,13 @@ const es: Record<string, string> = {
     "Lo que se activa solo: a una hora, con el sol o cuando algo ocurre (automatizaciones de Breezone, para todos los aparatos y las escenas), y la programación de la climatización guardada en Airzone.",
   "Une scène regroupe plusieurs actions. Lancez-la tout de suite, plus tard une seule fois (minuterie) ou à heure fixe (programmation).":
     "Una escena agrupa varias acciones. Lánzela ya, más tarde una sola vez (temporizador) o a hora fija (programación).",
+  Poêles: "Estufas",
+  Allumé: "Encendida",
+  Éteint: "Apagada",
+  "La marche et l'arrêt se font dans l'application du fabricant.":
+    "El encendido y el apagado se hacen en la aplicación del fabricante.",
+  "Chauffages d'un module": "Calefacción de un módulo",
+  Module: "Módulo",
 }
 
 export default es

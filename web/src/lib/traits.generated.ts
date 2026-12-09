@@ -274,7 +274,7 @@ export type CameraState = {
   live: boolean | null
 }
 
-/** Air conditioning (`climate.zone@1`): state. */
+/** Heating & cooling (`climate.zone@1`): state. */
 export type ClimateZoneState = {
   /** On */
   on: boolean
@@ -300,7 +300,7 @@ export type ClimateZoneState = {
   air_quality: "good" | "regular" | "bad" | null
 }
 
-/** Air conditioning (`climate.zone@1`): action `set`. */
+/** Heating & cooling (`climate.zone@1`): action `set`. */
 export type ClimateZoneSet = {
   on?: boolean
   setpoint?: number

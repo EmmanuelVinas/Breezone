@@ -31,7 +31,7 @@ export type DeviceType = { id: string; label: string; icon: LucideIcon }
 
 /** In the order of `KINDS` (contracts/ui.json). */
 export const TYPES: DeviceType[] = [
-  { id: "climate", label: t("Climatisation"), icon: Thermometer },
+  { id: "climate", label: t("Confort thermique"), icon: Thermometer },
   { id: "charger", label: t("Recharge"), icon: PlugZap },
   { id: "light", label: t("Lumières"), icon: Lightbulb },
   { id: "shutter", label: t("Volets"), icon: Blinds },

@@ -328,7 +328,7 @@ enum class ClimateZoneAirQuality {
     @SerialName("bad") Bad,
 }
 
-/** Air conditioning (`climate.zone@1`): state. */
+/** Heating & cooling (`climate.zone@1`): state. */
 @Serializable
 data class ClimateZoneState(
     val on: Boolean = false,
@@ -344,7 +344,7 @@ data class ClimateZoneState(
     val airQuality: ClimateZoneAirQuality? = null,
 )
 
-/** Air conditioning (`climate.zone@1`): action `set`. */
+/** Heating & cooling (`climate.zone@1`): action `set`. */
 @Serializable
 data class ClimateZoneSet(
     val on: Boolean? = null,

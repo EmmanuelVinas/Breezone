@@ -25,7 +25,7 @@ pub(super) fn amount(v: f64, unit: Option<&str>) -> String {
 /// A type of device, as the clients name it (`devices::TYPES`).
 pub(super) fn type_label(kind: &str) -> Text {
     match kind {
-        "climate" => crate::text!("Climatisation", "Air conditioning", "Climatización"),
+        "climate" => crate::text!("Confort thermique", "Heating & cooling", "Climatización"),
         "charger" => crate::text!("Recharge", "Charging", "Recarga"),
         "light" => crate::text!("Lumières", "Lights", "Luces"),
         "shutter" => crate::text!("Volets", "Shutters", "Persianas"),
