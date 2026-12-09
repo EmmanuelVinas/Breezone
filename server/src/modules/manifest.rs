@@ -202,6 +202,28 @@ pub struct Discovery {
     /// First three bytes of the MAC addresses of the maker (`E8:DB:84`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mac_oui: Vec<String>,
+    /// Hardware that answers only a UDP hello (Broadlink): sent to the network during a search,
+    /// each answer from `port` given to `identify`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub udp: Vec<UdpHint>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UdpHint {
+    pub port: u16,
+    /// The datagram, in hexadecimal (512 bytes at most).
+    pub hello: String,
+}
+
+impl UdpHint {
+    /// The datagram, when it is valid hexadecimal of 1 to 512 bytes.
+    pub fn bytes(&self) -> Option<Vec<u8>> {
+        let h = self.hello.trim();
+        if h.is_empty() || !h.len().is_multiple_of(2) || h.len() > 1024 {
+            return None;
+        }
+        (0..h.len()).step_by(2).map(|i| u8::from_str_radix(h.get(i..i + 2)?, 16).ok()).collect()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -466,6 +488,11 @@ impl Manifest {
                 fail(format!("discovery.mac_oui: {oui:?} is not AA:BB:CC"));
             }
         }
+        for u in &self.discovery.udp {
+            if u.port == 0 || u.bytes().is_none() {
+                fail(format!("discovery.udp: port {} and hello {:?} (hexadecimal, 512 bytes at most)", u.port, u.hello));
+            }
+        }
         for h in &self.discovery.http {
             if !h.path.starts_with('/') {
                 fail(format!("discovery.http: {:?} does not start with /", h.path));
@@ -555,6 +582,15 @@ mod tests {
         m.permissions.folder = Some("BREEZONE_DATA_DIR".into());
         let errors = m.validate().unwrap_err();
         assert_eq!(errors.len(), 9, "{errors:#?}");
+    }
+
+    #[test]
+    fn a_udp_hello_is_checked() {
+        let m = Manifest::parse(include_str!("../../../modules/broadlink/manifest.json")).unwrap();
+        assert_eq!((m.discovery.udp[0].port, m.discovery.udp[0].bytes().map(|b| b.len())), (80, Some(0x30)));
+        let mut bad = m.clone();
+        bad.discovery.udp = vec![UdpHint { port: 80, hello: "abc".into() }, UdpHint { port: 0, hello: "00".into() }, UdpHint { port: 80, hello: "00".repeat(513) }];
+        assert_eq!(bad.validate().unwrap_err().len(), 3);
     }
 
     #[test]

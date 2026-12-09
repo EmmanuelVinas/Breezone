@@ -234,12 +234,12 @@ fn in_standby_it_is_woken_on_its_mac() {
     tv("192.168.1.61", "64:1C:AE:41:6A:FC", false);
     let t = source("192.168.1.61", "tok-1");
     t.act("tv", "media.tv", "set", &params(json!({"on": true}))).unwrap();
-    // No remote socket: the broadcast, to the whole network and to the TV's own (out of Docker).
-    assert_eq!(testing::subscribed(), vec!["udp://255.255.255.255:9".to_string(), "udp://192.168.1.255:9".to_string()]);
+    // No remote socket: broadcast, and sent to the TV itself (what leaves Docker's own network).
+    assert_eq!(testing::subscribed(), ["udp://255.255.255.255:9", "udp://192.168.1.255:9", "udp://192.168.1.61:9"]);
     assert!(testing::sent().iter().all(|(_, d)| *d == host::magic_packet("64:1c:ae:41:6a:fc").unwrap()));
     // Already off: turning it off sends nothing.
     t.act("tv", "media.tv", "set", &params(json!({"on": false}))).unwrap();
-    assert_eq!(testing::sent().len(), 2);
+    assert_eq!(testing::sent().len(), 3);
     // Without its MAC (an old source), it says so.
     let old: SamsungTv = testing::open(json!({"host": "192.168.1.61"}), Some(json!("tok-1")));
     assert!(matches!(old.act("tv", "media.tv", "set", &params(json!({"on": true}))), Err(Error::Unsupported(m)) if m.contains("MAC")));

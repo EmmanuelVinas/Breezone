@@ -1,0 +1,73 @@
+{
+  "id": "broadlink",
+  "version": "1.0.0",
+  "name": {
+    "en": "Broadlink",
+    "es": "Broadlink",
+    "fr": "Broadlink"
+  },
+  "description": {
+    "en": "Broadlink plugs and power strips, A1 sensors and RM remotes (IR and RF codes, temperature and humidity), on the local network",
+    "es": "Enchufes y regletas Broadlink, sensores A1 y mandos RM (códigos IR y RF, temperatura y humedad), en la red local",
+    "fr": "Prises et multiprises Broadlink, capteurs A1 et télécommandes RM (codes IR et RF, température et humidité), sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.10"
+  },
+  "provides": {
+    "traits": [
+      "switch.relay@1.0",
+      "energy.power@1.0",
+      "environment.sensor@1.0",
+      "generic.button@1.0"
+    ]
+  },
+  "models": [
+    "SP mini, SP2, SP3, SP3S, SP4, SP4L, SCB1E, MCB1",
+    "MP1, MP1S",
+    "A1",
+    "RM mini 3, RM pro, RM4 mini, RM4C mini, RM4 pro, RM4 TV mate"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address",
+        "es": "Dirección IP",
+        "fr": "Adresse IP"
+      }
+    },
+    {
+      "name": "codes",
+      "type": "string",
+      "optional": true,
+      "label": {
+        "en": "IR/RF codes (Home Assistant file broadlink_remote_…_codes, optional)",
+        "es": "Códigos IR/RF (archivo broadlink_remote_…_codes de Home Assistant, opcional)",
+        "fr": "Codes IR/RF (fichier broadlink_remote_…_codes de Home Assistant, facultatif)"
+      }
+    }
+  ],
+  "discovery": {
+    "udp": [
+      {
+        "port": 80,
+        "hello": "000000000000000000000000ea07000c1a040101000000000000000000000000d2bf0000000006000000000000000000"
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify",
+    "diagnostic"
+  ],
+  "read_every_s": 10
+}

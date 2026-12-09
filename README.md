@@ -42,10 +42,11 @@ conditioning.
 | Lights | **Philips Hue** (bridge): lights, rooms and scenes of the Hue app; **WLED** LED strips: color, white, segments, effects, palettes, presets | Local API of the bridge, added with its button; WLED's local JSON API |
 | Shutters, blinds, roof windows | **Legrand** Home + Control (with Netatmo), **VELUX** App Control (KIG 300), and other **HomeKit** accessories | HomeKit, locally, paired with the accessory's code; presses of remotes shown |
 | Plugs, relays, energy meters | **Shelly** of every generation: Plus, Pro, Gen3, Gen4 (Pro 3EM, Pro EM, relays, plugs…) and first generation (1, 1PM, 2.5 as relays or roller, Plug S, EM, 3EM, Dimmer, RGBW2, Duo, Bulb) | Local API (RPC, or HTTP for the first generation), no Shelly Cloud; not yet the battery models of the first generation |
+| Plugs, IR and RF remotes | **Broadlink**: SP plugs (with their power when they measure it), MP1 power strips, RM mini 3, RM pro and RM4 remotes (codes imported from Home Assistant, temperature and humidity), A1 sensors | Local, encrypted UDP, no Broadlink account |
 | Solar panels | **Hoymiles** micro-inverters (Wi-Fi DTU) | Local API of the DTU: production per inverter and per panel |
 | EV charging | **V2C Trydan** | Local API of the charger: start, stop, current, dynamic mode, lock |
 | Speakers | **Sonos** (S1 and S2): playback, volume, favourites and groups of the whole Sonos household | Local API of the speakers, no Sonos account |
-| TVs | **LG webOS** (2014 and later) and **Samsung** Tizen (2016 and later): power off, volume, inputs, apps and remote | Local API of the TV, accepted once on its screen; no LG or Samsung account |
+| TVs | **LG webOS** (2014 and later) and **Samsung** Tizen (2016 and later): power on (Wake-on-LAN) and off, volume, inputs, apps and remote | Local API of the TV, accepted once on its screen; no LG or Samsung account |
 | Ventilation | **Renson Healthbox 3.0** | Local API: air flow per room, boost, profiles; humidity, CO₂ and VOC per room with Renson's API key |
 
 **More are coming**, chosen for how common, how local and how simple to add they are: Matter, IKEA

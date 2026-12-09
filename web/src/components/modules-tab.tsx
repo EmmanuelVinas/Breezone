@@ -986,6 +986,23 @@ const DRIVER: Record<
       "Avec plusieurs segments, chacun devient une lumière. Les effets, palettes et préréglages se créent dans l'interface de WLED."
     ),
   },
+  broadlink: {
+    icon: Plug,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "UDP local chiffré, sans compte Broadlink : trouvé par la recherche réseau"
+    ),
+    every: t("toutes les 10 s"),
+    reads: t(
+      "marche et arrêt des prises et multiprises, puissance (SP2, SP3S, SP4), température et humidité (A1, RM pro, RM4 avec son câble)"
+    ),
+    writes: t(
+      "marche et arrêt, codes infrarouges et radio des télécommandes RM"
+    ),
+    note: t(
+      "Les codes se collent depuis Home Assistant (fichier .storage/broadlink_remote_…_codes) : chacun devient un bouton. Un appareil verrouillé dans l'application Broadlink refuse Breezone : désactivez « Verrouiller l'appareil »."
+    ),
+  },
   anker: {
     icon: PlugZap,
     tone: "bg-warning/15 text-warning",

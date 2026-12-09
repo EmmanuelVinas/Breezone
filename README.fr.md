@@ -43,8 +43,9 @@ que la climatisation.
 | Prises, relais, compteurs d'énergie | **Shelly** toutes générations : Plus, Pro, Gen3, Gen4 (Pro 3EM, Pro EM, relais, prises…) et première génération (1, 1PM, 2.5 en relais ou volet, Plug S, EM, 3EM, Dimmer, RGBW2, Duo, Bulb) | API locale (RPC, ou HTTP pour la première génération), sans Shelly Cloud ; pas encore les modèles sur pile de la première génération |
 | Panneaux solaires | Micro-onduleurs **Hoymiles** (DTU Wi-Fi) | API locale du DTU : production par onduleur et par panneau |
 | Recharge de voiture | **V2C Trydan** | API locale de la borne : marche, arrêt, courant, mode dynamique, verrou |
+| Prises, télécommandes IR et RF | **Broadlink** : prises SP (avec leur puissance quand elles la mesurent), multiprises MP1, télécommandes RM mini 3, RM pro et RM4 (codes importés de Home Assistant, température et humidité), capteurs A1 | UDP local chiffré, sans compte Broadlink |
 | Enceintes | **Sonos** (S1 et S2) : lecture, volume, favoris et groupes de tout le réseau Sonos | API locale des enceintes, sans compte Sonos |
-| Téléviseurs | **LG webOS** (2014 et après) et **Samsung** Tizen (2016 et après) : extinction, volume, entrées, applications et télécommande | API locale du téléviseur, accepté une fois sur son écran ; sans compte LG ni Samsung |
+| Téléviseurs | **LG webOS** (2014 et après) et **Samsung** Tizen (2016 et après) : allumage (Wake-on-LAN) et extinction, volume, entrées, applications et télécommande | API locale du téléviseur, accepté une fois sur son écran ; sans compte LG ni Samsung |
 | Ventilation | **Renson Healthbox 3.0** | API locale : débit par pièce, boost, profils ; humidité, CO₂ et COV par pièce avec la clé API Renson |
 
 **D'autres arrivent**, choisis pour leur popularité, leur accès local et leur simplicité d'ajout :
