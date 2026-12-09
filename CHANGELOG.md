@@ -6,6 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-09
+
+The first stable release of 0.17: everything of its betas below, above all Hoben pellet stoves
+through MyHoben, a « Confort thermique » page that shows the heating devices of the modules under
+the zones, and rooms and devices kept to the installation chosen; and what follows.
+
 ### Added
 
 - Hoben pellet stoves (Fondis, Supra… run by the MyHoben app): the `hoben` module reads the
@@ -2511,7 +2517,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0-beta.2...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0-beta.2...v0.17.0
 [0.17.0-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0-beta.1...v0.17.0-beta.2
 [0.17.0-beta.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.1...v0.17.0-beta.1
 [0.16.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0...v0.16.1
