@@ -11,23 +11,54 @@
     "es": "Televisores Samsung con Tizen (2016 y posteriores), en la red local: apagado, volumen, entradas, aplicaciones y mando",
     "fr": "Téléviseurs Samsung sous Tizen (2016 et après), sur le réseau local : extinction, volume, entrées, applications et télécommande"
   },
-  "roles": ["driver"],
-  "requires": { "api": "^1.3" },
-  "provides": { "traits": ["media.tv@1.0"] },
-  "models": ["Samsung Smart TV (Tizen): QLED, Neo QLED, Crystal UHD, The Frame"],
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.10"
+  },
+  "provides": {
+    "traits": [
+      "media.tv@1.0"
+    ]
+  },
+  "models": [
+    "Samsung Smart TV (Tizen): QLED, Neo QLED, Crystal UHD, The Frame"
+  ],
   "config": [
     {
       "name": "host",
       "type": "string",
-      "label": { "en": "IP address or name", "es": "Dirección IP o nombre", "fr": "Adresse IP ou nom" }
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
     }
   ],
   "pairing": "button",
   "discovery": {
-    "tcp": [8001],
-    "http": [{ "port": 8001, "path": "/api/v2/", "contains": "Samsung SmartTV" }]
+    "tcp": [
+      8001
+    ],
+    "http": [
+      {
+        "port": 8001,
+        "path": "/api/v2/",
+        "contains": "Samsung SmartTV"
+      }
+    ]
   },
-  "permissions": { "network": { "lan": true } },
-  "optional_calls": ["identify", "probe", "diagnostic"],
+  "permissions": {
+    "network": {
+      "lan": true,
+      "udp_broadcast": true
+    }
+  },
+  "optional_calls": [
+    "identify",
+    "probe",
+    "diagnostic"
+  ],
   "read_every_s": 5
 }

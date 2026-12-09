@@ -949,7 +949,7 @@ const DRIVER: Record<
       "extinction, volume, son coupé, entrée, application à lancer, touches de la télécommande"
     ),
     note: t(
-      "Le téléviseur éteint ne répond plus : il apparaît en veille. L'allumer à distance demande le Wake-on-LAN, pas encore proposé. Activez « LG Connect Apps » (ou « Mobile TV On ») dans les réglages réseau du téléviseur."
+      "Le téléviseur éteint ne répond plus : il apparaît en veille, et Breezone le rallume par le réseau (Wake-on-LAN). Activez « LG Connect Apps » et « Allumer via le Wi-Fi » (ou « Mobile TV On ») dans les réglages réseau du téléviseur."
     ),
   },
   samsungtv: {
@@ -966,7 +966,7 @@ const DRIVER: Record<
       "extinction, volume, son coupé, entrée HDMI, application à lancer, touches de la télécommande"
     ),
     note: t(
-      "Le téléviseur ne dit pas quelle entrée il affiche. L'allumer depuis une veille profonde demande le Wake-on-LAN, pas encore proposé. Si la demande n'apparaît pas : Réglages › Général › Gestionnaire de périphériques externes › Gestionnaire de connexion des périphériques."
+      "Le téléviseur ne dit pas quelle entrée il affiche. Breezone le rallume par le réseau (Wake-on-LAN) : activez « Allumer avec le mobile » dans ses réglages réseau. Si la demande d'autorisation n'apparaît pas ou revient à chaque fois : Réglages › Général › Gestionnaire de périphériques externes › Gestionnaire de connexion des périphériques, « Notification d'accès » sur « Première fois seulement »."
     ),
   },
   wled: {

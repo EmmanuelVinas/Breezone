@@ -8,7 +8,8 @@
 //!   standby the TV keeps its REST API (and sometimes the remote) but no longer answers UPnP, and
 //!   models before 2019 do not say their `PowerState`.
 //!
-//! Turning on a TV in deep standby needs Wake-on-LAN, not offered yet (UDP).
+//! A TV in standby is turned on by Wake-on-LAN, to its MAC address (its setting « Power on with
+//! mobile » must be on).
 
 use breezone_module_sdk::{device, host, json, module, Described, Driver, Error, Found, Paired, PairedSource, Result, State, Value};
 use std::cell::{Cell, RefCell};
@@ -321,17 +322,22 @@ impl Driver for SamsungTv {
             "set" => {
                 if let Some(on) = params.get("on").and_then(Value::as_bool) {
                     let is_on = host::now() >= self.off_until.get() && self.upnp("GetVolume", "").is_ok();
-                    if on != is_on {
-                        // KEY_POWER toggles, on a socket opened for it (one the TV closed would
-                        // lose it); in deep standby the remote no longer answers.
-                        self.drop_remote();
-                        self.key("KEY_POWER").map_err(|e| if on { Error::Unsupported("turning the TV on needs Wake-on-LAN, not offered yet".into()) } else { e })?;
-                        if !on {
-                            self.drop_remote();
-                            self.off_until.set(host::now() + OFF_FOR);
-                            return Ok(());
-                        }
+                    if on && !is_on {
+                        // In standby the remote no longer answers: the TV wakes on its MAC
+                        // address (« Power on with mobile » in its network settings).
+                        let mac = self.device_id.as_deref().ok_or_else(|| Error::Unsupported("the MAC address of the TV is unknown: add it again".into()))?;
+                        host::wake_on_lan(mac, Some(&self.host))?;
                         self.off_until.set(0);
+                        return Ok(());
+                    }
+                    if !on && is_on {
+                        // KEY_POWER toggles, on a socket opened for it (one the TV closed would
+                        // lose it).
+                        self.drop_remote();
+                        self.key("KEY_POWER")?;
+                        self.drop_remote();
+                        self.off_until.set(host::now() + OFF_FOR);
+                        return Ok(());
                     }
                     if !on {
                         return Ok(());
