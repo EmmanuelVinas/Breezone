@@ -184,13 +184,17 @@ impl Matter {
         Ok(subscription)
     }
 
-    fn send(&self, node: u64, endpoint: u32, (cluster, name, payload): nodes::Command) -> Result<()> {
+    fn send(&self, node: u64, endpoint: u32, command: nodes::Command) -> Result<()> {
         self.sent.set(self.sent.get() + 1);
-        self.request(
-            &self.sent.get().to_string(),
-            "device_command",
-            json!({"node_id": node, "endpoint_id": endpoint, "cluster_id": cluster, "command_name": name, "payload": payload}),
-        )
+        let (command, args) = match command {
+            nodes::Command::Invoke(cluster, name, payload) => {
+                ("device_command", json!({"node_id": node, "endpoint_id": endpoint, "cluster_id": cluster, "command_name": name, "payload": payload}))
+            }
+            nodes::Command::Write(cluster, attribute, value) => {
+                ("write_attribute", json!({"node_id": node, "attribute_path": format!("{endpoint}/{cluster}/{attribute}"), "value": value}))
+            }
+        };
+        self.request(&self.sent.get().to_string(), command, args)
     }
 
     fn request(&self, id: &str, command: &str, args: Value) -> Result<()> {

@@ -25,6 +25,8 @@ export function sensorText(s: Record<string, unknown>) {
     flag(s.motion, t("Mouvement"), t("Aucun mouvement")),
     flag(s.open, t("Ouvert"), t("Fermé")),
     flag(s.leak, t("Fuite d'eau"), t("Sec")),
+    flag(s.smoke, t("Fumée"), t("Pas de fumée")),
+    flag(s.vibration, t("Vibration"), t("Aucune vibration")),
     num(s.temperature) !== null ? `${fmt(num(s.temperature)!)} °C` : null,
     num(s.humidity) !== null ? `${fmt(num(s.humidity)!, 0)} %` : null,
     num(s.pressure) !== null ? `${fmt(num(s.pressure)!, 0)} hPa` : null,

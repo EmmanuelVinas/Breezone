@@ -11,12 +11,28 @@ const POWER_SOURCE: u32 = 47;
 const BRIDGED: u32 = 57;
 pub const SWITCH: u32 = 59;
 const BOOLEAN: u32 = 69;
+/// Smoke and CO alarm: its attribute 1 says whether it smells smoke (0 normal, 1 warning, 2 critical).
+const SMOKE_CO_ALARM: u32 = 92;
 const ELECTRICAL_POWER: u32 = 144;
 const ELECTRICAL_ENERGY: u32 = 145;
 const DOOR_LOCK: u32 = 257;
 const COVER: u32 = 258;
 const THERMOSTAT: u32 = 513;
 const COLOR: u32 = 768;
+/// Attributes of the thermostat: centidegrees for the temperatures.
+const LOCAL_TEMPERATURE: u32 = 0;
+const PI_COOLING_DEMAND: u32 = 7;
+const PI_HEATING_DEMAND: u32 = 8;
+const COOLING_SETPOINT: u32 = 17;
+const HEATING_SETPOINT: u32 = 18;
+const MIN_HEAT_SETPOINT: u32 = 21;
+const MAX_HEAT_SETPOINT: u32 = 22;
+const MIN_COOL_SETPOINT: u32 = 23;
+const MAX_COOL_SETPOINT: u32 = 24;
+const SYSTEM_MODE: u32 = 28;
+const RUNNING_STATE: u32 = 41;
+/// `SystemMode` of Matter and Breezone's modes (6: precooling, 9: sleep have none).
+const MODES: [(u64, &str); 7] = [(0, "stop"), (1, "auto"), (3, "cooling"), (4, "heating"), (5, "aux_heating"), (7, "fan"), (8, "dry")];
 const ILLUMINANCE: u32 = 1024;
 const TEMPERATURE: u32 = 1026;
 const PRESSURE: u32 = 1027;
@@ -172,7 +188,31 @@ fn device(node: &Value, node_id: u64, id: u32) -> Option<Device> {
     if let Some(milliwatt_hours) = e.get(ELECTRICAL_ENERGY, 1).and_then(|v| v["0"].as_f64()) {
         set("energy.meter@1", "energy_in", json!(milliwatt_hours / 1_000_000.0));
     }
-    if let Some(v) = e.number(TEMPERATURE, 0).or_else(|| e.number(THERMOSTAT, 0)) {
+    let thermostat = e.number(THERMOSTAT, HEATING_SETPOINT).is_some() || e.number(THERMOSTAT, COOLING_SETPOINT).is_some();
+    if thermostat {
+        let mode = e.number(THERMOSTAT, SYSTEM_MODE).map(|m| m as u64);
+        let on = mode != Some(0);
+        let degrees = |attribute: u32| e.number(THERMOSTAT, attribute).map(|v| v / 100.0);
+        let (room, heat, cool) = (degrees(LOCAL_TEMPERATURE), degrees(HEATING_SETPOINT), degrees(COOLING_SETPOINT));
+        set("climate.zone@1", "on", json!(on));
+        let setpoint = if matches!(mode, Some(3 | 6)) { cool.or(heat) } else { heat.or(cool) };
+        for (field, v) in [("room_temp", room), ("setpoint", setpoint), ("heat_setpoint", heat), ("cool_setpoint", cool)] {
+            if let Some(v) = v {
+                set("climate.zone@1", field, json!(v));
+            }
+        }
+        if let Some((_, m)) = mode.and_then(|m| MODES.iter().find(|(v, _)| *v == m)) {
+            set("climate.zone@1", "mode", json!(m));
+        }
+        // Bits 0 and 1 of the running state: heating, cooling.
+        let demand = match (e.number(THERMOSTAT, RUNNING_STATE), e.number(THERMOSTAT, PI_HEATING_DEMAND), e.number(THERMOSTAT, PI_COOLING_DEMAND)) {
+            (Some(bits), ..) => bits as u64 & 3 != 0,
+            (None, heating, cooling) if heating.is_some() || cooling.is_some() => heating.unwrap_or(0.0) > 0.0 || cooling.unwrap_or(0.0) > 0.0,
+            _ => on && matches!((room, setpoint), (Some(r), Some(sp)) if r < sp),
+        };
+        set("climate.zone@1", "demand", json!(demand));
+    }
+    if let Some(v) = e.number(TEMPERATURE, 0).or_else(|| e.number(THERMOSTAT, 0).filter(|_| !thermostat)) {
         set("environment.sensor@1", "temperature", json!(v / 100.0));
     }
     if let Some(v) = e.number(HUMIDITY, 0) {
@@ -207,6 +247,9 @@ fn device(node: &Value, node_id: u64, id: u32) -> Option<Device> {
             set("generic.sensor@1", "code", json!(if v { "yes" } else { "no" }));
         }
     }
+    if let Some(v) = e.number(SMOKE_CO_ALARM, 1) {
+        set("sensor.smoke@1", "smoke", json!(v > 0.0));
+    }
     if e.has(SWITCH) {
         set("button@1", "buttons", json!(buttons(node, id).len()));
     }
@@ -222,14 +265,16 @@ fn device(node: &Value, node_id: u64, id: u32) -> Option<Device> {
         traits.push("generic.sensor@1");
         s.insert("code".into(), json!("unsupported"));
     }
-    if traits.iter().any(|t| t.starts_with("sensor.") || t.starts_with("environment.")) {
+    if traits.iter().any(|t| t.starts_with("sensor.") || t.starts_with("environment.") || t.starts_with("climate.")) {
         // Half percents, on the endpoint or on the node.
         if let Some(v) = e.number(POWER_SOURCE, 12).or_else(|| Endpoint { node, id: 0 }.number(POWER_SOURCE, 12)) {
             s.insert("battery".into(), json!((v / 2.0).clamp(0.0, 100.0)));
         }
     }
     let has = |t: &str| traits.iter().any(|x| x.starts_with(t));
-    let kind = if has("light") {
+    let kind = if has("climate.") {
+        "climate.zone"
+    } else if has("light") {
         "light"
     } else if has("cover.") {
         "shutter"
@@ -279,8 +324,13 @@ fn color(e: &Endpoint) -> Option<String> {
     Some(format!("#{r:02x}{g:02x}{b:02x}"))
 }
 
-/// A command of a cluster: cluster, name, payload.
-pub type Command = (u32, &'static str, Value);
+#[derive(Debug, Clone, PartialEq)]
+pub enum Command {
+    /// A command of a cluster: cluster, name, payload.
+    Invoke(u32, &'static str, Value),
+    /// A value written to an attribute: cluster, attribute, value.
+    Write(u32, u32, Value),
+}
 
 fn with_options(mut payload: Value) -> Value {
     payload["optionsMask"] = json!({});
@@ -295,7 +345,7 @@ pub fn commands(node: &Value, device: &Device, trait_name: &str, action: &str, p
     }
     let e = Endpoint { node, id: device.endpoint };
     let on = params.get("on").and_then(Value::as_bool);
-    let switch = |on: bool| (ON_OFF, if on { "on" } else { "off" }, json!({}));
+    let switch = |on: bool| Command::Invoke(ON_OFF, if on { "on" } else { "off" }, json!({}));
     match (trait_name, action) {
         ("switch.relay", "set") => Some(vec![switch(on?)]),
         ("light", "set") => {
@@ -308,24 +358,24 @@ pub fn commands(node: &Value, device: &Device, trait_name: &str, action: &str, p
             match params.get("brightness").and_then(Value::as_f64) {
                 Some(b) => {
                     let level = (b / 100.0 * 254.0).round().clamp(1.0, 254.0) as u64;
-                    commands.push((LEVEL, "moveToLevelWithOnOff", with_options(json!({"level": level, "transitionTime": time}))));
+                    commands.push(Command::Invoke(LEVEL, "moveToLevelWithOnOff", with_options(json!({"level": level, "transitionTime": time}))));
                 }
                 None if on == Some(true) => commands.push(switch(true)),
                 None => {}
             }
             if let Some(k) = params.get("color_temp").and_then(Value::as_f64).filter(|k| *k > 0.0) {
                 let mireds = (1_000_000.0 / k).round() as u64;
-                commands.push((COLOR, "moveToColorTemperature", with_options(json!({"colorTemperatureMireds": mireds, "transitionTime": time}))));
+                commands.push(Command::Invoke(COLOR, "moveToColorTemperature", with_options(json!({"colorTemperatureMireds": mireds, "transitionTime": time}))));
             }
             if let Some(color) = params.get("color").and_then(Value::as_str) {
                 let rgb = rgb(color)?;
                 let capabilities = e.get(COLOR, 16394).and_then(Value::as_u64)?;
                 if capabilities & HUE_SATURATION != 0 {
                     let (hue, saturation) = hue_saturation(rgb);
-                    commands.push((COLOR, "moveToHueAndSaturation", with_options(json!({"hue": hue, "saturation": saturation, "transitionTime": time}))));
+                    commands.push(Command::Invoke(COLOR, "moveToHueAndSaturation", with_options(json!({"hue": hue, "saturation": saturation, "transitionTime": time}))));
                 } else if capabilities & XY != 0 {
                     let (x, y) = xy(rgb);
-                    commands.push((COLOR, "moveToColor", with_options(json!({"colorX": x, "colorY": y, "transitionTime": time}))));
+                    commands.push(Command::Invoke(COLOR, "moveToColor", with_options(json!({"colorX": x, "colorY": y, "transitionTime": time}))));
                 } else {
                     return None;
                 }
@@ -334,9 +384,10 @@ pub fn commands(node: &Value, device: &Device, trait_name: &str, action: &str, p
         }
         ("cover.position", "set") => {
             let position = params.get("position").and_then(Value::as_f64)?.clamp(0.0, 100.0);
-            Some(vec![(COVER, "goToLiftPercentage", json!({"liftPercent100thsValue": ((100.0 - position) * 100.0).round() as u64}))])
+            Some(vec![Command::Invoke(COVER, "goToLiftPercentage", json!({"liftPercent100thsValue": ((100.0 - position) * 100.0).round() as u64}))])
         }
-        ("cover.position", "stop") => Some(vec![(COVER, "stopMotion", json!({}))]),
+        ("cover.position", "stop") => Some(vec![Command::Invoke(COVER, "stopMotion", json!({}))]),
+        ("climate.zone", "set") => thermostat(&e, params),
         _ => None,
     }
 }
@@ -370,4 +421,44 @@ fn xy(color: [f64; 3]) -> (u64, u64) {
     let z = 0.0193 * r + 0.1192 * g + 0.9505 * b;
     let sum = (x + y + z).max(1e-6);
     ((x / sum * 65536.0).round() as u64, (y / sum * 65536.0).round() as u64)
+}
+
+/// The writes a setting of a thermostat makes: its mode first, then its setpoints, within its limits.
+fn thermostat(e: &Endpoint, params: &State) -> Option<Vec<Command>> {
+    let mut out = vec![];
+    // Bits 0 and 1 of the features: it heats, it cools.
+    let features = e.number(THERMOSTAT, 65532).map_or(1, |f| f as u64);
+    let mode = match (params.get("mode").and_then(Value::as_str), params.get("on").and_then(Value::as_bool)) {
+        (Some(m), _) => Some(MODES.iter().find(|(_, b)| *b == m)?.0),
+        (None, Some(false)) => Some(0),
+        // Switched on: as it was before, else to heat when it can.
+        (None, Some(true)) if e.number(THERMOSTAT, SYSTEM_MODE) == Some(0.0) => Some(if features & 1 != 0 { 4 } else { 3 }),
+        _ => None,
+    };
+    if let Some(m) = mode {
+        let can = match m {
+            3 | 6 => features & 2 != 0,
+            4 | 5 => features & 1 != 0,
+            1 => features & 32 != 0,
+            _ => true,
+        };
+        if !can {
+            return None;
+        }
+        out.push(Command::Write(THERMOSTAT, SYSTEM_MODE, json!(m)));
+    }
+    let limits = |attribute: u32, min: u32, max: u32| {
+        e.get(THERMOSTAT, attribute).map(|_| (attribute, e.number(THERMOSTAT, min).unwrap_or(500.0), e.number(THERMOSTAT, max).unwrap_or(3500.0)))
+    };
+    let heat = limits(HEATING_SETPOINT, MIN_HEAT_SETPOINT, MAX_HEAT_SETPOINT);
+    let cool = limits(COOLING_SETPOINT, MIN_COOL_SETPOINT, MAX_COOL_SETPOINT);
+    let cooling = matches!(mode.or_else(|| e.number(THERMOSTAT, SYSTEM_MODE).map(|m| m as u64)), Some(3 | 6));
+    let main = if cooling { cool.or(heat) } else { heat.or(cool) };
+    for (param, target) in [("setpoint", main), ("heat_setpoint", heat), ("cool_setpoint", cool)] {
+        if let Some(v) = params.get(param).and_then(Value::as_f64) {
+            let (attribute, low, high) = target?;
+            out.push(Command::Write(THERMOSTAT, attribute, json!((v * 100.0).round().clamp(low, high) as i64)));
+        }
+    }
+    (!out.is_empty()).then_some(out)
 }

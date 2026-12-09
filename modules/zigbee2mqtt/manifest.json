@@ -4,7 +4,7 @@
   "name": {"fr": "Zigbee2MQTT", "en": "Zigbee2MQTT", "es": "Zigbee2MQTT"},
   "roles": ["driver"],
   "requires": {"api": "^1.1"},
-  "provides": {"traits": ["network.mesh@1.0", "zigbee.bridge@1.0", "light@1.0", "switch.relay@1.0", "cover.position@1.0", "energy.power@1.0", "energy.meter@1.0", "environment.sensor@1.0", "sensor.presence@1.0", "sensor.motion@1.0", "sensor.contact@1.0", "sensor.leak@1.0", "button@1.0", "generic.sensor@1.0", "generic.switch@1.0", "generic.select@1.0"]},
+  "provides": {"traits": ["network.mesh@1.0", "zigbee.bridge@1.0", "light@1.0", "switch.relay@1.0", "cover.position@1.0", "climate.zone@1.1", "energy.power@1.0", "energy.meter@1.0", "environment.sensor@1.0", "sensor.presence@1.0", "sensor.motion@1.0", "sensor.contact@1.0", "sensor.leak@1.0", "sensor.smoke@1.0", "sensor.vibration@1.0", "button@1.0", "generic.sensor@1.0", "generic.switch@1.0", "generic.select@1.0"]},
   "models": ["Zigbee2MQTT"],
   "discovery": {"tcp": [8080, 8088]},
   "config": [

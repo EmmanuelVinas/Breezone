@@ -335,6 +335,8 @@ mod tests {
                 {"type": "numeric", "name": "color_temp", "property": "color_temp", "value_min": 153, "value_max": 500}]}])),
             zigbee("0x04", "bouton", json!([{"type": "enum", "name": "action", "property": "action", "values": ["single", "double", "hold"]}])),
             zigbee("0x05", "sirene", json!([{"type": "binary", "name": "alarm", "property": "alarm", "value_on": true, "value_off": false, "access": 7}])),
+            zigbee("0x06", "fumee", json!([value("smoke", "binary"), value("battery", "numeric"), {"type": "binary", "name": "test", "property": "test", "access": 1}])),
+            zigbee("0x07", "vibration", json!([value("vibration", "binary"), value("strength", "numeric")])),
         ]);
         for (topic, payload) in [
             ("bridge/info", json!({"version": "2.1.0", "permit_join": false})),
@@ -343,6 +345,8 @@ mod tests {
             ("prise", json!({"state": "ON", "power": 36.5, "energy": 12.0})),
             ("lampe", json!({"state": "OFF", "brightness": 127, "color_temp": 250})),
             ("sirene", json!({"alarm": false})),
+            ("fumee", json!({"smoke": false, "battery": 100, "test": false})),
+            ("vibration", json!({"vibration": true, "strength": 12})),
         ] {
             testing::incoming(1, message(topic, payload));
         }
@@ -354,13 +358,26 @@ mod tests {
         let z = network();
         let described = z.describe().unwrap();
         let found: Vec<(&str, &str)> = described.devices.iter().map(|d| (d.reference.as_str(), d.kind.as_str())).collect();
-        assert_eq!(found, vec![("bridge", "zigbee.bridge"), ("0x01", "sensor"), ("0x02", "switch.relay"), ("0x03", "light"), ("0x04", "remote"), ("0x05/alarm", "other")]);
+        assert_eq!(
+            found,
+            vec![
+                ("bridge", "zigbee.bridge"),
+                ("0x01", "sensor"),
+                ("0x02", "switch.relay"),
+                ("0x03", "light"),
+                ("0x04", "remote"),
+                ("0x05/alarm", "other"),
+                ("0x06", "sensor"),
+                ("0x07", "sensor")
+            ]
+        );
         let s = testing::check(&z, MANIFEST);
-        assert_eq!(s["bridge"]["devices"], 5);
+        assert_eq!(s["bridge"]["devices"], 7);
         assert_eq!((&s["0x01"]["open"], &s["0x01"]["battery"]), (&json!(false), &json!(80.0)));
         assert_eq!((&s["0x02"]["on"], &s["0x02"]["power"], &s["0x02"]["energy_in"]), (&json!(true), &json!(36.5), &json!(12.0)));
         assert_eq!((&s["0x03"]["brightness"], &s["0x03"]["color_temp"], &s["0x03"]["color_temp_max"]), (&json!(50), &json!(4000), &json!(6540)));
         assert_eq!(s["0x05/alarm"]["on"], false);
+        assert_eq!((&s["0x06"]["smoke"], &s["0x06"]["battery"], &s["0x07"]["vibration"]), (&json!(false), &json!(100.0), &json!(true)));
     }
 
     #[test]
@@ -379,6 +396,113 @@ mod tests {
         assert_eq!(testing::presses(), vec![("0x04".to_string(), 1, "long".to_string())]);
         assert!(testing::changed_count() > 0);
         assert_eq!(testing::check(&z, MANIFEST)["0x01"]["open"], true);
+    }
+
+    /// The exposes Zigbee2MQTT 2.x gives for an Aqara E1 radiator valve (SRTS-A01), trimmed of
+    /// their descriptions.
+    fn aqara_e1() -> Value {
+        let numeric = |name: &str, access: u64, category: Option<&str>| json!({"type": "numeric", "name": name, "property": name, "access": access, "category": category});
+        let binary = |name: &str, access: u64, on: Value, off: Value| json!({"type": "binary", "name": name, "property": name, "access": access, "value_on": on, "value_off": off});
+        zigbee(
+            "0x54ef441000a1b2c3",
+            "radiateur",
+            json!([
+                binary("setup", 1, json!(true), json!(false)),
+                {"type": "climate", "features": [
+                    {"type": "numeric", "name": "occupied_heating_setpoint", "property": "occupied_heating_setpoint", "access": 7, "value_min": 5, "value_max": 30, "value_step": 0.5, "unit": "°C"},
+                    {"type": "numeric", "name": "local_temperature", "property": "local_temperature", "access": 1, "unit": "°C"},
+                    {"type": "enum", "name": "system_mode", "property": "system_mode", "access": 7, "values": ["off", "heat"]},
+                    {"type": "enum", "name": "preset", "property": "preset", "access": 7, "values": ["manual", "away", "auto"]}
+                ]},
+                {"type": "enum", "name": "sensor", "property": "sensor", "access": 7, "values": ["internal", "external"]},
+                numeric("external_temperature_input", 7, None),
+                binary("calibrated", 1, json!(true), json!(false)),
+                {"type": "enum", "name": "calibrate", "property": "calibrate", "access": 7, "values": ["calibrate"], "category": "config"},
+                binary("child_lock", 7, json!("LOCK"), json!("UNLOCK")),
+                binary("window_detection", 7, json!(true), json!(false)),
+                binary("window_open", 1, json!(true), json!(false)),
+                binary("valve_detection", 7, json!(true), json!(false)),
+                binary("valve_alarm", 1, json!(true), json!(false)),
+                numeric("away_preset_temperature", 7, None),
+                numeric("voltage", 1, Some("diagnostic")),
+                numeric("battery", 1, Some("diagnostic")),
+                numeric("power_outage_count", 1, Some("diagnostic")),
+                numeric("device_temperature", 1, Some("diagnostic")),
+                binary("schedule", 7, json!(true), json!(false)),
+                {"type": "text", "name": "schedule_settings", "property": "schedule_settings", "access": 7},
+                {"type": "enum", "name": "identify", "property": "identify", "access": 2, "values": ["identify"], "category": "config"}
+            ]),
+        )
+    }
+
+    fn with_valve(state: Value) -> Zigbee2Mqtt {
+        testing::reset();
+        testing::incoming(1, message("bridge/info", json!({"version": "2.6.0", "permit_join": false})));
+        testing::incoming(1, message("bridge/devices", json!([aqara_e1()])));
+        testing::incoming(1, message("radiateur", state));
+        testing::open(json!({"host": "192.168.1.40"}), None)
+    }
+
+    #[test]
+    fn a_radiator_valve_is_a_climate_zone() {
+        let z = with_valve(
+            json!({"local_temperature": 19.5, "occupied_heating_setpoint": 21, "system_mode": "heat", "preset": "manual", "battery": 87, "voltage": 3000, "window_open": false}),
+        );
+        let described = z.describe().unwrap();
+        let valve = described.devices.iter().find(|d| d.reference == "0x54ef441000a1b2c3").unwrap();
+        assert_eq!((valve.kind.as_str(), valve.traits.clone()), ("climate.zone", vec!["climate.zone@1".to_string()]));
+        assert_eq!(described.devices.len(), 2, "its settings are not devices of their own");
+        let s = &testing::check(&z, MANIFEST)["0x54ef441000a1b2c3"];
+        assert_eq!((&s["on"], &s["room_temp"], &s["setpoint"], &s["heat_setpoint"]), (&json!(true), &json!(19.5), &json!(21.0), &json!(21.0)));
+        assert_eq!((&s["mode"], &s["demand"], &s["battery"]), (&json!("heating"), &json!(true), &json!(87.0)));
+
+        let params = |v: Value| v.as_object().unwrap().clone();
+        z.act("0x54ef441000a1b2c3", "climate.zone", "set", &params(json!({"setpoint": 22.3}))).unwrap();
+        z.act("0x54ef441000a1b2c3", "climate.zone", "set", &params(json!({"on": false}))).unwrap();
+        z.act("0x54ef441000a1b2c3", "climate.zone", "set", &params(json!({"on": true, "heat_setpoint": 40}))).unwrap();
+        assert!(z.act("0x54ef441000a1b2c3", "climate.zone", "set", &params(json!({"mode": "cooling"}))).is_err(), "a valve only heats");
+        assert!(z.act("0x54ef441000a1b2c3", "climate.zone", "set", &params(json!({"cool_setpoint": 24}))).is_err());
+        let sent: Vec<Value> = testing::sent().iter().map(|(_, d)| serde_json::from_slice(d).unwrap()).collect();
+        assert_eq!(sent[0], json!({"topic": "radiateur/set", "payload": {"occupied_heating_setpoint": 22.5}}));
+        assert_eq!(sent[1], json!({"topic": "radiateur/set", "payload": {"system_mode": "off"}}));
+        assert_eq!(sent[2], json!({"topic": "radiateur/set", "payload": {"system_mode": "heat", "occupied_heating_setpoint": 30.0}}));
+        assert_eq!(sent.len(), 3);
+
+        z.on_message(1, &message("radiateur", json!({"system_mode": "off", "local_temperature": 18}))).unwrap();
+        let s = &testing::check(&z, MANIFEST)["0x54ef441000a1b2c3"];
+        assert_eq!((&s["on"], &s["mode"], &s["demand"]), (&json!(false), &json!("stop"), &json!(false)));
+    }
+
+    #[test]
+    fn a_thermostat_that_tells_whether_it_heats() {
+        testing::reset();
+        let setpoint = |name: &str| json!({"type": "numeric", "name": name, "property": name, "access": 7, "value_min": 5, "value_max": 35, "value_step": 0.5});
+        let thermostat = zigbee(
+            "0x10",
+            "salon",
+            json!([{"type": "climate", "features": [
+            setpoint("current_heating_setpoint"),
+            {"type": "numeric", "name": "local_temperature", "property": "local_temperature", "access": 1},
+            {"type": "enum", "name": "system_mode", "property": "system_mode", "access": 7, "values": ["off", "heat", "auto"]},
+            {"type": "enum", "name": "running_state", "property": "running_state", "access": 1, "values": ["idle", "heat"]}]}]),
+        );
+        testing::incoming(1, message("bridge/devices", json!([thermostat])));
+        testing::incoming(1, message("salon", json!({"local_temperature": 18, "current_heating_setpoint": 20, "system_mode": "auto", "running_state": "idle"})));
+        let z: Zigbee2Mqtt = testing::open(json!({"host": "192.168.1.40"}), None);
+        let s = &testing::check(&z, MANIFEST)["0x10"];
+        assert_eq!((&s["mode"], &s["demand"], &s["setpoint"]), (&json!("auto"), &json!(false), &json!(20.0)));
+    }
+
+    #[test]
+    fn nothing_of_another_network_shows() {
+        let z = with_valve(json!({"local_temperature": 19.5, "occupied_heating_setpoint": 21, "system_mode": "heat"}));
+        z.describe().unwrap();
+        let other = network();
+        let described = other.describe().unwrap();
+        assert!(described.devices.iter().all(|d| d.reference != "0x54ef441000a1b2c3" && d.name != "radiateur"));
+        assert!(!testing::check(&other, MANIFEST).contains_key("0x54ef441000a1b2c3"));
+        let params = |v: Value| v.as_object().unwrap().clone();
+        assert!(other.act("0x54ef441000a1b2c3", "climate.zone", "set", &params(json!({"setpoint": 20}))).is_err());
     }
 
     #[test]

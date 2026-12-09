@@ -1,6 +1,6 @@
 {
   "id": "homekit",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": {
     "en": "HomeKit (Legrand, VELUX…)",
     "es": "HomeKit (Legrand, VELUX…)",
@@ -16,12 +16,16 @@
     "traits": [
       "cover.position@1.0",
       "switch.relay@1.0",
+      "climate.zone@1.1",
+      "energy.power@1.0",
+      "energy.meter@1.0",
       "button@1.0",
       "environment.sensor@1.0",
       "sensor.presence@1.0",
       "sensor.motion@1.0",
       "sensor.contact@1.0",
       "sensor.leak@1.0",
+      "sensor.smoke@1.0",
       "generic.sensor@1.0"
     ]
   },

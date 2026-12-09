@@ -1,0 +1,22 @@
+{
+  "trait": "sensor.smoke",
+  "version": 1,
+  "revision": 0,
+  "label": {"fr": "Détecteur de fumée", "en": "Smoke detector", "es": "Detector de humo"},
+  "state": [
+    { "name": "smoke", "type": "bool", "label": {"fr": "Fumée", "en": "Smoke", "es": "Humo"} },
+    { "name": "battery", "type": "number", "unit": "%", "history": false, "optional": true, "label": {"fr": "Batterie", "en": "Battery", "es": "Batería"} }
+  ],
+  "actions": [],
+  "ui": {
+    "kind": "sensor",
+    "primary": "smoke",
+    "card": [
+      {"widget": "value", "field": "smoke"}
+    ],
+    "detail": [
+      {"widget": "value", "field": "smoke"},
+      {"widget": "value", "field": "battery"}
+    ]
+  }
+}

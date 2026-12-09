@@ -292,6 +292,15 @@ mod types {
     pub const CARBON_DIOXIDE_DETECTED: &str = "92";
     pub const AIR_QUALITY: &str = "8D";
     pub const AIR_QUALITY_LEVEL: &str = "95";
+    pub const THERMOSTAT: &str = "4A";
+    pub const CURRENT_MODE: &str = "F";
+    pub const TARGET_MODE: &str = "33";
+    pub const TARGET_TEMPERATURE: &str = "35";
+    pub const COOLING_THRESHOLD: &str = "D";
+    pub const HEATING_THRESHOLD: &str = "12";
+    /// Eve's power and consumption, which other outlets (Meross, Koogeek…) took up.
+    pub const EVE_POWER: &str = "E863F10D-079E-48FF-8F27-9C2605A29F52";
+    pub const EVE_ENERGY: &str = "E863F10C-079E-48FF-8F27-9C2605A29F52";
 }
 
 /// A remote's events: the presses, HomeKit's values 0, 1, 2.
@@ -318,6 +327,24 @@ enum Kind {
     },
     Switch {
         on: u64,
+        /// Watts and kilowatt-hours, when the outlet tells them.
+        power: Option<u64>,
+        energy: Option<u64>,
+    },
+    /// A thermostat or a radiator valve: its characteristics.
+    Thermostat {
+        current: u64,
+        target: u64,
+        /// What it does (0 off, 1 heating, 2 cooling) and what it is told to (3 auto).
+        state: Option<u64>,
+        mode: Option<u64>,
+        heat: Option<u64>,
+        cool: Option<u64>,
+        humidity: Option<u64>,
+        /// The modes it takes; all of them when it does not tell.
+        modes: Vec<u64>,
+        /// The lowest and highest setpoints it takes.
+        range: (f64, f64),
     },
     /// A remote: the event of each button, with its number.
     Buttons {
@@ -353,7 +380,10 @@ impl Tracked {
     fn iids(&self) -> Vec<u64> {
         let mut iids = match &self.kind {
             Kind::Cover { current, target, state, .. } => [Some(*current), Some(*target), *state].into_iter().flatten().collect(),
-            Kind::Switch { on } => vec![*on],
+            Kind::Switch { on, power, energy } => [Some(*on), *power, *energy].into_iter().flatten().collect(),
+            Kind::Thermostat { current, target, state, mode, heat, cool, humidity, .. } => {
+                [Some(*current), Some(*target), *state, *mode, *heat, *cool, *humidity].into_iter().flatten().collect()
+            }
             Kind::Buttons { .. } => vec![],
             Kind::Detector { value, .. } | Kind::Measure { value } => vec![*value],
             Kind::Environment { measures } => measures.iter().map(|(_, i)| *i).collect(),
@@ -452,10 +482,10 @@ fn layout(database: &Value) -> Layout {
                 MOTION => Some(("sensor.motion@1", "motion", MOTION_DETECTED)),
                 CONTACT => Some(("sensor.contact@1", "open", CONTACT_STATE)),
                 LEAK => Some(("sensor.leak@1", "leak", LEAK_DETECTED)),
+                SMOKE => Some(("sensor.smoke@1", "smoke", SMOKE_DETECTED)),
                 _ => None,
             };
             let measure = match kind.as_str() {
-                SMOKE => Some(SMOKE_DETECTED),
                 CARBON_MONOXIDE => Some(CARBON_MONOXIDE_DETECTED),
                 CARBON_DIOXIDE => Some(CARBON_DIOXIDE_DETECTED),
                 AIR_QUALITY => Some(AIR_QUALITY_LEVEL),
@@ -496,7 +526,36 @@ fn layout(database: &Value) -> Layout {
                 }
                 SWITCH | OUTLET | LIGHTBULB => {
                     let Some(on) = iid(s, ON) else { continue };
-                    (Kind::Switch { on }, "switch.relay@1", "switch.relay")
+                    let (power, energy) = (iid(s, EVE_POWER), iid(s, EVE_ENERGY));
+                    let traits: &[&str] = match (power, energy) {
+                        (Some(_), Some(_)) => &["switch.relay@1", "energy.power@1", "energy.meter@1"],
+                        (Some(_), None) => &["switch.relay@1", "energy.power@1"],
+                        (None, Some(_)) => &["switch.relay@1", "energy.meter@1"],
+                        (None, None) => &["switch.relay@1"],
+                    };
+                    devices.push((device(reference.clone(), "switch.relay", traits, name), Tracked { reference, aid, kind: Kind::Switch { on, power, energy }, battery: None }));
+                    continue;
+                }
+                THERMOSTAT => {
+                    let (Some(current), Some(target)) = (iid(s, CURRENT_TEMPERATURE), iid(s, TARGET_TEMPERATURE)) else { continue };
+                    let modes = characteristic(s, TARGET_MODE)
+                        .and_then(|c| c["valid-values"].as_array())
+                        .map(|v| v.iter().filter_map(Value::as_u64).collect())
+                        .unwrap_or_else(|| vec![0, 1, 2, 3]);
+                    let kind = Kind::Thermostat {
+                        current,
+                        target,
+                        state: iid(s, CURRENT_MODE),
+                        mode: iid(s, TARGET_MODE),
+                        heat: iid(s, HEATING_THRESHOLD),
+                        cool: iid(s, COOLING_THRESHOLD),
+                        humidity: iid(s, CURRENT_HUMIDITY),
+                        modes,
+                        // HomeKit's bounds when it does not tell its own.
+                        range: characteristic(s, TARGET_TEMPERATURE).map_or((10.0, 38.0), |c| (c["minValue"].as_f64().unwrap_or(10.0), c["maxValue"].as_f64().unwrap_or(38.0))),
+                    };
+                    devices.push((device(reference.clone(), "climate.zone", &["climate.zone@1"], name), Tracked { reference, aid, kind, battery }));
+                    continue;
                 }
                 _ => continue,
             };
@@ -529,9 +588,46 @@ fn states_of(layout: &Layout, values: &HashMap<(u64, u64), Value>, presses: &Has
                     s.insert("moving".into(), json!(["closing", "opening", "stopped"].get(v as usize).copied().unwrap_or("stopped")));
                 }
             }
-            Kind::Switch { on } => {
+            Kind::Switch { on, power, energy } => {
                 let Some(v) = get(*on) else { continue };
                 s.insert("on".into(), json!(v.as_bool().unwrap_or_else(|| v.as_i64() == Some(1))));
+                // Both fields are required by their traits: without a reading, nothing.
+                for (field, iid) in [("power", power), ("energy_in", energy)] {
+                    if let Some(iid) = iid {
+                        let Some(v) = get(*iid).and_then(Value::as_f64) else { continue };
+                        s.insert(field.into(), json!(v));
+                    }
+                }
+                if (power.is_some() && !s.contains_key("power")) || (energy.is_some() && !s.contains_key("energy_in")) {
+                    continue;
+                }
+            }
+            Kind::Thermostat { current, target, state, mode, heat, cool, humidity, .. } => {
+                let number = |iid: Option<u64>| iid.and_then(get).and_then(Value::as_f64);
+                let Some(room) = number(Some(*current)) else { continue };
+                let wanted = mode.and_then(get).and_then(Value::as_u64);
+                let on = wanted != Some(0);
+                s.insert("on".into(), json!(on));
+                s.insert("room_temp".into(), json!(room));
+                let (heat, cool) = (number(*heat), number(*cool));
+                let setpoint = number(Some(*target));
+                for (field, v) in [("setpoint", setpoint), ("heat_setpoint", heat), ("cool_setpoint", cool)] {
+                    if let Some(v) = v {
+                        s.insert(field.into(), json!(v));
+                    }
+                }
+                if let Some(m) = wanted.and_then(|w| ["stop", "heating", "cooling", "auto"].get(w as usize)) {
+                    s.insert("mode".into(), json!(m));
+                }
+                if let Some(h) = number(*humidity) {
+                    s.insert("humidity".into(), json!(h.round().clamp(0.0, 100.0) as i64));
+                }
+                let doing = state.and_then(get).and_then(Value::as_u64);
+                let demand = match doing {
+                    Some(d) => d == 1 || d == 2,
+                    None => on && setpoint.is_some_and(|sp| room < sp),
+                };
+                s.insert("demand".into(), json!(demand));
             }
             // A remote has no state to read: its last press is what was heard.
             Kind::Buttons { events } => {
@@ -542,7 +638,7 @@ fn states_of(layout: &Layout, values: &HashMap<(u64, u64), Value>, presses: &Has
             }
             Kind::Detector { field, value } => {
                 let Some(v) = get(*value) else { continue };
-                // Occupancy, leak: 0 or 1; motion: a boolean; contact: 0 closed, 1 open.
+                // Occupancy, leak, smoke: 0 or 1; motion: a boolean; contact: 0 closed, 1 open.
                 s.insert((*field).into(), json!(v.as_bool().unwrap_or_else(|| v.as_i64() == Some(1))));
             }
             Kind::Environment { measures } => {
@@ -801,7 +897,33 @@ impl Driver for HomeKit {
             (Kind::Cover { .. }, "cover.position", "stop") => {
                 Err(Error::Unsupported("ce volet ne peut pas être arrêté en cours de route par HomeKit : utilisez l'interrupteur ou l'application Legrand".into()))
             }
-            (Kind::Switch { on }, "switch.relay", "set") => {
+            (Kind::Thermostat { target, mode, heat, cool, modes, range, .. }, "climate.zone", "set") => {
+                let mut writes = vec![];
+                let wanted = match (params.get("mode").and_then(Value::as_str), params.get("on").and_then(Value::as_bool)) {
+                    (Some(m), _) => {
+                        Some(["stop", "heating", "cooling", "auto"].iter().position(|x| *x == m).ok_or_else(|| Error::Unsupported(format!("{reference}: mode {m}")))? as u64)
+                    }
+                    (None, Some(false)) => Some(0),
+                    // Switched on: to heat when it can, else its first mode that is not off.
+                    (None, Some(true)) => Some([1, 3, 2].into_iter().find(|m| modes.contains(m)).unwrap_or(1)),
+                    (None, None) => None,
+                };
+                if let Some(m) = wanted {
+                    let Some(mode) = mode.filter(|_| modes.contains(&m)) else { return Err(Error::Unsupported(format!("{reference}: mode {m}"))) };
+                    writes.push(json!({"aid": t.aid, "iid": mode, "value": m}));
+                }
+                for (param, iid) in [("setpoint", Some(*target)), ("heat_setpoint", heat.or(Some(*target))), ("cool_setpoint", *cool)] {
+                    if let Some(v) = params.get(param).and_then(Value::as_f64) {
+                        let iid = iid.ok_or_else(|| Error::Unsupported(format!("{reference}: {param}")))?;
+                        writes.push(json!({"aid": t.aid, "iid": iid, "value": ((v * 10.0).round() / 10.0).clamp(range.0, range.1)}));
+                    }
+                }
+                if writes.is_empty() {
+                    return Err(Error::Invalid("nothing to set".into()));
+                }
+                Ok(self.put(&json!({ "characteristics": writes }))?)
+            }
+            (Kind::Switch { on, .. }, "switch.relay", "set") => {
                 let value = params.get("on").and_then(Value::as_bool).ok_or_else(|| Error::Invalid("`on` is required".into()))?;
                 Ok(self.put(&write(*on, json!(value)))?)
             }
@@ -1003,7 +1125,7 @@ mod tests {
             service(50, "87", "Fumée", 52, json!(["76", 0]))
         ]}]}));
         let found: Vec<(&str, &str, &str)> = l.devices.iter().map(|(d, _)| (d.reference.as_str(), d.kind.as_str(), d.name.as_str())).collect();
-        assert_eq!(found, vec![("1.environment", "sensor", "FP2"), ("1.10", "sensor", "Canapé"), ("1.20", "sensor", "Bureau"), ("1.50", "other", "Fumée")]);
+        assert_eq!(found, vec![("1.environment", "sensor", "FP2"), ("1.10", "sensor", "Canapé"), ("1.20", "sensor", "Bureau"), ("1.50", "sensor", "Fumée")]);
 
         let values = HashMap::from([((1, 12), json!(1)), ((1, 22), json!(0)), ((1, 32), json!(120.5)), ((1, 42), json!(80)), ((1, 52), json!(0))]);
         let states: HashMap<String, State> = states_of(&l, &values, &HashMap::new()).into_iter().collect();
@@ -1011,11 +1133,98 @@ mod tests {
         assert_eq!(states["1.10"]["presence"], true);
         assert_eq!(states["1.10"]["battery"], 80.0);
         assert_eq!(states["1.20"]["presence"], false);
-        assert_eq!(states["1.50"]["value"], 0.0);
+        assert_eq!((&states["1.50"]["smoke"], &states["1.50"]["battery"]), (&json!(false), &json!(80.0)));
 
         let detectors = detector_events(&l);
         assert!(tells_a_detector(&json!({"characteristics": [{"aid": 1, "iid": 22, "value": 1}]}), &detectors));
         assert!(!tells_a_detector(&json!({"characteristics": [{"aid": 1, "iid": 32, "value": 3}]}), &detectors));
+    }
+
+    /// An Aqara hub's accessories as `GET /accessories` gives them, trimmed: an E1 radiator valve and a
+    /// plug that tells its power as Eve's do.
+    fn aqara_hub() -> Value {
+        let c = |iid: u64, kind: &str, value: Value| json!({"iid": iid, "type": format!("{kind:0>8}-0000-1000-8000-0026BB765291"), "value": value, "perms": ["pr", "ev"]});
+        let eve =
+            |iid: u64, kind: &str, value: f64| json!({"iid": iid, "type": format!("{kind}-079E-48FF-8F27-9C2605A29F52"), "value": value, "format": "float", "perms": ["pr", "ev"]});
+        let mut target_mode = c(12, "33", json!(1));
+        target_mode["valid-values"] = json!([0, 1]);
+        target_mode["perms"] = json!(["pr", "pw", "ev"]);
+        let mut target = c(14, "35", json!(21.0));
+        (target["minValue"], target["maxValue"], target["minStep"]) = (json!(5), json!(30), json!(0.5));
+        json!({"accessories": [
+            {"aid": 1, "services": [{"iid": 1, "type": "3E", "characteristics": [c(2, "23", json!("Aqara Hub M2")), c(3, "20", json!("Aqara")), c(4, "21", json!("ZHWG12LM")), c(5, "52", json!("4.1.6"))]}]},
+            {"aid": 6, "services": [
+                {"iid": 1, "type": "3E", "characteristics": [c(2, "23", json!("Radiateur bureau")), c(3, "20", json!("Aqara")), c(4, "21", json!("SRTS-A01"))]},
+                {"iid": 10, "type": "0000004A-0000-1000-8000-0026BB765291", "characteristics": [
+                    c(11, "F", json!(1)), target_mode, c(13, "11", json!(19.5)), target, c(15, "36", json!(0)), c(16, "23", json!("Thermostat"))]},
+                {"iid": 30, "type": "00000096-0000-1000-8000-0026BB765291", "characteristics": [c(31, "68", json!(87)), c(32, "8F", json!(2)), c(33, "79", json!(0))]}]},
+            {"aid": 7, "services": [
+                {"iid": 1, "type": "3E", "characteristics": [c(2, "23", json!("Prise salon")), c(4, "21", json!("SP-EUC01"))]},
+                {"iid": 10, "type": "00000047-0000-1000-8000-0026BB765291", "characteristics": [c(11, "25", json!(true)), c(12, "26", json!(true)), eve(13, "E863F10D", 36.5), eve(14, "E863F10C", 12.25)]}]}
+        ]})
+    }
+
+    fn paired(host_: &str) -> HomeKit {
+        let p = Pairing { accessory_id: "AA".into(), accessory_ltpk: "00".repeat(32), controller_id: "C".into(), controller_ltsk: "11".repeat(32) };
+        HomeKit::open(json!({ "host": host_ }), Some(p.to_value())).unwrap()
+    }
+
+    #[test]
+    fn a_radiator_valve_and_a_plug_of_an_aqara_hub() {
+        let l = layout(&aqara_hub());
+        let found: Vec<(&str, &str, &str, Vec<String>)> = l.devices.iter().map(|(d, _)| (d.reference.as_str(), d.kind.as_str(), d.name.as_str(), d.traits.clone())).collect();
+        let traits = |t: &[&str]| t.iter().map(|t| t.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            found,
+            vec![
+                ("6.10", "climate.zone", "Radiateur bureau", traits(&["climate.zone@1"])),
+                ("7.10", "switch.relay", "Prise salon", traits(&["switch.relay@1", "energy.power@1", "energy.meter@1"])),
+            ]
+        );
+        let values = HashMap::from([
+            ((6, 11), json!(1)),
+            ((6, 12), json!(1)),
+            ((6, 13), json!(19.5)),
+            ((6, 14), json!(21.0)),
+            ((6, 31), json!(87)),
+            ((7, 11), json!(1)),
+            ((7, 13), json!(36.5)),
+            ((7, 14), json!(12.25)),
+        ]);
+        let states: HashMap<String, State> = states_of(&l, &values, &HashMap::new()).into_iter().collect();
+        let s = &states["6.10"];
+        assert_eq!((&s["on"], &s["room_temp"], &s["setpoint"], &s["mode"]), (&json!(true), &json!(19.5), &json!(21.0), &json!("heating")));
+        assert_eq!((&s["demand"], &s["battery"]), (&json!(true), &json!(87.0)));
+        assert_eq!((&states["7.10"]["on"], &states["7.10"]["power"], &states["7.10"]["energy_in"]), (&json!(true), &json!(36.5), &json!(12.25)));
+
+        let values = HashMap::from([((6, 11), json!(0)), ((6, 12), json!(0)), ((6, 13), json!(18.0)), ((6, 14), json!(21.0)), ((7, 11), json!(0))]);
+        let states: HashMap<String, State> = states_of(&l, &values, &HashMap::new()).into_iter().collect();
+        assert_eq!((&states["6.10"]["on"], &states["6.10"]["mode"], &states["6.10"]["demand"]), (&json!(false), &json!("stop"), &json!(false)));
+        assert!(!states.contains_key("7.10"), "no power read, no state");
+    }
+
+    #[test]
+    fn a_radiator_valve_is_told_what_it_can_do() {
+        let hk = paired("192.168.1.30:5001");
+        *hk.layout.borrow_mut() = Some(layout(&aqara_hub()));
+        let params = |v: Value| v.as_object().unwrap().clone();
+        let err = |v: Value| hk.act("6.10", "climate.zone", "set", &params(v)).unwrap_err();
+        assert!(matches!(err(json!({"mode": "cooling"})), Error::Unsupported(_)), "a valve only heats");
+        assert!(matches!(err(json!({"cool_setpoint": 24})), Error::Unsupported(_)));
+        assert!(matches!(err(json!({})), Error::Invalid(_)));
+    }
+
+    /// Two accessories, two sources: neither sees nor drives the devices of the other.
+    #[test]
+    fn nothing_of_another_accessory_shows() {
+        let (first, other) = (paired("192.168.1.30:5001"), paired("192.168.1.31:5001"));
+        *first.layout.borrow_mut() = Some(layout(&aqara_hub()));
+        *other.layout.borrow_mut() = Some(layout(&database()));
+        let l = other.layout().unwrap();
+        assert!(l.devices.iter().all(|(d, _)| d.reference != "6.10" && d.name != "Radiateur bureau"));
+        let params = |v: Value| v.as_object().unwrap().clone();
+        let refused = other.act("6.10", "climate.zone", "set", &params(json!({"setpoint": 20}))).unwrap_err();
+        assert!(matches!(refused, Error::Unsupported(m) if m.contains("unknown device")));
     }
 
     #[test]
