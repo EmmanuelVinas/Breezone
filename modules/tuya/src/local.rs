@@ -172,11 +172,16 @@ pub fn open(version: Version, key: &[u8; 16], data: &[u8]) -> Option<Frame> {
         let plain = crypto::gcm_decrypt(key, &nonce, &data[4..18], &data[30..18 + len - 16], &data[18 + len - 16..18 + len])?;
         // A device puts its return code first (0 or 1), except in some of its announces.
         let plain = if plain.len() >= 4 && plain[..3] == [0, 0, 0] { plain[4..].to_vec() } else { plain };
+        let cmd = u32::from_be_bytes(data[10..14].try_into().ok()?);
         let mut payload = strip_header(plain);
-        while payload.last() == Some(&0) {
-            payload.pop();
+        // The zeros some devices pad their JSON with; a negotiation frame is binary (a nonce and an
+        // HMAC, which may end with a zero byte) and is kept whole.
+        if !matches!(cmd, NEG_START | NEG_RESPONSE | NEG_FINISH) {
+            while payload.last() == Some(&0) {
+                payload.pop();
+            }
         }
-        return Some(Frame { seq: u32::from_be_bytes(data[6..10].try_into().ok()?), cmd: u32::from_be_bytes(data[10..14].try_into().ok()?), payload });
+        return Some(Frame { seq: u32::from_be_bytes(data[6..10].try_into().ok()?), cmd, payload });
     }
     if data.get(..4)? != PREFIX_55AA {
         return None;
