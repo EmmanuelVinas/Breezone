@@ -165,6 +165,8 @@ export type ChargingView = {
   profiles: ChargeProfileRef[]
   /** Its own app decides when it charges: the automations do not apply. */
   own_schedule: boolean
+  /** Breezone may switch off the charger's own load shedding (from its clamp) to set its current; off: the charger keeps its current, Breezone only starts and stops it. */
+  takes_current: boolean
   now: ChargeNow | null
   /** null: not looked at yet, or it follows nothing. */
   status: ChargeStatus | null

@@ -2279,6 +2279,10 @@ const es: Record<string, string> = {
   "La borne règle seule son courant": "El cargador regula solo su corriente",
   "Délestage selon sa pince de mesure (mode dynamique)":
     "Deslastre según su pinza de medida (modo dinámico)",
+  "Breezone peut couper ce délestage":
+    "Breezone puede desactivar esta regulación",
+  "Pour régler lui-même le courant (charge solaire, profils de puissance). Éteint : la borne garde son délestage, Breezone ne fait que démarrer et arrêter la charge.":
+    "Para regular él mismo la corriente (carga solar, perfiles de potencia). Desactivado: el cargador mantiene su regulación, Breezone solo inicia y detiene la carga.",
   Suspendre: "Pausar",
   "Branchez d'abord la voiture": "Conecte primero el coche",
   "Ne pas charger": "No cargar",

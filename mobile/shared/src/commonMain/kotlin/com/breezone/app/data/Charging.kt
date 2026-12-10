@@ -63,6 +63,7 @@ data class ChargingView(
     val automation: ChargeRuleRef? = null,
     val profiles: List<ChargeProfileRef> = emptyList(),
     val ownSchedule: Boolean = false,
+    val takesCurrent: Boolean = false,
     val now: ChargeNow? = null,
     val status: ChargeStatus? = null,
     val next: ChargeNext? = null,

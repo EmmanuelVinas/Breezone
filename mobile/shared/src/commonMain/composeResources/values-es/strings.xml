@@ -539,6 +539,8 @@
     <string name="charger_settings">Ajustes</string>
     <string name="charger_auto_limit">El cargador regula su intensidad</string>
     <string name="charger_auto_limit_hint">Según su pinza (modo dinámico)</string>
+    <string name="charger_takes_current">Breezone puede desactivar esta regulación</string>
+    <string name="charger_takes_current_hint">Para regular él mismo la corriente (carga solar, perfiles de potencia). Desactivado: el cargador mantiene su regulación, Breezone solo inicia y detiene la carga.</string>
     <string name="charger_limit">Intensidad máxima</string>
     <string name="charger_amps">%1$d A</string>
     <string name="charger_locked">Bloqueado</string>

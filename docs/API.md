@@ -580,7 +580,7 @@ sans), ou laisser la borne faire (`free` : Breezone ne la pilote plus et allume 
 son appli). Dès que Breezone pilote une borne (un mode autre que `free`, ou une charge immédiate),
 il coupe la programmation de son appli (`timer` de `ev.charger`) et ses profils de puissance
 (`power_schedule`), qui que ce soit qui les ait allumés, et ne les rallume pas ; sa régulation
-d'après sa pince (`auto_limit`) est gardée. Les allumer par `POST /api/devices/{id}/actions` laisse
+d'après sa pince (`auto_limit`) est gardée, sauf si l'option `takes_current` l'autorise à la couper. Les allumer par `POST /api/devices/{id}/actions` laisse
 la borne à son appli (`free`, et fin de la charge immédiate). Une **charge immédiate** passe avant tout :
 à `kw`, jusqu'au débranchement, jusqu'à `until` ou jusqu'à `kwh` de plus. Le pilotage sur surplus
 applique le tout ; sans compteur réseau, `off` et un profil agissent quand même. Une action à la
@@ -597,6 +597,7 @@ charge immédiate la reprend.
 | GET 🔒 | `/api/devices/{id}/charging` | La vue de la borne (ci-dessous) |
 | POST 🔒 | `/api/devices/{id}/charging/now` | `{kw?, until?, kwh?}` : charger maintenant (409 sans voiture branchée) → la vue |
 | DELETE 🔒 | `/api/devices/{id}/charging/now` | Fin de la charge immédiate, retour aux automatismes → la vue |
+| PUT 🔒 | `/api/devices/{id}/charging/current` | `{on}` : Breezone peut couper le délestage de la borne d'après sa pince (`auto_limit`) pour régler lui-même son courant (éteint par défaut : la borne garde son délestage, Breezone ne fait que démarrer et arrêter la charge, en solaire comme ailleurs) → la vue |
 
 Les frises (`/api/charging/automations`) : `[{id, name, enabled, summary, devices: [{id, name}],
 paused, placed, assumed, bars: [{device_id, kind, label, color, others, segments: [{start, end,
@@ -611,7 +612,7 @@ ses bornes laissent leur appli décider.
 
 Les droits sont ceux de l'appareil : le voir pour lire, le piloter pour changer. La vue de la borne :
 `{mode: "profile"|"off"|"solar"|"free", profile_id, automation: {id, name} | null, profiles: [{id,
-name, kw, color}], own_schedule, now: {amps, kw, until, kwh, left_kwh} | null, status: {state,
+name, kw, color}], own_schedule, takes_current, now: {amps, kw, until, kwh, left_kwh} | null, status: {state,
 reason} | null, next: {start, end, effect, kw, automation} | null, days: [{day, color, segments:
 [{start, end, effect, automation_id}]}], automations: [{id, name}], can_control}` ; `automation` :
 la règle qui a dit `mode` en dernier ; `days` : les 3 jours locaux à partir d'aujourd'hui, tous les

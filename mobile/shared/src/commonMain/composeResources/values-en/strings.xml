@@ -543,6 +543,8 @@
     <string name="charger_settings">Settings</string>
     <string name="charger_auto_limit">The charger sets its current itself</string>
     <string name="charger_auto_limit_hint">From its clamp (dynamic mode)</string>
+    <string name="charger_takes_current">Breezone may switch this load shedding off</string>
+    <string name="charger_takes_current_hint">To set the current itself (solar charging, power profiles). Off: the charger keeps its load shedding, Breezone only starts and stops the charge.</string>
     <string name="charger_limit">Maximum current</string>
     <string name="charger_amps">%1$d A</string>
     <string name="charger_locked">Locked</string>

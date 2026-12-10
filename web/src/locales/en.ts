@@ -2251,6 +2251,10 @@ const en: Record<string, string> = {
   "La borne règle seule son courant": "The charger sets its own current",
   "Délestage selon sa pince de mesure (mode dynamique)":
     "Load shedding by its current clamp (dynamic mode)",
+  "Breezone peut couper ce délestage":
+    "Breezone may switch this load shedding off",
+  "Pour régler lui-même le courant (charge solaire, profils de puissance). Éteint : la borne garde son délestage, Breezone ne fait que démarrer et arrêter la charge.":
+    "To set the current itself (solar charging, power profiles). Off: the charger keeps its load shedding, Breezone only starts and stops the charge.",
   Suspendre: "Pause",
   "Branchez d'abord la voiture": "Plug the car in first",
   "Ne pas charger": "Do not charge",

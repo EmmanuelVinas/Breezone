@@ -441,6 +441,17 @@ internal fun ChargerPanel(serverId: String, charger: DeviceView, onProfiles: (()
                                     act("set_auto_limit", buildJsonObject { put("on", on) }, buildJsonObject { put("auto_limit", on) })
                                 })
                             }
+                            if (s.autoLimit != null && view != null) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(stringResource(Res.string.charger_takes_current))
+                                        Caption(stringResource(Res.string.charger_takes_current_hint))
+                                    }
+                                    Switch(checked = view.takesCurrent, enabled = view.canControl, onCheckedChange = { on ->
+                                        change { setTakesCurrent(charger.id, on) }
+                                    })
+                                }
+                            }
                             val min = (s.limitMin ?: 6).toFloat()
                             val max = (s.limitMax ?: 32).toFloat().coerceAtLeast(min + 1)
                             if (s.autoLimit != true) {

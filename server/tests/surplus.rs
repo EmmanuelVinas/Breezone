@@ -191,6 +191,13 @@ async fn a_charger_and_a_heater_follow_the_surplus() {
     let low_view = rules.as_array().unwrap().iter().find(|r| r["id"] == low["id"]).unwrap();
     assert_eq!(low_view["surplus"][0], "Pro 3EM relais (« Pro 3EM relais sur le surplus »)", "{low_view}");
 
+    // The charger sheds its own load: Breezone may take its current over (an option, off by
+    // default; without it, the charger keeps its current).
+    let (_, plan) = call("GET", &format!("/api/devices/{charger_id}/charging"), None).await;
+    assert_eq!(plan["takes_current"], false, "{plan}");
+    let (s, plan) = call("PUT", &format!("/api/devices/{charger_id}/charging/current"), Some(json!({"on": true}))).await;
+    assert_eq!((s, plan["takes_current"].as_bool()), (StatusCode::OK, Some(true)), "{plan}");
+
     let look = |grid: f64, t: i64| {
         let (state, meter) = (state.clone(), meter.clone());
         async move {

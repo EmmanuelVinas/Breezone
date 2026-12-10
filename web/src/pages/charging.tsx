@@ -317,6 +317,16 @@ function SettingsCard({
 }) {
   const s = (device.state ?? {}) as ChargerState
   const act = useAct(device)
+  const qc = useQueryClient()
+  const plan = useQuery({
+    queryKey: ["charging", device.id],
+    queryFn: () => api.charging(device.id),
+  })
+  const takes = useMutation({
+    mutationFn: (on: boolean) => api.setTakesCurrent(device.id, on),
+    onSuccess: (view) => qc.setQueryData(["charging", device.id], view),
+    onError: (e) => toast.error(errorText(e)),
+  })
   const min = s.limit_min ?? 6
   const max = s.limit_max ?? 32
   // Draft while sliding; otherwise what the charger says.
@@ -375,6 +385,18 @@ function SettingsCard({
             act.mutate({ action: "set_auto_limit", params: { on: v } })
           }
         />
+        {s.auto_limit !== undefined && plan.data && (
+          <SettingSwitch
+            label={t("Breezone peut couper ce délestage")}
+            sub={t(
+              "Pour régler lui-même le courant (charge solaire, profils de puissance). Éteint : la borne garde son délestage, Breezone ne fait que démarrer et arrêter la charge."
+            )}
+            checked={plan.data.takes_current}
+            disabled={!plan.data.can_control || takes.isPending}
+            loading={takes.isPending}
+            onChange={(v) => takes.mutate(v)}
+          />
+        )}
         {s.timer !== undefined && (
           <SettingSwitch
             label={t("Minuterie de la borne")}

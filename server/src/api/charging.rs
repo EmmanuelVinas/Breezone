@@ -16,7 +16,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use chrono::{Duration, NaiveDate, TimeZone};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Days shown on the frieze of a charger.
 const DAYS: i64 = 3;
@@ -247,6 +247,8 @@ pub struct ChargingView {
     pub profiles: Vec<ProfileRef>,
     /// Its own app decides when it charges: the automations do not apply.
     pub own_schedule: bool,
+    /// Breezone may switch off the charger's own load shedding to set its current.
+    pub takes_current: bool,
     pub now: Option<NowView>,
     /// What it does now (`None`: not looked at yet, or it follows nothing).
     pub status: Option<StatusView>,
@@ -280,6 +282,7 @@ fn midnight(day: NaiveDate, tz: chrono_tz::Tz) -> i64 {
 
 async fn view(state: &AppState, d: &DeviceView, can_control: bool) -> ApiResult<ChargingView> {
     let row = db::charger_plan(&state.db, d.id).await?.unwrap_or(ChargerPlanRow { device_id: d.id, ..Default::default() });
+    let takes_current = charging::takes_current(&state.db, d.id).await?;
     let profiles: Vec<ChargeProfileRow> = db::list_charge_profiles(&state.db).await?;
     let all = rules(state).await?;
     let name_of = |id: i64| all.iter().find(|(r, _)| r.id == id).map(|(r, _)| RuleRef { id, name: r.name.clone() });
@@ -333,6 +336,7 @@ async fn view(state: &AppState, d: &DeviceView, can_control: bool) -> ApiResult<
         automation: row.automation_id.and_then(name_of),
         profiles: profiles.iter().map(|p| ProfileRef { id: p.id, name: p.name.clone(), kw: p.kw, color: p.color.clone() }).collect(),
         own_schedule: c.own_schedule,
+        takes_current,
         now: asked,
         status,
         next,
@@ -351,6 +355,19 @@ pub async fn get(State(state): State<AppState>, user: AuthUser, Path(id): Path<i
 pub async fn charge_now(State(state): State<AppState>, user: AuthUser, Path(id): Path<i64>, Json(input): Json<charging::NowInput>) -> ApiResult<Json<ChargingView>> {
     let (d, can) = charger(&state, &user, id, true).await?;
     charging::charge_now(&state, &d, &input).await?;
+    Ok(Json(view(&state, &d, can).await?))
+}
+
+#[derive(Deserialize)]
+pub struct TakesCurrentInput {
+    pub on: bool,
+}
+
+/// Whether Breezone may switch off the charger's own load shedding to set its current.
+pub async fn set_takes_current(State(state): State<AppState>, user: AuthUser, Path(id): Path<i64>, Json(input): Json<TakesCurrentInput>) -> ApiResult<Json<ChargingView>> {
+    let (d, can) = charger(&state, &user, id, true).await?;
+    charging::set_takes_current(&state.db, id, input.on).await?;
+    state.surplus.release(id).await;
     Ok(Json(view(&state, &d, can).await?))
 }
 

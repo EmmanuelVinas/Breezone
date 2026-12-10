@@ -1809,6 +1809,11 @@ export const api = {
     ),
   cancelChargeNow: (deviceId: number) =>
     request<ChargingView>("DELETE", `/api/devices/${deviceId}/charging/now`),
+  /** Whether Breezone may switch off the charger's load shedding to set its current. */
+  setTakesCurrent: (deviceId: number, on: boolean) =>
+    request<ChargingView>("PUT", `/api/devices/${deviceId}/charging/current`, {
+      on,
+    }),
   surplus: () => request<SurplusView>("GET", "/api/surplus"),
   traits: () => request<TraitInfo[]>("GET", "/api/traits"),
   uiPages: () => request<UiPage[]>("GET", "/api/ui/pages"),

@@ -256,6 +256,8 @@ class BreezoneApi(
     suspend fun chargeNow(deviceId: Long, input: ChargeNowInput): ChargingView =
         call(HttpMethod.Post, "/api/devices/$deviceId/charging/now", FzJson.encodeToString(ChargeNowInput.serializer(), input))
     suspend fun cancelChargeNow(deviceId: Long): ChargingView = call(HttpMethod.Delete, "/api/devices/$deviceId/charging/now")
+    suspend fun setTakesCurrent(deviceId: Long, on: Boolean): ChargingView =
+        call(HttpMethod.Put, "/api/devices/$deviceId/charging/current", buildJsonObject { put("on", on) }.toString())
     suspend fun deviceForecast(deviceId: Long): DeviceForecast = call(HttpMethod.Get, "/api/devices/$deviceId/forecast")
     suspend fun deviceHistory(deviceId: Long, hours: Int = 24, points: Int = 96): DeviceHistory =
         call(HttpMethod.Get, "/api/devices/$deviceId/history?hours=$hours&points=$points")

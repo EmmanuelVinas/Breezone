@@ -268,6 +268,15 @@ fn until_text(now: i64, until: i64, tz: Tz) -> Text {
     }
 }
 
+/// A charger on the surplus that sets its own current: started and stopped by the surplus only.
+fn own_solar_text() -> Text {
+    crate::text!(
+        "Charge solaire, au courant réglé par la borne (elle peut tirer sur le réseau)",
+        "Solar charging, at the current set by the charger (it may draw from the grid)",
+        "Carga solar, a la corriente regulada por el cargador (puede tomar de la red)"
+    )
+}
+
 /// What a charger does by its plan, in words (`by`: the automation that told it, or its profile).
 fn plan_text(plan: Plan, by: Option<&str>, watts: Option<f64>, now: i64, tz: Tz) -> Text {
     // How it charges: at some power, or as the charger sets it (its own load shedding).
@@ -467,6 +476,9 @@ impl Regulator {
                         }
                         None => load,
                     };
+                    // A charger that sets its own current (its load shedding) keeps it: it is
+                    // only started and stopped.
+                    let own = r.auto_limit;
                     // The guarantee first: from the grid if the sun can no longer make it.
                     let forced = load.guarantee.and_then(|(kwh, by)| {
                         let left = kwh - r.session_energy;
@@ -477,25 +489,34 @@ impl Regulator {
                     if let Some(left) = forced {
                         let amps = load.max_amps;
                         if !r.running {
-                            commands.push((load.device_id, Command::Start(amps)));
+                            commands.push((load.device_id, if own { Command::Resume } else { Command::Start(amps) }));
                             m.changed_at = Some(now);
                             m.ours = true;
                             m.waiting = false;
-                        } else if r.amps != Some(amps) && m.changed_at.is_none_or(|t| now - t >= ADJUST_EVERY) {
+                        } else if !own && r.amps != Some(amps) && m.changed_at.is_none_or(|t| now - t >= ADJUST_EVERY) {
                             commands.push((load.device_id, Command::Amps(amps)));
                             m.changed_at = Some(now);
                         }
-                        m.amps = Some(amps);
+                        m.amps = (!own).then_some(amps);
                         m.on_since.get_or_insert(now);
-                        budget -= amps as f64 * per_amp;
-                        let text = crate::text!(
-                            "Garantie : {0} A depuis le réseau, encore {1} kWh",
-                            "Guarantee: {0} A from the grid, {1} kWh to go",
-                            "Garantía: {0} A de la red, faltan {1} kWh",
-                            amps,
-                            kw(left * 1000.0)
-                        );
-                        statuses.insert(load.device_id, status("guarantee", Some(amps), text));
+                        budget -= if own { r.power.max(0.0) } else { amps as f64 * per_amp };
+                        let text = if own {
+                            crate::text!(
+                                "Garantie : depuis le réseau, au courant réglé par la borne, encore {0} kWh",
+                                "Guarantee: from the grid, at the current set by the charger, {0} kWh to go",
+                                "Garantía: de la red, a la corriente regulada por el cargador, faltan {0} kWh",
+                                kw(left * 1000.0)
+                            )
+                        } else {
+                            crate::text!(
+                                "Garantie : {0} A depuis le réseau, encore {1} kWh",
+                                "Guarantee: {0} A from the grid, {1} kWh to go",
+                                "Garantía: {0} A de la red, faltan {1} kWh",
+                                amps,
+                                kw(left * 1000.0)
+                            )
+                        };
+                        statuses.insert(load.device_id, status("guarantee", (!own).then_some(amps), text));
                         continue;
                     }
                     let fits = (((budget + load.tolerance) / per_amp).floor() as i64).min(load.max_amps);
@@ -521,6 +542,11 @@ impl Regulator {
                             // A cloud: it holds at its minimum a little while.
                             load.min_amps
                         };
+                        if own {
+                            budget -= r.power.max(0.0);
+                            statuses.insert(load.device_id, status("solar", None, own_solar_text()));
+                            continue;
+                        }
                         let current = m.amps.or(r.amps);
                         if current != Some(amps) && m.changed_at.is_none_or(|t| now - t >= ADJUST_EVERY) {
                             commands.push((load.device_id, Command::Amps(amps)));
@@ -536,6 +562,13 @@ impl Regulator {
                         if enough {
                             let since = *m.enough_since.get_or_insert(now);
                             if now - since >= START_DELAY && rested {
+                                if own {
+                                    commands.push((load.device_id, Command::Resume));
+                                    *m = Memory { changed_at: Some(now), on_since: Some(now), ours: true, ..Memory::default() };
+                                    budget -= fits as f64 * per_amp;
+                                    statuses.insert(load.device_id, status("solar", None, own_solar_text()));
+                                    continue;
+                                }
                                 commands.push((load.device_id, Command::Start(fits)));
                                 *m = Memory { changed_at: Some(now), on_since: Some(now), amps: Some(fits), ours: true, ..Memory::default() };
                                 budget -= fits as f64 * per_amp;
@@ -943,7 +976,13 @@ pub async fn tick(state: &AppState, now: i64) {
         }
         None => true,
     });
-    let loads: Vec<(Load, Reading)> = loads.into_iter().map(|(_, _, l, r)| (l, r)).collect();
+    let mut loads: Vec<(Load, Reading)> = loads.into_iter().map(|(_, _, l, r)| (l, r)).collect();
+    // A charger that sheds its load keeps its current, unless Breezone may take it over.
+    for (l, r) in loads.iter_mut().filter(|(l, r)| l.kind == Kind::Charger && r.auto_limit) {
+        if crate::charging::takes_current(&state.db, l.device_id).await.unwrap_or(false) {
+            r.auto_limit = false;
+        }
+    }
     let export = grid.map(|g| -g);
     let (commands, mut statuses) = {
         let mut regulator = state.surplus.regulator.lock().await;
@@ -1328,6 +1367,27 @@ mod tests {
 
     fn planned(plan: Plan) -> Load {
         Load { plan: Some(plan), profile: Some("Nuit bleue".into()), ..charger(None) }
+    }
+
+    /// A charger that sheds its own load keeps its current on the surplus (2026-12-10): it is
+    /// started and stopped, never given a current (which would switch its load shedding off).
+    #[test]
+    fn a_charger_that_sets_its_own_current_is_only_started_and_stopped_on_the_surplus() {
+        let mut r = Regulator::default();
+        let solar = planned(Plan::Solar { min_amps: 6, max_amps: 32, start_w: None });
+        let own = |running: bool, amps: i64| Reading { auto_limit: true, ..car(running, amps, 0.0) };
+        r.step(at(12, 0), PARIS, 3000.0, &[(solar.clone(), own(false, 0))]);
+        let (c, s) = r.step(at(12, 1), PARIS, 3000.0, &[(solar.clone(), own(false, 0))]);
+        assert_eq!(c, vec![(1, Command::Resume)]);
+        assert_eq!(s[&1].amps, None);
+        // Charging at the current it chose: no current given, whatever the surplus.
+        let (c, s) = r.step(at(12, 2), PARIS, 500.0, &[(solar.clone(), own(true, 20))]);
+        assert!(c.is_empty(), "{c:?}");
+        assert_eq!(s[&1].state, "solar");
+        // Not enough surplus for 3 minutes: stopped.
+        r.step(at(12, 3), PARIS, -5000.0, &[(solar.clone(), own(true, 20))]);
+        let (c, _) = r.step(at(12, 7), PARIS, -5000.0, &[(solar, own(true, 20))]);
+        assert_eq!(c, vec![(1, Command::Stop)]);
     }
 
     /// The blue night: nothing on the peak hours (a charge that starts when the car is plugged in

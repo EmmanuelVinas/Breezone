@@ -167,6 +167,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/charging/automations", get(charging::automations))
         .route("/api/devices/{id}/charging", get(charging::get))
         .route("/api/devices/{id}/charging/now", post(charging::charge_now).delete(charging::cancel_now))
+        .route("/api/devices/{id}/charging/current", put(charging::set_takes_current))
         .route("/api/surplus", get(surplus::get))
         .route("/api/energy/day", get(energy::day))
         .route("/api/energy/days", get(energy::days))

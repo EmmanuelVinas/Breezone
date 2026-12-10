@@ -362,6 +362,25 @@ async fn take_over(state: &AppState, d: &DeviceView) {
     }
 }
 
+fn takes_current_key(device_id: i64) -> String {
+    format!("charging.takes_current.{device_id}")
+}
+
+/// Breezone may take the current over from the charger: it then switches off the charger's own
+/// load shedding (from its clamp) to set the current itself. Off by default: a charger that sheds
+/// its load keeps doing so, Breezone only starts and stops it.
+pub async fn takes_current(db: &crate::db::Db, device_id: i64) -> sqlx::Result<bool> {
+    Ok(db::get_setting(db, &takes_current_key(device_id)).await?.as_deref() == Some("1"))
+}
+
+pub async fn set_takes_current(db: &crate::db::Db, device_id: i64, on: bool) -> sqlx::Result<()> {
+    if on {
+        db::set_setting(db, &takes_current_key(device_id), "1").await
+    } else {
+        db::delete_setting(db, &takes_current_key(device_id)).await
+    }
+}
+
 /// Switches the schedule of the charger's own app on or off, when it has one.
 pub async fn own_schedule(state: &AppState, device_id: i64, on: bool) -> crate::error::ApiResult<()> {
     app_setting(state, device_id, "timer", "set_timer", on).await

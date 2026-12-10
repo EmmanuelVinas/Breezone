@@ -385,6 +385,7 @@
         { "name": "automation", "type": "ChargeRuleRef | null", "doc": "The automation that told it (null: none yet, or by hand)." },
         { "name": "profiles", "type": "ChargeProfileRef[]" },
         { "name": "own_schedule", "type": "boolean", "doc": "Its own app decides when it charges: the automations do not apply." },
+        { "name": "takes_current", "type": "boolean", "doc": "Breezone may switch off the charger's own load shedding (from its clamp) to set its current; off: the charger keeps its current, Breezone only starts and stops it." },
         { "name": "now", "type": "ChargeNow | null" },
         { "name": "status", "type": "ChargeStatus | null", "doc": "null: not looked at yet, or it follows nothing." },
         { "name": "next", "type": "ChargeNext | null" },

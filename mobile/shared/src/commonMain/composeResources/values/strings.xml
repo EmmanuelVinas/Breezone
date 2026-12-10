@@ -556,6 +556,8 @@
     <string name="charger_settings">Réglages</string>
     <string name="charger_auto_limit">La borne règle seule son courant</string>
     <string name="charger_auto_limit_hint">Selon sa pince de mesure (mode dynamique)</string>
+    <string name="charger_takes_current">Breezone peut couper ce délestage</string>
+    <string name="charger_takes_current_hint">Pour régler lui-même le courant (charge solaire, profils de puissance). Éteint : la borne garde son délestage, Breezone ne fait que démarrer et arrêter la charge.</string>
     <string name="charger_limit">Courant maximum</string>
     <string name="charger_amps">%1$d A</string>
     <string name="charger_locked">Verrouillée</string>
