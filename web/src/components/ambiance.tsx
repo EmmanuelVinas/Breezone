@@ -1261,20 +1261,30 @@ function Jog({
   const [over, setOver] = useState(false)
   const center = useRef<[number, number]>([0, 0])
   const disc = useRef<HTMLDivElement>(null)
-  // Two fingers on a trackpad, or the wheel, scratch the record too (kept from scrolling the page).
+  // Two fingers on a trackpad, or the wheel, scratch the record too. Over the record they never
+  // scroll the page, even when it cannot be scratched (yet: the title is still being decoded).
   useEffect(() => {
     const el = disc.current
-    if (!el || stream === null) return
+    if (!el) return
     let moved: number | null = null
     let idle: ReturnType<typeof setTimeout> | null = null
     const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      if (stream === null) return
       if (moved === null) {
         if (!scratch.begin(stream)) return
         moved = 0
         setHeld(true)
       }
-      e.preventDefault()
-      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+      // Firefox may count a mouse wheel in lines, or pages: in pixels as a trackpad does.
+      const px =
+        e.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? 16
+          : e.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? 400
+            : 1
+      const d =
+        (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * px
       moved += d * SCRATCH_WHEEL_S
       scratch.move(stream, moved)
       setTurned((x) => x + ((d * SCRATCH_WHEEL_S) / SCRATCH_TURN_S) * 360)
@@ -1289,7 +1299,7 @@ function Jog({
     return () => {
       el.removeEventListener("wheel", onWheel)
       if (idle) clearTimeout(idle)
-      if (moved !== null) scratch.end(stream)
+      if (moved !== null && stream !== null) scratch.end(stream)
     }
   }, [stream])
   const canSeek = position !== null && duration !== null
