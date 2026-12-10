@@ -3029,6 +3029,14 @@ const en: Record<string, string> = {
     "mute the beeper, test the battery, switchable outlets of the UPS (with a user)",
   "Activez le serveur réseau NUT de l'appareil où l'onduleur est branché et autorisez l'adresse de Breezone. La lecture ne demande pas d'utilisateur ; pour les commandes, donnez un utilisateur qui a le droit instcmds. La coupure de courant sert dans les automatismes : prévenir, éteindre des appareils.":
     "Switch on the network NUT server of the device the UPS is plugged into and allow Breezone's address. Reading needs no user; for the commands, give a user with the instcmds right. The power cut serves in the automations: warn, switch devices off.",
+  "Lien « Companion » de l'Apple TV (celui de la télécommande de l'iPhone), sur le réseau local : appairée avec le code à 4 chiffres qu'elle affiche, sans compte Apple":
+    "The Apple TV's « Companion » link (the one of the iPhone's remote), on the local network: paired with the 4-digit code it shows, no Apple account",
+  "allumée ou en veille, volume (téléviseur ou ampli en HDMI-CEC), applications installées":
+    "awake or asleep, volume (TV or receiver over HDMI-CEC), installed apps",
+  "allumage et mise en veille, volume, application à ouvrir, touches de la télécommande":
+    "wake and sleep, volume, app to open, keys of the remote",
+  "Lancez la recherche réseau : l'Apple TV affiche un code à saisir. Si elle n'est pas proposée, autorisez l'accès à tout le monde sur le réseau (Réglages › AirPlay et HomeKit). Ce qui est en cours de lecture n'est pas encore lu.":
+    "Run the network search: the Apple TV shows a code to type. If it is not offered, allow access to everyone on the network (Settings › AirPlay and HomeKit). What is playing is not read yet.",
   "Votre compte eWeLink pour la liste et les clés (application gratuite de dev.ewelink.cc), puis le réseau local pour chaque appareil qui s'y annonce":
     "Your eWeLink account for the list and the keys (a free application of dev.ewelink.cc), then the local network for each device that announces itself there",
   "relais, prises et interrupteurs (chaque voie) avec leur puissance, variateur D1, capteur d'ouverture DW2, température et humidité des TH":

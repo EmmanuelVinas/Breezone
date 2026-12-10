@@ -3061,6 +3061,14 @@ const es: Record<string, string> = {
     "silenciar el pitido, probar la batería, tomas conmutables del SAI (con un usuario)",
   "Activez le serveur réseau NUT de l'appareil où l'onduleur est branché et autorisez l'adresse de Breezone. La lecture ne demande pas d'utilisateur ; pour les commandes, donnez un utilisateur qui a le droit instcmds. La coupure de courant sert dans les automatismes : prévenir, éteindre des appareils.":
     "Active el servidor de red NUT del equipo al que está conectado el SAI y autorice la dirección de Breezone. La lectura no necesita usuario; para los comandos, indique un usuario con el permiso instcmds. El corte de corriente sirve en las automatizaciones: avisar, apagar aparatos.",
+  "Lien « Companion » de l'Apple TV (celui de la télécommande de l'iPhone), sur le réseau local : appairée avec le code à 4 chiffres qu'elle affiche, sans compte Apple":
+    "Enlace «Companion» del Apple TV (el del mando del iPhone), en la red local: emparejado con el código de 4 cifras que muestra, sin cuenta de Apple",
+  "allumée ou en veille, volume (téléviseur ou ampli en HDMI-CEC), applications installées":
+    "encendido o en reposo, volumen (televisor o receptor por HDMI-CEC), aplicaciones instaladas",
+  "allumage et mise en veille, volume, application à ouvrir, touches de la télécommande":
+    "encendido y reposo, volumen, aplicación que abrir, teclas del mando",
+  "Lancez la recherche réseau : l'Apple TV affiche un code à saisir. Si elle n'est pas proposée, autorisez l'accès à tout le monde sur le réseau (Réglages › AirPlay et HomeKit). Ce qui est en cours de lecture n'est pas encore lu.":
+    "Lance la búsqueda en la red: el Apple TV muestra un código que escribir. Si no aparece, permita el acceso a todos en la red (Ajustes › AirPlay y HomeKit). Lo que se está reproduciendo aún no se lee.",
   "Votre compte eWeLink pour la liste et les clés (application gratuite de dev.ewelink.cc), puis le réseau local pour chaque appareil qui s'y annonce":
     "Su cuenta eWeLink para la lista y las claves (aplicación gratuita de dev.ewelink.cc), luego la red local para cada aparato que se anuncia en ella",
   "relais, prises et interrupteurs (chaque voie) avec leur puissance, variateur D1, capteur d'ouverture DW2, température et humidité des TH":

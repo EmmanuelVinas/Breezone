@@ -47,6 +47,7 @@ conditioning.
 | EV charging | **V2C Trydan** | Local API of the charger: start, stop, current, dynamic mode, lock |
 | Speakers | **Sonos** (S1 and S2): playback, volume, favourites and groups of the whole Sonos household | Local API of the speakers, no Sonos account |
 | TVs | **LG webOS** (2014 and later) and **Samsung** Tizen (2016 and later): power on (Wake-on-LAN) and off, volume, inputs, apps and remote | Local API of the TV, accepted once on its screen; no LG or Samsung account |
+| TV boxes | **Apple TV** (HD and 4K, tvOS 15 and later): wake and sleep, keys of the remote, volume (TV or receiver over HDMI-CEC), apps to open | Companion link of the Apple TV (as the iPhone's remote), paired once with the 4-digit code it shows; no Apple account; found by the network search |
 | TVs and players with **Android TV / Google TV** (TCL, Sony, Philips, Hisense, Xiaomi, Chromecast with Google TV, Nvidia Shield…) | Power, volume, mute, common apps and remote | Remote service of the TV (as the Google TV app), paired once with the code it shows; no Google account |
 | Household appliances | **LG ThinQ**: air conditioners, purifiers, fans and dehumidifiers driven; cycle and time left of washers, dryers, dishwashers, ovens and robots; refrigerator temperatures and doors | LG's ThinQ Connect cloud API, with a personal access token of the ThinQ account |
 | Lights, plugs, ceiling fans | **WiZ** (and Philips Smart Wi-Fi): bulbs in white and colour with their scenes, plugs with their power, ceiling fans | Local UDP API of the device, no WiZ account |

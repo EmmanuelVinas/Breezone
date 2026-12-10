@@ -19,6 +19,9 @@ All notable changes are documented here. The format follows
 - FRITZ!Box Smart Home, on the local network: FRITZ!DECT plugs with their power and consumption,
   radiator thermostats, blinds, bulbs, door and window contacts, temperature and humidity sensors;
   found by the network search.
+- Apple TV on the local network, paired once with the code it shows: wake and sleep, the keys of
+  the remote, the volume of the TV or receiver it drives, the apps to open; found by the network
+  search, its new port followed after a restart.
 - UPS watched by a NUT (Network UPS Tools) server on the local network: battery charge, runtime,
   output load and power supplied, a power cut (on battery) and a battery to replace, which the
   automations read; beeper, battery test and switchable outlets with a user of the server; found by

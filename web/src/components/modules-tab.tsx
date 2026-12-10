@@ -1078,6 +1078,23 @@ const DRIVER: Record<
       "Le téléviseur ne dit pas quelle entrée il affiche, ni la liste de ses applications : Breezone propose les plus courantes. En veille profonde il n'est plus joignable : pour le rallumer depuis Breezone, gardez son service réseau actif en veille (TCL : Réglages › Système › Alimentation › « Service sans écran »)."
     ),
   },
+  appletv: {
+    icon: Tv,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "Lien « Companion » de l'Apple TV (celui de la télécommande de l'iPhone), sur le réseau local : appairée avec le code à 4 chiffres qu'elle affiche, sans compte Apple"
+    ),
+    every: t("toutes les 5 s"),
+    reads: t(
+      "allumée ou en veille, volume (téléviseur ou ampli en HDMI-CEC), applications installées"
+    ),
+    writes: t(
+      "allumage et mise en veille, volume, application à ouvrir, touches de la télécommande"
+    ),
+    note: t(
+      "Lancez la recherche réseau : l'Apple TV affiche un code à saisir. Si elle n'est pas proposée, autorisez l'accès à tout le monde sur le réseau (Réglages › AirPlay et HomeKit). Ce qui est en cours de lecture n'est pas encore lu."
+    ),
+  },
   wiz: {
     icon: Lightbulb,
     tone: "bg-warning/15 text-warning",
