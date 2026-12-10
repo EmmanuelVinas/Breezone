@@ -59,7 +59,9 @@ by itself. Without it (Docker Desktop, a `bridge` network with `-p 8427:8427`), 
 network: set it in *Settings › Installations* (e.g. `192.168.1.0/24`), type it in the search of
 *Settings › Modules*, or give the device's address.
 
-HomeKit accessories use mDNS (multicast): they need the host network.
+HomeKit accessories use mDNS (multicast): they need the host network. So do Tuya and Smart Life
+devices on the local network: Breezone hears their announces on UDP ports 6666, 6667 and 7000
+(without it they go through Tuya's cloud).
 
 ## Remote access without VPN
 
@@ -103,8 +105,8 @@ the image (Alpine, certificates).
 Everything is in the `breezone_data` volume: the SQLite database, the signing secret, `data.key`
 (the key of the stored passwords and pairings: keep it with the database), the installed versions
 and modules. *Settings › Breezone* also exports the configuration (no secret, no history).
-With the radio container, also keep its `zigbee_data` and `zwave_data` volumes: they hold the
-keys of the Zigbee and Z-Wave networks.
+With Zigbee and Z-Wave, also keep the `zigbee_data` and `zwave_data` volumes: they hold the keys
+of the Zigbee and Z-Wave networks.
 
 ```bash
 docker run --rm -v breezone_data:/data -v "$PWD":/backup alpine tar czf /backup/breezone.tgz -C /data .
@@ -199,36 +201,51 @@ Breezone's own in *Settings › Modules*, MQTT: it listens on port `1883` (`BREE
 it is taken, for instance by a Mosquitto already there), with a user `breezone` and a password
 Breezone draws, and keeps its retained messages in the `breezone_data` volume.
 
-**Zigbee and Z-Wave** run beside Breezone in a second container, `breezone-radio`
-([zigbee2mqtt-rs](https://github.com/founek2/zigbee2mqtt-rs) and
-[zwave-bridge](https://github.com/pulzar-net/zwave-bridge), both in Rust), so that their failures
-stay their own. It waits, using next to no memory, until Breezone turns one of them on, then keeps
-the keys of the networks in its own volumes. Add it to the `docker-compose.yml` above:
+**Zigbee and Z-Wave** run beside Breezone in containers of their own, so that their failures stay
+their own: Zigbee in `breezone-zigbee` ([Zigbee2MQTT](https://www.zigbee2mqtt.io), from the Node.js
+image that also holds the Matter server), Z-Wave in `breezone-radio`
+([zwave-bridge](https://github.com/pulzar-net/zwave-bridge), in Rust). Each waits, using next to no
+memory, until Breezone turns it on, then keeps the keys of its network in its own volume. Add them to
+the `docker-compose.yml` above:
 
 ```yaml
 services:
   breezone:
     # … as above, plus:
     environment:
-      # Breezone is on the host network: it reaches the radio container through the host.
+      # Breezone is on the host network: it reaches Zigbee and Z-Wave through the host.
       BREEZONE_ZIGBEE_HOST: 127.0.0.1:8088
       BREEZONE_ZWAVE_MQTT_HOST: host.docker.internal
     volumes:
       - breezone_data:/data
       - radio_setup:/radio-setup
 
-  radio:
-    image: ghcr.io/emmanuelvinas/breezone-radio:0.2.0
-    container_name: breezone-radio
+  zigbee:
+    image: ghcr.io/emmanuelvinas/breezone-node:0.1.0
+    container_name: breezone-zigbee
     restart: unless-stopped
+    command: ["zigbee"]
     environment:
       TZ: Europe/Paris
     ports:
       - "8088:8080"
+    volumes:
+      - zigbee_data:/app/data     # key of the Zigbee network
+      - radio_setup:/app/setup
+    # A USB stick or dongle:
+    # devices:
+    #   - /dev/serial/by-id/usb-…:/dev/zigbee
+    mem_limit: 256m
+
+  radio:
+    image: ghcr.io/emmanuelvinas/breezone-radio:0.3.0
+    container_name: breezone-radio
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Paris
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - zigbee_data:/app/data     # key of the Zigbee network
       - zwave_data:/app/zwave     # keys of the Z-Wave network
       - radio_setup:/app/setup
     # A USB stick or dongle:
@@ -243,8 +260,8 @@ volumes:
   radio_setup:
 ```
 
-The repository's full `docker-compose.yml` already has it (service `radio`), on Docker's own
-network: there, these two variables are not needed.
+The repository's full `docker-compose.yml` already has them (services `zigbee` and `radio`), on
+Docker's own network: there, these two variables are not needed.
 
 - **Zigbee**: *Settings › Modules*, add Zigbee2MQTT, « Turn Zigbee on »: Breezone lists the network
   coordinators it finds (SMLIGHT SLZB…), or asks for the address. If the coordinator's address

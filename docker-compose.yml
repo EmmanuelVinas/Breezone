@@ -33,7 +33,7 @@ services:
       - "${BREEZONE_MQTT_HOST_PORT:-1883}:1883"
     volumes:
       - breezone_data:/data
-      # To turn Zigbee and Z-Wave on from the settings (see the radio service).
+      # To turn Zigbee and Z-Wave on from the settings (see the zigbee and radio services).
       - radio_setup:/radio-setup
       # Albums for the « Ambience » page, read only (with BREEZONE_AMBIANCE_MUSIC=/music in .env).
       # - /path/to/music:/music:ro
@@ -46,39 +46,50 @@ services:
     # With the default bridge network, set BREEZONE_SCAN_SUBNET in .env instead.
     # network_mode: host
 
-  # Alpha: the radios, apart so that their failures stay their own: Zigbee (zigbee2mqtt-rs) and Z-Wave (zwave-bridge, on
-  # Breezone's MQTT broker). Each waits, using next to no memory, until Breezone turns it on (Modules) or it has a
-  # configuration (see radio/README.md). A coordinator or controller on the network needs nothing more; a USB stick needs
-  # `devices`.
-  radio:
-    image: ${RADIO_IMAGE:-ghcr.io/emmanuelvinas/breezone-radio}:${RADIO_VERSION:-0.2.0}
-    container_name: breezone-radio
+  # Alpha: Zigbee (Zigbee2MQTT), apart so that its failures stay its own. It waits, using next to no memory, until
+  # Breezone turns it on (Modules) or it has a configuration (see node/README.md). A coordinator on the network needs
+  # nothing more; a USB stick needs `devices`. Breezone reaches its web interface as zigbee:8080.
+  zigbee:
+    image: ${NODE_IMAGE:-ghcr.io/emmanuelvinas/breezone-node}:${NODE_VERSION:-0.1.0}
+    container_name: breezone-zigbee
     restart: unless-stopped
+    command: ["zigbee"]
     environment:
       TZ: ${TZ:-Europe/Paris}
       ZIGBEE_COORDINATOR: ${ZIGBEE_COORDINATOR:-}
       ZIGBEE_ADAPTER: ${ZIGBEE_ADAPTER:-zstack}
       ZIGBEE_CHANNEL: ${ZIGBEE_CHANNEL:-11}
       ZIGBEE_TOKEN: ${ZIGBEE_TOKEN:-}
-      ZWAVE_SERIAL: ${ZWAVE_SERIAL:-}
-      ZWAVE_MQTT_HOST: ${ZWAVE_MQTT_HOST:-breezone}
-      ZWAVE_MQTT_PORT: ${ZWAVE_MQTT_PORT:-1883}
-      ZWAVE_MQTT_USER: ${ZWAVE_MQTT_USER:-}
-      ZWAVE_MQTT_PASSWORD: ${ZWAVE_MQTT_PASSWORD:-}
     ports:
       - "${ZIGBEE_HTTP_PORT:-8088}:8080"
     volumes:
       # Holds the key of the Zigbee network.
       - zigbee_data:/app/data
+      - radio_setup:/app/setup
+    # devices:
+    #   - /dev/serial/by-id/usb-…:/dev/zigbee
+    mem_limit: 256m
+
+  # Alpha: Z-Wave (zwave-bridge, on Breezone's MQTT broker), apart so that its failures stay its own. It waits, using next
+  # to no memory, until Breezone turns it on (Modules) or it has a configuration (see radio/README.md). A controller on the
+  # network needs nothing more; a USB stick needs `devices`.
+  radio:
+    image: ${RADIO_IMAGE:-ghcr.io/emmanuelvinas/breezone-radio}:${RADIO_VERSION:-0.3.0}
+    container_name: breezone-radio
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      ZWAVE_SERIAL: ${ZWAVE_SERIAL:-}
+      ZWAVE_MQTT_HOST: ${ZWAVE_MQTT_HOST:-breezone}
+      ZWAVE_MQTT_PORT: ${ZWAVE_MQTT_PORT:-1883}
+      ZWAVE_MQTT_USER: ${ZWAVE_MQTT_USER:-}
+      ZWAVE_MQTT_PASSWORD: ${ZWAVE_MQTT_PASSWORD:-}
+    volumes:
       # Holds the keys of the Z-Wave network.
       - zwave_data:/app/zwave
       - radio_setup:/app/setup
     # devices:
     #   - /dev/serial/by-id/usb-…:/dev/zwave
-    networks:
-      default:
-        # The Zigbee2MQTT module reaches Zigbee at zigbee:8080.
-        aliases: [zigbee]
     mem_limit: 160m
 
   # Alpha, with Matter: routes to the Thread networks that border routers (smart speakers, TV boxes, SLZB…) announce on the
@@ -86,7 +97,7 @@ services:
   # listens for them and adds the routes itself. Linux only, next to no memory.
   thread:
     profiles: ["matter"]
-    image: ${RADIO_IMAGE:-ghcr.io/emmanuelvinas/breezone-radio}:${RADIO_VERSION:-0.2.0}
+    image: ${RADIO_IMAGE:-ghcr.io/emmanuelvinas/breezone-radio}:${RADIO_VERSION:-0.3.0}
     container_name: breezone-thread
     restart: unless-stopped
     network_mode: host
@@ -100,15 +111,16 @@ services:
       - radio_setup:/app/setup
     mem_limit: 16m
 
-  # Alpha: Matter through the server Home Assistant uses, apart so that its failures stay its own. Off unless asked for
+  # Alpha: Matter through matterjs-server, in the same Node.js image as Zigbee, apart so that its failures stay its own. Off unless asked for
   # (COMPOSE_PROFILES=matter): it takes about 300 MB. Linux only: Matter needs the network of the host (IPv6, mDNS).
   # Its port 5580 has no password: it only listens on Docker's own network, where Breezone reaches it as
   # host.docker.internal (MATTER_LISTEN to change that).
   matter:
     profiles: ["matter"]
-    image: ghcr.io/matter-js/matterjs-server:${MATTER_VERSION:-stable}
+    image: ${NODE_IMAGE:-ghcr.io/emmanuelvinas/breezone-node}:${NODE_VERSION:-0.1.0}
     container_name: breezone-matter
     restart: unless-stopped
+    command: ["matter"]
     network_mode: host
     environment:
       TZ: ${TZ:-Europe/Paris}

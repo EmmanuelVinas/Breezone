@@ -156,13 +156,14 @@ Coordinators are only found by themselves when Breezone is on the host network
 (`network_mode: host`, then with `BREEZONE_ZIGBEE_HOST=127.0.0.1:8088` in `.env`). If the
 coordinator's address changes, give the new one in the module's page (« Zigbee coordinator » card):
 the network and its devices are kept. You can also set
-`ZIGBEE_COORDINATOR=<address>` in `.env`; the token is then given by `docker logs breezone-radio`.
+`ZIGBEE_COORDINATOR=<address>` in `.env`; the token is then given by `docker logs breezone-zigbee`.
 
-Not yet tried with a real coordinator. Details in [radio/README.md](radio/README.md).
+Zigbee runs [Zigbee2MQTT](https://www.zigbee2mqtt.io) in the `zigbee` service, from the Node.js image
+that also holds the Matter server. Details in [node/README.md](node/README.md).
 
 ### Z-Wave (alpha)
 
-Z-Wave runs in the same radio container as Zigbee, through [zwave-bridge](https://github.com/pulzar-net/zwave-bridge) (Rust), and reaches Breezone through its own MQTT broker.
+Z-Wave runs in the radio container, through [zwave-bridge](https://github.com/pulzar-net/zwave-bridge) (Rust), and reaches Breezone through its own MQTT broker.
 
 1. For a USB stick, give it to the `radio` service (`devices` in `docker-compose.yml`). A controller on the network (ser2net) needs nothing.
 2. In Breezone, Modules › Add a module, choose MQTT: "Z-Wave (alpha)" asks for the controller (`/dev/…` or `tcp://address:port`), turns the broker on and adds the MQTT module.
@@ -172,7 +173,7 @@ Only tried with zwave-bridge's simulator so far.
 
 ### Matter (alpha)
 
-Breezone controls Matter devices the way Home Assistant does: a separate [Matter server](https://github.com/matter-js/matterjs-server) holds the Matter network, and the Matter module connects to it. It needs a Linux host with IPv6 on the local network, and about 300 MB of memory. No certification and no third-party account are needed.
+Breezone controls Matter devices through a separate [Matter server](https://github.com/matter-js/matterjs-server), which holds the Matter network and runs from the same Node.js image as Zigbee; the Matter module connects to it. It needs a Linux host with IPv6 on the local network, and about 300 MB of memory. No certification and no third-party account are needed.
 
 1. Put `COMPOSE_PROFILES=matter` in `.env`.
 2. Run `docker compose up -d`.

@@ -7,5 +7,10 @@ services:
   radio:
     build: ./radio
     image: breezone-radio:local
+  zigbee:
+    build: ./node
+    image: breezone-node:local
+  matter:
+    image: breezone-node:local
   mock-airzone:
     image: breezone:local

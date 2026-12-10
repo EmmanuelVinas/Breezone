@@ -1,4 +1,4 @@
-# The image of the radio container (radio/): zigbee2mqtt-rs and zwave-bridge from pinned commits. A
+# The image of the radio container (radio/): zwave-bridge from a pinned commit, and thread-routes. A
 # push that changes it publishes ghcr.io/<owner>/breezone-radio under the version of radio/VERSION
 # (raise it with the image: docker-compose.yml names it); a pull request only builds it.
 name: Radio image

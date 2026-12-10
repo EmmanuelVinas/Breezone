@@ -1,0 +1,70 @@
+# The Node.js image (node/): matterjs-server and Zigbee2MQTT from pinned versions, run as the `matter`
+# and `zigbee` services. A push that changes it publishes ghcr.io/<owner>/breezone-node under the
+# version of node/VERSION (raise it with the image: docker-compose.yml names it); a pull request only
+# builds it.
+name: Node.js image
+
+on:
+  push:
+    branches: [main, beta, "alpha-*"]
+    paths: ["node/**", ".github/workflows/node.yml"]
+  pull_request:
+    paths: ["node/**", ".github/workflows/node.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          # Native: the native parts of the npm packages build faster than under emulation.
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: for f in node/*.sh; do sh -n "$f"; done
+      - run: |
+          echo "IMAGE=ghcr.io/${OWNER,,}/breezone-node" >> "$GITHUB_ENV"
+          echo "VERSION=$(cat node/VERSION)" >> "$GITHUB_ENV"
+        env:
+          OWNER: ${{ github.repository_owner }}
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: node
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ env.IMAGE }}:${{ env.VERSION }}-${{ matrix.arch }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          provenance: false
+
+  publish:
+    name: Publish (both platforms)
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          image="ghcr.io/${OWNER,,}/breezone-node:$(cat node/VERSION)"
+          docker buildx imagetools create -t "$image" "$image-amd64" "$image-arm64"
+        env:
+          OWNER: ${{ github.repository_owner }}
