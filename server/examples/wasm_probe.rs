@@ -22,6 +22,7 @@ async fn main() -> anyhow::Result<()> {
             account_fields: vec![],
             devices: vec![],
             udp_broadcast: false,
+            udp_listen: vec![],
         },
         None,
     )?);

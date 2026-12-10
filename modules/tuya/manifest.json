@@ -1,16 +1,21 @@
 {
   "id": "tuya",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "name": {
-    "en": "Tuya · Smart Life (cloud)",
-    "es": "Tuya · Smart Life (cloud)",
-    "fr": "Tuya · Smart Life (cloud)"
+    "en": "Tuya · Smart Life",
+    "es": "Tuya · Smart Life",
+    "fr": "Tuya · Smart Life"
+  },
+  "description": {
+    "en": "Tuya and Smart Life devices (and the many brands sold with their app), through Tuya's cloud and directly on the local network for those heard there: still driven when the Internet is down",
+    "es": "Dispositivos Tuya y Smart Life (y las muchas marcas vendidas con su app), a través del cloud de Tuya y directamente en la red local para los que se oyen allí: siguen funcionando sin Internet",
+    "fr": "Appareils Tuya et Smart Life (et les nombreuses marques vendues avec leur appli), par le cloud de Tuya et directement sur le réseau local pour ceux qui s'y annoncent : toujours pilotés quand Internet est coupé"
   },
   "roles": [
     "driver"
   ],
   "requires": {
-    "api": "^1.1"
+    "api": "^1.12"
   },
   "provides": {
     "traits": [
@@ -40,12 +45,17 @@
   ],
   "permissions": {
     "network": {
-      "lan": false,
+      "lan": true,
       "hosts": [
         "*.tuyaeu.com",
         "*.tuyaus.com",
         "*.tuyacn.com",
         "*.tuyain.com"
+      ],
+      "udp_listen": [
+        6666,
+        6667,
+        7000
       ]
     }
   },

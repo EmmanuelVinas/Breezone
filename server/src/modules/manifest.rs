@@ -381,6 +381,10 @@ pub struct Network {
     pub hosts: Vec<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub udp_broadcast: bool,
+    /// UDP ports of the server it may listen on (`udp://0.0.0.0:<port>`, interface 1.12): what the
+    /// devices of the local network announce there (a broadcast every few seconds).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub udp_listen: Vec<u16>,
     /// mDNS services it may browse.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mdns: Vec<String>,
@@ -388,7 +392,7 @@ pub struct Network {
 
 impl Default for Network {
     fn default() -> Self {
-        Self { lan: true, hosts: vec![], udp_broadcast: false, mdns: vec![] }
+        Self { lan: true, hosts: vec![], udp_broadcast: false, udp_listen: vec![], mdns: vec![] }
     }
 }
 
@@ -562,6 +566,11 @@ impl Manifest {
             let named = h.strip_prefix("*.").map_or(h.as_str(), |d| d);
             if !is_host(named) || (h.starts_with("*.") && named.matches('.').count() < 1) {
                 fail(format!("permissions.network.hosts: {h:?} is not a host name"));
+            }
+        }
+        for port in &self.permissions.network.udp_listen {
+            if *port < 1024 || !self.permissions.network.lan {
+                fail(format!("permissions.network.udp_listen: {port} (from 1024, and with lan)"));
             }
         }
         for s in self.permissions.network.mdns.iter().chain(self.discovery.mdns.iter().map(|m| &m.service)) {

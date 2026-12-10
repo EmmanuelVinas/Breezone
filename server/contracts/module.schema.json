@@ -82,6 +82,7 @@
             "lan": { "type": "boolean" },
             "hosts": { "type": "array", "description": "Hosts of the Internet it may reach: a name, or *.example.com for its subdomains.", "items": { "type": "string" } },
             "udp_broadcast": { "type": "boolean" },
+            "udp_listen": { "type": "array", "description": "UDP ports of the server it may listen on (udp://0.0.0.0:<port>, interface 1.12): what devices of the local network announce there.", "items": { "type": "integer", "minimum": 1024, "maximum": 65535 } },
             "mdns": { "type": "array", "items": { "$ref": "#/$defs/mdns" } }
           }
         },

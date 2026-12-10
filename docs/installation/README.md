@@ -61,7 +61,8 @@ network: set it in *Settings › Installations* (e.g. `192.168.1.0/24`), type it
 
 HomeKit accessories use mDNS (multicast): they need the host network. So do Tuya and Smart Life
 devices on the local network: Breezone hears their announces on UDP ports 6666, 6667 and 7000
-(without it they go through Tuya's cloud).
+(without it they go through Tuya's cloud). And Sonoff and the other eWeLink devices, whose mDNS
+announces Breezone hears (without it they go through eWeLink's cloud).
 
 ## Remote access without VPN
 

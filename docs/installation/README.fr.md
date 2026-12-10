@@ -62,7 +62,8 @@ recherche de *Réglages › Modules*, ou donnez l'adresse de l'appareil.
 
 Les accessoires HomeKit passent par mDNS (multidiffusion) : il leur faut le réseau de l'hôte. Les
 appareils Tuya et Smart Life en local aussi : Breezone entend leurs annonces sur les ports UDP 6666,
-6667 et 7000 (sans, ils passent par le cloud de Tuya).
+6667 et 7000 (sans, ils passent par le cloud de Tuya). Et les appareils Sonoff et eWeLink, dont Breezone entend
+les annonces mDNS (sans, ils passent par le cloud d'eWeLink).
 
 ## Accès à distance sans VPN
 

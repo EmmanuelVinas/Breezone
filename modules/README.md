@@ -158,6 +158,12 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
   of the device's network and to the device itself. A broadcast reaches the local network only from
   the host's network (`network_mode: host`): from Docker's own network, only what is sent to an
   address gets through. The bench keeps the addresses opened (`testing::subscribed`).
+- Announces broadcast by the devices on a fixed port (interface 1.12: `"api": "^1.12"`):
+  `host::listen_udp(port)` listens on that port of the server, declared in
+  `"permissions": {"network": {"udp_listen": [6667]}}` (1024 and up). Each datagram from the local
+  network comes to `on_message`, after the 4 bytes of the address that sent it
+  (`host::heard(data)`). Several sources may listen on one port: each gets every datagram. Nothing
+  is sent on it. Like a broadcast, it works from the host's network only (`modules/tuya/`).
 - Hardware that answers only a UDP hello (Broadlink): `discovery.udp` of the manifest,
   `[{"port": 80, "hello": "<hex>"}]`. During a search Breezone sends the hello to the whole network
   and to each address of it (the way that works from a container), then asks `identify` of each

@@ -28,7 +28,10 @@
 // datagram received to `on-message`; to a broadcast address only with the manifest's
 // `permissions.network.udp_broadcast`: Wake-on-LAN, devices that answer only that way). Version
 // 1.11: `host.tls-identity`, `host.subscribe-tls` and `host.rsa-key` (a device of the local network
-// that knows its clients by their certificate: an Android TV).
+// that knows its clients by their certificate: an Android TV). Version 1.12: `udp://0.0.0.0:<port>`
+// subscriptions (listening on a port of the server of the manifest's `permissions.network.udp_listen`:
+// what the devices of the local network announce there, each datagram after the 4 bytes of the IPv4
+// address that sent it).
 package breezone:module@1.0.0;
 
 interface types {
@@ -211,6 +214,8 @@ interface host {
     /// a TCP stream (`tcp://host:port`, or `tls://host:port` over TLS, 1.9) gives what it reads, in
     /// pieces; UDP (`udp://host:port`, 1.10) one datagram per message, both ways. Same permissions
     /// as `http`, and a broadcast address only with `permissions.network.udp_broadcast`.
+    /// `udp://0.0.0.0:<port>` (1.12) listens on a port of the server (`permissions.network.udp_listen`):
+    /// each datagram from the local network, after the 4 bytes of the IPv4 address that sent it.
     subscribe: func(url: string) -> result<u32, string>;
 
     /// The same, for a WebSocket (`ws://`, `wss://`) that wants headers when it opens (an

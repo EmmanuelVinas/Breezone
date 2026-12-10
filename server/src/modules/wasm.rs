@@ -10,7 +10,7 @@
 
 use crate::drivers::{Described, DeviceInfo, Driver, DriverError, DriverFuture, Forecast, HardwareRoom, Scene, Sink, State};
 use std::collections::HashMap;
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -91,6 +91,9 @@ pub struct Permissions {
     /// UDP to the broadcast address of the local network (`permissions.network.udp_broadcast`):
     /// a Wake-on-LAN packet, the search of devices that answer only that way.
     pub udp_broadcast: bool,
+    /// UDP ports of the server it may listen on (`permissions.network.udp_listen`): what the devices
+    /// of the local network announce there.
+    pub udp_listen: Vec<u16>,
 }
 
 impl Permissions {
@@ -822,6 +825,9 @@ async fn udp(
     mut outgoing: tokio::sync::mpsc::UnboundedReceiver<Vec<u8>>,
 ) -> Result<tokio::task::JoinHandle<()>, String> {
     let port = url.port().ok_or("udp://host:port: the port is missing")?;
+    if url.host_str() == Some("0.0.0.0") {
+        return listen(permissions, port, id, messages).await;
+    }
     let ip = url.host_str().and_then(|h| h.trim_start_matches('[').trim_end_matches(']').parse::<IpAddr>().ok());
     let (addr, wide) = match ip {
         Some(ip) if broadcast(ip) => {
@@ -862,6 +868,81 @@ async fn udp(
             }
         }
     }))
+}
+
+/// A port the server listens on for the modules (`udp://0.0.0.0:<port>`): one socket, whatever the
+/// number of sources that listen, each datagram handed to every one.
+type Heard = Arc<(Ipv4Addr, Vec<u8>)>;
+static LISTENING: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<u16, tokio::sync::broadcast::Sender<Heard>>>> = std::sync::LazyLock::new(Default::default);
+
+/// How often a port nobody listens to any more is checked, to close it.
+const LISTEN_CHECK: Duration = Duration::from_secs(30);
+
+/// A `udp://0.0.0.0:<port>` subscription (1.12): what the devices of the local network send to
+/// this port of the server (their announces, broadcast every few seconds), each datagram to
+/// `on-message` after the 4 bytes of the IPv4 address that sent it. Only to a port of
+/// `permissions.network.udp_listen`, and only what comes from the local network. Nothing is sent
+/// on it: a question goes on a `udp://host:port` subscription of its own.
+async fn listen(permissions: &Permissions, port: u16, id: u32, messages: tokio::sync::mpsc::UnboundedSender<(u32, Vec<u8>)>) -> Result<tokio::task::JoinHandle<()>, String> {
+    if !(permissions.lan && permissions.udp_listen.contains(&port)) {
+        return Err(format!("udp: listening on {port} not allowed for this module (permissions.network.udp_listen)"));
+    }
+    let mut heard = listener(port).await?;
+    Ok(tokio::spawn(async move {
+        loop {
+            match heard.recv().await {
+                Ok(d) => {
+                    let mut data = d.0.octets().to_vec();
+                    data.extend_from_slice(&d.1);
+                    if messages.send((id, data)).is_err() {
+                        break;
+                    }
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    }))
+}
+
+/// A receiver of what comes to `port`: the socket already open for another source, or a new one.
+async fn listener(port: u16) -> Result<tokio::sync::broadcast::Receiver<Heard>, String> {
+    if let Some(tx) = LISTENING.lock().unwrap_or_else(|e| e.into_inner()).get(&port) {
+        return Ok(tx.subscribe());
+    }
+    let socket = tokio::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, port)).await.map_err(|e| format!("udp port {port}: {e}"))?;
+    socket.set_broadcast(true).map_err(|e| e.to_string())?;
+    let mut map = LISTENING.lock().unwrap_or_else(|e| e.into_inner());
+    // Opened meanwhile by another source: that one is kept.
+    if let Some(tx) = map.get(&port) {
+        return Ok(tx.subscribe());
+    }
+    let (tx, rx) = tokio::sync::broadcast::channel(256);
+    map.insert(port, tx.clone());
+    drop(map);
+    tokio::spawn(async move {
+        let mut buf = vec![0u8; 64 << 10];
+        loop {
+            tokio::select! {
+                got = socket.recv_from(&mut buf) => {
+                    if let Ok((n, SocketAddr::V4(from))) = got {
+                        if local(IpAddr::V4(*from.ip())) {
+                            let _ = tx.send(Arc::new((*from.ip(), buf[..n].to_vec())));
+                        }
+                    }
+                }
+                _ = tokio::time::sleep(LISTEN_CHECK) => {}
+            }
+            // Nobody listens any more: the port is closed (checked under the lock, so that a source
+            // that comes meanwhile finds it open or opens it again).
+            let mut map = LISTENING.lock().unwrap_or_else(|e| e.into_inner());
+            if tx.receiver_count() == 0 {
+                map.remove(&port);
+                break;
+            }
+        }
+    });
+    Ok(rx)
 }
 
 /// Shortest beat of a `tick://` subscription.
@@ -1886,6 +1967,7 @@ pub async fn loaded(m: &crate::modules::manifest::Manifest, dir: &Path) -> Resul
         account_fields: m.config.iter().map(|f| f.name.clone()).collect(),
         devices: m.permissions.devices.clone(),
         udp_broadcast: net.udp_broadcast,
+        udp_listen: net.udp_listen.clone(),
     };
     // The tests share one cache (`BREEZONE_MODULES_CACHE`, development builds only): each of their
     // servers would compile the same modules again.
@@ -2150,6 +2232,34 @@ mod tests {
         assert!(subscribe(&Permissions { lan: true, ..Default::default() }, "udp://8.8.8.8:53", Opening { headers: &[], binary: false, identity: None }, 9, messages)
             .await
             .is_err());
+    }
+
+    #[tokio::test]
+    async fn a_port_listened_to_by_two_sources_and_only_when_declared() {
+        // A free port of the machine.
+        let port = std::net::UdpSocket::bind("0.0.0.0:0").unwrap().local_addr().unwrap().port();
+        let url = format!("udp://0.0.0.0:{port}");
+        let opening = || Opening { headers: &[], binary: false, identity: None };
+        let (messages, mut inbox) = tokio::sync::mpsc::unbounded_channel();
+        // Not declared, or without the local network: refused.
+        assert!(subscribe(&Permissions { lan: true, ..Default::default() }, &url, opening(), 1, messages.clone()).await.is_err());
+        assert!(subscribe(&Permissions { udp_listen: vec![port], ..Default::default() }, &url, opening(), 1, messages.clone()).await.is_err());
+        let p = Permissions { lan: true, udp_listen: vec![port], ..Default::default() };
+        let first = subscribe(&p, &url, opening(), 2, messages.clone()).await.unwrap();
+        // A second source on the same port shares its socket instead of failing to bind it.
+        let second = subscribe(&p, &url, opening(), 3, messages.clone()).await.unwrap();
+        let device = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        device.send_to(b"hello", ("127.0.0.1", port)).await.unwrap();
+        let mut got = vec![];
+        for _ in 0..2 {
+            got.push(tokio::time::timeout(Duration::from_secs(2), inbox.recv()).await.unwrap().unwrap());
+        }
+        got.sort();
+        let said = [&[127, 0, 0, 1][..], b"hello"].concat();
+        assert_eq!(got, vec![(2, said.clone()), (3, said)]);
+        // Nothing is sent on it.
+        drop(second);
+        assert!(first.out.send(b"x".to_vec()).is_err());
     }
 
     #[test]

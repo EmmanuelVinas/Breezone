@@ -506,6 +506,21 @@ pub mod host {
         subscribe(url)
     }
 
+    /// Listens on a UDP port of the server (one of `permissions.network.udp_listen` in the
+    /// manifest): each datagram a device of the local network sends there (its announce, broadcast
+    /// every few seconds) comes to [`super::Driver::on_message`] (or [`receive`] during a call),
+    /// after the 4 bytes of the address that sent it: see [`heard`]. Other sources may listen on
+    /// the same port: each gets every datagram. Interface 1.12.
+    pub fn listen_udp(port: u16) -> Result<u32> {
+        subscribe(&format!("udp://0.0.0.0:{port}"))
+    }
+
+    /// The address that sent a datagram of [`listen_udp`], and the datagram.
+    pub fn heard(data: &[u8]) -> Option<(std::net::Ipv4Addr, &[u8])> {
+        let ip: [u8; 4] = data.get(..4)?.try_into().ok()?;
+        Some((ip.into(), &data[4..]))
+    }
+
     /// The Wake-on-LAN packet of `mac` (`aa:bb:cc:dd:ee:ff`, or with dashes, or none), broadcast
     /// on the local network (port 9): what wakes a TV in standby. `near`, the device's last IPv4
     /// address, sends it also to the broadcast address of its network (`192.168.1.255`) and to that
