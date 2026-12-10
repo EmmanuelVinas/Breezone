@@ -32,6 +32,9 @@ export type WeatherReport = {
   tomorrow_code: number | null
   hours: WeatherHour[]
   read_at: number
+  /** Who the forecast comes from, to credit under it, and its link. */
+  credit?: string | null
+  credit_url?: string | null
 }
 
 export type WeatherView = {

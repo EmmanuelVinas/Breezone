@@ -1,7 +1,7 @@
 {
   "service": "weather.forecast",
   "version": 1,
-  "revision": 0,
+  "revision": 1,
   "label": { "fr": "Prévisions météo", "en": "Weather forecast", "es": "Previsión meteorológica" },
   "queries": [
     {
@@ -22,7 +22,9 @@
         { "name": "today_max", "type": "number", "unit": "°C", "optional": true, "label": { "fr": "Maximale du jour", "en": "Today's high", "es": "Máxima del día" } },
         { "name": "tomorrow_min", "type": "number", "unit": "°C", "optional": true, "label": { "fr": "Minimale de demain", "en": "Tomorrow's low", "es": "Mínima de mañana" } },
         { "name": "tomorrow_max", "type": "number", "unit": "°C", "optional": true, "label": { "fr": "Maximale de demain", "en": "Tomorrow's high", "es": "Máxima de mañana" } },
-        { "name": "tomorrow_code", "type": "integer", "optional": true, "label": { "fr": "Temps de demain (OMM)", "en": "Tomorrow's weather (WMO)", "es": "Tiempo de mañana (OMM)" } }
+        { "name": "tomorrow_code", "type": "integer", "optional": true, "label": { "fr": "Temps de demain (OMM)", "en": "Tomorrow's weather (WMO)", "es": "Tiempo de mañana (OMM)" } },
+        { "name": "credit", "type": "string", "optional": true, "label": { "fr": "Source des données, à citer", "en": "Source of the data, to credit", "es": "Fuente de los datos, a citar" } },
+        { "name": "credit_url", "type": "string", "optional": true, "label": { "fr": "Lien de la source", "en": "Link of the source", "es": "Enlace de la fuente" } }
       ]
     },
     {

@@ -254,7 +254,7 @@ const KINDS: Partial<Record<AccountKind, Kind>> = {
     ),
   },
   weather: {
-    title: t("Météo"),
+    title: t("Météo (Open-Meteo)"),
     icon: CloudSun,
     description: t(
       "Prévisions et vigilances de chaque installation, par Open-Meteo (données Météo-France) et MeteoAlarm. Sans compte : seules les coordonnées de la ville sont envoyées."
@@ -323,7 +323,9 @@ function kindOf(a: AccountView, modules: ModuleView[] | undefined): Kind {
   const title = m?.name[lang()] ?? a.kind
   return {
     title,
-    icon: Puzzle,
+    icon: a.services?.some((x) => x.contract.startsWith("weather."))
+      ? CloudSun
+      : Puzzle,
     description:
       m?.description?.[lang()] ??
       t("Le compte que demande le module {name}.", { name: title }),
@@ -707,6 +709,10 @@ function AccountDetail({ a, enabled }: { a: AccountView; enabled: boolean }) {
         </div>
       )}
       {a.kind === "linky" && a.connected && enabled && <LinkyTools />}
+      {enabled &&
+        a.services?.map((x) => (
+          <ServiceRank key={x.contract} a={a} service={x} />
+        ))}
       <ConfirmDialog
         open={removing}
         title={t("Retirer le compte {name} ?", { name: kind.title })}
@@ -729,6 +735,55 @@ const day = (d: string) =>
     month: "short",
     year: "numeric",
   })
+
+/** For a contract other modules answer too (the forecast): the main source, or in relief. */
+function ServiceRank({
+  a,
+  service,
+}: {
+  a: AccountView
+  service: NonNullable<AccountView["services"]>[number]
+}) {
+  const done = useDone()
+  const qc = useQueryClient()
+  const rank = useMutation({
+    mutationFn: (primary: boolean) =>
+      api.setAccountPrimary(a.kind, service.contract, primary),
+    onSuccess: () => {
+      // Another service changed rank too.
+      qc.invalidateQueries({ queryKey: ["accounts"] })
+      qc.invalidateQueries({ queryKey: ["weather"] })
+      done()
+    },
+    onError: (e) => toast.error(errorText(e)),
+  })
+  const primary = rank.isPending ? rank.variables : service.primary
+  const id = `${a.kind}-${service.contract}-rank`
+  return (
+    <div className="grid gap-1.5 border-t pt-4">
+      <Label htmlFor={id}>{service.label[lang()]}</Label>
+      <Select
+        value={primary ? "primary" : "backup"}
+        onValueChange={(v) => rank.mutate(v === "primary")}
+      >
+        <SelectTrigger id={id} className="w-full sm:w-96">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="primary">{t("Source principale")}</SelectItem>
+          <SelectItem value="backup">
+            {t("En relève (quand la principale ne répond pas)")}
+          </SelectItem>
+        </SelectContent>
+      </Select>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          "Une seule source principale : en choisir une autre fait passer celle-ci en relève. Les sources en relève ne sont interrogées que si la principale ne répond pas."
+        )}
+      </p>
+    </div>
+  )
+}
 
 /** Reading Enedis again now, and adding the past from a file of the Enedis customer area. */
 const LINKY_ROLE = {

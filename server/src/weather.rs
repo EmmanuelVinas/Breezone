@@ -1,6 +1,7 @@
 //! The context of each installation (roadmap F9): the sun, computed here without any network, and
-//! the weather, read every 30 minutes from the module that gives it (`weather.forecast@1`,
-//! `weather.warnings@1`: Open-Meteo and MeteoAlarm for the module shipped with Breezone).
+//! the weather, read every 30 minutes from the modules that give it (`weather.forecast@1`,
+//! `weather.warnings@1`). Several modules may give the forecast: the main one is asked first,
+//! those in relief when it has nothing (Settings › Accounts and services).
 //!
 //! The city of an installation is turned into coordinates once, when it is set (by hand, from the
 //! Airzone account, from another node), and kept on the installation with its area and country:
@@ -20,6 +21,9 @@ use std::time::Duration;
 use tokio::sync::RwLock;
 
 const EVERY: Duration = Duration::from_secs(1800);
+
+/// The contract of the forecast.
+pub const FORECAST: &str = "weather.forecast@1";
 
 /// Sunrise and sunset of a day (timestamps); `None` in a polar day or night.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -114,6 +118,11 @@ pub struct Report {
     /// The weather warnings of the home's area in force now (MeteoAlarm), when its country has some.
     #[serde(default)]
     pub vigilance: Option<Vigilance>,
+    /// Who the forecast comes from, to credit under it ("Open-Meteo.com", "MET Norway"), and its link.
+    #[serde(default)]
+    pub credit: Option<String>,
+    #[serde(default)]
+    pub credit_url: Option<String>,
 }
 
 /// The weather warnings in force for an area: Météo-France's vigilance, relayed by MeteoAlarm.
@@ -156,6 +165,9 @@ pub fn report_from_service(place: &str, now: &Value, hours: Vec<Hour>, read_at: 
         hours,
         read_at,
         vigilance: None,
+        credit: now["credit"].as_str().map(str::to_string),
+        // Only a web link is kept.
+        credit_url: now["credit_url"].as_str().filter(|u| u.starts_with("https://")).map(str::to_string),
     }
 }
 
@@ -281,18 +293,39 @@ impl Weather {
     /// The forecast at a place, from the module that gives it.
     async fn forecast(&self, place: &Place) -> Option<Report> {
         let at = serde_json::json!({"lat": place.lat, "lon": place.lon});
-        let now = crate::modules::ask_service(&self.db, "weather.forecast@1", "now", &at).await?.ok()?;
-        let hours = match crate::modules::ask_service(&self.db, "weather.forecast@1", "hours", &at).await {
+        let now = crate::modules::ask_service(&self.db, FORECAST, "now", &at).await?.ok()?;
+        let hours = match crate::modules::ask_service(&self.db, FORECAST, "hours", &at).await {
             Some(Ok(list)) => serde_json::from_value(list).unwrap_or_default(),
             _ => vec![],
         };
         Some(report_from_service(&place.city, &now, hours, db::now()))
     }
 
-    /// The weather is read: this server may go on the internet, and the service is switched on
-    /// (Settings › Accounts and services).
+    /// The weather is read: this server may go on the internet, and a module that gives the
+    /// forecast is switched on (Settings › Accounts and services).
     pub async fn enabled(&self) -> bool {
-        self.online && db::account_enabled(&self.db, crate::accounts::WEATHER).await
+        if !self.online {
+            return false;
+        }
+        for m in crate::modules::service_providers(FORECAST) {
+            if db::account_enabled(&self.db, &m.id).await {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Asks one module that gives the forecast for the weather of the home now, whether it is the
+    /// main one or in relief (how it went is noted on it), then reads the weather again.
+    pub async fn test(&self, id: &str) -> Result<(), String> {
+        let m = crate::modules::manifest(id).ok_or("unknown module")?;
+        let place = self.place(None).await.ok_or("no city set for the home")?;
+        let answer = crate::modules::ask(&self.db, m, FORECAST, "now", &serde_json::json!({"lat": place.lat, "lon": place.lon})).await;
+        self.refresh().await;
+        match answer {
+            Some(Ok(_)) | None => Ok(()),
+            Some(Err(e)) => Err(e),
+        }
     }
 
     /// Reads the weather of every installation now (one reading per place); keeps their outdoor
@@ -334,16 +367,7 @@ impl Weather {
             }
             reports.insert(place.installation_id, report);
         }
-        let state = match (read.is_empty(), read.values().any(Option::is_some)) {
-            (true, _) => None,
-            (false, true) => Some(("ok", None)),
-            (false, false) => Some(("error", Some(crate::text!("Open-Meteo ne répond pas", "Open-Meteo does not answer", "Open-Meteo no responde").store()))),
-        };
-        if let Some((s, error)) = state {
-            if let Err(e) = db::set_account_state(&self.db, crate::accounts::WEATHER, s, error.as_deref()).await {
-                tracing::warn!("cannot note how the weather went: {e}");
-            }
-        }
+        // How each module went is noted on it (the main one, and those in relief when it failed).
         // A reading that failed keeps the last one.
         let mut last = self.last.write().await;
         last.retain(|id, _| !reports.contains_key(id));
@@ -431,10 +455,11 @@ mod tests {
 
     #[test]
     fn a_report_from_a_module() {
-        let now = serde_json::json!({"temperature": 3.5, "code": 61, "tomorrow_max": 9.0});
+        let now = serde_json::json!({"temperature": 3.5, "code": 61, "tomorrow_max": 9.0, "credit": "MET Norway", "credit_url": "javascript:alert(1)"});
         let hours: Vec<Hour> = serde_json::from_value(serde_json::json!([{"ts": 10, "temperature": 3.0}, {"ts": 3610, "code": 2}])).unwrap();
         let r = report_from_service("Annecy", &now, hours, 5);
         assert_eq!((r.temperature, r.code, r.tomorrow_max, r.humidity), (Some(3.5), Some(61), Some(9.0), None));
         assert_eq!((r.hours.len(), r.hours[1].code, r.read_at), (2, Some(2), 5));
+        assert_eq!((r.credit.as_deref(), r.credit_url), (Some("MET Norway"), None), "only a web link");
     }
 }

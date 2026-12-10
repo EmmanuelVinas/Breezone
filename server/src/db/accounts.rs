@@ -77,6 +77,18 @@ pub async fn set_account_enabled(db: &Db, kind: &str, enabled: bool) -> sqlx::Re
     Ok(())
 }
 
+/// A service without credentials gets its row the first time it is used, to note how it went.
+pub async fn keep_service(db: &Db, kind: &str) -> sqlx::Result<()> {
+    let now = now();
+    sqlx::query("INSERT INTO accounts (kind, state, created_at, updated_at) VALUES (?, 'unknown', ?, ?) ON CONFLICT (kind) DO NOTHING")
+        .bind(kind)
+        .bind(now)
+        .bind(now)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 /// Whether an account or a service is switched on (on when never set).
 pub async fn account_enabled(db: &Db, kind: &str) -> bool {
     !matches!(account(db, kind).await, Ok(Some(a)) if !a.enabled)

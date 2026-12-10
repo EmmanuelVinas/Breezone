@@ -57,10 +57,7 @@ pub async fn test(State(state): State<AppState>, AdminUser(user): AdminUser, Pat
         accounts::forecast_solar::KIND => accounts::forecast_solar::test(&state).await,
         k if accounts::is_module_account(k) => accounts::test_module(&state, k).await,
         crate::cloud::ACCOUNT => crate::cloud::sync_stored(&state, &user.username).await.map(|_| ()),
-        accounts::WEATHER => {
-            state.weather.refresh().await;
-            Ok(())
-        }
+        k if accounts::gives_weather(k) => state.weather.test(k).await.map_err(|e| ApiError::bad_gateway(crate::i18n::Text::plain(e))),
         _ => return Err(ApiError::not_found("unknown account")),
     };
     // The view tells what failed (its last error): the test itself answers with it.
@@ -88,7 +85,7 @@ pub async fn set_enabled(State(state): State<AppState>, AdminUser(user): AdminUs
         }
         state.drivers.reload().await?;
     }
-    if kind == accounts::WEATHER {
+    if accounts::gives_weather(&kind) {
         let weather = state.weather.clone();
         tokio::spawn(async move { weather.refresh().await });
     }
@@ -96,6 +93,33 @@ pub async fn set_enabled(State(state): State<AppState>, AdminUser(user): AdminUs
         crate::text!("{0} activé", "{0} switched on", "{0} activado", kind.clone())
     } else {
         crate::text!("{0} désactivé", "{0} switched off", "{0} desactivado", kind.clone())
+    };
+    state.hub.log("system", "info", None, Some(&user.username), text, None).await;
+    Ok(Json(accounts::view(&state, &kind).await?))
+}
+
+#[derive(Deserialize)]
+pub struct PrimaryInput {
+    /// "weather.forecast@1.0", as the account's `services` give it.
+    pub contract: String,
+    pub primary: bool,
+}
+
+/// Makes a service the main one for a contract that other modules answer too (the former main
+/// one goes in relief), or puts it in relief.
+pub async fn set_primary(State(state): State<AppState>, AdminUser(user): AdminUser, Path(kind): Path<String>, Json(input): Json<PrimaryInput>) -> ApiResult<Json<AccountView>> {
+    if !crate::modules::shared_services(&state.db, &kind).await.iter().any(|(c, _)| *c == input.contract) {
+        return Err(ApiError::not_found("no other module answers this contract"));
+    }
+    crate::modules::set_primary(&state.db, &input.contract, &kind, input.primary).await?;
+    if accounts::gives_weather(&kind) {
+        let weather = state.weather.clone();
+        tokio::spawn(async move { weather.refresh().await });
+    }
+    let text = if input.primary {
+        crate::text!("{0} : source principale", "{0}: main source", "{0}: fuente principal", kind.clone())
+    } else {
+        crate::text!("{0} : en relève", "{0}: backup", "{0}: de respaldo", kind.clone())
     };
     state.hub.log("system", "info", None, Some(&user.username), text, None).await;
     Ok(Json(accounts::view(&state, &kind).await?))

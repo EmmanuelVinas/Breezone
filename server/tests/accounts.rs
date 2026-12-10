@@ -206,7 +206,11 @@ async fn accounts_are_linked_used_and_removed() {
     let (s, list) = c.call(reqwest::Method::GET, "/api/accounts", None).await;
     assert_eq!(s, StatusCode::OK, "{list}");
     let kinds: Vec<&str> = list.as_array().unwrap().iter().map(|a| a["kind"].as_str().unwrap()).collect();
-    assert_eq!(kinds, ["airzone", "anker_cloud", "deltadore", "ezviz", "forecast_solar", "linky", "weather", "netatmo", "rte"], "the Airzone account, then the modules by name");
+    assert_eq!(
+        kinds,
+        ["airzone", "anker_cloud", "deltadore", "ezviz", "forecast_solar", "linky", "met", "weather", "netatmo", "rte"],
+        "the Airzone account, then the modules by name"
+    );
     let account = |list: &Value, kind: &str| list.as_array().unwrap().iter().find(|a| a["kind"] == kind).cloned().unwrap();
     assert!(["airzone", "deltadore", "ezviz", "linky", "netatmo", "rte"].iter().all(|k| {
         let a = account(&list, k);
@@ -214,10 +218,29 @@ async fn accounts_are_linked_used_and_removed() {
     }));
     let weather = account(&list, "weather");
     assert_eq!((weather["connected"].clone(), weather["service"].clone(), weather["enabled"].clone()), (json!(true), json!(true), json!(true)));
-    let (s, v) = c.call(reqwest::Method::PUT, "/api/accounts/weather/enabled", Some(json!({"enabled": false}))).await;
-    assert_eq!((s, v["enabled"].clone()), (StatusCode::OK, json!(false)), "{v}");
+
+    // Two services give the forecast: the one of before is the main source, the other a backup.
+    let rank = |list: &Value, kind: &str| account(list, kind)["services"][0]["primary"].clone();
+    assert_eq!((rank(&list, "weather"), rank(&list, "met")), (json!(true), json!(false)), "{list}");
+    assert_eq!(account(&list, "met")["services"][0]["contract"], "weather.forecast@1.0");
+    assert!(account(&list, "rte").get("services").is_none(), "a contract no other module gives: no choice");
+    let (s, v) = c.call(reqwest::Method::PUT, "/api/accounts/met/primary", Some(json!({"contract": "weather.forecast@1.0", "primary": true}))).await;
+    assert_eq!((s, v["services"][0]["primary"].clone()), (StatusCode::OK, json!(true)), "{v}");
+    let (_, list) = c.call(reqwest::Method::GET, "/api/accounts", None).await;
+    assert_eq!((rank(&list, "weather"), rank(&list, "met")), (json!(false), json!(true)), "the former main source is now a backup");
+    let (s, _) = c.call(reqwest::Method::PUT, "/api/accounts/met/primary", Some(json!({"contract": "weather.forecast@1.0", "primary": false}))).await;
+    assert_eq!(s, StatusCode::OK);
+    let (_, list) = c.call(reqwest::Method::GET, "/api/accounts", None).await;
+    assert_eq!((rank(&list, "weather"), rank(&list, "met")), (json!(true), json!(false)), "the main one made a backup: the next one is the main one");
+    let (s, _) = c.call(reqwest::Method::PUT, "/api/accounts/rte/primary", Some(json!({"contract": "tariff.day_color@1.0", "primary": true}))).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "no other module gives the Tempo colours");
+
+    for kind in ["weather", "met"] {
+        let (s, v) = c.call(reqwest::Method::PUT, &format!("/api/accounts/{kind}/enabled"), Some(json!({"enabled": false}))).await;
+        assert_eq!((s, v["enabled"].clone()), (StatusCode::OK, json!(false)), "{v}");
+    }
     let (_, v) = c.call(reqwest::Method::GET, "/api/weather", None).await;
-    assert_eq!(v["online"], false, "switched off, the weather is not read: {v}");
+    assert_eq!(v["online"], false, "every forecast switched off, the weather is not read: {v}");
     let (s, _) = c.call(reqwest::Method::DELETE, "/api/accounts/weather", None).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "a service is switched off, not removed");
 

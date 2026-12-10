@@ -8,6 +8,10 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- Weather from Met.no (the Norwegian Meteorological Institute), worldwide and without an account,
+  beside Open-Meteo. When several services give the forecast, one is the main source and the others
+  are backups, asked only when it does not answer (Settings › Accounts and services); the forecast
+  credits the source that gave it.
 - Elgato Key Light, Ring Light and Light Strip, on the local network: on, brightness, white and colour;
   found by the network search.
 - Gree air conditioners and the brands with the same Wi-Fi module (Cooper & Hunter, Sinclair, Tosot…),

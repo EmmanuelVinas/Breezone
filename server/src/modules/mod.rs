@@ -156,6 +156,57 @@ pub fn service_providers(contract: &str) -> Vec<&'static Manifest> {
         .collect()
 }
 
+/// The setting that names the main module of a contract ("weather.forecast@1"), by its name and
+/// major version.
+fn primary_key(contract: &str) -> String {
+    let (name, version) = contract.split_once('@').unwrap_or((contract, "1"));
+    format!("service_primary:{name}@{}", version.split('.').next().unwrap_or("1"))
+}
+
+/// The modules that answer `contract`, the main one first, then those in relief (asked when the
+/// main one has nothing), in the order of the lists. Without a choice, the order of the lists.
+pub async fn ranked_providers(db: &crate::db::Db, contract: &str) -> Vec<&'static Manifest> {
+    let mut list = service_providers(contract);
+    if let Ok(Some(id)) = crate::db::get_setting(db, &primary_key(contract)).await {
+        if let Some(i) = list.iter().position(|m| m.id == id) {
+            let main = list.remove(i);
+            list.insert(0, main);
+        }
+    }
+    list
+}
+
+/// The contracts `id` answers that another module answers too: there it is the main one or in
+/// relief, (contract, main).
+pub async fn shared_services(db: &crate::db::Db, id: &str) -> Vec<(String, bool)> {
+    let Some(m) = manifest(id) else { return vec![] };
+    let mut out = vec![];
+    for contract in &m.provides.services {
+        let ranked = ranked_providers(db, contract).await;
+        if ranked.len() > 1 && ranked.iter().any(|p| p.id == id) {
+            out.push((contract.clone(), ranked[0].id == id));
+        }
+    }
+    out
+}
+
+/// Makes `id` the main module of `contract` (the former one goes in relief), or puts it in relief
+/// (the next one becomes the main one).
+pub async fn set_primary(db: &crate::db::Db, contract: &str, id: &str, primary: bool) -> sqlx::Result<()> {
+    let key = primary_key(contract);
+    if primary {
+        return crate::db::set_setting(db, &key, id).await;
+    }
+    let ranked = ranked_providers(db, contract).await;
+    if ranked.first().is_some_and(|m| m.id == id) {
+        match ranked.iter().find(|m| m.id != id) {
+            Some(next) => crate::db::set_setting(db, &key, &next.id).await?,
+            None => crate::db::delete_setting(db, &key).await?,
+        }
+    }
+    Ok(())
+}
+
 /// Asks the module that provides a service the core uses by itself (`internal` in its manifest:
 /// the protocol of the Airzone WebServer) for `query`; its error as it is (unreachable or not).
 pub async fn ask_internal(contract: &str, query: &str, params: &serde_json::Value) -> Result<serde_json::Value, crate::drivers::DriverError> {
@@ -174,13 +225,13 @@ pub async fn ask_internal(contract: &str, query: &str, params: &serde_json::Valu
     }
 }
 
-/// Asks the modules that provide `contract` for `query`, in turn, and gives the first answer
-/// (checked against the contract). A module that is an account is asked only when its account is
-/// connected and switched on; how it went is noted on the account. `None`: no module answers
-/// this contract here.
+/// Asks the modules that provide `contract` for `query`, the main one first, then those in relief,
+/// and gives the first answer (checked against the contract). A module that is an account is asked
+/// only when its account is connected and switched on, a service only when it is switched on; how
+/// it went is noted on it. `None`: no module answers this contract here.
 pub async fn ask_service(db: &crate::db::Db, contract: &str, query: &str, params: &serde_json::Value) -> Option<Result<serde_json::Value, String>> {
     let mut last: Option<Result<serde_json::Value, String>> = None;
-    for m in service_providers(contract) {
+    for m in ranked_providers(db, contract).await {
         match ask(db, m, contract, query, params).await {
             Some(Ok(v)) => return Some(Ok(v)),
             Some(Err(e)) => last = Some(Err(e)),
@@ -196,6 +247,11 @@ pub async fn ask(db: &crate::db::Db, m: &Manifest, contract: &str, query: &str, 
     if m.has(Role::Account) && !crate::db::account(db, &m.id).await.ok().flatten().is_some_and(|a| a.enabled && a.secret.is_some()) {
         return None;
     }
+    // A service switched off in Settings › Accounts and services (the core's own ones are not there).
+    let listed = !m.has(Role::Account) && !m.internal;
+    if listed && !crate::db::account_enabled(db, &m.id).await {
+        return None;
+    }
     #[cfg(feature = "wasm")]
     {
         let dir = installed_dir(&m.id)?;
@@ -203,8 +259,11 @@ pub async fn ask(db: &crate::db::Db, m: &Manifest, contract: &str, query: &str, 
             Ok(module) => module.query(contract, query, params).await.map_err(|e| e.to_string()),
             Err(e) => Err(e),
         };
-        if m.has(Role::Account) {
+        if m.has(Role::Account) || listed {
             let error = answer.as_ref().err().map(|e| crate::i18n::Text::plain(e.clone()).store());
+            if listed {
+                let _ = crate::db::keep_service(db, &m.id).await;
+            }
             let _ = crate::db::set_account_state(db, &m.id, if error.is_none() { "ok" } else { "error" }, error.as_deref()).await;
         }
         if let Err(e) = &answer {
@@ -214,7 +273,7 @@ pub async fn ask(db: &crate::db::Db, m: &Manifest, contract: &str, query: &str, 
     }
     #[cfg(not(feature = "wasm"))]
     {
-        let _ = (contract, query, params);
+        let _ = (contract, query, params, listed);
         None
     }
 }
@@ -393,10 +452,9 @@ mod tests {
     /// (docs/roadmap/modules.md § 8.4).
     const PENDING: &[(&str, &str)] = &[
         // What the core does with these services itself: the history of the meter (Linky), the
-        // panels set with the position of the home (Forecast.Solar), the switch of the weather.
+        // panels set with the position of the home (Forecast.Solar).
         ("lib.rs", "linky"),
         ("api/linked.rs", "linky, forecast_solar"),
-        ("accounts/mod.rs", "weather"),
         // Linky on the energy page: the grid itself without a local grid measure, or what fills
         // its gaps (one grid for the home: a measure made the grid makes Linky its backup).
         ("energy.rs", "linky"),
@@ -441,5 +499,54 @@ mod tests {
             }
         }
         assert!(found.is_empty(), "the core names modules (move it to the module, or its manifest):\n{}", found.join("\n"));
+    }
+
+    fn service(id: &str) -> super::Manifest {
+        let json = serde_json::json!({
+            "id": id, "version": "1.0.0", "name": {"fr": id, "en": id, "es": id}, "roles": ["service"],
+            "requires": {"api": "^1.0"}, "provides": {"services": ["tariff.day_color@1.0"]},
+            "permissions": {"network": {"lan": false, "hosts": []}}
+        });
+        super::Manifest::parse(&json.to_string()).unwrap()
+    }
+
+    async fn db(name: &str) -> crate::db::Db {
+        let dir = std::env::temp_dir().join(format!("breezone-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::db::connect(&dir.join("breezone.db")).await.unwrap()
+    }
+
+    /// One main module per contract, the others in relief; choosing another main one puts the
+    /// former in relief, putting the main one in relief makes the next one the main one. Each
+    /// installation keeps its own choice.
+    #[tokio::test]
+    async fn a_main_module_and_modules_in_relief() {
+        let ids = ["zz_rank_a", "zz_rank_b", "zz_rank_c"];
+        for id in ids {
+            super::register(service(id), std::env::temp_dir());
+        }
+        let ranked = |db: crate::db::Db| async move {
+            super::ranked_providers(&db, "tariff.day_color@1").await.into_iter().map(|m| m.id.as_str()).filter(|id| id.starts_with("zz_rank_")).collect::<Vec<_>>()
+        };
+        let (home, other) = (db("rank-home").await, db("rank-other").await);
+        assert_eq!(ranked(home.clone()).await, ids, "no choice: the order of the lists");
+
+        super::set_primary(&home, "tariff.day_color@1.0", "zz_rank_c", true).await.unwrap();
+        assert_eq!(ranked(home.clone()).await, ["zz_rank_c", "zz_rank_a", "zz_rank_b"]);
+        assert!(super::shared_services(&home, "zz_rank_c").await.contains(&("tariff.day_color@1.0".into(), true)));
+        assert!(super::shared_services(&home, "zz_rank_a").await.contains(&("tariff.day_color@1.0".into(), false)));
+
+        super::set_primary(&home, "tariff.day_color@1", "zz_rank_b", true).await.unwrap();
+        assert_eq!(ranked(home.clone()).await[0], "zz_rank_b", "the former main one goes in relief");
+        super::set_primary(&home, "tariff.day_color@1", "zz_rank_a", false).await.unwrap();
+        assert_eq!(ranked(home.clone()).await[0], "zz_rank_b", "one already in relief: nothing changes");
+        super::set_primary(&home, "tariff.day_color@1", "zz_rank_b", false).await.unwrap();
+        assert_ne!(ranked(home.clone()).await[0], "zz_rank_b", "the main one in relief: the next one is the main one");
+
+        assert_eq!(ranked(other.clone()).await, ids, "another installation does not see this choice");
+        for id in ids {
+            super::unregister(id);
+        }
     }
 }
