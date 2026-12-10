@@ -978,6 +978,23 @@ const DRIVER: Record<
       "Sur electricitymaps.com, créez un compte gratuit et copiez votre clé d'API. Laissez la zone vide pour celle de la maison, ou donnez-la (FR, BE, DE…). Les mesures servent dans les automatismes : lancer un appareil quand le réseau est peu carboné."
     ),
   },
+  fritzbox: {
+    icon: Plug,
+    tone: "bg-cool/15 text-cool",
+    connection: t(
+      "Interface locale de la FRITZ!Box, avec un utilisateur de la box qui a le droit Smart Home"
+    ),
+    every: t("toutes les 15 s"),
+    reads: t(
+      "prises FRITZ!DECT avec leur puissance et leur consommation, têtes thermostatiques, volets, ampoules, contacts de porte et de fenêtre, température et humidité"
+    ),
+    writes: t(
+      "marche et arrêt des prises, consigne et arrêt des thermostats, position des volets, ampoules (intensité, blanc, couleur)"
+    ),
+    note: t(
+      "Dans la FRITZ!Box (Système › Utilisateurs FRITZ!Box), donnez à un utilisateur le droit « Smart Home » et utilisez son nom et son mot de passe. Les groupes et les modèles de la box ne sont pas repris : chaque appareil apparaît seul."
+    ),
+  },
   lg_thinq: {
     icon: WashingMachine,
     tone: "bg-cool/15 text-cool",

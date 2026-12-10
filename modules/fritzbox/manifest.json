@@ -1,0 +1,89 @@
+{
+  "id": "fritzbox",
+  "version": "1.0.0-beta.1",
+  "name": {
+    "en": "FRITZ!Box Smart Home",
+    "es": "FRITZ!Box Smart Home",
+    "fr": "FRITZ!Box Smart Home"
+  },
+  "description": {
+    "en": "The FRITZ!DECT devices of a FRITZ!Box, on the local network: plugs with their power, thermostats, blinds, bulbs, door and window contacts, temperature and humidity sensors",
+    "es": "Los dispositivos FRITZ!DECT de una FRITZ!Box, en la red local: enchufes con su potencia, termostatos, persianas, bombillas, contactos de puerta y ventana, sensores de temperatura y humedad",
+    "fr": "Les appareils FRITZ!DECT d'une FRITZ!Box, sur le réseau local : prises avec leur puissance, têtes thermostatiques, volets, ampoules, contacts de porte et de fenêtre, capteurs de température et d'humidité"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "switch.relay@1.0",
+      "energy.power@1.0",
+      "energy.meter@1.0",
+      "environment.sensor@1.0",
+      "climate.zone@1.1",
+      "cover.position@1.0",
+      "light@1.1",
+      "sensor.contact@1.0"
+    ]
+  },
+  "models": [
+    "FRITZ!DECT 200, 210 (prises avec mesure)",
+    "FRITZ!DECT 301, 302, Comet DECT (têtes thermostatiques)",
+    "FRITZ!DECT 500 (ampoule)",
+    "FRITZ!DECT 350 (contact de porte et de fenêtre)",
+    "FRITZ!DECT 440 (température et humidité)",
+    "Volets HAN-FUN (Rademacher, Blebox)"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "Address of the FRITZ!Box (fritz.box or its IP address)",
+        "es": "Dirección de la FRITZ!Box (fritz.box o su dirección IP)",
+        "fr": "Adresse de la FRITZ!Box (fritz.box ou son adresse IP)"
+      }
+    },
+    {
+      "name": "username",
+      "type": "string",
+      "optional": true,
+      "label": {
+        "en": "User of the box (the last one used otherwise)",
+        "es": "Usuario de la box (el último usado si no)",
+        "fr": "Utilisateur de la box (le dernier utilisé sinon)"
+      }
+    },
+    {
+      "name": "password",
+      "type": "password",
+      "label": {
+        "en": "Password",
+        "es": "Contraseña",
+        "fr": "Mot de passe"
+      }
+    }
+  ],
+  "discovery": {
+    "http": [
+      {
+        "port": 49000,
+        "path": "/tr64desc.xml",
+        "contains": "X_AVM-DE_Homeauto"
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "read_every_s": 15,
+  "optional_calls": [
+    "identify",
+    "diagnostic"
+  ]
+}

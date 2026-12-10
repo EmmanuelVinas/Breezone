@@ -2,7 +2,7 @@
 # loaded by the server only when a source uses them.
 [workspace]
 resolver = "2"
-members = ["sdk", "anker", "anker_cloud", "deye", "forecast_solar", "hoymiles", "reolink", "shelly", "tasmota", "trydan", "tplink", "tydom", "deltadore", "hue", "renson", "rte", "weather", "linky", "netatmo", "ezviz", "generic_camera", "esphome", "homekit", "airzone_local", "overkiz", "sonos", "ambiance", "hoben", "zigbee2mqtt", "matter", "mqtt", "tuya", "sonoff", "webos", "samsungtv", "wled", "broadlink", "androidtv", "lg_thinq", "wiz", "homewizard", "denonavr", "roku", "yeelight", "fronius", "lifx", "twinkly", "nanoleaf", "tesla_wall_connector", "musiccast", "daikin", "magichome", "wemo", "bond", "gree", "elgato", "met", "electricity_maps", "testing/misbehave", "testing/contract-1-0"]
+members = ["sdk", "anker", "anker_cloud", "deye", "forecast_solar", "hoymiles", "reolink", "shelly", "tasmota", "trydan", "tplink", "tydom", "deltadore", "hue", "renson", "rte", "weather", "linky", "netatmo", "ezviz", "generic_camera", "esphome", "homekit", "airzone_local", "overkiz", "sonos", "ambiance", "hoben", "zigbee2mqtt", "matter", "mqtt", "tuya", "sonoff", "webos", "samsungtv", "wled", "broadlink", "androidtv", "lg_thinq", "wiz", "homewizard", "denonavr", "roku", "yeelight", "fronius", "lifx", "twinkly", "nanoleaf", "tesla_wall_connector", "musiccast", "daikin", "magichome", "wemo", "bond", "gree", "elgato", "met", "electricity_maps", "fritzbox", "testing/misbehave", "testing/contract-1-0"]
 
 [workspace.package]
 edition = "2021"

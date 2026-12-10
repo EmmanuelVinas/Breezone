@@ -1,0 +1,15 @@
+[package]
+name = "breezone-module-fritzbox"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "FRITZ!Box: the FRITZ!DECT plugs, thermostats, blinds, bulbs and sensors of its Smart Home"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }
+hmac = "0.13.0"
+md-5 = "0.11.0"
+roxmltree = "0.21.2"
+sha2 = "0.11.1"

@@ -22,6 +22,7 @@ export const BRAND: Record<string, string> = {
   tuya: "Tuya",
   sonoff: "Sonoff",
   electricity_maps: "Electricity Maps",
+  fritzbox: "FRITZ!",
   webos: "LG webOS",
   samsungtv: "Samsung",
   androidtv: "Android TV",

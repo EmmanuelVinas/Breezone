@@ -16,6 +16,9 @@ All notable changes are documented here. The format follows
   eWeLink account (through a free application of eWeLink's developer platform); each device heard on
   the local network is then read from its announces and driven directly, still when the Internet is
   down, the others through eWeLink's cloud.
+- FRITZ!Box Smart Home, on the local network: FRITZ!DECT plugs with their power and consumption,
+  radiator thermostats, blinds, bulbs, door and window contacts, temperature and humidity sensors;
+  found by the network search.
 - Electricity Maps: how much CO₂ the grid's electricity emits now, and its low-carbon and renewable
   shares, in the zone of the home, with a personal API key; the automations read them like any other
   measure, to start an appliance when the grid is clean.
