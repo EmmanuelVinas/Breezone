@@ -1,0 +1,113 @@
+{
+  "id": "sonoff",
+  "version": "1.0.0-beta.1",
+  "name": {
+    "en": "Sonoff · eWeLink",
+    "es": "Sonoff · eWeLink",
+    "fr": "Sonoff · eWeLink"
+  },
+  "description": {
+    "en": "Sonoff devices and the other brands of the eWeLink app: their keys come from your eWeLink account, then each device heard on the local network is read and driven directly, still when the Internet is down; the cloud answers for the others",
+    "es": "Dispositivos Sonoff y las demás marcas de la app eWeLink: sus claves vienen de tu cuenta eWeLink y luego cada dispositivo que se oye en la red local se lee y controla directamente, incluso sin Internet; el cloud responde por los demás",
+    "fr": "Appareils Sonoff et autres marques de l'appli eWeLink : leurs clés viennent de votre compte eWeLink, puis chaque appareil entendu sur le réseau local est lu et piloté directement, même quand Internet est coupé ; le cloud répond pour les autres"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.12"
+  },
+  "provides": {
+    "traits": [
+      "switch.relay@1.0",
+      "energy.power@1.0",
+      "light@1.0",
+      "sensor.contact@1.0",
+      "environment.sensor@1.0"
+    ]
+  },
+  "models": [
+    "Sonoff BASIC, MINI, MINIR4 (relais)",
+    "Sonoff S26, S40, S60 (prises)",
+    "Sonoff POW, POWR2, POWR3, DualR3, SPM (avec la puissance)",
+    "Sonoff TX, M5, T1 (interrupteurs)",
+    "Sonoff TH10, TH16, THR316, THR320 (température et humidité)",
+    "Sonoff D1 (variateur)",
+    "Sonoff DW2 (capteur d'ouverture)"
+  ],
+  "permissions": {
+    "network": {
+      "lan": true,
+      "hosts": [
+        "*.coolkit.cc",
+        "*.coolkit.cn"
+      ],
+      "mdns": [
+        "_ewelink._tcp"
+      ]
+    }
+  },
+  "read_every_s": 60,
+  "cloud": true,
+  "optional_calls": [
+    "diagnostic"
+  ],
+  "config": [
+    {
+      "name": "app_id",
+      "type": "string",
+      "label": {
+        "fr": "App ID de votre application eWeLink (dev.ewelink.cc)",
+        "en": "App ID of your eWeLink application (dev.ewelink.cc)",
+        "es": "App ID de tu aplicación eWeLink (dev.ewelink.cc)"
+      }
+    },
+    {
+      "name": "app_secret",
+      "type": "password",
+      "label": {
+        "fr": "App Secret de l'application",
+        "en": "App Secret of the application",
+        "es": "App Secret de la aplicación"
+      }
+    },
+    {
+      "name": "account",
+      "type": "string",
+      "label": {
+        "fr": "E-mail ou numéro de téléphone (+33…) du compte eWeLink",
+        "en": "E-mail address or phone number (+33…) of the eWeLink account",
+        "es": "Correo electrónico o número de teléfono (+34…) de la cuenta eWeLink"
+      }
+    },
+    {
+      "name": "password",
+      "type": "password",
+      "label": {
+        "fr": "Mot de passe du compte eWeLink",
+        "en": "Password of the eWeLink account",
+        "es": "Contraseña de la cuenta eWeLink"
+      }
+    },
+    {
+      "name": "country_code",
+      "type": "string",
+      "optional": true,
+      "label": {
+        "fr": "Indicatif du pays du compte (+33 par défaut)",
+        "en": "Country code of the account (+33 by default)",
+        "es": "Prefijo del país de la cuenta (+33 por defecto)"
+      }
+    },
+    {
+      "name": "region",
+      "type": "string",
+      "optional": true,
+      "label": {
+        "fr": "Région : eu, us, as ou cn (trouvée seule si vide)",
+        "en": "Region: eu, us, as or cn (found by itself when empty)",
+        "es": "Región: eu, us, as o cn (se encuentra sola si está vacía)"
+      }
+    }
+  ]
+}

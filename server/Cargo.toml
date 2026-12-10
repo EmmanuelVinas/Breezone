@@ -25,6 +25,8 @@ path = "src/bin/module_publish.rs"
 
 [dependencies]
 tokio = { version = "1", features = ["full"] }
+# The group of mDNS heard beside the system's responder (its port shared).
+socket2 = { version = "0.6", features = ["all"] }
 rmqtt = { version = "0.24", default-features = false, features = ["plugin", "retain"], optional = true }
 rmqtt-acl = { version = "0.24", optional = true }
 rmqtt-retainer = { version = "0.24", default-features = false, features = ["ram", "sled"], optional = true }

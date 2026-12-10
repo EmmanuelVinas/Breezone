@@ -20,6 +20,7 @@ export const BRAND: Record<string, string> = {
   tasmota: "Tasmota",
   mqtt: "MQTT",
   tuya: "Tuya",
+  sonoff: "Sonoff",
   webos: "LG webOS",
   samsungtv: "Samsung",
   androidtv: "Android TV",
