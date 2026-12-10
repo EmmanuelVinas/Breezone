@@ -266,6 +266,28 @@ const KINDS: Partial<Record<AccountKind, Kind>> = {
       "Désactivé : plus de météo ni de température extérieure ; les automatismes qui en dépendent attendent."
     ),
   },
+  openweathermap: {
+    title: "OpenWeather",
+    icon: CloudSun,
+    description: t(
+      "Les prévisions d'OpenWeather pour le monde entier, comme source principale ou en relève. Seules les coordonnées de la ville sont envoyées."
+    ),
+    steps: [
+      t("Créez un compte gratuit sur openweathermap.org."),
+      t(
+        "Dans « My API keys », copiez la clé ici. Une clé neuve peut mettre jusqu'à deux heures à s'activer."
+      ),
+      t(
+        "Sans abonnement à One Call 3.0, Breezone lit les API gratuites (prévisions par tranches de 3 heures)."
+      ),
+    ],
+    link: {
+      url: "https://home.openweathermap.org/api_keys",
+      label: "openweathermap.org",
+    },
+    fields: [{ name: "api_key", label: t("Clé d'API"), secret: true }],
+    off: t("Désactivé : la météo vient des autres sources."),
+  },
   forecast_solar: {
     title: "Forecast.Solar",
     icon: Sun,

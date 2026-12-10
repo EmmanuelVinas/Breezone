@@ -53,6 +53,7 @@ export const BRAND: Record<string, string> = {
   gree: "Gree",
   elgato: "Elgato",
   hoben: "Hoben",
+  openweathermap: "OpenWeather",
 }
 
 export const brand = (driver: string) => BRAND[driver] ?? driver

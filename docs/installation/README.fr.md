@@ -136,7 +136,7 @@ Variables d'environnement, toutes facultatives (voir aussi [`.env.sample`](../..
 | `BREEZONE_ACCESS_TOKEN_TTL_SECS` / `BREEZONE_REFRESH_TOKEN_TTL_DAYS` | `900` / `60` | Durée des jetons (les sessions des appareils glissent) |
 | `BREEZONE_JWT_SECRET` | généré dans `/data/jwt.secret` | Secret de signature |
 | `BREEZONE_SELF_UPDATE` | `true` | Mises à jour installées depuis l'interface |
-| `BREEZONE_WEATHER` | `true` | Météo et villes consultées sur Internet (Open-Meteo, MeteoAlarm, Met.no) |
+| `BREEZONE_WEATHER` | `true` | Météo et villes consultées sur Internet (Open-Meteo, MeteoAlarm, Met.no, OpenWeather) |
 | `BREEZONE_MODULES_DEV` | — | **Builds de développement seulement** (`cargo run`, `scripts/dev.sh` ; ignoré par l'image) : un dossier de modules en cours d'écriture, installés à chaque démarrage sans signature. Voir [Écrire un module](../../modules/README.md) |
 | `BREEZONE_MQTT_PORT` | `1883` | Port du broker MQTT de Breezone, une fois allumé (*Réglages › Modules*, MQTT) |
 | `BREEZONE_MQTT_HOST_PORT` | `1883` | Port publié du broker (fichier compose du dépôt) |

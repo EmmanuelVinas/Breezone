@@ -1,4 +1,4 @@
-//! Linked accounts against fake services: RTE (Tempo), Conso API (Linky), Netatmo, through the
+//! Linked accounts against fake services: RTE (Tempo), Conso API (Linky), Netatmo, OpenWeather, through the
 //! modules shipped with Breezone (their requests sent to the fakes).
 #![cfg(feature = "wasm")]
 
@@ -82,6 +82,20 @@ fn rte() -> Router {
 
 /// Conso API (« Mesure synchrone V2 »): 10 kWh a day, and a flat 500 W over the half hours of the
 /// last week.
+/// OpenWeather's free API: the weather now for the key `owm-key` only.
+fn openweathermap() -> Router {
+    Router::new().route(
+        "/data/2.5/weather",
+        get(|Query(q): Query<HashMap<String, String>>| async move {
+            if q.get("appid").map(String::as_str) == Some("owm-key") {
+                (Code::OK, Json(json!({"dt": 0, "timezone": 3600, "main": {"temp": 12.0}, "weather": [{"id": 800}]})))
+            } else {
+                (Code::UNAUTHORIZED, Json(json!({"cod": 401, "message": "Invalid API key"})))
+            }
+        }),
+    )
+}
+
 fn conso() -> Router {
     let readings = |kind: &'static str| {
         move |h: HeaderMap, Query(q): Query<HashMap<String, String>>| async move {
@@ -194,6 +208,7 @@ async fn accounts_are_linked_used_and_removed() {
     let cfg = support::config(&dir);
     let redirect = breezone_server::modules::wasm::redirect_for_tests;
     redirect("digital.iservices.rte-france.com", &format!("127.0.0.1:{}", serve(rte()).await));
+    redirect("api.openweathermap.org", &format!("127.0.0.1:{}", serve(openweathermap()).await));
     redirect("conso.boris.sh", &format!("127.0.0.1:{}", serve(conso()).await));
     redirect("api.netatmo.com", &format!("127.0.0.1:{}", serve(netatmo(used.clone(), set.clone())).await));
     let state = breezone_server::init_state(cfg).await.unwrap();
@@ -208,11 +223,11 @@ async fn accounts_are_linked_used_and_removed() {
     let kinds: Vec<&str> = list.as_array().unwrap().iter().map(|a| a["kind"].as_str().unwrap()).collect();
     assert_eq!(
         kinds,
-        ["airzone", "anker_cloud", "deltadore", "ezviz", "forecast_solar", "linky", "met", "weather", "netatmo", "rte"],
+        ["airzone", "anker_cloud", "deltadore", "ezviz", "forecast_solar", "linky", "met", "weather", "openweathermap", "netatmo", "rte"],
         "the Airzone account, then the modules by name"
     );
     let account = |list: &Value, kind: &str| list.as_array().unwrap().iter().find(|a| a["kind"] == kind).cloned().unwrap();
-    assert!(["airzone", "deltadore", "ezviz", "linky", "netatmo", "rte"].iter().all(|k| {
+    assert!(["airzone", "deltadore", "ezviz", "linky", "netatmo", "openweathermap", "rte"].iter().all(|k| {
         let a = account(&list, k);
         a["connected"] == false && a["state"] == "none" && a["enabled"] == true
     }));
@@ -243,6 +258,16 @@ async fn accounts_are_linked_used_and_removed() {
     assert_eq!(v["online"], false, "every forecast switched off, the weather is not read: {v}");
     let (s, _) = c.call(reqwest::Method::DELETE, "/api/accounts/weather", None).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "a service is switched off, not removed");
+
+    // OpenWeather: a third source of the forecast, in relief; its key checked when it is given.
+    assert_eq!(rank(&list, "openweathermap"), json!(false), "{list}");
+    let (s, v) = c.call(reqwest::Method::PUT, "/api/accounts/openweathermap", Some(json!({"api_key": "wrong"}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{v}");
+    assert!(v.to_string().contains("deux heures") && !v.to_string().contains("wrong"), "the key is never shown: {v}");
+    let (s, v) = c.call(reqwest::Method::PUT, "/api/accounts/openweathermap", Some(json!({"api_key": "owm-key"}))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!((v["connected"].clone(), v["state"].clone()), (json!(true), json!("ok")), "{v}");
+    assert!(!v.to_string().contains("owm-key"), "no secret shown: {v}");
 
     // RTE: wrong credentials refused and nothing kept; the right ones read the colours.
     let (s, v) = c.call(reqwest::Method::PUT, "/api/accounts/rte", Some(json!({"client_id": "breezone", "client_secret": "faux"}))).await;

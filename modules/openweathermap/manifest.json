@@ -1,0 +1,17 @@
+{
+  "id": "openweathermap",
+  "version": "1.0.0-beta.1",
+  "name": {"fr": "Météo (OpenWeather)", "en": "Weather (OpenWeather)", "es": "Tiempo (OpenWeather)"},
+  "description": {
+    "fr": "Les prévisions d'OpenWeather pour le monde entier, avec une clé d'API gratuite : seules les coordonnées de la ville sont envoyées. Données OpenWeather (CC BY-SA 4.0).",
+    "en": "The forecast of OpenWeather, worldwide, with a free API key: only the coordinates of the city are sent. Data from OpenWeather (CC BY-SA 4.0).",
+    "es": "La previsión de OpenWeather para todo el mundo, con una clave de API gratuita: solo se envían las coordenadas de la ciudad. Datos de OpenWeather (CC BY-SA 4.0)."
+  },
+  "roles": ["account", "service"],
+  "requires": {"api": "^1.0"},
+  "provides": {"services": ["weather.forecast@1.0"]},
+  "config": [
+    {"name": "api_key", "type": "password", "label": {"fr": "Clé d'API", "en": "API key", "es": "Clave de API"}}
+  ],
+  "permissions": {"network": {"lan": false, "hosts": ["api.openweathermap.org"]}}
+}
