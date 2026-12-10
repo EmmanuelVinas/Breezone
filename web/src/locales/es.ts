@@ -3045,6 +3045,14 @@ const es: Record<string, string> = {
     "intensidad de carbono de la electricidad de la red, parte baja en carbono y parte renovable",
   "Sur electricitymaps.com, créez un compte gratuit et copiez votre clé d'API. Laissez la zone vide pour celle de la maison, ou donnez-la (FR, BE, DE…). Les mesures servent dans les automatismes : lancer un appareil quand le réseau est peu carboné.":
     "En electricitymaps.com, crea una cuenta gratuita y copia tu clave de API. Deja la zona vacía para la de la casa, o indícala (FR, ES, DE…). Las medidas sirven en las automatizaciones: poner en marcha un aparato cuando la red es baja en carbono.",
+  "Interface locale de la FRITZ!Box, avec un utilisateur de la box qui a le droit Smart Home":
+    "Interfaz local de la FRITZ!Box, con un usuario de la box que tiene el permiso Smart Home",
+  "prises FRITZ!DECT avec leur puissance et leur consommation, têtes thermostatiques, volets, ampoules, contacts de porte et de fenêtre, température et humidité":
+    "enchufes FRITZ!DECT con su potencia y consumo, cabezales termostáticos, persianas, bombillas, contactos de puerta y ventana, temperatura y humedad",
+  "marche et arrêt des prises, consigne et arrêt des thermostats, position des volets, ampoules (intensité, blanc, couleur)":
+    "encendido y apagado de los enchufes, consigna y apagado de los termostatos, posición de las persianas, bombillas (intensidad, blanco, color)",
+  "Dans la FRITZ!Box (Système › Utilisateurs FRITZ!Box), donnez à un utilisateur le droit « Smart Home » et utilisez son nom et son mot de passe. Les groupes et les modèles de la box ne sont pas repris : chaque appareil apparaît seul.":
+    "En la FRITZ!Box (Sistema › Usuarios de FRITZ!Box), da a un usuario el permiso « Smart Home » y usa su nombre y contraseña. Los grupos y plantillas de la box no se recogen: cada dispositivo aparece solo.",
   "Votre compte eWeLink pour la liste et les clés (application gratuite de dev.ewelink.cc), puis le réseau local pour chaque appareil qui s'y annonce":
     "Su cuenta eWeLink para la lista y las claves (aplicación gratuita de dev.ewelink.cc), luego la red local para cada aparato que se anuncia en ella",
   "relais, prises et interrupteurs (chaque voie) avec leur puissance, variateur D1, capteur d'ouverture DW2, température et humidité des TH":

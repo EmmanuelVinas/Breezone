@@ -3013,6 +3013,14 @@ const en: Record<string, string> = {
     "carbon intensity of the grid's electricity, low-carbon share and renewable share",
   "Sur electricitymaps.com, créez un compte gratuit et copiez votre clé d'API. Laissez la zone vide pour celle de la maison, ou donnez-la (FR, BE, DE…). Les mesures servent dans les automatismes : lancer un appareil quand le réseau est peu carboné.":
     "On electricitymaps.com, create a free account and copy your API key. Leave the zone empty for the home's, or give it (FR, BE, DE…). The measures serve in the automations: start an appliance when the grid is low-carbon.",
+  "Interface locale de la FRITZ!Box, avec un utilisateur de la box qui a le droit Smart Home":
+    "Local interface of the FRITZ!Box, with a user of the box that has the Smart Home right",
+  "prises FRITZ!DECT avec leur puissance et leur consommation, têtes thermostatiques, volets, ampoules, contacts de porte et de fenêtre, température et humidité":
+    "FRITZ!DECT plugs with their power and consumption, radiator thermostats, blinds, bulbs, door and window contacts, temperature and humidity",
+  "marche et arrêt des prises, consigne et arrêt des thermostats, position des volets, ampoules (intensité, blanc, couleur)":
+    "on and off of the plugs, setpoint and off of the thermostats, position of the blinds, bulbs (brightness, white, colour)",
+  "Dans la FRITZ!Box (Système › Utilisateurs FRITZ!Box), donnez à un utilisateur le droit « Smart Home » et utilisez son nom et son mot de passe. Les groupes et les modèles de la box ne sont pas repris : chaque appareil apparaît seul.":
+    "In the FRITZ!Box (System › FRITZ!Box Users), give a user the « Smart Home » right and use its name and password. The groups and templates of the box are not taken: each device shows on its own.",
   "Votre compte eWeLink pour la liste et les clés (application gratuite de dev.ewelink.cc), puis le réseau local pour chaque appareil qui s'y annonce":
     "Your eWeLink account for the list and the keys (a free application of dev.ewelink.cc), then the local network for each device that announces itself there",
   "relais, prises et interrupteurs (chaque voie) avec leur puissance, variateur D1, capteur d'ouverture DW2, température et humidité des TH":
