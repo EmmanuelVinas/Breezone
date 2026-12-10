@@ -1,5 +1,6 @@
-# The image of the radio container (radio/): zwave-bridge from a pinned commit, and thread-routes. A
-# push that changes it publishes ghcr.io/<owner>/breezone-radio under the version of radio/VERSION
+# The image beside Breezone (radio/): matterjs-server and Zigbee2MQTT from pinned versions, zwave-bridge
+# from a pinned commit, and thread-routes, run as the `matter`, `zigbee`, `radio` and `thread` services.
+# A push that changes it publishes ghcr.io/<owner>/breezone-radio under the version of radio/VERSION
 # (raise it with the image: docker-compose.yml names it); a pull request only builds it.
 name: Radio image
 
@@ -23,7 +24,7 @@ jobs:
         include:
           - arch: amd64
             runner: ubuntu-latest
-          # Native: compiling Rust under emulation takes far too long.
+          # Native: compiling Rust and the native parts of the npm packages under emulation takes far too long.
           - arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}

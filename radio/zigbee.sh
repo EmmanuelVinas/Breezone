@@ -1,5 +1,5 @@
 #!/bin/sh
-# Zigbee in the Node.js container: starts Zigbee2MQTT once it has a configuration, the one already
+# Zigbee in its container: starts Zigbee2MQTT once it has a configuration, the one already
 # in its data folder, or one written from Breezone's request or ZIGBEE_COORDINATOR (the address of
 # a network coordinator). A configuration already there is never rewritten, but for the coordinator's
 # address: it holds the key of the Zigbee network. Zigbee2MQTT writes the generated keys into it.

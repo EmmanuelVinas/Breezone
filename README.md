@@ -165,8 +165,8 @@ coordinator's address changes, give the new one in the module's page (« Zigbee 
 the network and its devices are kept. You can also set
 `ZIGBEE_COORDINATOR=<address>` in `.env`; the token is then given by `docker logs breezone-zigbee`.
 
-Zigbee runs [Zigbee2MQTT](https://www.zigbee2mqtt.io) in the `zigbee` service, from the Node.js image
-that also holds the Matter server. Details in [node/README.md](node/README.md).
+Zigbee runs [Zigbee2MQTT](https://www.zigbee2mqtt.io) in the `zigbee` service, from the radio image
+that also holds Z-Wave and the Matter server. Details in [radio/README.md](radio/README.md).
 
 ### Z-Wave (alpha)
 
@@ -180,7 +180,7 @@ Only tried with zwave-bridge's simulator so far.
 
 ### Matter (alpha)
 
-Breezone controls Matter devices through a separate [Matter server](https://github.com/matter-js/matterjs-server), which holds the Matter network and runs from the same Node.js image as Zigbee; the Matter module connects to it. It needs a Linux host with IPv6 on the local network, and about 300 MB of memory. No certification and no third-party account are needed.
+Breezone controls Matter devices through a separate [Matter server](https://github.com/matter-js/matterjs-server), which holds the Matter network and runs from the same image as Zigbee and Z-Wave (`breezone-radio`); the Matter module connects to it. It needs a Linux host with IPv6 on the local network, and about 300 MB of memory. No certification and no third-party account are needed.
 
 1. Put `COMPOSE_PROFILES=matter` in `.env`.
 2. Run `docker compose up -d`.

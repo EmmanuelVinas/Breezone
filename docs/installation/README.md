@@ -203,8 +203,8 @@ it is taken, for instance by a Mosquitto already there), with a user `breezone` 
 Breezone draws, and keeps its retained messages in the `breezone_data` volume.
 
 **Zigbee and Z-Wave** run beside Breezone in containers of their own, so that their failures stay
-their own: Zigbee in `breezone-zigbee` ([Zigbee2MQTT](https://www.zigbee2mqtt.io), from the Node.js
-image that also holds the Matter server), Z-Wave in `breezone-radio`
+their own, both from one image, `breezone-radio`, which also holds the Matter server: Zigbee in
+`breezone-zigbee` ([Zigbee2MQTT](https://www.zigbee2mqtt.io)), Z-Wave in `breezone-radio`
 ([zwave-bridge](https://github.com/pulzar-net/zwave-bridge), in Rust). Each waits, using next to no
 memory, until Breezone turns it on, then keeps the keys of its network in its own volume. Add them to
 the `docker-compose.yml` above:
@@ -222,7 +222,7 @@ services:
       - radio_setup:/radio-setup
 
   zigbee:
-    image: ghcr.io/emmanuelvinas/breezone-node:0.1.0
+    image: ghcr.io/emmanuelvinas/breezone-radio:0.4.0
     container_name: breezone-zigbee
     restart: unless-stopped
     command: ["zigbee"]
@@ -239,9 +239,10 @@ services:
     mem_limit: 256m
 
   radio:
-    image: ghcr.io/emmanuelvinas/breezone-radio:0.3.0
+    image: ghcr.io/emmanuelvinas/breezone-radio:0.4.0
     container_name: breezone-radio
     restart: unless-stopped
+    command: ["zwave"]
     environment:
       TZ: Europe/Paris
     extra_hosts:
