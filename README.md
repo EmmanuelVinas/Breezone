@@ -51,6 +51,7 @@ conditioning.
 | Household appliances | **LG ThinQ**: air conditioners, purifiers, fans and dehumidifiers driven; cycle and time left of washers, dryers, dishwashers, ovens and robots; refrigerator temperatures and doors | LG's ThinQ Connect cloud API, with a personal access token of the ThinQ account |
 | Lights, plugs, ceiling fans | **WiZ** (and Philips Smart Wi-Fi): bulbs in white and colour with their scenes, plugs with their power, ceiling fans | Local UDP API of the device, no WiZ account |
 | Energy meters | **HomeWizard**: P1 meter (power per phase, import and export, gas and water of the smart meter), kWh meters, Energy Socket, water meter | Local API of the meter, switched on in the HomeWizard Energy app |
+| Grid electricity | **Electricity Maps**: carbon intensity of the grid's electricity now, its low-carbon and renewable shares, in the zone of the home (to start appliances when the grid is clean) | Electricity Maps online service, with a personal API key (free) |
 | AV receivers | **Denon** and **Marantz** (main zone): power, volume, mute and input | Local API of the receiver, no account |
 | TVs and players | **Roku** players and **Roku TV** (TCL, Hisense, Sharp…): power (TVs), channels, inputs and remote | Roku's local control protocol (ECP), no account |
 | Lights | **Yeelight** bulbs, strips and ceiling lights (with their ambient light): white and colour | Local API of the light (« LAN Control »), no account |

@@ -21,6 +21,7 @@ export const BRAND: Record<string, string> = {
   mqtt: "MQTT",
   tuya: "Tuya",
   sonoff: "Sonoff",
+  electricity_maps: "Electricity Maps",
   webos: "LG webOS",
   samsungtv: "Samsung",
   androidtv: "Android TV",

@@ -3037,6 +3037,14 @@ const es: Record<string, string> = {
     "Cloud de Tuya para la lista y las claves (proyecto gratuito de platform.tuya.com vinculado a la cuenta Smart Life o Tuya), luego la red local para cada aparato que se anuncia en ella",
   "en direct sur le réseau local, toutes les minutes par le cloud":
     "en directo en la red local, cada minuto por el cloud",
+  "Service en ligne Electricity Maps, avec votre clé d'API personnelle (gratuite)":
+    "Servicio en línea Electricity Maps, con tu clave de API personal (gratuita)",
+  "toutes les 15 min":
+    "cada 15 min",
+  "intensité carbone de l'électricité du réseau, part bas carbone et part renouvelable":
+    "intensidad de carbono de la electricidad de la red, parte baja en carbono y parte renovable",
+  "Sur electricitymaps.com, créez un compte gratuit et copiez votre clé d'API. Laissez la zone vide pour celle de la maison, ou donnez-la (FR, BE, DE…). Les mesures servent dans les automatismes : lancer un appareil quand le réseau est peu carboné.":
+    "En electricitymaps.com, crea una cuenta gratuita y copia tu clave de API. Deja la zona vacía para la de la casa, o indícala (FR, ES, DE…). Las medidas sirven en las automatizaciones: poner en marcha un aparato cuando la red es baja en carbono.",
   "Votre compte eWeLink pour la liste et les clés (application gratuite de dev.ewelink.cc), puis le réseau local pour chaque appareil qui s'y annonce":
     "Su cuenta eWeLink para la lista y las claves (aplicación gratuita de dev.ewelink.cc), luego la red local para cada aparato que se anuncia en ella",
   "relais, prises et interrupteurs (chaque voie) avec leur puissance, variateur D1, capteur d'ouverture DW2, température et humidité des TH":

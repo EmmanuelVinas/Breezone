@@ -963,6 +963,21 @@ const DRIVER: Record<
       "Sur dev.ewelink.cc : connectez-vous avec votre compte eWeLink, créez une application (gratuite) et notez son App ID et son App Secret. Breezone se connecte avec l'e-mail et le mot de passe du compte pour connaître les appareils et leurs clés, puis pilote directement ceux qu'il entend sur le réseau local : le conteneur doit être sur le réseau de l'hôte."
     ),
   },
+  electricity_maps: {
+    icon: Gauge,
+    tone: "bg-success/15 text-success",
+    connection: t(
+      "Service en ligne Electricity Maps, avec votre clé d'API personnelle (gratuite)"
+    ),
+    every: t("toutes les 15 min"),
+    reads: t(
+      "intensité carbone de l'électricité du réseau, part bas carbone et part renouvelable"
+    ),
+    writes: t("rien : lecture seule"),
+    note: t(
+      "Sur electricitymaps.com, créez un compte gratuit et copiez votre clé d'API. Laissez la zone vide pour celle de la maison, ou donnez-la (FR, BE, DE…). Les mesures servent dans les automatismes : lancer un appareil quand le réseau est peu carboné."
+    ),
+  },
   lg_thinq: {
     icon: WashingMachine,
     tone: "bg-cool/15 text-cool",

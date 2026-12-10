@@ -1,0 +1,85 @@
+{
+  "id": "electricity_maps",
+  "version": "1.0.0-beta.1",
+  "name": {
+    "en": "Electricity Maps",
+    "es": "Electricity Maps",
+    "fr": "Electricity Maps"
+  },
+  "description": {
+    "en": "How much CO₂ the electricity of the grid emits now, and its share of low-carbon and renewable power, to run the appliances when the grid is clean",
+    "es": "Cuánto CO₂ emite ahora la electricidad de la red y su parte baja en carbono y renovable, para poner en marcha los aparatos cuando la red está limpia",
+    "fr": "Ce que l'électricité du réseau émet de CO₂ en ce moment, et sa part bas carbone et renouvelable, pour lancer les appareils quand le réseau est propre"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "generic.sensor@1.1"
+    ]
+  },
+  "models": [
+    "Electricity Maps"
+  ],
+  "config": [
+    {
+      "name": "api_key",
+      "type": "password",
+      "label": {
+        "en": "API key",
+        "es": "Clave de API",
+        "fr": "Clé d'API"
+      }
+    },
+    {
+      "name": "zone",
+      "type": "string",
+      "optional": true,
+      "label": {
+        "en": "Zone (FR, DE, US-CAL-CISO…; the home's otherwise)",
+        "es": "Zona (FR, ES, DE…; la de la casa si no)",
+        "fr": "Zone (FR, BE, DE…; celle de la maison sinon)"
+      }
+    },
+    {
+      "name": "latitude",
+      "type": "number",
+      "optional": true,
+      "label": {
+        "en": "Latitude (the home's otherwise)",
+        "es": "Latitud (la de la casa si no)",
+        "fr": "Latitude (celle de la maison sinon)"
+      }
+    },
+    {
+      "name": "longitude",
+      "type": "number",
+      "optional": true,
+      "label": {
+        "en": "Longitude (the home's otherwise)",
+        "es": "Longitud (la de la casa si no)",
+        "fr": "Longitude (celle de la maison sinon)"
+      }
+    }
+  ],
+  "fills": {
+    "latitude": "home.latitude",
+    "longitude": "home.longitude"
+  },
+  "permissions": {
+    "network": {
+      "lan": false,
+      "hosts": [
+        "api.electricitymaps.com"
+      ]
+    }
+  },
+  "read_every_s": 60,
+  "optional_calls": [
+    "diagnostic"
+  ]
+}

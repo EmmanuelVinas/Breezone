@@ -3005,6 +3005,14 @@ const en: Record<string, string> = {
     "Tuya's cloud for the list and the keys (a free project of platform.tuya.com linked to the Smart Life or Tuya account), then the local network for each device that announces itself there",
   "en direct sur le réseau local, toutes les minutes par le cloud":
     "live on the local network, every minute through the cloud",
+  "Service en ligne Electricity Maps, avec votre clé d'API personnelle (gratuite)":
+    "Electricity Maps online service, with your personal API key (free)",
+  "toutes les 15 min":
+    "every 15 min",
+  "intensité carbone de l'électricité du réseau, part bas carbone et part renouvelable":
+    "carbon intensity of the grid's electricity, low-carbon share and renewable share",
+  "Sur electricitymaps.com, créez un compte gratuit et copiez votre clé d'API. Laissez la zone vide pour celle de la maison, ou donnez-la (FR, BE, DE…). Les mesures servent dans les automatismes : lancer un appareil quand le réseau est peu carboné.":
+    "On electricitymaps.com, create a free account and copy your API key. Leave the zone empty for the home's, or give it (FR, BE, DE…). The measures serve in the automations: start an appliance when the grid is low-carbon.",
   "Votre compte eWeLink pour la liste et les clés (application gratuite de dev.ewelink.cc), puis le réseau local pour chaque appareil qui s'y annonce":
     "Your eWeLink account for the list and the keys (a free application of dev.ewelink.cc), then the local network for each device that announces itself there",
   "relais, prises et interrupteurs (chaque voie) avec leur puissance, variateur D1, capteur d'ouverture DW2, température et humidité des TH":

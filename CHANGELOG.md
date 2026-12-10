@@ -16,6 +16,9 @@ All notable changes are documented here. The format follows
   eWeLink account (through a free application of eWeLink's developer platform); each device heard on
   the local network is then read from its announces and driven directly, still when the Internet is
   down, the others through eWeLink's cloud.
+- Electricity Maps: how much CO₂ the grid's electricity emits now, and its low-carbon and renewable
+  shares, in the zone of the home, with a personal API key; the automations read them like any other
+  measure, to start an appliance when the grid is clean.
 - Modules can listen on a fixed UDP port of the server for what the devices of the local network
   announce there, and hear the devices that announce themselves by mDNS.
 - Weather from Met.no (the Norwegian Meteorological Institute), worldwide and without an account,
