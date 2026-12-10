@@ -6,6 +6,19 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1-beta.1] - 2026-12-10
+
+### Fixed
+
+- The pads of the ambience page can be set again from the pad itself: a right-click or a long
+  press opens its sheet without pressing it, to run another routine or scenario, or nothing; a pad
+  without a name shows what it runs, and the pencil reads « Régler » (web).
+- The day and period cards of the solar page fill their slot and keep the same height side by
+  side (web).
+- TP-Link (Tapo, Kasa): the module also tries the account e-mail with the password of the setup,
+  the e-mail in lower case, and the default TP-Link accounts, as python-kasa does (tplink module
+  1.2.1).
+
 ## [0.17.0] - 2026-12-09
 
 The first stable release of 0.17: everything of its betas below, above all Hoben pellet stoves
@@ -2517,7 +2530,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.1...HEAD
+[0.17.1-beta.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0...v0.17.1-beta.1
 [0.17.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0-beta.2...v0.17.0
 [0.17.0-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0-beta.1...v0.17.0-beta.2
 [0.17.0-beta.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.1...v0.17.0-beta.1
