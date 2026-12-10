@@ -136,6 +136,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "breezone-module-appletv"
+version = "1.0.0-beta.1"
+dependencies = [
+ "breezone-module-sdk",
+ "chacha20poly1305 0.11.0",
+ "ed25519-dalek",
+ "getrandom 0.4.3",
+ "hex",
+ "hkdf 0.13.0",
+ "num-bigint",
+ "sha2 0.11.1",
+ "x25519-dalek",
+]
+
+[[package]]
 name = "breezone-module-bond"
 version = "1.0.0-beta.1"
 dependencies = [

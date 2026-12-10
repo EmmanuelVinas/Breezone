@@ -27,6 +27,7 @@ export const BRAND: Record<string, string> = {
   webos: "LG webOS",
   samsungtv: "Samsung",
   androidtv: "Android TV",
+  appletv: "Apple TV",
   lg_thinq: "LG ThinQ",
   wled: "WLED",
   broadlink: "Broadlink",

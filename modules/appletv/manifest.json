@@ -1,0 +1,69 @@
+{
+  "id": "appletv",
+  "version": "1.0.0-beta.1",
+  "name": {
+    "en": "Apple TV",
+    "es": "Apple TV",
+    "fr": "Apple TV"
+  },
+  "description": {
+    "en": "Apple TV on the local network, paired with the code it shows: wake and sleep, the keys of the remote, the volume (TV or receiver over HDMI-CEC) and the apps",
+    "es": "Apple TV en la red local, emparejado con el código que muestra: encender y suspender, las teclas del mando, el volumen (televisor o receptor por HDMI-CEC) y las aplicaciones",
+    "fr": "Apple TV sur le réseau local, appairée avec le code qu'elle affiche : allumage et mise en veille, touches de la télécommande, volume (téléviseur ou ampli en HDMI-CEC) et applications"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.12"
+  },
+  "provides": {
+    "traits": [
+      "media.tv@1.0"
+    ]
+  },
+  "models": [
+    "Apple TV HD, Apple TV 4K (toutes générations), tvOS 15 ou plus récent"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "Address and port of the Apple TV (found by the network search)",
+        "es": "Dirección y puerto del Apple TV (encontrados por la búsqueda en la red)",
+        "fr": "Adresse et port de l'Apple TV (trouvés par la recherche réseau)"
+      }
+    }
+  ],
+  "pairing": "code",
+  "pairing_code": {
+    "length": 4,
+    "alphabet": "digits",
+    "help": {
+      "en": "Type the code of 4 digits the Apple TV now shows on the screen.",
+      "es": "Escriba el código de 4 cifras que el Apple TV muestra ahora en pantalla.",
+      "fr": "Saisissez le code à 4 chiffres que l'Apple TV affiche maintenant à l'écran."
+    }
+  },
+  "discovery": {
+    "mdns": [
+      {
+        "service": "_companion-link._tcp"
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true,
+      "mdns": [
+        "_companion-link._tcp"
+      ]
+    }
+  },
+  "read_every_s": 5,
+  "optional_calls": [
+    "identify",
+    "diagnostic"
+  ]
+}
