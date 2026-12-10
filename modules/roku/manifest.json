@@ -1,0 +1,54 @@
+{
+  "id": "roku",
+  "version": "1.0.0",
+  "name": {
+    "en": "Roku",
+    "es": "Roku",
+    "fr": "Roku"
+  },
+  "description": {
+    "en": "Roku players and Roku TVs: power (TVs), channels, inputs and remote, on the local network",
+    "es": "Reproductores Roku y televisores Roku TV: encendido (televisores), canales, entradas y mando, en la red local",
+    "fr": "Lecteurs Roku et téléviseurs Roku TV : marche (téléviseurs), chaînes, entrées et télécommande, sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "media.tv@1.0"
+    ]
+  },
+  "models": [
+    "Roku Express, Streaming Stick, Ultra",
+    "Téléviseurs Roku TV (TCL, Hisense, Sharp…)"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
+    }
+  ],
+  "discovery": {
+    "tcp": [
+      8060
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 5
+}

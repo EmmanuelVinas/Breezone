@@ -1,0 +1,11 @@
+[package]
+name = "breezone-module-homewizard"
+version = "1.0.0"
+edition.workspace = true
+description = "HomeWizard Energy: P1 meter, kWh meters, Energy Socket and water meter, on the local network"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }

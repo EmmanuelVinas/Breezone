@@ -1,0 +1,62 @@
+{
+  "id": "fronius",
+  "version": "1.0.0",
+  "name": {
+    "en": "Fronius",
+    "es": "Fronius",
+    "fr": "Fronius"
+  },
+  "description": {
+    "en": "Fronius solar inverters (Datamanager, GEN24, Tauro): production, grid, consumption and battery, on the local network",
+    "es": "Inversores solares Fronius (Datamanager, GEN24, Tauro): producción, red, consumo y batería, en la red local",
+    "fr": "Onduleurs solaires Fronius (Datamanager, GEN24, Tauro) : production, réseau, consommation et batterie, sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "energy.power@1.0",
+      "solar.inverter@1.0",
+      "energy.battery@1.0"
+    ]
+  },
+  "models": [
+    "Symo, Primo, Galvo, Eco avec Datamanager",
+    "Symo GEN24, Primo GEN24, Tauro"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
+    }
+  ],
+  "discovery": {
+    "http": [
+      {
+        "port": 80,
+        "path": "/solar_api/GetAPIVersion.cgi",
+        "json_has": [
+          "APIVersion"
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 10
+}

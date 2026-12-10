@@ -1,0 +1,66 @@
+{
+  "id": "lg_thinq",
+  "version": "1.0.0",
+  "name": {
+    "en": "LG ThinQ",
+    "es": "LG ThinQ",
+    "fr": "LG ThinQ"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "climate.zone@1.1",
+      "fan@1.0",
+      "environment.sensor@1.0",
+      "sensor.contact@1.0",
+      "generic.sensor@1.1"
+    ]
+  },
+  "models": [
+    "Climatiseurs LG",
+    "Purificateurs, ventilateurs, déshumidificateurs et humidificateurs LG",
+    "Lave-linge, sèche-linge, lave-vaisselle, fours et robots LG",
+    "Réfrigérateurs et caves à vin LG"
+  ],
+  "permissions": {
+    "network": {
+      "lan": false,
+      "hosts": [
+        "api-eic.lgthinq.com",
+        "api-aic.lgthinq.com",
+        "api-kic.lgthinq.com"
+      ]
+    }
+  },
+  "read_every_s": 60,
+  "cloud": true,
+  "optional_calls": [
+    "diagnostic"
+  ],
+  "config": [
+    {
+      "name": "token",
+      "type": "password",
+      "label": {
+        "fr": "Jeton d'accès personnel (connect-pat.lgthinq.com)",
+        "en": "Personal access token (connect-pat.lgthinq.com)",
+        "es": "Token de acceso personal (connect-pat.lgthinq.com)"
+      }
+    },
+    {
+      "name": "country",
+      "type": "string",
+      "optional": true,
+      "label": {
+        "fr": "Pays du compte ThinQ, en deux lettres (FR par défaut)",
+        "en": "Country of the ThinQ account, in two letters (FR by default)",
+        "es": "País de la cuenta ThinQ, en dos letras (FR por defecto)"
+      }
+    }
+  ]
+}

@@ -1,5 +1,144 @@
 // English texts of the web UI, keyed by the French text (src/lib/i18n.ts).
 const en: Record<string, string> = {
+  "API locale des lumières Elgato : sans compte":
+    "Local API of Elgato lights: no account",
+  "marche et arrêt, intensité, blanc des Key Light, couleur du Light Strip":
+    "on and off, brightness, white of the Key Lights, colour of the Light Strip",
+  "marche et arrêt, intensité, blanc, couleur":
+    "on and off, brightness, white, colour",
+  "Key Light, Key Light Air, Key Light Mini, Ring Light et Light Strip déjà connectés au Wi-Fi avec l'appli Control Center.":
+    "Key Light, Key Light Air, Key Light Mini, Ring Light and Light Strip already on the Wi-Fi with the Control Center app.",
+  "API locale du module Wi-Fi Gree (UDP chiffré) : sans compte":
+    "Local API of the Gree Wi-Fi module (encrypted UDP): no account",
+  "marche, mode, consigne, température de la pièce, ventilation":
+    "on, mode, setpoint, room temperature, fan",
+  "marche, mode, consigne, ventilation": "on, mode, setpoint, fan",
+  "Climatiseurs Gree et marques au même module Wi-Fi (Cooper & Hunter, Sinclair, Tosot, Ekokai…), déjà connectés au Wi-Fi avec l'appli Gree+ ou EWPE Smart. Donnez une adresse fixe à l'unité dans la box.":
+    "Gree air conditioners and brands with the same Wi-Fi module (Cooper & Hunter, Sinclair, Tosot, Ekokai…), already on the Wi-Fi with the Gree+ or EWPE Smart app. Give the unit a fixed address in the router.",
+  "API locale du Bond Bridge, appairé après l'avoir rebranché":
+    "Local API of the Bond Bridge, paired after plugging it back in",
+  "marche, vitesse et sens des ventilateurs, lumières et leur intensité, ouverture des stores, marche des cheminées":
+    "on, speed and direction of fans, lights and their brightness, opening of shades, on of fireplaces",
+  "marche, vitesse et sens des ventilateurs, lumières, ouverture et arrêt des stores, cheminées":
+    "on, speed and direction of fans, lights, opening and stop of shades, fireplaces",
+  "Les appareils doivent déjà être ajoutés dans l'appli Bond. Le Bridge suit les ordres qu'il envoie et ceux de la télécommande qu'il entend : un appareil commandé autrement peut être affiché à tort.":
+    "The devices must already be added in the Bond app. The Bridge follows the orders it sends and those of the remote it hears: a device controlled another way may be shown wrongly.",
+  "API locale des appareils WeMo (UPnP) : sans compte":
+    "Local API of WeMo devices (UPnP): no account",
+  "marche et arrêt, intensité des variateurs, puissance et énergie de l'Insight":
+    "on and off, brightness of dimmers, power and energy of the Insight",
+  "marche et arrêt, intensité des variateurs":
+    "on and off, brightness of dimmers",
+  "Prises, interrupteurs et variateurs Belkin WeMo déjà installés avec l'appli WeMo. Les cafetières, humidificateurs, détecteurs et le pont de lampes ne sont pas pris en charge.":
+    "Belkin WeMo plugs, light switches and dimmers already set up with the WeMo app. Coffee makers, humidifiers, motion sensors and the light bridge are not handled.",
+  "API locale des appareils Magic Home (TCP) : sans compte":
+    "Local API of Magic Home devices (TCP): no account",
+  "marche et arrêt, intensité, couleur, blancs chaud et froid, effet en cours, état des prises":
+    "on and off, brightness, colour, warm and cool whites, current effect, state of plugs",
+  "marche et arrêt, intensité, couleur, température de blanc, effets intégrés":
+    "on and off, brightness, colour, white temperature, built-in effects",
+  "Contrôleurs de rubans, ampoules et prises vendus avec l'appli Magic Home (LEDENET, Zengge, et beaucoup d'autres marques). Les rubans adressables et les ampoules les plus récentes ne sont pas encore pris en charge. Donnez une adresse fixe à l'appareil dans la box.":
+    "Strip controllers, bulbs and plugs sold with the Magic Home app (LEDENET, Zengge, and many other brands). Addressable strips and the newest bulbs are not handled yet. Give the device a fixed address in the router.",
+  "API locale de l'adaptateur Wi-Fi BRP069 : sans compte":
+    "Local API of the BRP069 Wi-Fi adapter: no account",
+  "marche, mode, consigne, température et humidité de la pièce, ventilation, compresseur en marche":
+    "on, mode, setpoint, room temperature and humidity, fan, compressor running",
+  "marche et arrêt, mode, consigne, ventilation":
+    "on and off, mode, setpoint, fan",
+  "Les climatiseurs reliés à l'application Daikin Onecta (adaptateurs depuis 2021) n'ont plus d'API locale.":
+    "Air conditioners linked to the Daikin Onecta app (adapters since 2021) no longer have a local API.",
+  "API locale Yamaha Extended Control : sans compte":
+    "Yamaha Extended Control local API: no account",
+  "marche et veille, volume, sourdine, entrée et morceau en cours, zone par zone":
+    "on and standby, volume, mute, input and track playing, zone by zone",
+  "marche et veille, volume, sourdine, entrée, lecture et pause, morceau suivant ou précédent":
+    "on and standby, volume, mute, input, play and pause, next or previous track",
+  "Les noms d'entrées donnés dans l'application MusicCast sont repris.":
+    "The input names given in the MusicCast app are used.",
+  "API locale du Wall Connector (Wi-Fi) : sans compte Tesla":
+    "Local API of the Wall Connector (Wi-Fi): no Tesla account",
+  "puissance par phase, énergie totale, état de la charge, véhicule branché, énergie de la session":
+    "power per phase, total energy, state of the charge, vehicle plugged in, energy of the session",
+  "La charge se pilote depuis la voiture ou l'application Tesla : le Wall Connector ne la laisse pas piloter sur le réseau local.":
+    "The charge is driven from the car or the Tesla app: the Wall Connector does not let it be driven on the local network.",
+  "API locale du contrôleur (port 16021) : appairage par le bouton marche, sans compte":
+    "Local API of the controller (port 16021): paired with the power button, no account",
+  "marche et arrêt, intensité, blanc, couleur, effet en cours parmi ceux enregistrés":
+    "on and off, brightness, white, colour, effect playing among those saved",
+  "marche et arrêt, intensité avec fondu, blanc, couleur, effet enregistré":
+    "on and off, brightness with a fade, white, colour, saved effect",
+  "Pour l'ajouter : maintenir le bouton marche du contrôleur 5 à 7 secondes, puis cliquer sur « Ajouter » dans les 30 secondes.":
+    "To add it: hold the controller's power button for 5 to 7 seconds, then click « Add » within 30 seconds.",
+  "API locale des lumières Twinkly : sans compte":
+    "Local API of Twinkly lights: no account",
+  "toutes les 15 s": "every 15 s",
+  "marche et arrêt, intensité, couleur, effet en cours parmi ceux enregistrés":
+    "on and off, brightness, colour, effect playing among those saved",
+  "marche et arrêt, intensité, une couleur pour toute la guirlande, effet enregistré":
+    "on and off, brightness, one colour for the whole string, saved effect",
+  "Les effets se créent et s'enregistrent dans l'application Twinkly ; Breezone les rejoue.":
+    "Effects are made and saved in the Twinkly app; Breezone plays them.",
+  "Protocole local LIFX (UDP 56700) : sans compte LIFX":
+    "LIFX local protocol (UDP 56700): no LIFX account",
+  "marche et arrêt, intensité, blanc et couleur des lumières, état des relais des interrupteurs":
+    "on and off, brightness, white and colour of the lights, state of the switches' relays",
+  "marche et arrêt, intensité, blanc et couleur avec fondu, relais des interrupteurs":
+    "on and off, brightness, white and colour with a fade, switches' relays",
+  "Rubans, Beam et Tile prennent une seule couleur pour toute leur longueur.":
+    "Strips, Beam and Tile take one colour along their whole length.",
+  "Solar API locale de l'onduleur ou du Datamanager : aucun compte Solar.web nécessaire":
+    "Local Solar API of the inverter or Datamanager: no Solar.web account needed",
+  "puissance et production de chaque onduleur, puissance échangée avec le réseau, charge et puissance de la batterie":
+    "power and production of each inverter, power exchanged with the grid, charge and power of the battery",
+  "Sur un GEN24 ou un Tauro, la Solar API doit être activée dans l'interface web de l'onduleur (Communication › Solar API).":
+    "On a GEN24 or a Tauro, the Solar API must be switched on in the inverter's web interface (Communication › Solar API).",
+  "API locale Yeelight (« Contrôle LAN » à activer dans l'application) : sans compte":
+    "Yeelight local API (« LAN Control » to switch on in the app): no account",
+  "marche et arrêt, intensité, blanc et couleur, lumière d'ambiance des plafonniers":
+    "on and off, brightness, white and colour, ambient light of ceiling lights",
+  "marche et arrêt, intensité, blanc et couleur":
+    "on and off, brightness, white and colour",
+  "Dans l'application Yeelight : l'appareil › Réglages › Contrôle LAN. Donnez-lui une adresse fixe dans la box.":
+    "In the Yeelight app: the device › Settings › LAN Control. Give it a fixed address in the router.",
+  "API locale du Roku (ECP, port 8060) : sans compte":
+    "Local API of the Roku (ECP, port 8060): no account",
+  "allumé ou en veille (téléviseurs), chaîne ou entrée en cours, listes des chaînes et des entrées":
+    "on or standby (TVs), current channel or input, lists of channels and inputs",
+  "allumage et extinction des téléviseurs, chaîne à lancer, entrée, touches de la télécommande":
+    "power of TVs, channel to launch, input, remote keys",
+  "Si le Roku refuse : Paramètres › Système › Paramètres système avancés › Contrôle par les applications mobiles › Accès réseau : Par défaut. Le volume se règle par les touches.":
+    "If the Roku refuses: Settings › System › Advanced system settings › Control by mobile apps › Network access: Default. The volume changes by its keys.",
+  "API locale de l'ampli-tuner : sans compte":
+    "Local API of the receiver: no account",
+  "marche ou veille, volume, son coupé, entrée en cours et entrées utilisées (avec leurs noms)":
+    "on or standby, volume, mute, current input and inputs in use (with their names)",
+  "marche et veille, volume, son coupé, entrée":
+    "on and standby, volume, mute, input",
+  "Zone principale seulement. L'ampli apparaît avec les téléviseurs, avec sa télécommande.":
+    "Main zone only. The receiver shows with the TVs, with its remote.",
+  "API locale de HomeWizard Energy : à activer dans l'application, sans compte":
+    "Local API of HomeWizard Energy: to switch on in the app, no account",
+  "puissance par phase, énergie importée et exportée, gaz et eau du compteur communicant, consommation d'eau, état de l'Energy Socket":
+    "power per phase, energy imported and exported, gas and water of the smart meter, water use, state of the Energy Socket",
+  "marche et arrêt de l'Energy Socket": "on and off of the Energy Socket",
+  "Dans l'application HomeWizard Energy : Réglages › Compteurs › le compteur › API locale.":
+    "In the HomeWizard Energy app: Settings › Meters › the meter › Local API.",
+  "API locale des appareils WiZ (UDP) : sans compte":
+    "Local API of WiZ devices (UDP): no account",
+  "marche et arrêt, intensité, blanc et couleur des ampoules, scène en cours, puissance des prises, vitesse et sens des ventilateurs":
+    "on and off, brightness, white and colour of bulbs, current scene, power of plugs, speed and direction of fans",
+  "marche et arrêt, intensité, blanc, couleur et scène, vitesse et sens des ventilateurs":
+    "on and off, brightness, white, colour and scene, speed and direction of fans",
+  "Les ampoules Philips Smart Wi-Fi et les autres marques équipées de WiZ fonctionnent aussi. Donnez une adresse fixe à l'appareil dans la box.":
+    "Philips Smart Wi-Fi bulbs and the other brands with WiZ inside work too. Give the device a fixed address in the router.",
+  "API ThinQ Connect de LG, avec un jeton d'accès personnel du compte ThinQ":
+    "LG's ThinQ Connect API, with a personal access token of the ThinQ account",
+  "climatiseurs, purificateurs, ventilateurs et déshumidificateurs ; programme et temps restant des lave-linge, sèche-linge, lave-vaisselle, fours et robots ; températures et portes des réfrigérateurs":
+    "air conditioners, purifiers, fans and dehumidifiers; cycle and time left of washers, dryers, dishwashers, ovens and robots; temperatures and doors of refrigerators",
+  "marche et arrêt, mode et consigne des climatiseurs, vitesse et mode des purificateurs, ventilateurs et déshumidificateurs":
+    "on and off, mode and setpoint of air conditioners, speed and mode of purifiers, fans and dehumidifiers",
+  "Sur connect-pat.lgthinq.com, connectez-vous avec le compte de l'application LG ThinQ, créez un jeton avec toutes les autorisations et collez-le ici. Les appareils que Breezone ne sait pas encore piloter sont listés dans le diagnostic du module.":
+    "On connect-pat.lgthinq.com, sign in with the account of the LG ThinQ app, create a token with every permission and paste it here. The appliances Breezone cannot drive yet are listed in the module's diagnostic.",
   "Réseau Thread": "Thread network",
   "Les appareils Thread passent par le routeur de bordure de la maison.":
     "Thread devices go through the home's border router.",

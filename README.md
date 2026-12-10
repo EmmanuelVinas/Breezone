@@ -48,10 +48,28 @@ conditioning.
 | Speakers | **Sonos** (S1 and S2): playback, volume, favourites and groups of the whole Sonos household | Local API of the speakers, no Sonos account |
 | TVs | **LG webOS** (2014 and later) and **Samsung** Tizen (2016 and later): power on (Wake-on-LAN) and off, volume, inputs, apps and remote | Local API of the TV, accepted once on its screen; no LG or Samsung account |
 | TVs and players with **Android TV / Google TV** (TCL, Sony, Philips, Hisense, Xiaomi, Chromecast with Google TV, Nvidia Shield…) | Power, volume, mute, common apps and remote | Remote service of the TV (as the Google TV app), paired once with the code it shows; no Google account |
+| Household appliances | **LG ThinQ**: air conditioners, purifiers, fans and dehumidifiers driven; cycle and time left of washers, dryers, dishwashers, ovens and robots; refrigerator temperatures and doors | LG's ThinQ Connect cloud API, with a personal access token of the ThinQ account |
+| Lights, plugs, ceiling fans | **WiZ** (and Philips Smart Wi-Fi): bulbs in white and colour with their scenes, plugs with their power, ceiling fans | Local UDP API of the device, no WiZ account |
+| Energy meters | **HomeWizard**: P1 meter (power per phase, import and export, gas and water of the smart meter), kWh meters, Energy Socket, water meter | Local API of the meter, switched on in the HomeWizard Energy app |
+| AV receivers | **Denon** and **Marantz** (main zone): power, volume, mute and input | Local API of the receiver, no account |
+| TVs and players | **Roku** players and **Roku TV** (TCL, Hisense, Sharp…): power (TVs), channels, inputs and remote | Roku's local control protocol (ECP), no account |
+| Lights | **Yeelight** bulbs, strips and ceiling lights (with their ambient light): white and colour | Local API of the light (« LAN Control »), no account |
+| Solar panels | **Fronius** inverters (Datamanager, GEN24, Tauro): production per inverter, grid and battery | Local Solar API of the inverter |
+| Lights, switches | **LIFX** bulbs, strips and switches: on, brightness, white, colour, relays | Local protocol, no LIFX account |
+| Lights | **Twinkly** strings, curtains and panels: on, brightness, colour, saved effects | Local API of the lights, no account |
+| Lights | **Nanoleaf** panels (Shapes, Canvas, Elements, Lines, Light Panels): on, brightness, white, colour, saved effects | Local API of the controller, paired with its power button |
+| EV charging | **Tesla Wall Connector** gen 3: power per phase, energy, state of the charge, session (read only) | Local API of the Wall Connector |
+| AV receivers | **Yamaha MusicCast** receivers, amplifiers, sound bars and speakers: power, volume, input, what plays, zone by zone | Yamaha Extended Control local API |
+| Air conditioning and heating | **Daikin** with a BRP069 Wi-Fi adapter: on, mode, setpoint, fan | Local API of the adapter, no account |
+| Lights, plugs | **Magic Home** (LEDENET, Zengge…): LED strip controllers, bulbs in white and colour with their effects, plugs | Local TCP API of the device, no account |
+| Plugs and switches | **Belkin WeMo**: plugs, light switches and dimmers, Insight plug with its power and energy | Local UPnP API of the device, no account |
+| Ceiling fans, shades, fireplaces | **Bond Bridge**: the ceiling fans (speed, direction, light), shades and fireplaces it drives by radio or infrared | Local API of the Bridge, paired after plugging it back in |
+| Air conditioning and heating | **Gree** and the brands with its Wi-Fi module (Cooper & Hunter, Sinclair, Tosot…): on, mode, setpoint, fan, room temperature | Local encrypted UDP API of the unit, no account |
+| Lights | **Elgato** Key Light, Ring Light and Light Strip: on, brightness, white, colour | Local API of the light, no account |
 | Ventilation | **Renson Healthbox 3.0** | Local API: air flow per room, boost, profiles; humidity, CO₂ and VOC per room with Renson's API key |
 
 **More are coming**, chosen for how common, how local and how simple to add they are: Matter, IKEA
-DIRIGERA, WiZ, TP-Link Tapo / Kasa, Tuya (local), Somfy TaHoma, Enphase, Linky, OCPP chargers,
+DIRIGERA, TP-Link Tapo / Kasa, Tuya (local), Somfy TaHoma, Enphase, Linky, OCPP chargers,
 Modbus SunSpec inverters, EZVIZ cameras, garden watering… A common device is missing? Open an issue.
 
 > Breezone is an independent project, **not affiliated with, endorsed by or supported by** any of the

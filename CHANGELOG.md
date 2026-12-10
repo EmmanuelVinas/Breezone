@@ -8,6 +8,48 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- Elgato Key Light, Ring Light and Light Strip, on the local network: on, brightness, white and colour;
+  found by the network search.
+- Gree air conditioners and the brands with the same Wi-Fi module (Cooper & Hunter, Sinclair, Tosot…),
+  on the local network: on, mode, setpoint, fan and room temperature, with the ciphers of the first
+  and the newer firmwares; found by the network search.
+- Bond Bridge: the ceiling fans (speed, direction and light), shades, fireplaces and lights it drives
+  by radio or infrared, on the local network; paired with the token the Bridge gives after a restart.
+- Belkin WeMo plugs, light switches and dimmers, and the Insight plug with its power and energy, on the
+  local network; found by the network search, the port a WeMo moves to after a restart found again.
+- Magic Home LED strip controllers, bulbs and plugs (LEDENET, Zengge and the other brands of the
+  app), on the local network: colour, whites, built-in effects and plugs; found by the network search.
+- Daikin air conditioners with a BRP069 Wi-Fi adapter, on the local network: on, mode, setpoint and
+  fan, with the room's temperature and humidity; found by the network search.
+- Yamaha MusicCast receivers, amplifiers, sound bars and speakers, on the local network: power, volume,
+  mute, input and what plays, zone by zone; found by the network search.
+- Tesla Wall Connector (gen 3), on the local network: power per phase, energy, state of the charge and
+  energy of the session, read only; found by the network search.
+- Nanoleaf light panels (Shapes, Canvas, Elements, Lines, Light Panels), on the local network: paired
+  with the controller's power button; on, brightness, white, colour and the effects saved in the
+  Nanoleaf app; found by the network search.
+- Twinkly lights, on the local network: on, brightness, one colour for the whole string and the effects
+  saved in the Twinkly app; found by the network search.
+- LIFX bulbs, strips and switches, on the local network with no LIFX account: on, brightness, white and
+  colour with a fade, and each relay of a LIFX Switch; found by the network search.
+- Fronius inverters (with a Datamanager, GEN24 and Tauro), on the local network: production of each
+  inverter, the power exchanged with the grid and the battery, through the Solar API; found by the
+  network search.
+- Yeelight bulbs, strips and ceiling lights, on the local network: white, colour and the ambient
+  light of ceiling lights; found by the network search once « LAN Control » is on.
+- Roku players and Roku TVs, on the local network: power of the TVs, channels, inputs and remote
+  keys; found by the network search.
+- Denon and Marantz AV receivers, on the local network: power, volume, mute and input of the main
+  zone, with the inputs' own names; receivers before and after 2016.
+- HomeWizard Energy, on the local network: the P1 meter (power per phase, import and export, and the
+  gas and water meters it relays), kWh meters, the Energy Socket (switched from Breezone) and the water
+  meter; found by the network search.
+- WiZ bulbs, plugs and ceiling fans (and Philips Smart Wi-Fi bulbs), on the local network: white,
+  colour and scenes, power of the plugs, fan speed and direction; found by the network search.
+- LG ThinQ appliances, through LG's ThinQ Connect API and a personal access token: air
+  conditioners (on, mode, setpoint), purifiers, fans, dehumidifiers and humidifiers (speed, mode),
+  the cycle and time left of washers, dryers, dishwashers, ovens and robots, and the temperatures and
+  doors of refrigerators.
 - Thread devices behind a border router already in the home (smart speaker, TV box…) are reached
   even on hosts whose kernel ignores the route it announces: a `thread` service of the radio image,
   started with Matter, keeps those routes itself, and the network tab of the module shows them

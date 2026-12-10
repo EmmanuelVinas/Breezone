@@ -47,10 +47,28 @@ que la climatisation.
 | Enceintes | **Sonos** (S1 et S2) : lecture, volume, favoris et groupes de tout le réseau Sonos | API locale des enceintes, sans compte Sonos |
 | Téléviseurs | **LG webOS** (2014 et après) et **Samsung** Tizen (2016 et après) : allumage (Wake-on-LAN) et extinction, volume, entrées, applications et télécommande | API locale du téléviseur, accepté une fois sur son écran ; sans compte LG ni Samsung |
 | Téléviseurs et boîtiers **Android TV / Google TV** (TCL, Sony, Philips, Hisense, Xiaomi, Chromecast avec Google TV, Nvidia Shield…) | Marche, volume, son coupé, applications courantes et télécommande | Service de télécommande du téléviseur (comme l'application Google TV), appairé une fois avec le code qu'il affiche ; sans compte Google |
+| Électroménager | **LG ThinQ** : climatiseurs, purificateurs, ventilateurs et déshumidificateurs pilotés ; programme et temps restant des lave-linge, sèche-linge, lave-vaisselle, fours et robots ; températures et portes des réfrigérateurs | API cloud ThinQ Connect de LG, avec un jeton d'accès personnel du compte ThinQ |
+| Lumières, prises, ventilateurs de plafond | **WiZ** (et Philips Smart Wi-Fi) : ampoules blanches et couleur avec leurs scènes, prises avec leur puissance, ventilateurs de plafond | API UDP locale de l'appareil, sans compte WiZ |
+| Compteurs d'énergie | **HomeWizard** : compteur P1 (puissance par phase, import et export, gaz et eau du compteur communicant), compteurs kWh, Energy Socket, compteur d'eau | API locale du compteur, activée dans l'application HomeWizard Energy |
+| Amplis-tuners | **Denon** et **Marantz** (zone principale) : marche, volume, son coupé et entrée | API locale de l'ampli, sans compte |
+| Téléviseurs et lecteurs | Lecteurs **Roku** et **Roku TV** (TCL, Hisense, Sharp…) : marche (téléviseurs), chaînes, entrées et télécommande | Protocole de contrôle local de Roku (ECP), sans compte |
+| Lumières | Ampoules, rubans et plafonniers **Yeelight** (avec leur lumière d'ambiance) : blanc et couleur | API locale de la lumière (« Contrôle LAN »), sans compte |
+| Panneaux solaires | Onduleurs **Fronius** (Datamanager, GEN24, Tauro) : production par onduleur, réseau et batterie | Solar API locale de l'onduleur |
+| Lumières, interrupteurs | Ampoules, rubans et interrupteurs **LIFX** : marche, intensité, blanc, couleur, relais | Protocole local, sans compte LIFX |
+| Lumières | Guirlandes, rideaux et panneaux **Twinkly** : marche, intensité, couleur, effets enregistrés | API locale des lumières, sans compte |
+| Lumières | Panneaux **Nanoleaf** (Shapes, Canvas, Elements, Lines, Light Panels) : marche, intensité, blanc, couleur, effets enregistrés | API locale du contrôleur, appairé par son bouton marche |
+| Recharge de voiture | **Tesla Wall Connector** gen 3 : puissance par phase, énergie, état de la charge, session (lecture seule) | API locale du Wall Connector |
+| Amplis-tuners | Amplis, barres de son et enceintes **Yamaha MusicCast** : marche, volume, entrée, lecture en cours, zone par zone | API locale Yamaha Extended Control |
+| Climatisation et chauffage | **Daikin** avec adaptateur Wi-Fi BRP069 : marche, mode, consigne, ventilation | API locale de l'adaptateur, sans compte |
+| Lumières, prises | **Magic Home** (LEDENET, Zengge…) : contrôleurs de rubans LED, ampoules blanches et couleur avec leurs effets, prises | API TCP locale de l'appareil, sans compte |
+| Prises et interrupteurs | **Belkin WeMo** : prises, interrupteurs et variateurs, prise Insight avec sa puissance et son énergie | API UPnP locale de l'appareil, sans compte |
+| Ventilateurs de plafond, stores, cheminées | **Bond Bridge** : les ventilateurs de plafond (vitesse, sens, lumière), stores et cheminées qu'il pilote par radio ou infrarouge | API locale du Bridge, appairé après l'avoir rebranché |
+| Climatisation et chauffage | **Gree** et les marques à son module Wi-Fi (Cooper & Hunter, Sinclair, Tosot…) : marche, mode, consigne, ventilation, température de la pièce | API UDP chiffrée locale de l'unité, sans compte |
+| Lumières | **Elgato** Key Light, Ring Light et Light Strip : marche, intensité, blanc, couleur | API locale de la lumière, sans compte |
 | Ventilation | **Renson Healthbox 3.0** | API locale : débit par pièce, boost, profils ; humidité, CO₂ et COV par pièce avec la clé API Renson |
 
 **D'autres arrivent**, choisis pour leur popularité, leur accès local et leur simplicité d'ajout :
-Matter, IKEA DIRIGERA, WiZ, TP-Link Tapo / Kasa, Tuya (en local), Somfy TaHoma, Enphase, Linky, bornes
+Matter, IKEA DIRIGERA, TP-Link Tapo / Kasa, Tuya (en local), Somfy TaHoma, Enphase, Linky, bornes
 OCPP, onduleurs Modbus SunSpec, caméras EZVIZ, arrosage du jardin… Il manque un appareil courant ?
 Ouvrez une issue.
 

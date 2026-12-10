@@ -1,0 +1,62 @@
+{
+  "id": "wiz",
+  "version": "1.0.0",
+  "name": {
+    "en": "WiZ",
+    "es": "WiZ",
+    "fr": "WiZ"
+  },
+  "description": {
+    "en": "WiZ bulbs, plugs and ceiling fans (and Philips Smart Wi-Fi bulbs), on the local network",
+    "es": "Bombillas, enchufes y ventiladores de techo WiZ (y bombillas Philips Smart Wi-Fi), en la red local",
+    "fr": "Ampoules, prises et ventilateurs de plafond WiZ (et ampoules Philips Smart Wi-Fi), sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.10"
+  },
+  "provides": {
+    "traits": [
+      "light@1.1",
+      "switch.relay@1.0",
+      "energy.power@1.0",
+      "fan@1.0",
+      "generic.select@1.0"
+    ]
+  },
+  "models": [
+    "Ampoules et rubans WiZ couleur et blanc",
+    "Prises WiZ",
+    "Ventilateurs de plafond WiZ"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address",
+        "es": "Dirección IP",
+        "fr": "Adresse IP"
+      }
+    }
+  ],
+  "discovery": {
+    "udp": [
+      {
+        "port": 38899,
+        "hello": "7b226d6574686f64223a22726567697374726174696f6e222c22706172616d73223a7b2270686f6e654d6163223a22414141414141414141414141222c227265676973746572223a66616c73652c2270686f6e654970223a22312e322e332e34222c226964223a2231227d7d"
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 10
+}

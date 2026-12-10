@@ -1,0 +1,68 @@
+{
+  "id": "wemo",
+  "version": "1.0.0",
+  "name": {
+    "en": "WeMo",
+    "es": "WeMo",
+    "fr": "WeMo"
+  },
+  "description": {
+    "en": "Belkin WeMo plugs, light switches and dimmers, and the Insight plug with its power, on the local network",
+    "es": "Enchufes, interruptores y reguladores Belkin WeMo, y el enchufe Insight con su potencia, en la red local",
+    "fr": "Prises, interrupteurs et variateurs Belkin WeMo, et la prise Insight avec sa puissance, sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "switch.relay@1.0",
+      "light@1.1",
+      "energy.power@1.0",
+      "energy.meter@1.0"
+    ]
+  },
+  "models": [
+    "WeMo Mini, WeMo Switch, WeMo Outdoor Plug",
+    "WeMo Insight",
+    "WeMo Light Switch",
+    "WeMo Dimmer"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address",
+        "es": "Dirección IP",
+        "fr": "Adresse IP"
+      }
+    }
+  ],
+  "discovery": {
+    "http": [
+      {
+        "port": 49153,
+        "path": "/setup.xml",
+        "contains": "urn:Belkin:device"
+      },
+      {
+        "port": 49152,
+        "path": "/setup.xml",
+        "contains": "urn:Belkin:device"
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 10
+}

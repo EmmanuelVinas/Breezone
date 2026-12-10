@@ -1,0 +1,12 @@
+[package]
+name = "breezone-module-lg_thinq"
+version = "1.0.0"
+edition.workspace = true
+description = "LG ThinQ appliances (air conditioners, purifiers, washers, refrigerators…) through LG's ThinQ Connect API"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }
+sha2 = "0.11.1"

@@ -1,0 +1,58 @@
+{
+  "id": "daikin",
+  "version": "1.0.0",
+  "name": {
+    "en": "Daikin",
+    "es": "Daikin",
+    "fr": "Daikin"
+  },
+  "description": {
+    "en": "Daikin air conditioners with a BRP069 Wi-Fi adapter: on, mode, setpoint and fan, on the local network",
+    "es": "Aires acondicionados Daikin con adaptador Wi-Fi BRP069: encendido, modo, consigna y ventilación, en la red local",
+    "fr": "Climatiseurs Daikin avec adaptateur Wi-Fi BRP069 : marche, mode, consigne et ventilation, sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "climate.zone@1.1"
+    ]
+  },
+  "models": [
+    "Adaptateurs Wi-Fi BRP069A et BRP069B (Daikin Online Controller)",
+    "Unités murales avec Wi-Fi intégré de la même génération (Emura, Stylish, Perfera avant 2021)"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
+    }
+  ],
+  "discovery": {
+    "http": [
+      {
+        "port": 80,
+        "path": "/common/basic_info",
+        "contains": "type=aircon"
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 30
+}

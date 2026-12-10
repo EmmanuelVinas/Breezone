@@ -1,0 +1,73 @@
+{
+  "id": "homewizard",
+  "version": "1.0.0",
+  "name": {
+    "en": "HomeWizard Energy",
+    "es": "HomeWizard Energy",
+    "fr": "HomeWizard Energy"
+  },
+  "description": {
+    "en": "HomeWizard P1 meter (electricity, gas and water of the smart meter), kWh meters, Energy Socket and water meter, on the local network",
+    "es": "Medidor P1 HomeWizard (electricidad, gas y agua del contador inteligente), medidores kWh, Energy Socket y medidor de agua, en la red local",
+    "fr": "Compteur P1 HomeWizard (électricité, gaz et eau du compteur communicant), compteurs kWh, Energy Socket et compteur d'eau, sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "switch.relay@1.0",
+      "energy.power@1.0",
+      "energy.meter@1.0",
+      "generic.sensor@1.1"
+    ]
+  },
+  "models": [
+    "P1 Meter (HWE-P1)",
+    "Energy Socket (HWE-SKT)",
+    "kWh Meter (HWE-KWH1, HWE-KWH3, SDM230, SDM630)",
+    "Watermeter (HWE-WTR)"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
+    }
+  ],
+  "discovery": {
+    "mdns": [
+      {
+        "service": "_hwenergy._tcp"
+      }
+    ],
+    "http": [
+      {
+        "port": 80,
+        "path": "/api",
+        "json_has": [
+          "product_type"
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true,
+      "mdns": [
+        "_hwenergy._tcp"
+      ]
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 5
+}
