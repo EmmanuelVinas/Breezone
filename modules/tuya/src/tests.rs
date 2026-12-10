@@ -539,6 +539,12 @@ fn the_frames_of_each_version_go_both_ways() {
         // Another key: refused, never read as garbage.
         assert!(local::open(v, b"fedcba9876543210", &whole).is_none(), "{v:?}");
     }
+    // A negotiation frame is binary: a nonce and an HMAC that may end with a zero byte, kept whole.
+    let binary: Vec<u8> = (1..=47).chain([0]).collect();
+    for v in [Version::V34, Version::V35] {
+        let frame = local::pack(v, &key, 6, local::NEG_RESPONSE, &binary, Some(0), [2; 12]);
+        assert_eq!(local::open(v, &key, &frame).unwrap().payload, binary, "{v:?}");
+    }
     assert_eq!(crypto::crc32(b"123456789"), 0xCBF4_3926);
     let a = local::announce(&announce("lp1", PLUG_IP, "3.4")[4..]).unwrap();
     assert_eq!((a.id.as_str(), a.ip.as_str(), a.version.as_str()), ("lp1", "192.168.1.50", "3.4"));
