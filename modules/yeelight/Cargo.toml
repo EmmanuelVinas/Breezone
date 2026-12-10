@@ -1,6 +1,6 @@
 [package]
 name = "breezone-module-yeelight"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 edition.workspace = true
 description = "Yeelight bulbs, strips and ceiling lights, on the local network"
 

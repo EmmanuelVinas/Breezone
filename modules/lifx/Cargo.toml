@@ -1,6 +1,6 @@
 [package]
 name = "breezone-module-lifx"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 edition.workspace = true
 description = "LIFX lights and switches, on the local network"
 

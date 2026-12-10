@@ -1,6 +1,6 @@
 {
   "id": "mqtt",
-  "version": "1.0.0",
+  "version": "1.0.0-beta.1",
   "name": {"fr": "MQTT", "en": "MQTT", "es": "MQTT"},
   "roles": ["driver"],
   "requires": {"api": "^1.7"},
