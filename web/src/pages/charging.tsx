@@ -379,7 +379,7 @@ function SettingsCard({
           <SettingSwitch
             label={t("Minuterie de la borne")}
             sub={t(
-              "Les charges programmées dans l'appli de la borne : coupez-la pour que seuls les automatismes de Breezone décident. Un mode éco de son appli peut aussi retenir la charge : il ne se coupe que dans l'appli."
+              "Les charges programmées dans l'appli de la borne. Breezone la coupe dès qu'il pilote la borne ; l'allumer ici laisse la borne à son appli. Un mode éco de son appli peut aussi retenir la charge : il ne se coupe que dans l'appli."
             )}
             checked={s.timer}
             disabled={disabled}
@@ -393,7 +393,7 @@ function SettingsCard({
           <SettingSwitch
             label={t("Profils de puissance de la borne")}
             sub={t(
-              "Les profils de charge de l'appli de la borne baissent sa puissance selon l'heure, jusqu'à ne plus charger : coupez-les pour que Breezone décide."
+              "Les profils de charge de l'appli de la borne baissent sa puissance selon l'heure, jusqu'à ne plus charger. Breezone les coupe dès qu'il pilote la borne ; les allumer ici laisse la borne à son appli."
             )}
             checked={s.power_schedule}
             disabled={disabled}

@@ -106,3 +106,37 @@ async fn the_days_of_a_zone_are_kept_once_its_readings_go() {
     assert_eq!(left, 0, "the readings went, their day stays");
     assert_eq!(rollup::zone_days(&db, inst.id, 1, 2, 0).await.unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn the_retention_set_from_the_web_wins_over_the_environment() {
+    use breezone_server::retention::{self, Retention};
+    let db = database().await;
+    let cfg = breezone_server::config::Config::for_tests(std::env::temp_dir());
+    let env = Retention { history_days: cfg.history_retention_days, events_days: cfg.events_retention_days };
+    assert_eq!(retention::get(&db, &cfg).await.unwrap(), env, "nothing set: the environment");
+
+    retention::set(&db, &cfg, Retention { history_days: 365, events_days: env.events_days }).await.unwrap();
+    assert_eq!(retention::get(&db, &cfg).await.unwrap(), Retention { history_days: 365, events_days: env.events_days });
+    assert_eq!(db::get_setting(&db, retention::EVENTS_SETTING).await.unwrap(), None, "the value of the environment is not stored");
+
+    retention::set(&db, &cfg, env).await.unwrap();
+    assert_eq!(db::get_setting(&db, retention::HISTORY_SETTING).await.unwrap(), None, "back to the environment");
+}
+
+#[tokio::test]
+async fn a_longer_retention_does_not_forget_what_was_deleted() {
+    let db = database().await;
+    let source = db::insert_source(&db, "shelly", "Compteur", "{}").await.unwrap();
+    db::ensure_source_device(&db, source, "shelly", "em1:0", "energy.power").await.unwrap();
+    let device: i64 = sqlx::query_scalar("SELECT id FROM devices").fetch_one(&db).await.unwrap();
+    let now = db::now();
+    let samples: Vec<_> = (0..40).map(|d| db::DeviceSample { device_id: device, ts: now - d * 86_400, field: "power".into(), value: 100.0 }).collect();
+    db::insert_device_samples(&db, &samples).await.unwrap();
+
+    rollup::purge(&db, Paris, 10, 30).await.unwrap();
+    let from = rollup::detail_from(&db).await.unwrap().expect("set by the purge");
+    assert!((now - 10 * 86_400 - from).abs() < 2 * 86_400, "about 10 days ago");
+    // The administrator now keeps 90 days: the detail deleted before stays missing.
+    rollup::purge(&db, Paris, 90, 30).await.unwrap();
+    assert_eq!(rollup::detail_from(&db).await.unwrap(), Some(from));
+}

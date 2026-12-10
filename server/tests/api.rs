@@ -426,13 +426,33 @@ async fn self_update_is_for_administrators_and_needs_a_newer_release() {
     let (_, v) = env.call("PUT", "/api/system/update/channel", t, Some(json!({"beta": false}))).await;
     assert_eq!(v["beta"], false);
 
+    // How long the history is kept: from the environment, then from here.
+    let (s, v) = env.call("GET", "/api/system/history", t, None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["history_days"], v["defaults"]["history_days"]);
+    assert!(v["size"]["file_bytes"].as_u64().unwrap() > 0, "{v}");
+    let (s, v) = env.call("PUT", "/api/system/history", t, Some(json!({"history_days": 730, "events_days": 90}))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!((v["history_days"].as_i64(), v["events_days"].as_i64(), v["hourly_days"].as_i64()), (Some(730), Some(90), Some(1825)), "hourly summaries kept five years");
+    let (s, _) = env.call("PUT", "/api/system/history", t, Some(json!({"history_days": 1, "events_days": 90}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (_, v) = env.call("GET", "/api/system/history", t, None).await;
+    assert_eq!(v["history_days"], 730, "kept");
+
     // A user with access to an installation is not an administrator.
     let (s, _) = env.call("POST", "/api/users", t, Some(json!({"username":"alice","password":"motdepasse1","role":"user"}))).await;
     assert!(s.is_success());
     let (_, v) = env.call("POST", "/api/auth/login", None, Some(json!({"username":"alice","password":"motdepasse1"}))).await;
     let alice = v["access_token"].as_str().unwrap().to_string();
-    for (method, path) in [("GET", "/api/system/update"), ("POST", "/api/system/update"), ("POST", "/api/system/update/check"), ("PUT", "/api/system/update/channel")] {
-        let (s, _) = env.call(method, path, Some(&alice), Some(json!({"beta": true}))).await;
+    for (method, path) in [
+        ("GET", "/api/system/update"),
+        ("POST", "/api/system/update"),
+        ("POST", "/api/system/update/check"),
+        ("PUT", "/api/system/update/channel"),
+        ("GET", "/api/system/history"),
+        ("PUT", "/api/system/history"),
+    ] {
+        let (s, _) = env.call(method, path, Some(&alice), Some(json!({"beta": true, "history_days": 30, "events_days": 30}))).await;
         assert_eq!(s, StatusCode::FORBIDDEN, "{method} {path}");
     }
 }

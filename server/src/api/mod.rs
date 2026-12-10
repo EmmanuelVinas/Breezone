@@ -212,6 +212,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/system/update/auto", put(system::set_auto))
         .route("/api/system/config", get(system::export_config).post(system::import_config))
         .route("/api/system/incidents", get(system::incidents))
+        .route("/api/system/history", get(system::history).put(system::set_history))
         // Live updates
         .route("/api/ws", get(ws::handler))
         // Unknown API routes must not fall back to the web UI.

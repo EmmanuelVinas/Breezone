@@ -577,8 +577,11 @@ l'action `charger_profile` : suivre un profil (`mode: "profile"`), ne pas charge
 sur le surplus solaire (`solar`, avec `solar: {kw?, fixed?, start_kw?}` : suivre le surplus jusqu'à
 `kw`, ou charger à `kw` fixe ; démarrer quand le surplus dépasse `start_kw`, le minimum de la borne
 sans), ou laisser la borne faire (`free` : Breezone ne la pilote plus et allume la programmation de
-son appli). Une borne dont la programmation de l'appli est allumée (`timer` de `ev.charger`) n'est
-pas pilotée : ses automatismes échouent (« en pause »). Une **charge immédiate** passe avant tout :
+son appli). Dès que Breezone pilote une borne (un mode autre que `free`, ou une charge immédiate),
+il coupe la programmation de son appli (`timer` de `ev.charger`) et ses profils de puissance
+(`power_schedule`), qui que ce soit qui les ait allumés, et ne les rallume pas ; sa régulation
+d'après sa pince (`auto_limit`) est gardée. Les allumer par `POST /api/devices/{id}/actions` laisse
+la borne à son appli (`free`, et fin de la charge immédiate). Une **charge immédiate** passe avant tout :
 à `kw`, jusqu'au débranchement, jusqu'à `until` ou jusqu'à `kwh` de plus. Le pilotage sur surplus
 applique le tout ; sans compteur réseau, `off` et un profil agissent quand même. Une action à la
 main (Breezone, appli de la borne, bouton) l'emporte jusqu'au débranchement ; un automatisme ou une
@@ -723,7 +726,7 @@ mettre sur le surplus ; `min_on_minutes` 0 … 240 ; `tolerance` 0 … 5 000 W ;
 nouveau comme il était réglé. `enabled: false` : il ne le suit plus, et il est remis comme avant) | `{kind:"charger_profile", device_id, mode, profile_id?, solar?}` (ce que fait la borne : `profile`
 suit le profil `profile_id`, `off` ne charge pas, `solar` charge sur le surplus avec `solar: {kw?,
 fixed?, start_kw?}`, `free` laisse la borne faire ; sans `mode`, l'ancienne forme : un profil, ou
-`free` ; refusé quand la programmation de l'appli de la borne est allumée) | `{kind:"charger_now", device_id, kw?, until?, kwh?}` (charger maintenant : jusqu'à `kw`,
+`free` ; coupe la programmation de l'appli de la borne, sauf `free`) | `{kind:"charger_now", device_id, kw?, until?, kwh?}` (charger maintenant : jusqu'à `kw`,
 son maximum sans ; jusqu'à `until` « HH:MM », la prochaine fois que cette heure vient, ou `kwh` de
 plus, sinon jusqu'au débranchement ; refusé sans voiture branchée).
 
@@ -975,11 +978,19 @@ version qui ne démarre pas est annulée au démarrage suivant (base restaurée,
 | POST | `/api/system/update` | Installe la dernière version puis redémarre dessus → 202 `UpdateView` ; 409 s'il n'y a rien à installer ou si une installation est en cours |
 | PUT | `/api/system/update/channel` | `{beta}` : rejoint ou quitte le canal bêta → `UpdateView` (la version trouvée sur l'autre canal est oubliée : relancer `check`) |
 | PUT | `/api/system/update/auto` | `{auto}` : installe seul les nouvelles versions, cherchées toutes les heures (sauvegarde de la base et retour en arrière comme une mise à jour manuelle) → `UpdateView` |
+| GET | `/api/system/history` | `HistoryView` : durées de conservation et taille de la base |
+| PUT | `/api/system/history` | `{history_days, events_days}` (détail : 7 à 1825 jours, journal : 7 à 730) → `HistoryView` ; 400 hors bornes. Une durée plus courte supprime le plus ancien au nettoyage suivant (toutes les heures) |
 
 Canal bêta : les préversions (`x.y.z-alpha.n`, `-beta.n`, `-rc.n`) sont des pré-releases GitHub,
 ignorées par `/releases/latest`. Un serveur inscrit au canal bêta lit toutes les releases et prend
 la plus récente, préversions comprises (ordre semver : `1.0.0-beta.2 < 1.0.0`). Quitter le canal ne
 fait pas revenir en arrière : le serveur reste sur sa bêta jusqu'à une version plus récente.
+
+`HistoryView` : `{history_days, events_days, defaults: {history_days, events_days}, hourly_days,
+size: {file_bytes, free_bytes, wal_bytes}}`. Sans réglage, les durées viennent de
+`BREEZONE_HISTORY_RETENTION_DAYS` / `BREEZONE_EVENTS_RETENTION_DAYS` (`defaults`) ; une valeur égale
+à celle de l'environnement n'est pas gardée. Les moyennes horaires restent 5 ans (1825 jours), les journalières sans limite. `free_bytes` : pages libérées par les
+suppressions, réutilisées ensuite (le fichier ne rétrécit pas).
 
 `UpdateView` : `{current, latest, notes, published_at, url, available, can_install, reason, state,
 progress, error, checked_at, rolled_back, beta, prerelease}` (`beta` : inscrit au canal bêta ;

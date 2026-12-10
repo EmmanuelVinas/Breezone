@@ -54,7 +54,15 @@ const TABLES: &[Table] = &[
 ];
 
 /// Settings that are configuration (not secrets, not this server's identity).
-const SETTINGS: &[&str] = &["node.name", "node.public_url", "scan.subnet", crate::update::CHANNEL_SETTING, crate::update::AUTO_SETTING];
+const SETTINGS: &[&str] = &[
+    "node.name",
+    "node.public_url",
+    "scan.subnet",
+    crate::update::CHANNEL_SETTING,
+    crate::update::AUTO_SETTING,
+    crate::retention::HISTORY_SETTING,
+    crate::retention::EVENTS_SETTING,
+];
 
 async fn schema(db: &Db) -> sqlx::Result<i64> {
     sqlx::query_scalar("SELECT COALESCE(MAX(version), 0) FROM _sqlx_migrations WHERE success = 1").fetch_one(db).await

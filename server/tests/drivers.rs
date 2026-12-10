@@ -401,9 +401,10 @@ async fn a_trydan_charges_with_a_maximum_and_stops_once_its_energy_is_added() {
 
 /// What happened on 2026-11-29: a charge asked now on a Trydan whose own schedule was on never
 /// started (the charger keeps to its hours, and its power profiles held it at 1.4 kW). They are
-/// switched off for the charge now, and on again once it is over.
+/// switched off for the charge now and, since 2026-12-10, stay off after it: Breezone ignores the
+/// app of the charger. Switched on by hand from Breezone, the charger is left to its app.
 #[tokio::test]
-async fn a_charge_now_switches_the_own_schedule_of_the_charger_off_until_it_is_over() {
+async fn a_charge_now_switches_the_own_schedule_of_the_charger_off_for_good() {
     let data = Arc::new(Mutex::new(json!({"ID":"XY99R6","FirmwareVersion":"2.5.1","ChargeState":1,"ChargeMode":0,"ChargePower":0.0,"VoltageInstallation":222,
         "ChargeEnergy":0.0,"ChargeTime":0,"Paused":0,"Locked":0,"Intensity":0,"IntensityMeasure_L1":0.0,"Dynamic":1,"Timer":1,"DynamicPowerMode":0,"MinIntensity":6,"MaxIntensity":32})));
     let trydan = fake_trydan(data.clone()).await;
@@ -414,6 +415,7 @@ async fn a_charge_now_switches_the_own_schedule_of_the_charger_off_until_it_is_o
     let charger = devices.as_array().unwrap().iter().find(|d| d["source"] == "trydan").unwrap().clone();
     let id = charger["id"].as_i64().unwrap();
     let now = format!("/api/devices/{id}/charging/now");
+    let refresh = format!("/api/sources/{}/refresh", charger["source_id"]);
 
     let (s, view) = server.call("POST", &now, t, Some(json!({}))).await;
     assert_eq!(s, StatusCode::OK, "{view}");
@@ -422,16 +424,17 @@ async fn a_charge_now_switches_the_own_schedule_of_the_charger_off_until_it_is_o
     assert_eq!(data.lock().unwrap()["Dynamic"], 1);
     let (s, _) = server.call("DELETE", &now, t, None).await;
     assert_eq!(s, StatusCode::OK);
-    assert_eq!(data.lock().unwrap()["Timer"], 1, "on again once it is over");
-    assert_eq!(data.lock().unwrap()["DynamicPowerMode"], 0);
+    assert_eq!(data.lock().unwrap()["Timer"], 0, "not switched on again once it is over");
+    assert_eq!(data.lock().unwrap()["DynamicPowerMode"], 1);
 
-    // Switched off by hand during the charge now: it stays off after.
-    server.call("POST", &format!("/api/sources/{}/refresh", charger["source_id"]), t, None).await;
+    // Switched on by hand during a charge now: the charge now is over, the app decides.
+    server.call("POST", &refresh, t, None).await;
     server.call("POST", &now, t, Some(json!({}))).await;
-    assert_eq!(data.lock().unwrap()["Timer"], 0);
-    server.call("POST", &format!("/api/devices/{id}/actions"), t, Some(json!({"trait":"ev.charger","action":"set_timer","params":{"on":false}}))).await;
-    server.call("DELETE", &now, t, None).await;
-    assert_eq!(data.lock().unwrap()["Timer"], 0, "what was set by hand holds");
+    let (s, _) = server.call("POST", &format!("/api/devices/{id}/actions"), t, Some(json!({"trait":"ev.charger","action":"set_timer","params":{"on":true}}))).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(data.lock().unwrap()["Timer"], 1);
+    let (_, view) = server.call("GET", &format!("/api/devices/{id}/charging"), t, None).await;
+    assert_eq!((view["mode"].as_str(), &view["now"]), (Some("free"), &Value::Null), "{view}");
 }
 
 /// Protobuf fields, encoded the way a Hoymiles DTU does.

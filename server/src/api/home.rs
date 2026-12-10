@@ -263,11 +263,12 @@ pub async fn act(State(state): State<AppState>, user: AuthUser, Path(id): Path<i
             crate::charging::end_now(&state, id).await?;
         }
     }
-    if input.trait_name == "ev.charger" && input.action == "set_timer" {
-        db::forget_now_timer(&state.db, id).await?;
-    }
-    if input.trait_name == "ev.charger" && input.action == "set_power_schedule" {
-        db::forget_now_power_schedule(&state.db, id).await?;
+    // The schedule or the power profiles of its app switched on by hand: the charger is left to its
+    // app (Breezone would switch them off again while it drives it).
+    let app_on = input.params.get("on").and_then(serde_json::Value::as_bool) == Some(true);
+    if input.trait_name == "ev.charger" && matches!(input.action.as_str(), "set_timer" | "set_power_schedule") && app_on {
+        crate::charging::end_now(&state, id).await?;
+        crate::charging::set(&state, id, crate::charging::Choice { mode: crate::charging::Mode::Free, profile_id: None, solar: None }, None).await?;
     }
     viewed_by(&state, &access, id).await
 }

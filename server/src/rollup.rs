@@ -1,5 +1,5 @@
 //! The long history of the devices: the detail of `device_samples` (every few minutes, kept a few
-//! weeks) is summed up per hour (`device_hourly`, about a year) and per local day (`device_daily`,
+//! weeks) is summed up per hour (`device_hourly`, five years) and per local day (`device_daily`,
 //! for good). A curve over a long period reads the summary that fits it, so that the database stays
 //! small and quick however long it runs.
 //!
@@ -15,7 +15,7 @@ use std::time::Duration;
 
 const HOUR: i64 = 3600;
 /// Hourly summaries kept (days).
-pub const HOURLY_DAYS: i64 = 400;
+pub const HOURLY_DAYS: i64 = 5 * 365;
 /// Rows deleted per batch, and the pause between two batches.
 const BATCH: i64 = 2000;
 const PAUSE: Duration = Duration::from_millis(30);
@@ -25,6 +25,8 @@ const HOURS_PER_STEP: i64 = 24;
 const NEXT_HOUR: &str = "rollup.next_hour";
 const NEXT_DAY: &str = "rollup.next_day";
 const NEXT_ZONE_DAY: &str = "rollup.next_zone_day";
+/// The oldest moment the detail of the devices may still hold: what the purge deleted before.
+const DETAIL_FROM: &str = "rollup.detail_from";
 
 /// `CASE` picking the last value for a counter, the mean otherwise.
 fn value_sql() -> String {
@@ -241,13 +243,22 @@ pub async fn purge(db: &Db, tz: Tz, history_days: i64, events_days: i64) -> sqlx
     let rolled = db::get_setting(db, NEXT_HOUR).await?.and_then(|v| v.parse::<i64>().ok()).unwrap_or(0);
     let detail = (now - history_days * 86_400).min(rolled);
     delete_before(db, "device_samples", "device_id, field, ts", detail).await?;
-    delete_before(db, "device_hourly", "device_id, field, ts", now - HOURLY_DAYS * 86_400).await?;
+    // A longer retention set back: what was deleted stays deleted.
+    if detail_from(db).await?.is_none_or(|from| detail > from) {
+        db::set_setting(db, DETAIL_FROM, &detail.to_string()).await?;
+    }
+    delete_before(db, "device_hourly", "device_id, field, ts", now - HOURLY_DAYS.max(history_days) * 86_400).await?;
     // The readings of a zone go once its day is summed up.
     let zones_rolled = db::get_setting(db, NEXT_ZONE_DAY).await?.and_then(|v| NaiveDate::parse_from_str(&v, "%Y-%m-%d").ok()).map_or(0, |d| midnight(d, tz));
     delete_before(db, "readings", "rowid", (now - history_days * 86_400).min(zones_rolled)).await?;
     delete_before(db, "events", "rowid", now - events_days * 86_400).await?;
     sqlx::query("DELETE FROM sessions WHERE expires_at < ?").bind(now).execute(db).await?;
     Ok(())
+}
+
+/// Before it, the detail of the devices is gone (`None` before the first purge).
+pub async fn detail_from(db: &Db) -> sqlx::Result<Option<i64>> {
+    Ok(db::get_setting(db, DETAIL_FROM).await?.and_then(|v| v.parse::<i64>().ok()))
 }
 
 /// The finest summary that fits a bucket of `bucket` seconds.

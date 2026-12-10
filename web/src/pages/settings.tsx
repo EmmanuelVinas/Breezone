@@ -34,6 +34,7 @@ import { PageHeader } from "@/components/app-shell"
 import { InstallationMap } from "@/components/installation-map"
 import { InstallationDialog } from "@/components/installation-dialog"
 import { UpdateTab } from "@/components/update-tab"
+import { HistoryRetention } from "@/components/history-retention"
 import { ConfigTransfer } from "@/components/config-transfer"
 import { RoomsTab } from "@/components/rooms-tab"
 import {
@@ -1363,6 +1364,7 @@ export function SettingsPage() {
         {manage && (
           <TabsContent value="breezone" className="grid gap-6">
             <UpdateTab />
+            <HistoryRetention />
             <ConfigTransfer />
           </TabsContent>
         )}

@@ -918,6 +918,17 @@ export type UpdateView = {
   auto: boolean
 }
 
+export type Retention = { history_days: number; events_days: number }
+
+/** How long the history and the events are kept, and the size of the database (administrators). */
+export type HistoryView = Retention & {
+  /** What the environment sets. */
+  defaults: Retention
+  /** Hourly summaries kept that long; daily ones for good. */
+  hourly_days: number
+  size: { file_bytes: number; free_bytes: number; wal_bytes: number }
+}
+
 /** Only the fields given change; `null` clears. */
 export type DeviceInput = {
   name?: string | null
@@ -2187,6 +2198,9 @@ export const api = {
     request<UpdateView>("PUT", "/api/system/update/channel", { beta }),
   setUpdateAuto: (auto: boolean) =>
     request<UpdateView>("PUT", "/api/system/update/auto", { auto }),
+  history: () => request<HistoryView>("GET", "/api/system/history"),
+  setHistory: (r: Retention) =>
+    request<HistoryView>("PUT", "/api/system/history", r),
   setupStatus: () =>
     request<{ needs_setup: boolean }>("GET", "/api/setup", undefined, false),
   setup: async (username: string, password: string) => {

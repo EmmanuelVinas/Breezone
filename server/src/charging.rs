@@ -213,7 +213,8 @@ pub fn now_over(row: &ChargerPlanRow, c: &Charger, now: i64) -> Option<NowOver> 
 }
 
 /// What a charger does now: the charge asked now, else what it was told (`None`: it is left to
-/// itself, or to its own schedule).
+/// itself or to its own app). What the app of the charger was set to does not count: Breezone
+/// switches it off as soon as it drives the charger.
 pub fn plan_now(row: &ChargerPlanRow, profile: Option<&ChargeProfileRow>, c: &Charger, now: i64) -> Option<Plan> {
     if let Some(amps) = row.now_amps.filter(|_| now_over(row, c, now).is_none()) {
         let left = match (row.now_kwh, row.now_base_energy) {
@@ -221,9 +222,6 @@ pub fn plan_now(row: &ChargerPlanRow, profile: Option<&ChargeProfileRow>, c: &Ch
             _ => None,
         };
         return Some(Plan::Max { amps: amps.clamp(c.limit_min, c.limit_max.max(c.limit_min)), until: row.now_until, now: true, left_kwh: left });
-    }
-    if c.own_schedule {
-        return None;
     }
     match Mode::of_row(row) {
         // Without a profile: the charger's maximum; a profile deleted since: nothing.
@@ -286,6 +284,9 @@ pub async fn plans(state: &AppState, devices: &[DeviceView], now: i64) -> HashMa
         }
         let profile = row.profile_id.and_then(|id| profiles.get(&id));
         if let Some(plan) = plan_now(&row, profile, &c, now) {
+            if c.own_schedule || c.power_schedule {
+                take_over(state, d).await;
+            }
             let by = if row.now_amps.is_some() { None } else { row.automation_id.and_then(|id| rules.get(&id).cloned()).or_else(|| profile.map(|p| p.name.clone())) };
             out.insert(row.device_id, (plan, by));
         }
@@ -315,7 +316,7 @@ pub async fn set(state: &AppState, device_id: i64, choice: Choice, automation: O
     let profile_id = choice.profile_id.filter(|_| choice.mode == Mode::Profile);
     // During a charge now, its own schedule waits for it to be over.
     let asked_now = row.now_amps.is_some();
-    let now_timer = row.now_timer || (asked_now && choice.mode == Mode::Free);
+    let now_timer = asked_now && choice.mode == Mode::Free;
     db::set_charger_plan(&state.db, &ChargerPlanRow { mode: choice.mode.stored().map(Into::into), profile_id, automation_id: automation, solar, now_timer, ..row }).await?;
     if choice.mode == Mode::Free && !asked_now {
         own_schedule(state, device_id, true).await?;
@@ -324,19 +325,41 @@ pub async fn set(state: &AppState, device_id: i64, choice: Choice, automation: O
     Ok(())
 }
 
-/// The charge asked now is over (or called off): its own schedule and power profiles are switched
-/// on again when the charge now had switched them off. `false`: there was none.
+/// The charge asked now is over (or called off): the charger follows what it was told again. Its
+/// app is not switched on again, unless it was told to leave the charger to it. `false`: there was
+/// none.
 pub async fn end_now(state: &AppState, device_id: i64) -> crate::error::ApiResult<bool> {
-    let Some((timer, power)) = db::clear_charge_now(&state.db, device_id).await? else { return Ok(false) };
-    // The charge now is over all the same: the charger says what it does in the activity feed.
-    for (off, field, action) in [(timer, "timer", "set_timer"), (power, "power_schedule", "set_power_schedule")] {
-        if off {
-            if let Err(e) = app_setting(state, device_id, field, action, true).await {
-                tracing::warn!("charger {device_id}: {field} not switched on again: {e:?}");
-            }
+    let Some(free) = db::clear_charge_now(&state.db, device_id).await? else { return Ok(false) };
+    if free {
+        // The charge now is over all the same: the charger says what it does in the activity feed.
+        if let Err(e) = own_schedule(state, device_id, true).await {
+            tracing::warn!("charger {device_id}: its own schedule not switched on again: {e:?}");
         }
     }
     Ok(true)
+}
+
+/// Breezone drives the charger: the schedule and the power profiles of its app are switched off,
+/// whoever switched them on (the app of the charger is not to be relied on). Said in the activity
+/// feed.
+async fn take_over(state: &AppState, d: &DeviceView) {
+    let mut done = false;
+    for (field, action) in [("timer", "set_timer"), ("power_schedule", "set_power_schedule")] {
+        match app_setting(state, d.id, field, action, false).await {
+            Ok(()) => done = true,
+            Err(e) => tracing::warn!("charger {}: {field} not switched off: {e:?}", d.id),
+        }
+    }
+    if done {
+        let name = d.name.clone();
+        let text = crate::text!(
+            "{0} : programmation de son appli coupée, Breezone décide de la charge",
+            "{0}: the schedule of its app switched off, Breezone decides how it charges",
+            "{0}: programación de su app desactivada, Breezone decide la carga",
+            name
+        );
+        state.hub.log("automation", "info", None, Some("Breezone"), text, None).await;
+    }
 }
 
 /// Switches the schedule of the charger's own app on or off, when it has one.
@@ -433,11 +456,11 @@ pub async fn charge_now(state: &AppState, d: &DeviceView, input: &NowInput) -> c
     }
     let amps = c.amps(input.kw);
     let row = db::charger_plan(&state.db, d.id).await?.unwrap_or(ChargerPlanRow { device_id: d.id, ..Default::default() });
-    // Its own schedule would keep it from charging outside its hours: off until the charge is over.
+    // Its own schedule would keep it from charging outside its hours, its power profiles would
+    // hold it under their power (down to nothing): off, and they stay off.
     if c.own_schedule {
         own_schedule(state, d.id, false).await?;
     }
-    // Its power profiles would hold it under their power (down to nothing): off until it is over.
     if c.power_schedule {
         app_setting(state, d.id, "power_schedule", "set_power_schedule", false).await?;
     }
@@ -449,8 +472,8 @@ pub async fn charge_now(state: &AppState, d: &DeviceView, input: &NowInput) -> c
             now_until: input.until,
             now_kwh: input.kwh,
             now_base_energy: Some(c.session_energy),
-            now_timer: row.now_timer || c.own_schedule,
-            now_power_schedule: row.now_power_schedule || c.power_schedule,
+            now_timer: false,
+            now_power_schedule: false,
             ..row
         },
     )
@@ -506,8 +529,9 @@ mod tests {
         assert_eq!(plan_now(&max, None, &c, 0), Some(Plan::Max { amps: 32, until: None, now: false, left_kwh: None }), "no profile: the charger's maximum");
         assert_eq!(plan_now(&told("off"), None, &c, 0), Some(Plan::Off { until: None }));
         assert_eq!(plan_now(&ChargerPlanRow { device_id: 1, ..Default::default() }, None, &c, 0), None, "left alone");
-        // Its own schedule on: the automations do not drive it.
-        assert_eq!(plan_now(&told("off"), None, &Charger { own_schedule: true, ..c }, 0), None);
+        // What its app was set to does not count: Breezone switches it off.
+        assert_eq!(plan_now(&told("off"), None, &Charger { own_schedule: true, power_schedule: true, ..c }, 0), Some(Plan::Off { until: None }));
+        assert_eq!(plan_now(&told("free"), None, &Charger { own_schedule: true, ..c }, 0), None, "left to its app");
     }
 
     #[test]

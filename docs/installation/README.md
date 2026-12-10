@@ -125,7 +125,7 @@ Environment variables, all optional (see also [`.env.sample`](../../.env.sample)
 | `BREEZONE_POLL_INTERVAL_SECS` | `15` | Reading period of the Airzone WebServers |
 | `BREEZONE_DEVICE_READ_MS` | `5000` | Reading period of the other devices (Shelly…) |
 | `BREEZONE_HISTORY_INTERVAL_SECS` | `300` | One point of history every… |
-| `BREEZONE_HISTORY_RETENTION_DAYS` / `BREEZONE_EVENTS_RETENTION_DAYS` | `90` / `30` | Retention |
+| `BREEZONE_HISTORY_RETENTION_DAYS` / `BREEZONE_EVENTS_RETENTION_DAYS` | `90` / `30` | Default retention (can be changed in Settings › Breezone) |
 | `BREEZONE_ACCESS_TOKEN_TTL_SECS` / `BREEZONE_REFRESH_TOKEN_TTL_DAYS` | `900` / `60` | Token lifetimes (device sessions are sliding) |
 | `BREEZONE_JWT_SECRET` | generated in `/data/jwt.secret` | Signing secret |
 | `BREEZONE_SELF_UPDATE` | `true` | Updates installed from the web UI |

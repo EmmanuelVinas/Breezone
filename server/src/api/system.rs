@@ -109,6 +109,67 @@ pub async fn import_config(State(state): State<AppState>, AdminUser(admin): Admi
     Ok(Json(imported))
 }
 
+#[derive(serde::Serialize)]
+pub struct HistoryView {
+    #[serde(flatten)]
+    pub retention: crate::retention::Retention,
+    /// What the environment sets: the value of "by default".
+    pub defaults: crate::retention::Retention,
+    /// Hourly summaries are kept that long, or as long as the detail if longer; daily ones for good.
+    pub hourly_days: i64,
+    pub size: crate::retention::DbSize,
+}
+
+async fn history_view(state: &AppState) -> ApiResult<HistoryView> {
+    let retention = crate::retention::get(&state.db, &state.cfg).await?;
+    let defaults = crate::retention::Retention { history_days: state.cfg.history_retention_days, events_days: state.cfg.events_retention_days };
+    let size = crate::retention::db_size(&state.db, &state.cfg.data_dir.join("breezone.db")).await?;
+    Ok(HistoryView { retention, defaults, hourly_days: crate::rollup::HOURLY_DAYS.max(retention.history_days), size })
+}
+
+/// How long the history and the events are kept, and the size of the database.
+pub async fn history(State(state): State<AppState>, _admin: AdminUser) -> ApiResult<Json<HistoryView>> {
+    history_view(&state).await.map(Json)
+}
+
+/// Changes how long the history and the events are kept. A shorter time deletes the older rows at
+/// the next hourly cleanup.
+pub async fn set_history(State(state): State<AppState>, AdminUser(admin): AdminUser, Json(input): Json<crate::retention::Retention>) -> ApiResult<Json<HistoryView>> {
+    use crate::retention::{EVENTS_DAYS, HISTORY_DAYS};
+    if !HISTORY_DAYS.contains(&input.history_days) || !EVENTS_DAYS.contains(&input.events_days) {
+        return Err(ApiError::bad_request(crate::text!(
+            "L'historique se garde de {0} à {1} jours, le journal de {2} à {3} jours.",
+            "History is kept from {0} to {1} days, the log from {2} to {3} days.",
+            "El historial se guarda de {0} a {1} días, el registro de {2} a {3} días.",
+            HISTORY_DAYS.start(),
+            HISTORY_DAYS.end(),
+            EVENTS_DAYS.start(),
+            EVENTS_DAYS.end()
+        )));
+    }
+    let before = crate::retention::get(&state.db, &state.cfg).await?;
+    crate::retention::set(&state.db, &state.cfg, input).await?;
+    if before != input {
+        let _ = crate::db::insert_event(
+            &state.db,
+            "system",
+            "info",
+            None,
+            Some(&admin.username),
+            &crate::text!(
+                "Historique gardé {0} jours, journal {1} jours",
+                "History kept {0} days, log {1} days",
+                "Historial guardado {0} días, registro {1} días",
+                input.history_days,
+                input.events_days
+            ),
+            None,
+        )
+        .await;
+    }
+    history_view(&state).await.map(Json)
+}
+
 /// The last errors of the server, the newest first.
 pub async fn incidents(_admin: AdminUser) -> Json<Vec<crate::incidents::Incident>> {
     Json(crate::incidents::list())

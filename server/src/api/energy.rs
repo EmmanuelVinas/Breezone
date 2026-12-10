@@ -214,7 +214,9 @@ pub async fn days(State(state): State<AppState>, user: AuthUser, Query(q): Query
     let last = today(tz);
     let first = last - Days::new(n - 1);
     // The first day whose detail is complete: computed from it on.
-    let detail = crate::rollup::local_day(db::now() - state.cfg.history_retention_days * 86_400, tz) + Days::new(1);
+    let history_days = crate::retention::get(&state.db, &state.cfg).await?.history_days;
+    let deleted_before = crate::rollup::detail_from(&state.db).await?.unwrap_or(i64::MIN);
+    let detail = crate::rollup::local_day((db::now() - history_days * 86_400).max(deleted_before), tz) + Days::new(1);
     let computed_from = first.max(detail);
     let label = |d: NaiveDate| d.format("%Y-%m-%d").to_string();
     let kept: HashMap<String, DayEnergy> = if first < computed_from {

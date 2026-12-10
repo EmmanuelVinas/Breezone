@@ -2295,8 +2295,8 @@ const es: Record<string, string> = {
   "jusqu'à une heure": "hasta una hora",
   "jusqu'à une énergie": "hasta una energía",
   "Profils de puissance de la borne": "Perfiles de potencia del cargador",
-  "Les profils de charge de l'appli de la borne baissent sa puissance selon l'heure, jusqu'à ne plus charger : coupez-les pour que Breezone décide.":
-    "Los perfiles de carga de la app del cargador bajan su potencia según la hora, hasta no cargar: desactívelos para que decida Breezone.",
+  "Les profils de charge de l'appli de la borne baissent sa puissance selon l'heure, jusqu'à ne plus charger. Breezone les coupe dès qu'il pilote la borne ; les allumer ici laisse la borne à son appli.":
+    "Los perfiles de carga de la app del cargador bajan su potencia según la hora, hasta no cargar. Breezone los desactiva en cuanto pilota el cargador; activarlos aquí deja el cargador a su app.",
   "Les profils de puissance de son appli sont actifs":
     "Los perfiles de potencia de su app están activados",
   "Ils baissent sa puissance selon l'heure, jusqu'à ne plus charger : Breezone les coupe le temps de cette charge, puis les rallume.":
@@ -2389,10 +2389,10 @@ const es: Record<string, string> = {
     "Ninguna automatización controla el cargador: carga cuando el coche está conectado.",
   "L'appli de la borne décide des heures de charge":
     "La app del cargador decide las horas de carga",
-  "{rules} ne s'appliquent pas à cette borne. Coupez « Minuterie de la borne » dans les réglages.":
-    "{rules} no se aplican a este cargador. Desactive «Temporizador del cargador» en los ajustes.",
-  "Coupez « Minuterie de la borne » dans les réglages pour que les automatismes de Breezone décident.":
-    "Desactive «Temporizador del cargador» en los ajustes para que decidan las automatizaciones de Breezone.",
+  "{rules} la couperont dès qu'ils piloteront la borne : Breezone décidera alors.":
+    "{rules} lo desactivarán en cuanto piloten el cargador: entonces decidirá Breezone.",
+  "Un automatisme ou une charge immédiate la coupe : Breezone décide alors.":
+    "Una automatización o una carga inmediata lo desactiva: entonces decide Breezone.",
   "Sans interruption : passe avant les automatismes et le surplus solaire.":
     "Sin interrupción: pasa antes que las automatizaciones y el excedente solar.",
   "Revenir aux automatismes": "Volver a las automatizaciones",
@@ -2429,8 +2429,8 @@ const es: Record<string, string> = {
   "Ce que la borne peut tirer au plus. Quand elle charge, ce sont les automatismes qui le disent.":
     "Lo que el cargador puede tomar como máximo. Cuándo carga lo dicen las automatizaciones.",
   "Nouvel automatisme :": "Nueva automatización:",
-  "Les charges programmées dans l'appli de la borne : coupez-la pour que seuls les automatismes de Breezone décident. Un mode éco de son appli peut aussi retenir la charge : il ne se coupe que dans l'appli.":
-    "Las cargas programadas en la app del cargador: desactívelo para que solo decidan las automatizaciones de Breezone. Un modo eco de su app también puede retener la carga: solo se desactiva en la app.",
+  "Les charges programmées dans l'appli de la borne. Breezone la coupe dès qu'il pilote la borne ; l'allumer ici laisse la borne à son appli. Un mode éco de son appli peut aussi retenir la charge : il ne se coupe que dans l'appli.":
+    "Las cargas programadas en la app del cargador. Breezone lo desactiva en cuanto pilota el cargador; activarlo aquí deja el cargador a su app. Un modo eco de su app también puede retener la carga: solo se desactiva en la app.",
   "Automatisme supprimé": "Automatización eliminada",
   "Pendant les heures creuses du tarif, la borne charge (jusqu'à la puissance d'un profil, ou à son maximum) ; en heures pleines, elle ne charge pas.":
     "Durante las horas valle de la tarifa, el cargador carga (hasta la potencia de un perfil, o a su máximo); en horas punta, no carga.",

@@ -295,11 +295,11 @@ export function ProfileCard({
             <div className="text-xs text-muted-foreground">
               {view.automations.length
                 ? t(
-                    "{rules} ne s'appliquent pas à cette borne. Coupez « Minuterie de la borne » dans les réglages.",
+                    "{rules} la couperont dès qu'ils piloteront la borne : Breezone décidera alors.",
                     { rules: view.automations.map((a) => a.name).join(", ") }
                   )
                 : t(
-                    "Coupez « Minuterie de la borne » dans les réglages pour que les automatismes de Breezone décident."
+                    "Un automatisme ou une charge immédiate la coupe : Breezone décide alors."
                   )}
             </div>
           </div>

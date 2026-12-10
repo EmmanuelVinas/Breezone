@@ -389,11 +389,23 @@ async fn a_charger_follows_its_profile_and_charges_now() {
     let (_, list) = call(&admin, "GET", "/api/charging/profiles", None).await;
     let seven = list.as_array().unwrap().iter().find(|p| p["id"] == profile).unwrap();
     assert_eq!(seven["automations"][0]["name"], "Nuit", "{list}");
-    // Its own app decides: the automation does not apply.
-    charger.lock().unwrap()["Timer"] = json!(1);
+    // The schedule and the power profiles of its app switched on there (2026-12-10): Breezone
+    // drives it all the same, and switches them off again.
+    {
+        let mut c = charger.lock().unwrap();
+        c["Timer"] = json!(1);
+        c["DynamicPowerMode"] = json!(0);
+    }
     state.drivers.poll(1).await;
     let (_, v) = call(&admin, "POST", &format!("/api/automations/{rule_id}/run"), None).await;
-    assert!(v["results"][0]["ok"] == false && v.to_string().contains("appli de la borne"), "{v}");
+    assert_eq!(v["results"][0]["ok"], true, "{v}");
+    look(breezone_server::db::now() + 3600).await;
+    {
+        let c = charger.lock().unwrap();
+        assert_eq!((c["Timer"].as_i64(), c["DynamicPowerMode"].as_i64()), (Some(0), Some(1)), "{c}");
+    }
+    let (_, v) = call(&admin, "GET", &path, None).await;
+    assert_eq!((v["mode"].as_str(), v["own_schedule"].as_bool()), (Some("profile"), Some(false)), "{v}");
 
     // Deleted: the charger is left alone.
     assert_eq!(call(&admin, "DELETE", &format!("/api/charging/profiles/{profile}"), None).await.0, StatusCode::NO_CONTENT);

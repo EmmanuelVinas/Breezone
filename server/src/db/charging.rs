@@ -69,9 +69,10 @@ pub struct ChargerPlanRow {
     pub now_until: Option<i64>,
     pub now_kwh: Option<f64>,
     pub now_base_energy: Option<f64>,
-    /// The charge now switched the charger's own schedule off: on again when it is over.
+    /// Told, during the charge now, to leave the charger to its app: its schedule is switched on
+    /// once the charge now is over.
     pub now_timer: bool,
-    /// The charge now switched the charger's power profiles off: on again when it is over.
+    /// No longer used (Breezone no longer switches the power profiles of the app on again).
     pub now_power_schedule: bool,
 }
 
@@ -119,13 +120,13 @@ pub async fn set_charger_plan(db: &Db, p: &ChargerPlanRow) -> sqlx::Result<()> {
 }
 
 /// The charge asked now is over (or called off): the charger follows what it followed again.
-/// What it had switched off, to be switched on again: its timer, its power profiles (`None`: there
-/// was none).
-pub async fn clear_charge_now(db: &Db, device_id: i64) -> sqlx::Result<Option<(bool, bool)>> {
+/// Whether it was told, during the charge now, to leave the charger to its app (`None`: there was
+/// none).
+pub async fn clear_charge_now(db: &Db, device_id: i64) -> sqlx::Result<Option<bool>> {
     let mut tx = db.begin().await?;
-    let off: Option<(bool, bool)> =
-        sqlx::query_as("SELECT now_timer, now_power_schedule FROM charger_plans WHERE device_id = ? AND now_amps IS NOT NULL").bind(device_id).fetch_optional(&mut *tx).await?;
-    if off.is_some() {
+    let free: Option<bool> =
+        sqlx::query_scalar("SELECT now_timer FROM charger_plans WHERE device_id = ? AND now_amps IS NOT NULL").bind(device_id).fetch_optional(&mut *tx).await?;
+    if free.is_some() {
         sqlx::query(
             "UPDATE charger_plans SET now_amps = NULL, now_kw = NULL, now_until = NULL, now_kwh = NULL, now_base_energy = NULL, now_timer = 0, now_power_schedule = 0, \
              updated_at = ? WHERE device_id = ?",
@@ -136,17 +137,5 @@ pub async fn clear_charge_now(db: &Db, device_id: i64) -> sqlx::Result<Option<(b
         .await?;
     }
     tx.commit().await?;
-    Ok(off)
-}
-
-/// Its timer switched by hand during a charge now: it is no longer switched on again after.
-pub async fn forget_now_timer(db: &Db, device_id: i64) -> sqlx::Result<()> {
-    sqlx::query("UPDATE charger_plans SET now_timer = 0 WHERE device_id = ?").bind(device_id).execute(db).await?;
-    Ok(())
-}
-
-/// Its power profiles switched by hand during a charge now: no longer switched on again after.
-pub async fn forget_now_power_schedule(db: &Db, device_id: i64) -> sqlx::Result<()> {
-    sqlx::query("UPDATE charger_plans SET now_power_schedule = 0 WHERE device_id = ?").bind(device_id).execute(db).await?;
-    Ok(())
+    Ok(free)
 }

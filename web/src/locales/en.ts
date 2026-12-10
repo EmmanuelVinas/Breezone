@@ -2267,8 +2267,8 @@ const en: Record<string, string> = {
   "jusqu'à une heure": "until a time",
   "jusqu'à une énergie": "until some energy",
   "Profils de puissance de la borne": "Power profiles of the charger",
-  "Les profils de charge de l'appli de la borne baissent sa puissance selon l'heure, jusqu'à ne plus charger : coupez-les pour que Breezone décide.":
-    "The charging profiles of the charger's app lower its power by the hour, down to no charge: switch them off so that Breezone decides.",
+  "Les profils de charge de l'appli de la borne baissent sa puissance selon l'heure, jusqu'à ne plus charger. Breezone les coupe dès qu'il pilote la borne ; les allumer ici laisse la borne à son appli.":
+    "The charging profiles of the charger's app lower its power by the hour, down to no charge. Breezone switches them off as soon as it drives the charger; switching them on here leaves the charger to its app.",
   "Les profils de puissance de son appli sont actifs":
     "The power profiles of its app are on",
   "Ils baissent sa puissance selon l'heure, jusqu'à ne plus charger : Breezone les coupe le temps de cette charge, puis les rallume.":
@@ -2360,10 +2360,10 @@ const en: Record<string, string> = {
     "No automation drives the charger: it charges when the car is plugged in.",
   "L'appli de la borne décide des heures de charge":
     "The app of the charger decides when it charges",
-  "{rules} ne s'appliquent pas à cette borne. Coupez « Minuterie de la borne » dans les réglages.":
-    "{rules} do not apply to this charger. Switch off “Charger timer” in the settings.",
-  "Coupez « Minuterie de la borne » dans les réglages pour que les automatismes de Breezone décident.":
-    "Switch off “Charger timer” in the settings so that the automations of Breezone decide.",
+  "{rules} la couperont dès qu'ils piloteront la borne : Breezone décidera alors.":
+    "{rules} will switch it off as soon as they drive the charger: Breezone then decides.",
+  "Un automatisme ou une charge immédiate la coupe : Breezone décide alors.":
+    "An automation or a charge now switches it off: Breezone then decides.",
   "Sans interruption : passe avant les automatismes et le surplus solaire.":
     "Without a break: comes before the automations and the solar surplus.",
   "Revenir aux automatismes": "Back to the automations",
@@ -2400,8 +2400,8 @@ const en: Record<string, string> = {
   "Ce que la borne peut tirer au plus. Quand elle charge, ce sont les automatismes qui le disent.":
     "What the charger may draw at most. When it charges is up to the automations.",
   "Nouvel automatisme :": "New automation:",
-  "Les charges programmées dans l'appli de la borne : coupez-la pour que seuls les automatismes de Breezone décident. Un mode éco de son appli peut aussi retenir la charge : il ne se coupe que dans l'appli.":
-    "The charges scheduled in the app of the charger: switch it off so that only the automations of Breezone decide. An eco mode of its app may hold the charge back too: it is switched off in the app only.",
+  "Les charges programmées dans l'appli de la borne. Breezone la coupe dès qu'il pilote la borne ; l'allumer ici laisse la borne à son appli. Un mode éco de son appli peut aussi retenir la charge : il ne se coupe que dans l'appli.":
+    "The charges scheduled in the app of the charger. Breezone switches it off as soon as it drives the charger; switching it on here leaves the charger to its app. An eco mode of its app may hold the charge back too: it is switched off in the app only.",
   "Automatisme supprimé": "Automation deleted",
   "Pendant les heures creuses du tarif, la borne charge (jusqu'à la puissance d'un profil, ou à son maximum) ; en heures pleines, elle ne charge pas.":
     "During the off-peak hours of the tariff, the charger charges (up to the power of a profile, or at its maximum); during the peak hours, it does not.",

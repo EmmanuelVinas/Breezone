@@ -42,6 +42,7 @@ pub mod mock_devices;
 pub mod modules;
 pub mod node_devices;
 pub mod price;
+pub mod retention;
 pub mod rollup;
 pub mod routines;
 pub mod services;
