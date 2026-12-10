@@ -2378,7 +2378,6 @@ const es: Record<string, string> = {
   "{value} restants": "{value} restantes",
   "{value} demain": "{value} mañana",
   Licences: "Licencias",
-  "Données météo : Open-Meteo.com": "Datos meteorológicos: Open-Meteo.com",
   "La production solaire prévue selon la météo : maintenant, aujourd'hui, ce qui reste à produire et demain. Sans compte : seules la position de la ville et la description des panneaux sont envoyées.":
     "La producción solar prevista según el tiempo: ahora, hoy, lo que queda por producir y mañana. Sin cuenta: solo se envían la posición de la ciudad y la descripción de los paneles.",
   "Donnez la puissance crête des panneaux (en kWc, sur la facture de l'installateur), leur inclinaison et leur orientation.":
@@ -3181,6 +3180,13 @@ const es: Record<string, string> = {
   "{n} prises et relais": "{n} enchufes y relés",
   "{n} télécommande": "{n} mando",
   "{n} télécommandes": "{n} mandos",
+  "Météo (Open-Meteo)": "Tiempo (Open-Meteo)",
+  "Données météo : {source}": "Datos meteorológicos: {source}",
+  "Source principale": "Fuente principal",
+  "En relève (quand la principale ne répond pas)":
+    "De respaldo (cuando la principal no responde)",
+  "Une seule source principale : en choisir une autre fait passer celle-ci en relève. Les sources en relève ne sont interrogées que si la principale ne répond pas.":
+    "Una sola fuente principal: elegir otra pasa esta a respaldo. Las fuentes de respaldo solo se consultan si la principal no responde.",
 }
 
 export default es

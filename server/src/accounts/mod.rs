@@ -53,8 +53,19 @@ pub fn is_service_only(kind: &str) -> bool {
     crate::modules::manifest(kind).is_some_and(|m| m.has(Role::Service) && !m.has(Role::Account))
 }
 
-/// The weather: a linked service without credentials.
-pub const WEATHER: &str = "weather";
+/// A service that gives the weather: switching it on or off, or testing it, reads the weather again.
+pub fn gives_weather(kind: &str) -> bool {
+    crate::modules::manifest(kind).is_some_and(|m| m.provides.services.iter().any(|s| s.starts_with("weather.")))
+}
+
+/// A contract that several modules answer, as an account shows it: is it the main one or in relief.
+#[derive(Debug, Serialize)]
+pub struct SharedService {
+    /// "weather.forecast@1.0"
+    pub contract: String,
+    pub label: crate::traits::Label,
+    pub primary: bool,
+}
 
 /// An account as Settings › Accounts shows it: never its secrets.
 #[derive(Debug, Serialize)]
@@ -75,13 +86,26 @@ pub struct AccountView {
     pub expires_at: Option<i64>,
     /// What is not secret: an e-mail, a client id, a meter number, a summary of what it reaches.
     pub config: Value,
+    /// The contracts it answers with other modules: the main one, or in relief.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub services: Vec<SharedService>,
 }
 
 pub async fn list(state: &AppState) -> ApiResult<Vec<AccountView>> {
     let rows = db::list_accounts(&state.db).await?;
+    let mut shared = std::collections::HashMap::new();
+    for kind in kinds() {
+        let list: Vec<SharedService> = crate::modules::shared_services(&state.db, kind)
+            .await
+            .into_iter()
+            .filter_map(|(contract, primary)| Some(SharedService { label: crate::services::by_id(&contract)?.label.clone(), contract, primary }))
+            .collect();
+        shared.insert(kind, list);
+    }
     Ok(kinds()
         .into_iter()
-        .map(|kind| match rows.iter().find(|r| r.kind == kind) {
+        .map(|kind| (kind, shared.remove(kind).unwrap_or_default()))
+        .map(|(kind, services)| match rows.iter().find(|r| r.kind == kind) {
             Some(r) => AccountView {
                 kind,
                 connected: r.secret.is_some() || is_service_only(kind),
@@ -92,6 +116,7 @@ pub async fn list(state: &AppState) -> ApiResult<Vec<AccountView>> {
                 last_ok: r.last_ok,
                 expires_at: r.expires_at,
                 config: serde_json::from_str(&r.config).unwrap_or_else(|_| json!({})),
+                services,
             },
             None => AccountView {
                 kind,
@@ -103,6 +128,7 @@ pub async fn list(state: &AppState) -> ApiResult<Vec<AccountView>> {
                 last_ok: None,
                 expires_at: None,
                 config: json!({}),
+                services,
             },
         })
         .collect())

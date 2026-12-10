@@ -361,6 +361,8 @@ data class WeatherReport(
     val todayMin: Double? = null,
     val todayMax: Double? = null,
     val hours: List<WeatherHour> = emptyList(),
+    /** Who the forecast comes from, credited under it. */
+    val credit: String? = null,
 )
 
 @Serializable

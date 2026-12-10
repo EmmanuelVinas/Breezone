@@ -32,7 +32,10 @@ pub fn now_of(data: &Value) -> Value {
     let cur = &data["current"];
     let daily = |key: &str, i: usize| data["daily"][key].get(i).cloned().unwrap_or(Value::Null);
     let code = |v: Value| v.as_f64().map_or(Value::Null, |c| json!(c as i64));
+    // Open-Meteo asks to be credited under its forecasts.
     let mut out = Map::new();
+    out.insert("credit".into(), json!("Open-Meteo.com"));
+    out.insert("credit_url".into(), json!("https://open-meteo.com"));
     for (name, value) in [
         ("temperature", cur["temperature_2m"].clone()),
         ("apparent", cur["apparent_temperature"].clone()),
@@ -233,7 +236,7 @@ mod tests {
         testing::reset();
         testing::answer_json("GET", "api.open-meteo.com/v1/forecast", &json!({"current": {"temperature_2m": 3.5}, "hourly": {"time": []}, "daily": {}}));
         testing::answer("GET", "meteoalarm-legacy-atom-france", 200, b"<feed></feed>".to_vec());
-        assert_eq!(Weather::query("weather.forecast@1", "now", json!({"lat": 45.9, "lon": 6.1})).unwrap(), json!({"temperature": 3.5}));
+        assert_eq!(Weather::query("weather.forecast@1", "now", json!({"lat": 45.9, "lon": 6.1})).unwrap()["temperature"], json!(3.5));
         assert!(testing::requests()[0].contains("latitude=45.9&longitude=6.1"));
         assert_eq!(Weather::query("weather.warnings@1", "current", json!({"country": "fr", "area": "Haute-Savoie"})).unwrap()["level"], 0);
         assert!(matches!(Weather::query("weather.warnings@1", "current", json!({"country": "US", "area": "x"})), Err(Error::Unsupported(_))));

@@ -1719,6 +1719,8 @@ export type AccountView = {
     declination?: number
     azimuth?: number
   }
+  /** The contracts other modules answer too (the forecast): the main one, or in relief. */
+  services?: { contract: string; label: TraitLabel; primary: boolean }[]
 }
 
 /** A day as Enedis measured it (Linky), with its cost at the tariff. */
@@ -2028,6 +2030,12 @@ export const api = {
     request<AccountView>("POST", `/api/accounts/${kind}/test`),
   setAccountEnabled: (kind: AccountKind, enabled: boolean) =>
     request<AccountView>("PUT", `/api/accounts/${kind}/enabled`, { enabled }),
+  /** Makes a service the main one for a contract, or puts it in relief. */
+  setAccountPrimary: (kind: AccountKind, contract: string, primary: boolean) =>
+    request<AccountView>("PUT", `/api/accounts/${kind}/primary`, {
+      contract,
+      primary,
+    }),
   deleteAccount: (kind: AccountKind) =>
     request<void>("DELETE", `/api/accounts/${kind}`),
   /** The energy of a local day; its cost at the prices of `installationId` (the home by default). */

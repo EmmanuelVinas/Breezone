@@ -2352,7 +2352,6 @@ const en: Record<string, string> = {
   "{value} restants": "{value} to come",
   "{value} demain": "{value} tomorrow",
   Licences: "Licenses",
-  "Données météo : Open-Meteo.com": "Weather data: Open-Meteo.com",
   "La production solaire prévue selon la météo : maintenant, aujourd'hui, ce qui reste à produire et demain. Sans compte : seules la position de la ville et la description des panneaux sont envoyées.":
     "The solar production expected from the weather: now, today, what is still to come and tomorrow. No account: only the position of the city and the description of the panels are sent.",
   "Donnez la puissance crête des panneaux (en kWc, sur la facture de l'installateur), leur inclinaison et leur orientation.":
@@ -3149,6 +3148,13 @@ const en: Record<string, string> = {
   "{n} prises et relais": "{n} plugs and relays",
   "{n} télécommande": "{n} remote",
   "{n} télécommandes": "{n} remotes",
+  "Météo (Open-Meteo)": "Weather (Open-Meteo)",
+  "Données météo : {source}": "Weather data: {source}",
+  "Source principale": "Main source",
+  "En relève (quand la principale ne répond pas)":
+    "Backup (when the main one does not answer)",
+  "Une seule source principale : en choisir une autre fait passer celle-ci en relève. Les sources en relève ne sont interrogées que si la principale ne répond pas.":
+    "One main source: choosing another one makes this one a backup. The backups are only asked when the main one does not answer.",
 }
 
 export default en

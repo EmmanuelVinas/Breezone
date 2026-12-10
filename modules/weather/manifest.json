@@ -1,6 +1,6 @@
 {
   "id": "weather",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": {"fr": "Météo (Open-Meteo, MeteoAlarm)", "en": "Weather (Open-Meteo, MeteoAlarm)", "es": "Tiempo (Open-Meteo, MeteoAlarm)"},
   "roles": ["service"],
   "requires": {"api": "^1.0"},

@@ -327,7 +327,7 @@ serveur qui a une ville.
 
 | Méthode | Chemin | Description |
 |---------|--------|-------------|
-| GET 🔒 | `/api/weather?installation_id=` | `{weather:{place, temperature, apparent, humidity, code, precipitation, wind, today_min, today_max, tomorrow_min, tomorrow_max, tomorrow_code, hours:[{ts, temperature, code, precipitation_probability}], read_at, vigilance:{level, events, area} \| null} \| null, sun:{sunrise, sunset} \| null}` (`code` : code météo OMM ; `vigilance.level` : 0 vert … 3 rouge). `online` : faux quand ce serveur ne lit pas la météo (`BREEZONE_WEATHER`, coupée par défaut dans un build de développement) |
+| GET 🔒 | `/api/weather?installation_id=` | `{weather:{place, temperature, apparent, humidity, code, precipitation, wind, today_min, today_max, tomorrow_min, tomorrow_max, tomorrow_code, hours:[{ts, temperature, code, precipitation_probability}], read_at, vigilance:{level, events, area} \| null, credit, credit_url} \| null, sun:{sunrise, sunset} \| null}` (`code` : code météo OMM ; `vigilance.level` : 0 vert … 3 rouge ; `credit` et `credit_url` : la source qui a donné les prévisions, à citer). `online` : faux quand ce serveur ne lit pas la météo (`BREEZONE_WEATHER`, coupée par défaut dans un build de développement) |
 | GET 🔒 | `/api/weather/history?hours=24&installation_id=` | `[[ts, °C]]` : température extérieure de l'installation (un point par 30 min, par jour au-delà d'un mois) |
 | PUT 👑 | `/api/weather/place` | `{place}` : la ville de la première installation de ce serveur (préférer la ville de chaque installation, `PUT /api/installations/{id}`) |
 
@@ -739,7 +739,7 @@ marge, aussi longtemps que `for_minutes`. Les étapes de « alors » encore en c
 `Measure` : `{kind:"energy", flow:"export"|"import"|"solar"|"home"}` (W ; `export` = puissance
 injectée au réseau) | `{kind:"device", device_id, field}` | `{kind:"outdoor"}` |
 `{kind:"weather", field:"precipitation"|"wind"|"rain_next_hour"|"humidity"|"tomorrow_min"|"tomorrow_max"|"vigilance"}`
-(mm, km/h, %, %, °C ; relevé Open-Meteo de moins de 3 h ; `humidity` : humidité extérieure) |
+(mm, km/h, %, %, °C ; relevé météo de moins de 3 h ; `humidity` : humidité extérieure) |
 `{kind:"price"}` (le prix de l'électricité maintenant, par kWh, d'après le tarif ; aucune valeur sans
 tarif) | `{kind:"module", module, field}` (un nombre qu'un module dit) | `{kind:"tempo", day:"today"|"tomorrow"}` (couleur Tempo : 1 bleu, 2 blanc, 3 rouge ; aucune
 valeur tant qu'elle n'est pas annoncée : « demain rouge » = `tomorrow` `above` 2). La
@@ -848,12 +848,15 @@ Un compte relie Breezone à un service en ligne, toujours en plus de ce qu'il li
 secrets (mot de passe, secret client, jetons) sont chiffrés avec la clé du serveur et ne sont
 jamais renvoyés. Types : `airzone` (Airzone Cloud, connecté depuis le module Airzone, voir plus
 bas), `rte` (couleur Tempo officielle), `linky` (Conso API, ce qu'Enedis a mesuré), `netatmo`
-(Legrand Home + Control), `ezviz` (caméras et sonnettes, compte de l'application EZVIZ), et le service `weather` (Open-Meteo, MeteoAlarm : sans identifiants,
-toujours `connected`, `service: true`).
+(Legrand Home + Control), `ezviz` (caméras et sonnettes, compte de l'application EZVIZ), et les services `weather` (Open-Meteo, MeteoAlarm) et `met` (Met.no) : sans identifiants,
+toujours `connected`, `service: true`.
+
+Quand plusieurs modules donnent un même service (les prévisions météo), l'un est la source principale et les autres sont en relève :
+ils ne sont interrogés que si la principale ne répond pas. Leur vue a alors `services: [{contract, label, primary}]`.
 
 Chacun se désactive sans être oublié : ce qui s'en sert fait comme s'il n'était pas là (Tempo par
-le relais public, le module Netatmo arrêté, plus de synchronisation Airzone, plus de météo :
-`/api/weather` répond `online: false`).
+le relais public, le module Netatmo arrêté, plus de synchronisation Airzone ; plus de météo quand
+aucun service de prévisions n'est actif : `/api/weather` répond `online: false`).
 
 | Méthode | Chemin | Description |
 |---------|--------|-------------|
@@ -861,7 +864,8 @@ le relais public, le module Netatmo arrêté, plus de synchronisation Airzone, p
 | PUT 👑 | `/api/accounts/{kind}` | Connecte après vérification par son module (`400` si le service refuse ce qui a été saisi, `502` s'il ne répond pas ; rien n'est gardé) : `rte` `{client_id, client_secret}` ; `linky` `{token, prm}` (lit l'année passée) ; `netatmo` `{client_id, client_secret, refresh_token}` (jeton du « Token generator », droits `read_magellan write_magellan` ; Breezone garde le nouveau refresh token donné à chaque renouvellement) ; `ezviz` `{account, password, code?, image_code?}` (le MD5 du mot de passe est gardé ; un compte à double authentification répond d'abord `400` après avoir fait envoyer un code, à redonner dans `code` ; `image_code` : code de vérification des caméras, pour leurs images chiffrées) ; `forecast_solar` `{kwp, declination?, azimuth?, api_key?}` (les panneaux, une clé facultative ; la prévision est demandée une fois pour vérifier, à la position de la ville de l'installation, et le module Forecast.Solar est ajouté ou réglé de nouveau) |
 | POST 👑 | `/api/accounts/{kind}/test` | Utilise le compte une fois de plus → la vue, avec son état et sa dernière erreur |
 | PUT 👑 | `/api/accounts/{kind}/enabled` | `{enabled}` : l'active ou le désactive → la vue |
-| DELETE 👑 | `/api/accounts/{kind}` | Oublie le compte (`airzone` : comme `DELETE /api/cloud` ; `weather` : `400`, il se désactive ; `forecast_solar` : son module est retiré avec lui) |
+| PUT 👑 | `/api/accounts/{kind}/primary` | `{contract, primary}` : en fait la source principale du contrat (l'ancienne passe en relève) ou le met en relève (le suivant devient la source principale) → la vue ; `404` si aucun autre module ne donne ce contrat |
+| DELETE 👑 | `/api/accounts/{kind}` | Oublie le compte (`airzone` : comme `DELETE /api/cloud` ; un service sans identifiants (`weather`, `met`) : `400`, il se désactive ; `forecast_solar` : son module est retiré avec lui) |
 | GET 🔒 | `/api/energy/linky?days=30&installation_id=` | `{prm, days: [{day, consumption, production, cost, estimated, measured}]}` (kWh) : `cost` au tarif de l'installation, chaque demi-heure à son prix quand la courbe est connue (`estimated` sinon : le total du jour au prix de midi) ; `measured`, ce que les modules ont mesuré tiré du réseau ce jour-là. Pour ceux qui voient l'énergie. Une installation qu'un autre serveur partage : ses relevés sont demandés à ce serveur (partie `accounts`), `prm` n'en donne que les 4 derniers chiffres et `role` vaut `none` ; rien (`prm: null`) s'il ne les partage pas |
 
 Avec un compte `netatmo`, le module `netatmo` (« Netatmo · Legrand », cloud) est ajouté seul aux

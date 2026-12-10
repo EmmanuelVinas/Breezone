@@ -101,6 +101,6 @@ fun WeatherCard(view: WeatherView?, modifier: Modifier = Modifier) {
                 }
             }
         }
-        Text(stringResource(Res.string.weather_source), fontSize = 10.sp, color = Fz.colors.muted, modifier = Modifier.align(Alignment.End))
+        w.credit?.let { Text(stringResource(Res.string.weather_source, it), fontSize = 10.sp, color = Fz.colors.muted, modifier = Modifier.align(Alignment.End)) }
     }
 }

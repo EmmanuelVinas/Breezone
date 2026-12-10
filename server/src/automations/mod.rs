@@ -1425,6 +1425,8 @@ mod tests {
             hours: vec![hour(c.now - 1800, 10.0), hour(c.now + 1800, 80.0), hour(c.now + 7200, 100.0)],
             read_at: c.now - 600,
             vigilance: None,
+            credit: None,
+            credit_url: None,
         });
         assert_eq!(c.read(&rain), Some(80.0), "the hour under way and the next one");
         assert_eq!(c.read(&Measure::Weather { field: WeatherField::TomorrowMin }), Some(-2.0));
@@ -1644,6 +1646,8 @@ mod tests {
             hours: vec![],
             read_at: w.now,
             vigilance: Some(crate::weather::Vigilance { level: 2, events: vec!["wind".into()], area: "Haute-Garonne".into() }),
+            credit: None,
+            credit_url: None,
         });
         assert_eq!(w.reason(&orange).fr, "Vigilance météo : orange (wind)");
 
@@ -1712,6 +1716,8 @@ mod tests {
             hours: vec![],
             read_at: 0,
             vigilance: None,
+            credit: None,
+            credit_url: None,
         };
         let mut c = ctx(0, 0.0, 20.0);
         // The home (installation 1) in Toulouse, installation 2 in Lille.

@@ -610,7 +610,7 @@
     <string name="weather_snow">Nieve</string>
     <string name="weather_storm">Tormenta</string>
     <string name="weather_max_min">%1$s · máx. %2$s · mín. %3$s</string>
-    <string name="weather_source">Datos meteorológicos: Open-Meteo.com</string>
+    <string name="weather_source">Datos meteorológicos: %1$s</string>
     <string name="automations_title">Automatismos</string>
     <string name="automations_home">Estoy en casa</string>
     <string name="automations_paused">Pausa de vacaciones: ningún automatismo se activa.</string>

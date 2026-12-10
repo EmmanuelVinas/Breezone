@@ -351,7 +351,7 @@ internal object DemoModules {
         return WeatherView(
             weather = WeatherReport(
                 place = "Annecy", temperature = temp(t), apparent = r1(temp(t) - 1.5), code = 2, wind = 11.0,
-                todayMin = 6.0, todayMax = 16.0,
+                todayMin = 6.0, todayMax = 16.0, credit = "Open-Meteo.com",
                 hours = (1..12).map { i ->
                     val ts = t - t % 3600 + i * 3600L
                     WeatherHour(ts, temp(ts), if (i in 5..7) 3 else if (i > 9) 61 else 1, if (i > 9) 60.0 else 5.0)

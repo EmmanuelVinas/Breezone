@@ -168,6 +168,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/accounts/{kind}", put(linked::connect).delete(linked::delete))
         .route("/api/accounts/{kind}/test", post(linked::test))
         .route("/api/accounts/{kind}/enabled", put(linked::set_enabled))
+        .route("/api/accounts/{kind}/primary", put(linked::set_primary))
         .route("/api/energy/linky", get(linked::linky))
         .route("/api/energy/linky/read", post(linked::linky_read))
         .route("/api/energy/linky/csv", post(linked::linky_csv).layer(axum::extract::DefaultBodyLimit::max(linked::CSV_MAX_BYTES)))

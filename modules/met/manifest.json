@@ -1,0 +1,14 @@
+{
+  "id": "met",
+  "version": "1.0.0-beta.1",
+  "name": {"fr": "Météo (Met.no)", "en": "Weather (Met.no)", "es": "Tiempo (Met.no)"},
+  "description": {
+    "fr": "Les prévisions de l'institut météorologique norvégien, pour le monde entier, sans compte : seules les coordonnées de la ville sont envoyées. Données MET Norway (CC BY 4.0).",
+    "en": "The forecast of the Norwegian Meteorological Institute, worldwide, without an account: only the coordinates of the city are sent. Data from MET Norway (CC BY 4.0).",
+    "es": "La previsión del instituto meteorológico noruego, para todo el mundo, sin cuenta: solo se envían las coordenadas de la ciudad. Datos de MET Norway (CC BY 4.0)."
+  },
+  "roles": ["service"],
+  "requires": {"api": "^1.0"},
+  "provides": {"services": ["weather.forecast@1.0"]},
+  "permissions": {"network": {"lan": false, "hosts": ["api.met.no"]}}
+}
