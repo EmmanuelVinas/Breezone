@@ -1,8 +1,8 @@
 [package]
 name = "breezone-module-tuya"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 edition.workspace = true
-description = "Tuya, Smart Life and their many brands, through Tuya's cloud"
+description = "Tuya, Smart Life and their many brands, through Tuya's cloud and on the local network"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -11,3 +11,5 @@ crate-type = ["cdylib", "rlib"]
 breezone-module-sdk = { path = "../sdk" }
 hmac = "0.13.0"
 sha2 = "0.11.1"
+aes = "0.9.4"
+getrandom = "0.4.3"

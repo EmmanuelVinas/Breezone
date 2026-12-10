@@ -158,7 +158,9 @@ fn cloud(accounts: Vec<(&'static str, &'static str, Account)>) -> Posted {
         for (d, sp) in account.devices {
             let id = d["id"].as_str().unwrap().to_string();
             let sp = sp.clone();
+            let numbered = sp.clone();
             testing::respond("GET", &format!("/v1.0/devices/{id}/specifications"), move |_, _| answer(200, ok(sp.clone())));
+            testing::respond("GET", &format!("/v1.1/devices/{id}/specifications"), move |_, _| answer(200, ok(numbered.clone())));
             let posted = posted.clone();
             let s = signer.clone();
             let path = format!("/v1.0/devices/{id}/commands");
@@ -361,4 +363,290 @@ fn a_new_device_comes_at_the_next_reading() {
     cloud(vec![("abc", "s3cret", account)]);
     let read = t.read().unwrap();
     assert!(read.iter().any(|(r, _)| r == "away1"), "read before described: Breezone describes the source again");
+}
+
+// The local network.
+
+use local::Version;
+
+const KEY: &str = "0123456789abcdef";
+const PLUG_IP: [u8; 4] = [192, 168, 1, 50];
+const BULB_IP: [u8; 4] = [192, 168, 1, 51];
+
+/// A specification whose codes carry the numbers of their data points (version 1.1).
+fn numbered(entries: &[(&str, &str, Value, u32)]) -> Value {
+    let list: Vec<Value> = entries.iter().map(|(code, kind, values, dp)| json!({"code": code, "type": kind, "values": values.to_string(), "dp_id": dp})).collect();
+    json!({"category": "x", "functions": list, "status": list})
+}
+
+/// A plug and a bulb with their local keys, and a plug never heard on the local network.
+fn lan_home() -> Account {
+    let int = |min: i64, max: i64, scale: i64| json!({"min": min, "max": max, "scale": scale, "step": 1});
+    Account {
+        uid: "eu1700000000lan",
+        devices: vec![
+            (
+                json!({"id": "lp1", "name": "Bouilloire", "category": "cz", "online": true, "local_key": KEY,
+                       "status": [{"code": "switch_1", "value": true}, {"code": "cur_power", "value": 0}]}),
+                numbered(&[("switch_1", "Boolean", json!({}), 1), ("cur_power", "Integer", int(0, 50000, 1), 19)]),
+            ),
+            (
+                json!({"id": "lb1", "name": "Salon", "category": "dj", "online": true, "local_key": KEY,
+                       "status": [{"code": "switch_led", "value": false}, {"code": "work_mode", "value": "white"}, {"code": "bright_value_v2", "value": 10}]}),
+                numbered(&[
+                    ("switch_led", "Boolean", json!({}), 20),
+                    ("work_mode", "Enum", json!({"range": ["white", "colour"]}), 21),
+                    ("bright_value_v2", "Integer", int(10, 1000, 0), 22),
+                    ("temp_value_v2", "Integer", int(0, 1000, 0), 23),
+                    ("colour_data_v2", "Json", json!({}), 24),
+                ]),
+            ),
+            (
+                json!({"id": "far1", "name": "Garage", "category": "cz", "online": true, "local_key": KEY,
+                       "status": [{"code": "switch_1", "value": false}]}),
+                numbered(&[("switch_1", "Boolean", json!({}), 1)]),
+            ),
+        ],
+    }
+}
+
+/// A Tuya device on the bench, on TCP 6668: the device's side of the protocol.
+struct Fake {
+    version: Version,
+    key: [u8; 16],
+    dps: serde_json::Map<String, Value>,
+    session: Option<[u8; 16]>,
+    nonces: Option<([u8; 16], [u8; 16])>,
+    /// The orders it was given, as data points.
+    orders: Vec<Value>,
+    /// Answers `data unvalid` to a question that does not list its data points.
+    device22: bool,
+}
+
+impl Fake {
+    fn new(version: Version, dps: Value) -> Self {
+        Fake { version, key: KEY.as_bytes().try_into().unwrap(), dps: dps.as_object().unwrap().clone(), session: None, nonces: None, orders: vec![], device22: false }
+    }
+
+    /// What the module sent, deciphered (no return code in its frames).
+    fn read(&self, data: &[u8]) -> Option<(u32, Vec<u8>)> {
+        let key = self.session.unwrap_or(self.key);
+        if self.version == Version::V35 {
+            let len = u32::from_be_bytes(data[14..18].try_into().unwrap()) as usize;
+            let mut plain = crypto::gcm_decrypt(&key, &data[18..30].try_into().unwrap(), &data[4..18], &data[30..18 + len - 16], &data[18 + len - 16..18 + len])?;
+            if plain.starts_with(b"3.5\0") {
+                plain.drain(..15);
+            }
+            return Some((u32::from_be_bytes(data[10..14].try_into().unwrap()), plain));
+        }
+        // Another key: nothing the device can read, it says nothing.
+        let f = local::open(self.version, &key, data)?;
+        Some((f.cmd, f.payload))
+    }
+
+    fn frame(&self, cmd: u32, payload: &[u8]) -> Vec<u8> {
+        local::pack(self.version, &self.session.unwrap_or(self.key), 1, cmd, payload, Some(0), [9; 12])
+    }
+
+    fn answer(&mut self, data: &[u8]) -> Vec<Vec<u8>> {
+        let Some((cmd, payload)) = self.read(data) else { return vec![] };
+        match cmd {
+            local::NEG_START => {
+                let theirs: [u8; 16] = payload[..16].try_into().unwrap();
+                let mine = [7u8; 16];
+                self.nonces = Some((theirs, mine));
+                let mut answer = mine.to_vec();
+                answer.extend(crypto::hmac(&self.key, &theirs));
+                vec![self.frame(local::NEG_RESPONSE, &answer)]
+            }
+            local::NEG_FINISH => {
+                let (theirs, mine) = self.nonces.unwrap();
+                assert_eq!(payload, crypto::hmac(&self.key, &mine), "the module proves it has the key");
+                let mut mixed = [0u8; 16];
+                for i in 0..16 {
+                    mixed[i] = theirs[i] ^ mine[i];
+                }
+                self.session = Some(match self.version {
+                    Version::V35 => crypto::gcm_encrypt(&self.key, &theirs[..12].try_into().unwrap(), &[], &mixed).0.try_into().unwrap(),
+                    _ => crypto::encrypt_block(&self.key, mixed),
+                });
+                vec![]
+            }
+            local::DP_QUERY if self.device22 => vec![self.frame(cmd, b"json obj data unvalid")],
+            local::DP_QUERY | local::DP_QUERY_NEW => vec![self.frame(cmd, json!({"devId": "x", "dps": self.dps}).to_string().as_bytes())],
+            local::CONTROL_NEW if self.version == Version::V33 => {
+                // device22's question: its data points listed.
+                let asked: Value = serde_json::from_slice(&payload).unwrap();
+                assert!(asked["dps"].as_object().is_some_and(|d| d.contains_key("1")));
+                vec![self.frame(cmd, json!({"dps": self.dps}).to_string().as_bytes())]
+            }
+            local::CONTROL | local::CONTROL_NEW => {
+                let order: Value = serde_json::from_slice(&payload).unwrap();
+                let dps = if self.version == Version::V33 { order["dps"].clone() } else { order["data"]["dps"].clone() };
+                self.dps.extend(dps.as_object().unwrap().clone());
+                self.orders.push(dps.clone());
+                // As a real one, it says what changed.
+                vec![self.frame(8, json!({"dps": dps, "t": 1}).to_string().as_bytes())]
+            }
+            local::HEART_BEAT => vec![self.frame(cmd, b"")],
+            other => panic!("command {other} not expected"),
+        }
+    }
+}
+
+type Lan = Rc<RefCell<BTreeMap<String, Fake>>>;
+
+/// The devices of the local network, by address.
+fn lan(devices: Vec<([u8; 4], Fake)>) -> Lan {
+    let lan: Lan = Rc::new(RefCell::new(devices.into_iter().map(|(ip, f)| (std::net::Ipv4Addr::from(ip).to_string(), f)).collect()));
+    let on = lan.clone();
+    testing::answer_sent(move |sub, data| {
+        let url = testing::subscribed()[sub as usize - 1].clone();
+        let Some(ip) = url.strip_prefix("tcp://").and_then(|u| u.strip_suffix(":6668")) else { return vec![] };
+        on.borrow_mut().get_mut(ip).map(|d| d.answer(data)).unwrap_or_default()
+    });
+    lan
+}
+
+/// What a device broadcasts on 6667 (on 6667 too for 3.5, in the frame of 3.5).
+fn announce(id: &str, ip: [u8; 4], version: &str) -> Vec<u8> {
+    let text = json!({"ip": std::net::Ipv4Addr::from(ip).to_string(), "gwId": id, "active": 2, "encrypt": true, "productKey": "keyx", "version": version}).to_string();
+    let v = if version == "3.5" { Version::V35 } else { Version::V33 };
+    let datagram = local::pack(v, &local::UDP_KEY, 0, 0x13, text.as_bytes(), Some(0), [3; 12]);
+    [&ip[..], &datagram].concat()
+}
+
+/// The subscription to the announces of 6667.
+fn announces() -> u32 {
+    testing::subscribed().iter().position(|u| u == "udp://0.0.0.0:6667").expect("listened") as u32 + 1
+}
+
+fn lan_source() -> Tuya {
+    source("lan", "eu1700000000lan")
+}
+
+#[test]
+fn the_frames_of_each_version_go_both_ways() {
+    let key: [u8; 16] = KEY.as_bytes().try_into().unwrap();
+    for v in [Version::V33, Version::V34, Version::V35] {
+        let frame = local::pack(v, &key, 5, local::CONTROL_NEW, br#"{"dps":{"1":true}}"#, Some(0), [1; 12]);
+        let mut stream = [b"noise".to_vec(), frame.clone(), frame[..10].to_vec()].concat();
+        let whole = local::next_frame(&mut stream).unwrap();
+        assert_eq!(whole, frame, "{v:?}");
+        assert!(local::next_frame(&mut stream).is_none(), "the rest has not come yet");
+        let f = local::open(v, &key, &whole).unwrap();
+        assert_eq!((f.seq, f.cmd, f.payload.as_slice()), (5, local::CONTROL_NEW, br#"{"dps":{"1":true}}"#.as_slice()), "{v:?}");
+        // Another key: refused, never read as garbage.
+        assert!(local::open(v, b"fedcba9876543210", &whole).is_none(), "{v:?}");
+    }
+    assert_eq!(crypto::crc32(b"123456789"), 0xCBF4_3926);
+    let a = local::announce(&announce("lp1", PLUG_IP, "3.4")[4..]).unwrap();
+    assert_eq!((a.id.as_str(), a.ip.as_str(), a.version.as_str()), ("lp1", "192.168.1.50", "3.4"));
+    assert_eq!(local::announce(&announce("lb1", BULB_IP, "3.5")[4..]).unwrap().version, "3.5");
+    // The colours, as the device keeps them and as the cloud gives them.
+    assert_eq!(local::colour_from_hex("007803e801f4"), Some(json!({"h": 120, "s": 1000, "v": 500})));
+    assert_eq!(local::colour_to_hex(&json!({"h": 120, "s": 1000, "v": 500}), true).as_deref(), Some("007803e801f4"));
+    assert_eq!(local::colour_to_hex(&json!({"h": 0, "s": 255, "v": 255}), false).as_deref(), Some("ff00000000ffff"));
+}
+
+#[test]
+fn a_device_heard_is_read_and_driven_on_the_local_network() {
+    for version in [Version::V33, Version::V34, Version::V35] {
+        let posted = cloud(vec![("lan", "s3cret", lan_home())]);
+        let devices =
+            lan(vec![(PLUG_IP, Fake::new(version, json!({"1": false, "19": 523}))), (BULB_IP, Fake::new(version, json!({"20": true, "21": "colour", "24": "007803e801f4"})))]);
+        let t = lan_source();
+        t.describe().unwrap();
+        // Not heard yet: the cloud's word.
+        let states = testing::check(&t, MANIFEST);
+        assert_eq!(states["lp1"]["on"], json!(true), "{version:?}");
+        t.on_message(announces(), &announce("lp1", PLUG_IP, version.name())).unwrap();
+        t.on_message(announces(), &announce("lb1", BULB_IP, version.name())).unwrap();
+        // Heard: the device's own word.
+        let states = testing::check(&t, MANIFEST);
+        assert_eq!(states["lp1"]["on"], json!(false), "{version:?}");
+        assert_eq!(states["lp1"]["power"], json!(52.3), "{version:?}");
+        assert_eq!(states["lb1"]["mode"], json!("color"), "{version:?}");
+        assert_eq!(states["lb1"]["color"], json!("#00ff00"), "{version:?}");
+        assert!(testing::subscribed().contains(&"tcp://192.168.1.50:6668".to_string()));
+        // Orders go to the device, not to the cloud; what it says back is read.
+        t.act("lp1", "switch.relay", "set", &params(json!({"on": true}))).unwrap();
+        t.act("lb1", "light", "set", &params(json!({"color": "#ff0000"}))).unwrap();
+        let d = devices.borrow();
+        assert_eq!(d["192.168.1.50"].orders, vec![json!({"1": true})], "{version:?}");
+        assert_eq!(d["192.168.1.51"].orders.last().unwrap()["24"], json!("000003e801f4"), "{version:?}: red, at the brightness it had");
+        drop(d);
+        assert!(posted.borrow().is_empty(), "{version:?}: nothing through the cloud");
+        // The device never heard still goes through the cloud.
+        t.act("far1", "switch.relay", "set", &params(json!({"on": true}))).unwrap();
+        assert_eq!(posted.borrow().len(), 1);
+        let states = testing::check(&t, MANIFEST);
+        assert_eq!(states["lp1"]["on"], json!(true), "{version:?}");
+    }
+}
+
+#[test]
+fn a_device_that_wants_its_data_points_listed() {
+    cloud(vec![("lan", "s3cret", lan_home())]);
+    let mut plug = Fake::new(Version::V33, json!({"1": false, "19": 10}));
+    plug.device22 = true;
+    lan(vec![(PLUG_IP, plug)]);
+    let t = lan_source();
+    t.describe().unwrap();
+    t.on_message(announces(), &announce("lp1", PLUG_IP, "3.3")).unwrap();
+    assert_eq!(testing::check(&t, MANIFEST)["lp1"]["on"], json!(false));
+}
+
+#[test]
+fn the_wrong_key_falls_back_on_the_cloud() {
+    let posted = cloud(vec![("lan", "s3cret", lan_home())]);
+    let mut plug = Fake::new(Version::V34, json!({"1": false}));
+    plug.key = *b"another-key-0000";
+    lan(vec![(PLUG_IP, plug)]);
+    let t = lan_source();
+    t.describe().unwrap();
+    t.on_message(announces(), &announce("lp1", PLUG_IP, "3.4")).unwrap();
+    assert_eq!(testing::check(&t, MANIFEST)["lp1"]["on"], json!(true), "the cloud's word");
+    t.act("lp1", "switch.relay", "set", &params(json!({"on": false}))).unwrap();
+    assert_eq!(posted.borrow().len(), 1);
+}
+
+#[test]
+fn without_the_cloud_the_devices_heard_still_answer() {
+    cloud(vec![("lan", "s3cret", lan_home())]);
+    lan(vec![(PLUG_IP, Fake::new(Version::V34, json!({"1": false}))), (BULB_IP, Fake::new(Version::V35, json!({"20": true, "21": "white", "22": 1000})))]);
+    let t = lan_source();
+    t.describe().unwrap();
+    t.on_message(announces(), &announce("lp1", PLUG_IP, "3.4")).unwrap();
+    t.on_message(announces(), &announce("lb1", BULB_IP, "3.5")).unwrap();
+    testing::check(&t, MANIFEST);
+    // The cloud goes down.
+    testing::respond("GET", "/v1.0/users/eu1700000000lan/devices", |_, _| answer(503, b"{}".to_vec()));
+    let states = testing::check(&t, MANIFEST);
+    assert_eq!(states["lp1"]["on"], json!(false));
+    assert_eq!(states["lb1"]["brightness"], json!(100));
+    assert!(!states.contains_key("far1"), "unknown without the cloud: unavailable");
+    // Where each was heard is kept for the next start.
+    assert_eq!(host::store_get("lan:lp1").as_deref(), Some(b"192.168.1.50 3.4".as_slice()));
+}
+
+#[test]
+fn a_device_of_another_installation_heard_is_left_alone() {
+    // Two homes on the same network: each source knows its own devices only.
+    let mut other = lan_home();
+    other.uid = "eu1700000000oth";
+    other.devices.retain(|(d, _)| d["id"] == "far1");
+    cloud(vec![("lan", "s3cret", lan_home()), ("oth", "s3cret", other)]);
+    let devices = lan(vec![(PLUG_IP, Fake::new(Version::V34, json!({"1": false})))]);
+    let theirs = source("oth", "eu1700000000oth");
+    theirs.describe().unwrap();
+    theirs.on_message(announces(), &announce("lp1", PLUG_IP, "3.4")).unwrap();
+    let states = testing::check(&theirs, MANIFEST);
+    assert!(!states.contains_key("lp1"));
+    assert!(!testing::subscribed().iter().any(|u| u.starts_with("tcp://")), "never connected to another's device");
+    assert!(theirs.diagnostic().unwrap()["devices"].as_array().unwrap().iter().all(|d| d["local"].is_null()));
+    assert!(host::store_get("lan:lp1").is_none());
+    assert!(devices.borrow()["192.168.1.50"].orders.is_empty());
+    let diag = theirs.diagnostic().unwrap().to_string();
+    assert!(!diag.contains(KEY), "the local key stays out of the diagnostic");
 }

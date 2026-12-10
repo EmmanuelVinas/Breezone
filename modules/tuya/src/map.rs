@@ -9,16 +9,23 @@ use std::collections::BTreeMap;
 #[derive(Debug, Clone, Default)]
 pub struct Spec {
     pub codes: BTreeMap<String, (String, Value)>,
+    /// The number of each code's data point, by which the device itself knows it (`dp_id`, given
+    /// by version 1.1 of the specification): what the local network speaks.
+    pub dps: BTreeMap<String, String>,
 }
 
 impl Spec {
-    /// From `/v1.0/devices/{id}/specifications`: its functions and statuses, whose `values` are
-    /// JSON in a string.
+    /// From `/v1.1/devices/{id}/specifications` (or 1.0, without the numbers of the data points):
+    /// its functions and statuses, whose `values` are JSON in a string.
     pub fn of(v: &Value) -> Self {
         let mut codes = BTreeMap::new();
+        let mut dps = BTreeMap::new();
         for list in ["status", "functions"] {
             for c in v[list].as_array().into_iter().flatten() {
                 let Some(code) = c["code"].as_str() else { continue };
+                if let Some(dp) = c["dp_id"].as_u64().map(|n| n.to_string()).or_else(|| c["dp_id"].as_str().map(str::to_string)) {
+                    dps.entry(dp).or_insert_with(|| code.to_string());
+                }
                 let values = match &c["values"] {
                     Value::String(s) => serde_json::from_str(s).unwrap_or(Value::Null),
                     other => other.clone(),
@@ -26,7 +33,12 @@ impl Spec {
                 codes.entry(code.to_string()).or_insert((c["type"].as_str().unwrap_or_default().to_string(), values));
             }
         }
-        Spec { codes }
+        Spec { codes, dps }
+    }
+
+    /// The data point of a code.
+    pub fn dp(&self, code: &str) -> Option<&str> {
+        self.dps.iter().find(|(_, c)| *c == code).map(|(dp, _)| dp.as_str())
     }
 
     fn values(&self, code: &str) -> Option<&Value> {

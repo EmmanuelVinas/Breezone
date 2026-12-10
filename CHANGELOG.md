@@ -11,8 +11,13 @@ All notable changes are documented here. The format follows
 - Tuya and Smart Life devices on the local network: each one heard announcing itself is read and
   driven directly (protocols 3.3, 3.4 and 3.5), faster and still when the Internet is down; the
   others keep going through Tuya's cloud, which also gives the local keys.
+- Sonoff and the other eWeLink devices: relays and switches by channel with their power, the D1
+  dimmer, the DW2 door sensor, the temperature and humidity of the TH. Their keys come from the
+  eWeLink account (through a free application of eWeLink's developer platform); each device heard on
+  the local network is then read from its announces and driven directly, still when the Internet is
+  down, the others through eWeLink's cloud.
 - Modules can listen on a fixed UDP port of the server for what the devices of the local network
-  announce there.
+  announce there, and hear the devices that announce themselves by mDNS.
 - Weather from Met.no (the Norwegian Meteorological Institute), worldwide and without an account,
   beside Open-Meteo. When several services give the forecast, one is the main source and the others
   are backups, asked only when it does not answer (Settings › Accounts and services); the forecast

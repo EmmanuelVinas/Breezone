@@ -66,10 +66,12 @@ conditioning.
 | Ceiling fans, shades, fireplaces | **Bond Bridge**: the ceiling fans (speed, direction, light), shades and fireplaces it drives by radio or infrared | Local API of the Bridge, paired after plugging it back in |
 | Air conditioning and heating | **Gree** and the brands with its Wi-Fi module (Cooper & Hunter, Sinclair, Tosot…): on, mode, setpoint, fan, room temperature | Local encrypted UDP API of the unit, no account |
 | Lights | **Elgato** Key Light, Ring Light and Light Strip: on, brightness, white, colour | Local API of the light, no account |
+| Plugs, switches, lights, sensors | **Tuya** and **Smart Life** (and the many brands sold with their app): plugs with their power, lights, shades, thermostats, fans, sensors | Tuya's cloud for the list and the keys; each device heard on the local network driven directly (protocols 3.3 to 3.5) |
+| Relays, plugs, switches | **Sonoff** and the other eWeLink devices: relays and switches by channel with their power (POW, DualR3, S40…), D1 dimmer, DW2 door sensor, TH temperature and humidity | eWeLink account (a free application of dev.ewelink.cc) for the list and the keys; each device heard on the local network driven directly |
 | Ventilation | **Renson Healthbox 3.0** | Local API: air flow per room, boost, profiles; humidity, CO₂ and VOC per room with Renson's API key |
 
 **More are coming**, chosen for how common, how local and how simple to add they are: Matter, IKEA
-DIRIGERA, TP-Link Tapo / Kasa, Tuya (local), Somfy TaHoma, Enphase, Linky, OCPP chargers,
+DIRIGERA, TP-Link Tapo / Kasa, Somfy TaHoma, Enphase, Linky, OCPP chargers,
 Modbus SunSpec inverters, EZVIZ cameras, garden watering… A common device is missing? Open an issue.
 
 > Breezone is an independent project, **not affiliated with, endorsed by or supported by** any of the

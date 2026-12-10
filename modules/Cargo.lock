@@ -479,9 +479,11 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-tuya"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
+ "aes",
  "breezone-module-sdk",
+ "getrandom 0.4.3",
  "hmac 0.13.0",
  "sha2 0.11.1",
 ]
