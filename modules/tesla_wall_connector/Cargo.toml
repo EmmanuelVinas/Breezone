@@ -1,6 +1,6 @@
 [package]
 name = "breezone-module-tesla_wall_connector"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 edition.workspace = true
 description = "Tesla Wall Connector (gen 3), on the local network"
 

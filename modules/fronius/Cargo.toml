@@ -1,6 +1,6 @@
 [package]
 name = "breezone-module-fronius"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 edition.workspace = true
 description = "Fronius solar inverters (Datamanager, GEN24, Tauro), on the local network"
 

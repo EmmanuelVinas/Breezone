@@ -1,6 +1,6 @@
 {
   "id": "wled",
-  "version": "1.0.0",
+  "version": "1.0.0-beta.1",
   "name": { "en": "WLED", "es": "WLED", "fr": "WLED" },
   "description": {
     "en": "LED strips and lights driven by WLED (ESP8266, ESP32), on the local network: on and off, brightness, color, white, effects, palettes and presets",

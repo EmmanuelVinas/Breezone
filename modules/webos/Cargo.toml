@@ -1,6 +1,6 @@
 [package]
 name = "breezone-module-webos"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 edition.workspace = true
 description = "LG webOS TVs, on the local network (SSAP)"
 

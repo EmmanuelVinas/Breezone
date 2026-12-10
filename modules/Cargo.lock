@@ -106,7 +106,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-androidtv"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
  "sha2 0.11.1",
@@ -137,14 +137,14 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-bond"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
 
 [[package]]
 name = "breezone-module-broadlink"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "aes",
  "base64",
@@ -161,7 +161,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-daikin"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
@@ -175,7 +175,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-denonavr"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
@@ -190,7 +190,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-elgato"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
@@ -227,7 +227,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-fronius"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
@@ -244,7 +244,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-gree"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "aes",
  "base64",
@@ -275,7 +275,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-homewizard"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
@@ -297,7 +297,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-lg_thinq"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
  "sha2 0.11.1",
@@ -305,7 +305,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-lifx"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
@@ -320,14 +320,14 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-magichome"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
 
 [[package]]
 name = "breezone-module-matter"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
@@ -341,21 +341,21 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-mqtt"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
 
 [[package]]
 name = "breezone-module-musiccast"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
 
 [[package]]
 name = "breezone-module-nanoleaf"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
@@ -390,7 +390,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-roku"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
@@ -406,7 +406,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-samsungtv"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
@@ -443,7 +443,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-tesla_wall_connector"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
@@ -471,7 +471,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-tuya"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
  "hmac 0.13.0",
@@ -480,7 +480,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-twinkly"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "base64",
  "breezone-module-sdk",
@@ -506,42 +506,42 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-webos"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
 
 [[package]]
 name = "breezone-module-wemo"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
 
 [[package]]
 name = "breezone-module-wiz"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
 
 [[package]]
 name = "breezone-module-wled"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
 
 [[package]]
 name = "breezone-module-yeelight"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]
 
 [[package]]
 name = "breezone-module-zigbee2mqtt"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
 ]

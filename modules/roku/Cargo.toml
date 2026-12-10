@@ -1,6 +1,6 @@
 [package]
 name = "breezone-module-roku"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 edition.workspace = true
 description = "Roku players and Roku TVs, on the local network (ECP)"
 

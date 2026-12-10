@@ -1,6 +1,6 @@
 [package]
 name = "breezone-module-nanoleaf"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 edition.workspace = true
 description = "Nanoleaf light panels (Shapes, Canvas, Elements, Lines, Light Panels), on the local network"
 

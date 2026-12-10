@@ -1,6 +1,6 @@
 {
   "id": "zigbee2mqtt",
-  "version": "1.0.0",
+  "version": "1.0.0-beta.1",
   "name": {"fr": "Zigbee2MQTT", "en": "Zigbee2MQTT", "es": "Zigbee2MQTT"},
   "roles": ["driver"],
   "requires": {"api": "^1.1"},

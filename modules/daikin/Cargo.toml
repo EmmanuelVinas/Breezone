@@ -1,6 +1,6 @@
 [package]
 name = "breezone-module-daikin"
-version = "1.0.0"
+version = "1.0.0-beta.1"
 edition.workspace = true
 description = "Daikin air conditioners with a BRP069 Wi-Fi adapter, on the local network"
 
