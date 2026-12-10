@@ -12,7 +12,14 @@ const ON: &str = "mqtt_broker";
 const PASSWORD: &str = "mqtt_broker_password";
 
 /// The broker running now.
-static RUNNING: Mutex<Option<tokio::task::JoinHandle<()>>> = Mutex::new(None);
+static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
+
+struct Running {
+    task: tokio::task::JoinHandle<()>,
+    /// Its context once built, to send its clients away when it stops: each one runs in a task of its own.
+    #[cfg(feature = "broker")]
+    scx: std::sync::Arc<std::sync::OnceLock<rmqtt::context::ServerContext>>,
+}
 
 /// The port it listens on (`BREEZONE_MQTT_PORT`, 1883 by default), on every address.
 pub fn port() -> u16 {
@@ -33,7 +40,7 @@ pub struct Status {
 }
 
 fn running() -> bool {
-    RUNNING.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|t| !t.is_finished())
+    RUNNING.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|r| !r.task.is_finished())
 }
 
 async fn password(state: &AppState) -> anyhow::Result<String> {
@@ -71,7 +78,10 @@ pub async fn set(state: &AppState, on: bool) -> anyhow::Result<Status> {
         anyhow::bail!("this build of Breezone has no MQTT broker");
     }
     db::set_setting(&state.db, ON, if on { "on" } else { "off" }).await?;
-    stop();
+    if on && running() {
+        return status(state).await;
+    }
+    stop().await;
     if on {
         start(&password(state).await?, &state.cfg.data_dir)?;
     }
@@ -90,11 +100,24 @@ pub async fn resume(state: &AppState) {
     }
 }
 
-fn stop() {
-    if let Some(task) = RUNNING.lock().unwrap_or_else(|e| e.into_inner()).take() {
-        #[cfg(feature = "wasm")]
-        crate::modules::wasm::own_service(port(), false);
-        task.abort();
+/// Stops it, once its port is free again and its clients are gone.
+async fn stop() {
+    let Some(running) = RUNNING.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        return;
+    };
+    #[cfg(feature = "wasm")]
+    crate::modules::wasm::own_service(port(), false);
+    running.task.abort();
+    // The listener is dropped with the task, only once it has ended.
+    let _ = running.task.await;
+    #[cfg(feature = "broker")]
+    if let Some(scx) = running.scx.get() {
+        let entries: Vec<_> = scx.extends.shared().await.iter().collect();
+        for mut entry in entries {
+            if let Err(e) = entry.kick(true, true, true).await {
+                tracing::debug!("MQTT broker: a client did not leave: {e}");
+            }
+        }
     }
 }
 
@@ -122,8 +145,11 @@ fn start(password: &str, data_dir: &std::path::Path) -> anyhow::Result<()> {
     let listener = listener.tcp().map_err(|e| anyhow::anyhow!("{e}"))?;
     let rules = rules(password);
     let retainer = retainer(&data_dir.join("mqtt-retained"));
+    let built = std::sync::Arc::new(std::sync::OnceLock::new());
+    let scx_kept = built.clone();
     let task = tokio::spawn(async move {
         let scx = ServerContext::new().plugins_config_map_add("rmqtt-acl", &rules).plugins_config_map_add("rmqtt-retainer", &retainer).build().await;
+        let _ = scx_kept.set(scx.clone());
         if let Err(e) = rmqtt_acl::register(&scx, true, false).await {
             tracing::error!("MQTT broker: its access rules did not load: {e}");
             return;
@@ -135,7 +161,7 @@ fn start(password: &str, data_dir: &std::path::Path) -> anyhow::Result<()> {
             tracing::error!("MQTT broker stopped: {e}");
         }
     });
-    *RUNNING.lock().unwrap_or_else(|e| e.into_inner()) = Some(task);
+    *RUNNING.lock().unwrap_or_else(|e| e.into_inner()) = Some(Running { task, scx: built });
     // The MQTT module reaches it at 127.0.0.1.
     #[cfg(feature = "wasm")]
     crate::modules::wasm::own_service(port(), true);

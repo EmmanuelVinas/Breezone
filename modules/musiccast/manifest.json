@@ -39,6 +39,9 @@
     }
   ],
   "discovery": {
+    "tcp": [
+      80
+    ],
     "http": [
       {
         "port": 80,

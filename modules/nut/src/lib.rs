@@ -118,6 +118,16 @@ pub fn refusal(code: &str) -> Error {
     }
 }
 
+/// What the main device of a UPS is made of, fixed at the description: its state then holds the
+/// fields these traits require, or is left out of a reading that lacks them.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Shape {
+    /// Its charge is known: a battery.
+    pub battery: bool,
+    /// The power it supplies is known.
+    pub power: bool,
+}
+
 /// A UPS as the server lists it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Ups {
@@ -172,6 +182,16 @@ impl Ups {
         self.num("ups.realpower").or_else(|| Some(self.num("ups.load")? * self.num("ups.realpower.nominal")? / 100.0))
     }
 
+    /// What its main device is made of, from what it says now.
+    pub fn shape(&self) -> Shape {
+        Shape { battery: self.num("battery.charge").is_some(), power: self.power().is_some() }
+    }
+
+    /// Whether an outlet is on, when it says.
+    fn outlet_on(&self, n: u32) -> Option<bool> {
+        self.var(&format!("outlet.{n}.status")).map(|s| s.eq_ignore_ascii_case("on"))
+    }
+
     /// The test of the battery it takes: the quick one when it has it.
     fn test_command(&self) -> Option<&str> {
         ["test.battery.start.quick", "test.battery.start"].into_iter().find(|c| self.commands.iter().any(|x| x == c))
@@ -181,7 +201,7 @@ impl Ups {
         self.commands.iter().any(|x| x == c)
     }
 
-    /// The outlets it can switch: (number, name).
+    /// The outlets it can switch and whose state it says: (number, name).
     pub fn outlets(&self) -> Vec<(u32, String)> {
         let mut out: Vec<(u32, String)> = self
             .vars
@@ -190,7 +210,7 @@ impl Ups {
                 let n: u32 = k.strip_prefix("outlet.")?.strip_suffix(".switchable")?.parse().ok()?;
                 let on = format!("outlet.{n}.load.on");
                 let off = format!("outlet.{n}.load.off");
-                (n > 0 && v == "yes" && self.takes(&on) && self.takes(&off))
+                (n > 0 && v == "yes" && self.takes(&on) && self.takes(&off) && self.outlet_on(n).is_some())
                     .then(|| (n, self.var(&format!("outlet.{n}.desc")).map(str::to_string).unwrap_or_else(|| format!("Prise {n}"))))
             })
             .collect();
@@ -201,8 +221,13 @@ impl Ups {
     /// Its devices: the buttons and the outlets only when a user may send commands.
     pub fn devices(&self, commands: bool) -> Vec<DeviceInfo> {
         let base = self.label();
-        let traits: &[&str] = if self.power().is_some() { &["energy.battery@1", "energy.power@1"] } else { &["energy.battery@1"] };
-        let mut out = vec![device(self.name.clone(), "battery", traits, base.clone())];
+        let mut out = vec![];
+        match self.shape() {
+            Shape { battery: true, power: true } => out.push(device(self.name.clone(), "battery", &["energy.battery@1", "energy.power@1"], base.clone())),
+            Shape { battery: true, power: false } => out.push(device(self.name.clone(), "battery", &["energy.battery@1"], base.clone())),
+            Shape { battery: false, power: true } => out.push(device(self.name.clone(), "energy.power", &["energy.power@1"], base.clone())),
+            Shape { battery: false, power: false } => {}
+        }
         let sensor = |what: &str, name: &str| device(reference(&self.name, what), "sensor", &["generic.sensor@1"], format!("{base} – {name}"));
         if self.num("battery.runtime").is_some() {
             out.push(sensor(RUNTIME, "autonomie"));
@@ -227,28 +252,42 @@ impl Ups {
         out
     }
 
-    /// The state of each of its devices; none when it cannot be read now.
-    pub fn states(&self, commands: bool) -> Vec<(String, State)> {
+    /// The state of each of its devices, its main one made as `shape` (the description) says;
+    /// none when it cannot be read now.
+    pub fn states(&self, commands: bool, shape: Shape) -> Vec<(String, State)> {
         if self.missing.is_some() {
             return vec![];
         }
         let round1 = |v: f64| (v * 10.0).round() / 10.0;
-        let mut main = Map::new();
-        main.insert("soc".into(), self.num("battery.charge").map_or(Value::Null, |c| json!(c.round().clamp(0.0, 100.0) as i64)));
-        let status = if self.has("CHRG") {
-            "charging"
-        } else if self.has("OB") || self.has("DISCHRG") {
-            "discharging"
-        } else {
-            "idle"
-        };
-        main.insert("status".into(), json!(status));
-        if let Some(p) = self.power() {
-            main.insert("power".into(), json!(round1(p.max(0.0))));
-            main.insert("voltage".into(), self.num("input.voltage").map_or(Value::Null, |v| json!(round1(v))));
-            main.insert("current".into(), self.num("output.current").map_or(Value::Null, |v| json!(round1(v))));
+        let mut out = vec![];
+        let soc = self.num("battery.charge");
+        let power = self.power();
+        // A field its traits require that this reading lacks: its main device is not read now.
+        if (shape.battery || shape.power) && (soc.is_some() || !shape.battery) && (power.is_some() || !shape.power) {
+            let mut main = Map::new();
+            if let Some(c) = soc.filter(|_| shape.battery) {
+                main.insert("soc".into(), json!(c.round().clamp(0.0, 100.0) as i64));
+                let status = if self.has("CHRG") {
+                    "charging"
+                } else if self.has("OB") || self.has("DISCHRG") {
+                    "discharging"
+                } else {
+                    "idle"
+                };
+                main.insert("status".into(), json!(status));
+            }
+            if let Some(p) = power.filter(|_| shape.power) {
+                main.insert("power".into(), json!(round1(p.max(0.0))));
+                // The voltage of what it supplies: the mains it takes falls to 0 in a power cut.
+                if let Some(v) = self.num("output.voltage").or_else(|| self.num("input.voltage")) {
+                    main.insert("voltage".into(), json!(round1(v)));
+                }
+                if let Some(a) = self.num("output.current") {
+                    main.insert("current".into(), json!(round1(a)));
+                }
+            }
+            out.push((self.name.clone(), main));
         }
-        let mut out = vec![(self.name.clone(), main)];
         let value = |v: Option<f64>, unit: &str| {
             let mut s = Map::new();
             s.insert("value".into(), v.map_or(Value::Null, |v| json!(round1(v))));
@@ -270,9 +309,8 @@ impl Ups {
         out.push((reference(&self.name, REPLACE), yes_no(self.has("RB"))));
         if commands {
             for (n, _) in self.outlets() {
-                let on = self.var(&format!("outlet.{n}.status")).map(|s| s.eq_ignore_ascii_case("on"));
                 let mut s = Map::new();
-                s.insert("on".into(), on.map_or(Value::Null, Value::Bool));
+                s.insert("on".into(), json!(self.outlet_on(n) == Some(true)));
                 out.push((reference(&self.name, &format!("outlet{n}")), s));
             }
         }
@@ -280,10 +318,17 @@ impl Ups {
     }
 }
 
-/// `tcp://host:port`, the port 3493 unless given.
+/// `tcp://host:port`, the port 3493 unless given; an IPv6 address between brackets.
 pub fn address(host_: &str) -> String {
     let h = host_.trim().trim_start_matches("tcp://").trim_end_matches('/');
-    let has_port = h.rsplit_once(':').is_some_and(|(_, p)| p.parse::<u16>().is_ok()) && !h.starts_with('[');
+    let port = |p: &str| p.parse::<u16>().is_ok();
+    let has_port = if h.starts_with('[') {
+        h.rsplit_once("]:").is_some_and(|(_, p)| port(p))
+    } else if h.matches(':').count() > 1 {
+        return format!("tcp://[{h}]:{PORT}");
+    } else {
+        h.rsplit_once(':').is_some_and(|(_, p)| port(p))
+    };
     if has_port {
         format!("tcp://{h}")
     } else {
@@ -363,8 +408,10 @@ pub struct Nut {
     only: Option<String>,
     /// The user that sends the commands: (name, password).
     user: Option<(String, String)>,
-    /// The UPS of the server and their commands, from the last description.
+    /// The UPS of the server and their commands, each as last read well.
     known: RefCell<Vec<Ups>>,
+    /// What the main device of each UPS was described as.
+    shapes: RefCell<BTreeMap<String, Shape>>,
 }
 
 impl Nut {
@@ -376,29 +423,42 @@ impl Nut {
     fn listed(&self) -> Result<Vec<(String, String)>> {
         let all = list_ups(&self.addr)?;
         match &self.only {
-            Some(name) => all.into_iter().find(|(n, _)| n == name).map(|u| vec![u]).ok_or_else(|| refusal("UNKNOWN-UPS")),
+            // upsd finds a UPS whatever its case: its name kept as the server lists it.
+            Some(name) => all.into_iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|u| vec![u]).ok_or_else(|| refusal("UNKNOWN-UPS")),
             None => Ok(all),
         }
     }
 
-    /// The UPS now: their list kept from the description, their commands too.
+    /// The UPS now, listed again at each reading so that one added to the server is read (and its
+    /// devices described); their commands asked at the description or for a new UPS only.
     fn load(&self, describe: bool) -> Result<Vec<Ups>> {
         let known = self.known.borrow().clone();
-        let list: Vec<(String, String)> = if describe || known.is_empty() { self.listed()? } else { known.iter().map(|u| (u.name.clone(), u.description.clone())).collect() };
-        let commands = self.commands() && (describe || known.is_empty());
+        let list = self.listed()?;
+        let new = list.iter().any(|(n, _)| !known.iter().any(|k| &k.name == n));
+        let commands = self.commands() && (describe || new);
         let mut ups = read_ups(&self.addr, &list, commands)?;
         if !commands {
             for u in &mut ups {
                 u.commands = known.iter().find(|k| k.name == u.name).map(|k| k.commands.clone()).unwrap_or_default();
             }
         }
-        // A UPS the server no longer knows: listed again at the next reading.
-        if ups.iter().any(|u| u.missing.as_deref() == Some("UNKNOWN-UPS")) {
-            self.known.borrow_mut().clear();
-        } else {
-            *self.known.borrow_mut() = ups.clone();
-        }
+        // One that cannot be read now keeps its last good reading; one the server no longer knows
+        // goes.
+        let next = ups
+            .iter()
+            .filter(|u| u.missing.as_deref() != Some("UNKNOWN-UPS"))
+            .map(|u| match (&u.missing, known.iter().find(|k| k.name == u.name)) {
+                (Some(_), Some(k)) => k.clone(),
+                _ => u.clone(),
+            })
+            .collect();
+        *self.known.borrow_mut() = next;
         Ok(ups)
+    }
+
+    /// A UPS as last read well.
+    fn known(&self, name: &str) -> Option<Ups> {
+        self.known.borrow().iter().find(|u| u.name == name).cloned()
     }
 
     fn send(&self, ups: &str, command: &str) -> Result<()> {
@@ -440,7 +500,7 @@ impl Driver for Nut {
         if user.as_ref().is_some_and(|(u, p)| u.contains(['\n', '\r']) || p.contains(['\n', '\r'])) {
             return Err(Error::Invalid("the user and the password are on one line".into()));
         }
-        Ok(Nut { addr: address(&host_), only, user, known: RefCell::default() })
+        Ok(Nut { addr: address(&host_), only, user, known: RefCell::default(), shapes: RefCell::default() })
     }
 
     fn describe(&self) -> Result<Described> {
@@ -453,16 +513,29 @@ impl Driver for Nut {
             [one] => one.var("ups.firmware").map(str::to_string),
             _ => None,
         };
-        Ok(Described { model, firmware, devices: ups.iter().flat_map(|u| u.devices(self.commands())).collect(), identity: None })
+        // One that cannot be read now is described as it was last read well; not at all when it never was:
+        // its devices come at the first reading that has them.
+        let described: Vec<Ups> = ups.iter().filter_map(|u| if u.missing.is_none() { Some(u.clone()) } else { self.known(&u.name).filter(|k| k.missing.is_none()) }).collect();
+        *self.shapes.borrow_mut() = described.iter().map(|u| (u.name.clone(), u.shape())).collect();
+        Ok(Described { model, firmware, devices: described.iter().flat_map(|u| u.devices(self.commands())).collect(), identity: None })
     }
 
     fn read(&self) -> Result<Vec<(String, State)>> {
-        Ok(self.load(false)?.iter().flat_map(|u| u.states(self.commands())).collect())
+        let ups = self.load(false)?;
+        let shapes = self.shapes.borrow();
+        // A UPS not described yet is read as it is now: its references, unknown, have it described.
+        Ok(ups.iter().flat_map(|u| u.states(self.commands(), shapes.get(&u.name).copied().unwrap_or_else(|| u.shape()))).collect())
     }
 
     fn act(&self, reference: &str, trait_name: &str, action: &str, params: &State) -> Result<()> {
         let (name, what) = reference.split_once('#').ok_or_else(|| Error::Unsupported(format!("{reference}: nothing to drive")))?;
-        let ups = self.known.borrow().iter().find(|u| u.name == name).cloned().ok_or_else(|| Error::Invalid(format!("{name}: unknown UPS")))?;
+        let ups = match self.known(name) {
+            Some(u) => u,
+            None => {
+                self.load(false)?;
+                self.known(name).ok_or_else(|| Error::Invalid(format!("{name}: unknown UPS")))?
+            }
+        };
         let command = match (what, trait_name, action) {
             (BEEPER, "generic.button", "press") => "beeper.mute".to_string(),
             (TEST, "generic.button", "press") => ups.test_command().ok_or_else(|| refusal("CMD-NOT-SUPPORTED"))?.to_string(),
@@ -496,14 +569,15 @@ impl Driver for Nut {
         let addr = address(host_);
         let list = list_ups(&addr).ok()?;
         let first = read_ups(&addr, &list[..list.len().min(1)], false).ok().and_then(|u| u.into_iter().next());
-        let model = match (&first, list.len()) {
-            (Some(u), 1) => u.label(),
-            (_, n) => format!("Serveur NUT ({n} onduleurs)"),
+        let model = match (&first, list.as_slice()) {
+            (Some(u), [_]) => u.label(),
+            (None, [(name, description)]) => Ups { name: name.clone(), description: description.clone(), ..Ups::default() }.label(),
+            (_, all) => format!("Serveur NUT ({} onduleurs)", all.len()),
         };
         let serial = first.as_ref().and_then(|u| u.var("device.serial").or(u.var("ups.serial")).map(|s| s.trim().to_string())).filter(|s| !s.is_empty());
         Some(Found {
             model,
-            note: Some("un utilisateur du serveur NUT est utile pour le bip et le test de la batterie".into()),
+            note: Some("un utilisateur du serveur NUT est utile pour le bip, le test de la batterie et les prises pilotables".into()),
             device_id: serial,
             firmware: first.as_ref().and_then(|u| u.var("ups.firmware").map(str::to_string)),
             unsupported: list.is_empty(),

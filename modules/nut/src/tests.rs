@@ -78,6 +78,9 @@ fn the_words_of_a_line() {
     assert_eq!(quoted(r#"pa"ss\word"#), r#""pa\"ss\\word""#);
     assert_eq!(address("192.168.1.20"), "tcp://192.168.1.20:3493");
     assert_eq!(address("nas.local:3500"), "tcp://nas.local:3500");
+    assert_eq!(address("[fd00::5]:3500"), "tcp://[fd00::5]:3500");
+    assert_eq!(address("[fd00::5]"), "tcp://[fd00::5]:3493");
+    assert_eq!(address("fd00::5"), "tcp://[fd00::5]:3493");
     let r = replies("ERR DATA-STALE\nBEGIN LIST VAR a\nVAR a x \"1\"\nEND LIST VAR a\nOK\nOK Goodbye\n");
     assert_eq!(r, vec![Reply::Err("DATA-STALE".into()), Reply::List("VAR a".into(), vec![vec!["VAR".into(), "a".into(), "x".into(), "1".into()]]), Reply::Ok]);
 }
@@ -106,11 +109,12 @@ fn a_ups_and_its_measures() {
     assert_eq!(states["eaton#load"]["value"], json!(18.0));
     assert_eq!(states["eaton#on_battery"]["code"], json!("no"));
     assert_eq!(states["eaton#replace_battery"]["code"], json!("yes"));
-    // Read on: the list kept from the description, one connection for the variables.
+    // Read on: the UPS listed again (one may have been added), then their variables.
     let before = testing::exchanged().len();
     nut.read().unwrap();
     let after = written("10.0.0.20");
-    assert_eq!(testing::exchanged().len(), before + 1);
+    assert_eq!(testing::exchanged().len(), before + 2);
+    assert_eq!(after[after.len() - 2], vec!["LIST UPS".to_string(), "LOGOUT".into()]);
     assert_eq!(after.last().unwrap(), &vec!["LIST VAR eaton".to_string(), "LOGOUT".into()]);
     assert!(after.iter().flatten().all(|l| !l.starts_with("USERNAME")), "no user, none sent: {after:?}");
 }
@@ -120,11 +124,13 @@ fn a_ups_and_its_measures() {
 #[test]
 fn a_power_cut_and_a_ups_lost() {
     testing::reset();
-    // The server answers each connection in the order of its commands: the list of the UPS,
-    // then their variables (the second one refused).
-    let listed = || testing::queue_exchanges(vec![(list(&[("apc", "Bureau"), ("old", "")]) + BYE).into_bytes()]);
+    // The server answers each reading in two connections: the list of the UPS, then their
+    // variables (the second one refused).
+    let listed =
+        || testing::queue_exchanges(vec![(list(&[("apc", "Bureau"), ("old", "")]) + BYE).into_bytes(), (vars("apc", APC) + "ERR DRIVER-NOT-CONNECTED\n" + BYE).into_bytes()]);
     server("10.0.0.21", vars("apc", APC) + "ERR DRIVER-NOT-CONNECTED\n");
     let nut: Nut = testing::open(json!({"host": "10.0.0.21"}), None);
+    listed();
     listed();
     let states = testing::check(&nut, MANIFEST);
     listed();
@@ -137,7 +143,7 @@ fn a_power_cut_and_a_ups_lost() {
     listed();
     let d = nut.describe().unwrap();
     assert_eq!(d.devices.iter().find(|d| d.reference == "apc").unwrap().name, "Bureau");
-    assert_eq!(d.devices.iter().find(|d| d.reference == "old").unwrap().traits, vec!["energy.battery@1"], "no power known");
+    assert!(d.devices.iter().all(|d| !d.reference.starts_with("old")), "never read: described once it is");
     listed();
     let diag = nut.diagnostic().unwrap();
     assert_eq!(diag["ups"][1]["missing"], json!("DRIVER-NOT-CONNECTED"));
@@ -235,4 +241,79 @@ fn nothing_leaks_between_two_installations() {
     for (diag, other) in [(a.diagnostic().unwrap().to_string(), "apc"), (b.diagnostic().unwrap().to_string(), "eaton")] {
         assert!(!diag.contains("alice") && !diag.contains("secret-a") && !diag.contains(other), "{diag}");
     }
+}
+
+/// A small UPS that says neither its charge nor its power, an outlet that does not say its state:
+/// no battery declared, no outlet; every state has the fields its traits require.
+#[test]
+fn a_ups_that_says_little() {
+    testing::reset();
+    let small: &[(&str, &str)] = &[("battery.runtime", "600"), ("outlet.1.switchable", "yes"), ("ups.status", "OL")];
+    server("10.0.0.30", list(&[("qx", "")]) + &vars("qx", small) + &cmds("qx", &["outlet.1.load.on", "outlet.1.load.off"]));
+    let nut: Nut = testing::open(json!({"host": "10.0.0.30", "username": "u"}), Some(json!({"password": "p"})));
+    let states = testing::check(&nut, MANIFEST);
+    let d = nut.describe().unwrap();
+    assert!(d.devices.iter().all(|d| d.reference != "qx" && !d.reference.contains("outlet")), "{:?}", d.devices);
+    assert!(!states.contains_key("qx") && !states.contains_key("qx#outlet1"));
+    // Its power known, its charge not: a meter.
+    server("10.0.0.31", list(&[("pw", "")]) + &vars("pw", &[("ups.realpower", "90"), ("ups.status", "OL")]));
+    let pw: Nut = testing::open(json!({"host": "10.0.0.31"}), None);
+    let states = testing::check(&pw, MANIFEST);
+    assert_eq!(pw.describe().unwrap().devices[0].traits, vec!["energy.power@1"]);
+    assert_eq!(states["pw"], json!({"power": 90.0}).as_object().unwrap().clone());
+}
+
+/// In a power cut, the power is shown under the voltage it supplies, not the mains it lost.
+#[test]
+fn the_voltage_it_supplies() {
+    testing::reset();
+    let cut: &[(&str, &str)] = &[("battery.charge", "90"), ("input.voltage", "0.0"), ("output.voltage", "230.0"), ("ups.realpower", "212"), ("ups.status", "OB DISCHRG")];
+    server("10.0.0.32", list(&[("apc", "")]) + &vars("apc", cut));
+    let nut: Nut = testing::open(json!({"host": "10.0.0.32"}), None);
+    let states = testing::check(&nut, MANIFEST);
+    assert_eq!(states["apc"]["voltage"], json!(230.0));
+}
+
+/// The main device keeps the traits it was described with: a reading that lacks its power leaves
+/// it out, never with a field missing.
+#[test]
+fn a_reading_that_lacks_a_field() {
+    testing::reset();
+    server("10.0.0.33", list(&[("eaton", "")]) + &vars("eaton", EATON));
+    let nut: Nut = testing::open(json!({"host": "10.0.0.33"}), None);
+    nut.describe().unwrap();
+    let no_load: Vec<(&str, &str)> = EATON.iter().copied().filter(|(k, _)| *k != "ups.load").collect();
+    server("10.0.0.33", list(&[("eaton", "")]) + &vars("eaton", &no_load));
+    let states: Vec<String> = nut.read().unwrap().into_iter().map(|(r, _)| r).collect();
+    assert!(!states.contains(&"eaton".to_string()) && states.contains(&"eaton#on_battery".to_string()), "{states:?}");
+}
+
+/// A UPS added to the server later is read, so that its unknown references have it described; one
+/// that goes leaves the others drivable.
+#[test]
+fn a_ups_added_then_one_gone() {
+    testing::reset();
+    server("10.0.0.34", list(&[("eaton", "")]) + &vars("eaton", EATON) + &cmds("eaton", EATON_CMDS));
+    let nut: Nut = testing::open(json!({"host": "10.0.0.34", "username": "u"}), Some(json!({"password": "p"})));
+    nut.describe().unwrap();
+    server("10.0.0.34", list(&[("eaton", ""), ("apc", "")]) + &vars("eaton", EATON) + &vars("apc", APC) + &cmds("eaton", EATON_CMDS));
+    let refs: Vec<String> = nut.read().unwrap().into_iter().map(|(r, _)| r).collect();
+    assert!(refs.contains(&"apc".to_string()), "{refs:?}");
+    // apc renamed between the listing and the reading: eaton still driven at once.
+    testing::queue_exchanges(vec![(list(&[("eaton", ""), ("apc", "")]) + BYE).into_bytes(), (vars("eaton", EATON) + "ERR UNKNOWN-UPS\n" + BYE).into_bytes()]);
+    nut.read().unwrap();
+    testing::queue_exchanges(vec![b"OK\nOK\nOK\nOK Goodbye\n".to_vec()]);
+    nut.act("eaton#outlet1", "switch.relay", "set", &json!({"on": true}).as_object().unwrap().clone()).unwrap();
+}
+
+/// The name of the UPS as typed, whatever its case; a server whose one UPS cannot be read is named
+/// after it in the network search.
+#[test]
+fn names() {
+    testing::reset();
+    server("10.0.0.35", list(&[("eaton", "")]) + &vars("eaton", EATON));
+    let nut: Nut = testing::open(json!({"host": "10.0.0.35", "ups": "Eaton"}), None);
+    assert_eq!(nut.describe().unwrap().devices[0].reference, "eaton");
+    server("10.0.0.36", list(&[("ups1", "Baie")]) + "ERR DRIVER-NOT-CONNECTED\n");
+    assert_eq!(Nut::identify("10.0.0.36", None).unwrap().model, "Baie");
 }
