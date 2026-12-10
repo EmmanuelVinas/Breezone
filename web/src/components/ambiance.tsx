@@ -1515,14 +1515,42 @@ function Pads({
     queryFn: api.automations,
     enabled: admin,
   })
+  const routines = useQuery({
+    queryKey: ["routines"],
+    queryFn: api.routines,
+    enabled: admin,
+  })
   const [editing, setEditing] = useState(false)
   const [sheet, setSheet] = useState<number | null>(null)
+  // A long press opens the sheet; the click that ends it must not press the pad too.
+  const hold = useRef<{ timer?: number; opened: boolean }>({ opened: false })
   if (!d) return null
   const s = stateOf(d)
   const labels = words(s.labels)
   const colors = words(s.colors)
   const count = Math.max(1, num(s.buttons) ?? 8)
   const settable = admin && deck.can_control && automations.isSuccess
+  /** What pressing the pad does, for a pad without a name: its routine, its scenario, or the
+   * automation that listens to it. */
+  const doing = (pad: number) => {
+    const listeners = listenersOf(automations.data, d, pad)
+    for (const a of listeners) {
+      const target = padTarget(a, d, pad)
+      if (target?.kind === "scenario") return target.name
+      if (target?.kind === "routine")
+        return routines.data?.find((r) => r.id === target.id)?.name ?? null
+    }
+    return listeners[0]?.name ?? null
+  }
+  const release = () => {
+    window.clearTimeout(hold.current.timer)
+    hold.current.timer = undefined
+  }
+  const open = (pad: number) => {
+    release()
+    hold.current.opened = true
+    setSheet(pad)
+  }
   return (
     <div className="grid gap-1.5">
       {settable && (
@@ -1542,7 +1570,10 @@ function Pads({
             {editing ? (
               t("Terminé")
             ) : (
-              <Pencil className="size-3" aria-label={t("Régler les pads")} />
+              <>
+                <Pencil className="size-3" aria-hidden />
+                {t("Régler")}
+              </>
             )}
           </button>
         </div>
@@ -1553,35 +1584,66 @@ function Pads({
           const empty = !own && !labels[i]
           const unwired =
             settable && listenersOf(automations.data, d, i + 1).length === 0
+          const what = settable && !unwired ? doing(i + 1) : null
+          const name = labels[i] || what || t("Pad {n}", { n: i + 1 })
           return (
             <button
               key={i}
               type="button"
               disabled={!d.can_control || !d.available}
-              onClick={() =>
-                settable && (editing || unwired)
-                  ? setSheet(i + 1)
-                  : act.mutate({
-                      d,
-                      trait: "button",
-                      action: "press",
-                      params: { button: i + 1, press: "single" },
-                    })
+              title={
+                settable
+                  ? `${name} · ${t("clic droit ou appui long pour le régler")}`
+                  : name
               }
+              onPointerDown={() => {
+                if (!settable) return
+                release()
+                hold.current.opened = false
+                hold.current.timer = window.setTimeout(() => open(i + 1), 550)
+              }}
+              onPointerUp={release}
+              onPointerLeave={release}
+              onPointerCancel={release}
+              onContextMenu={(e) => {
+                if (!settable) return
+                e.preventDefault()
+                open(i + 1)
+              }}
+              onClick={() => {
+                if (hold.current.opened) {
+                  hold.current.opened = false
+                  return
+                }
+                if (settable && (editing || unwired)) setSheet(i + 1)
+                else
+                  act.mutate({
+                    d,
+                    trait: "button",
+                    action: "press",
+                    params: { button: i + 1, press: "single" },
+                  })
+              }}
               data-empty={empty || undefined}
               className={cn(
-                "fz-pad flex h-12 flex-col justify-between overflow-hidden rounded-xl p-1.5 text-left text-[10.5px] leading-tight font-bold disabled:opacity-50",
+                "fz-pad flex h-12 flex-col justify-between overflow-hidden rounded-xl p-1.5 text-left text-[10.5px] leading-tight font-bold select-none [-webkit-touch-callout:none] disabled:opacity-50",
                 editing &&
                   "outline-1 outline-offset-2 outline-white/35 outline-dashed"
               )}
               style={{ ["--c" as string]: own ?? color }}
             >
               <span className="text-[11px] leading-none opacity-70">
-                {editing ? <Pencil className="size-3" /> : unwired ? "+" : ""}
+                {editing ? (
+                  <Pencil className="size-3" />
+                ) : unwired ? (
+                  "+"
+                ) : labels[i] || what ? (
+                  i + 1
+                ) : (
+                  ""
+                )}
               </span>
-              <span className="truncate">
-                {labels[i] || t("Pad {n}", { n: i + 1 })}
-              </span>
+              <span className="truncate">{name}</span>
             </button>
           )
         })}

@@ -2610,6 +2610,9 @@ const es: Record<string, string> = {
     "Lo que «{name}» no comparte no aparece aquí; este servidor tampoco lo comparte con otros.",
   PADS: "PADS",
   "Régler les pads": "Ajustar los pads",
+  Régler: "Ajustar",
+  "clic droit ou appui long pour le régler":
+    "clic derecho o pulsación larga para ajustarlo",
   "Pad {n} de la platine {letter} : {routine}":
     "Pad {n} del plato {letter}: {routine}",
   "Un pad est un bouton : ce qu'il fait se règle ici, ou dans une automatisation qui l'écoute.":
@@ -2794,6 +2797,23 @@ const es: Record<string, string> = {
     "El encendido y el apagado se hacen en la aplicación del fabricante.",
   "Chauffages d'un module": "Calefacción de un módulo",
   Module: "Módulo",
+  "{n} ans": "{n} años",
+  "{n} mois": "{n} meses",
+  "{n} Mo": "{n} MB",
+  "{period} (par défaut)": "{period} (por defecto)",
+  "Durée de conservation enregistrée": "Duración de conservación guardada",
+  "Combien de temps Breezone garde le détail des relevés et le journal. Au-delà, les courbes restent disponibles en moyennes par heure, puis par jour sans limite.":
+    "Cuánto tiempo guarda Breezone el detalle de las lecturas y el registro. Más allá, las curvas siguen disponibles en medias por hora y luego por día, sin límite.",
+  "Détail des relevés": "Detalle de las lecturas",
+  "Un point toutes les quelques minutes par appareil et par zone. Moyennes par heure gardées {period}.":
+    "Un punto cada pocos minutos por aparato y zona. Medias por hora guardadas {period}.",
+  "Journal d'activité": "Registro de actividad",
+  "Base de données : {size}": "Base de datos: {size}",
+  " · dont {free} libérés, réutilisés par les prochains relevés":
+    " · de los que {free} liberados, reutilizados por las próximas lecturas",
+  "Raccourcir l'historique ?": "¿Acortar el historial?",
+  "Ce qui est plus ancien sera supprimé dans l'heure. Les moyennes par jour sont gardées.":
+    "Lo más antiguo se borrará en la próxima hora. Las medias por día se conservan.",
 }
 
 export default es

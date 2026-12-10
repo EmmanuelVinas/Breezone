@@ -2581,6 +2581,9 @@ const en: Record<string, string> = {
     "What “{name}” does not share does not show here; this server does not share it with others either.",
   PADS: "PADS",
   "Régler les pads": "Set the pads",
+  Régler: "Set",
+  "clic droit ou appui long pour le régler":
+    "right-click or long press to set it",
   "Pad {n} de la platine {letter} : {routine}":
     "Pad {n} of deck {letter}: {routine}",
   "Un pad est un bouton : ce qu'il fait se règle ici, ou dans une automatisation qui l'écoute.":
@@ -2763,6 +2766,23 @@ const en: Record<string, string> = {
     "Switching it on and off is done in the maker's app.",
   "Chauffages d'un module": "Heaters of a module",
   Module: "Module",
+  "{n} ans": "{n} years",
+  "{n} mois": "{n} months",
+  "{n} Mo": "{n} MB",
+  "{period} (par défaut)": "{period} (default)",
+  "Durée de conservation enregistrée": "Retention saved",
+  "Combien de temps Breezone garde le détail des relevés et le journal. Au-delà, les courbes restent disponibles en moyennes par heure, puis par jour sans limite.":
+    "How long Breezone keeps the detailed readings and the log. Beyond that, curves stay available as hourly averages, then daily ones with no limit.",
+  "Détail des relevés": "Detailed readings",
+  "Un point toutes les quelques minutes par appareil et par zone. Moyennes par heure gardées {period}.":
+    "A point every few minutes per device and zone. Hourly averages kept {period}.",
+  "Journal d'activité": "Activity log",
+  "Base de données : {size}": "Database: {size}",
+  " · dont {free} libérés, réutilisés par les prochains relevés":
+    " · of which {free} freed, reused by the next readings",
+  "Raccourcir l'historique ?": "Shorten the history?",
+  "Ce qui est plus ancien sera supprimé dans l'heure. Les moyennes par jour sont gardées.":
+    "Anything older will be deleted within the hour. Daily averages are kept.",
 }
 
 export default en
