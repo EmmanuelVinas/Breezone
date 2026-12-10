@@ -166,7 +166,7 @@ Zigbee ») : le réseau et ses appareils sont gardés. Vous pouvez aussi mettre
 `docker logs breezone-zigbee`.
 
 Le Zigbee fait tourner [Zigbee2MQTT](https://www.zigbee2mqtt.io) dans le service `zigbee`, de l'image
-Node.js qui porte aussi le serveur Matter. Détails (en anglais) dans [node/README.md](node/README.md).
+radio qui porte aussi le Z-Wave et le serveur Matter. Détails (en anglais) dans [radio/README.md](radio/README.md).
 
 ### Z-Wave (alpha)
 
@@ -180,7 +180,7 @@ Essayé pour l'instant avec le simulateur de zwave-bridge seulement.
 
 ### Matter (alpha)
 
-Breezone pilote les appareils Matter par un [serveur Matter](https://github.com/matter-js/matterjs-server) à part, qui tient le réseau Matter et tourne dans la même image Node.js que le Zigbee ; le module Matter s'y connecte. Il faut un hôte Linux avec IPv6 sur le réseau local, et environ 300 Mo de mémoire. Aucune certification ni compte tiers n'est nécessaire.
+Breezone pilote les appareils Matter par un [serveur Matter](https://github.com/matter-js/matterjs-server) à part, qui tient le réseau Matter et tourne dans la même image que le Zigbee et le Z-Wave (`breezone-radio`) ; le module Matter s'y connecte. Il faut un hôte Linux avec IPv6 sur le réseau local, et environ 300 Mo de mémoire. Aucune certification ni compte tiers n'est nécessaire.
 
 1. Mettre `COMPOSE_PROFILES=matter` dans `.env`.
 2. Lancer `docker compose up -d`.

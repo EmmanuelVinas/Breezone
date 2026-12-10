@@ -89,12 +89,13 @@ All notable changes are documented here. The format follows
 
 ### Changed
 
-- Zigbee now runs Zigbee2MQTT, in a new Node.js image (`breezone-node`, service `zigbee`, container
-  `breezone-zigbee`) that also holds the Matter server. The radio image (0.3.0) keeps Z-Wave and the
-  Thread routes only. To update, take the `zigbee` service from `docker-compose.yml`: the
-  `zigbee_data` volume moves to it as it is and the network is kept; the token of the web interface
-  is now in `docker logs breezone-zigbee`. `MATTER_VERSION` no longer applies (the Matter server
-  follows `NODE_VERSION`).
+- One image beside Breezone, `breezone-radio` 0.4.0, run as services of their own (`zigbee`,
+  `radio`, `thread`, `matter`): Zigbee now runs Zigbee2MQTT (container `breezone-zigbee`), beside
+  Z-Wave, the Thread routes and the Matter server. The `breezone-node` image of the alpha is no
+  longer published. To update, take `docker-compose.yml` again: the volumes move as they are and
+  the Zigbee, Z-Wave and Matter networks are kept; the token of the Zigbee web interface is in
+  `docker logs breezone-zigbee`. `MATTER_VERSION` no longer applies (the Matter server follows
+  `RADIO_VERSION`).
 
 ## [0.17.0] - 2026-12-09
 

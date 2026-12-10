@@ -208,9 +208,9 @@ celui de Breezone dans *Réglages › Modules*, MQTT : il écoute sur le port `1
 `breezone_data`.
 
 **Le Zigbee et le Z-Wave** tournent à côté de Breezone dans leurs propres conteneurs, pour que leurs
-pannes restent les leurs : le Zigbee dans `breezone-zigbee` ([Zigbee2MQTT](https://www.zigbee2mqtt.io),
-de l'image Node.js qui porte aussi le serveur Matter), le Z-Wave dans `breezone-radio`
-([zwave-bridge](https://github.com/pulzar-net/zwave-bridge), en Rust). Chacun attend, sans presque
+pannes restent les leurs, tous deux de la même image, `breezone-radio`, qui porte aussi le serveur
+Matter : le Zigbee dans `breezone-zigbee` ([Zigbee2MQTT](https://www.zigbee2mqtt.io)), le Z-Wave dans
+`breezone-radio` ([zwave-bridge](https://github.com/pulzar-net/zwave-bridge), en Rust). Chacun attend, sans presque
 rien consommer, que Breezone l'allume, puis garde les clés de son réseau dans son propre volume.
 Ajoutez-les au `docker-compose.yml` ci-dessus :
 
@@ -227,7 +227,7 @@ services:
       - radio_setup:/radio-setup
 
   zigbee:
-    image: ghcr.io/emmanuelvinas/breezone-node:0.1.0
+    image: ghcr.io/emmanuelvinas/breezone-radio:0.4.0
     container_name: breezone-zigbee
     restart: unless-stopped
     command: ["zigbee"]
@@ -244,9 +244,10 @@ services:
     mem_limit: 256m
 
   radio:
-    image: ghcr.io/emmanuelvinas/breezone-radio:0.3.0
+    image: ghcr.io/emmanuelvinas/breezone-radio:0.4.0
     container_name: breezone-radio
     restart: unless-stopped
+    command: ["zwave"]
     environment:
       TZ: Europe/Paris
     extra_hosts:

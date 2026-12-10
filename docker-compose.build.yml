@@ -1,4 +1,4 @@
-# Builds the image from the sources instead of pulling it (used by scripts/run-local.sh):
+# Builds the images from the sources instead of pulling them (used by scripts/run-local.sh):
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 services:
   breezone:
@@ -8,9 +8,10 @@ services:
     build: ./radio
     image: breezone-radio:local
   zigbee:
-    build: ./node
-    image: breezone-node:local
+    image: breezone-radio:local
+  thread:
+    image: breezone-radio:local
   matter:
-    image: breezone-node:local
+    image: breezone-radio:local
   mock-airzone:
     image: breezone:local
