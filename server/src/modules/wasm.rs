@@ -94,6 +94,8 @@ pub struct Permissions {
     /// UDP ports of the server it may listen on (`permissions.network.udp_listen`): what the devices
     /// of the local network announce there.
     pub udp_listen: Vec<u16>,
+    /// The mDNS services whose announces it may hear (`permissions.network.mdns`).
+    pub mdns: Vec<String>,
 }
 
 impl Permissions {
@@ -709,6 +711,9 @@ async fn subscribe(
     if let Some(every) = url.strip_prefix("tick://") {
         return ticks(every, id, messages);
     }
+    if let Some(service) = url.strip_prefix("mdns://") {
+        return watch_mdns(permissions, service, id, messages);
+    }
     let parsed = reqwest::Url::parse(url).map_err(|e| e.to_string())?;
     if matches!(parsed.scheme(), "tcp" | "tls" | "udp") && (!opening.headers.is_empty() || opening.binary) {
         return Err("headers and binary frames: WebSocket only".into());
@@ -943,6 +948,114 @@ async fn listener(port: u16) -> Result<tokio::sync::broadcast::Receiver<Heard>, 
         }
     });
     Ok(rx)
+}
+
+/// The services the server hears announced for the modules (`mdns://<service>`): one watch per
+/// service, whatever the number of sources, each instance heard handed to every one.
+type Watches = std::collections::HashMap<String, tokio::sync::broadcast::Sender<Arc<Vec<u8>>>>;
+static WATCHING: std::sync::LazyLock<std::sync::Mutex<Watches>> = std::sync::LazyLock::new(Default::default);
+
+/// How often the network is asked for the instances of a watched service: when the group of mDNS
+/// cannot be heard (its port held by a responder that does not share it), more often.
+const MDNS_ASK: Duration = Duration::from_secs(60);
+const MDNS_ASK_DEAF: Duration = Duration::from_secs(10);
+
+/// A `mdns://<service>` subscription (1.12): each instance of the service (`_ewelink._tcp`) heard on
+/// the local network, as it announces itself when its state changes or as it answers the question
+/// asked every minute: `{"name", "ip", "port", "txt": {…}}` (TXT keys lowercase, values as they
+/// are) to `on-message`. Only a service of `permissions.network.mdns`, and only the devices of the
+/// local network. Nothing is sent on it.
+fn watch_mdns(permissions: &Permissions, service: &str, id: u32, messages: tokio::sync::mpsc::UnboundedSender<(u32, Vec<u8>)>) -> Result<Subscription, String> {
+    let service = service.trim().trim_end_matches('.').trim_end_matches(".local").to_ascii_lowercase();
+    if !(permissions.lan && permissions.mdns.iter().any(|s| s.eq_ignore_ascii_case(&service))) {
+        return Err(format!("mdns: {service} not allowed for this module (permissions.network.mdns)"));
+    }
+    let mut heard = mdns_watcher(&service);
+    let (out, _) = tokio::sync::mpsc::unbounded_channel();
+    let task = tokio::spawn(async move {
+        loop {
+            match heard.recv().await {
+                Ok(instance) => {
+                    if messages.send((id, instance.to_vec())).is_err() {
+                        break;
+                    }
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    });
+    Ok(Subscription { out, task: task.abort_handle(), peer: None })
+}
+
+/// The group of mDNS (224.0.0.251:5353), shared with the system's responder.
+fn mdns_group() -> std::io::Result<tokio::net::UdpSocket> {
+    use socket2::{Domain, Protocol, Socket, Type};
+    let socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
+    socket.set_reuse_address(true)?;
+    #[cfg(unix)]
+    socket.set_reuse_port(true)?;
+    socket.bind(&SocketAddr::from((Ipv4Addr::UNSPECIFIED, 5353)).into())?;
+    socket.join_multicast_v4(&Ipv4Addr::new(224, 0, 0, 251), &Ipv4Addr::UNSPECIFIED)?;
+    socket.set_nonblocking(true)?;
+    tokio::net::UdpSocket::from_std(socket.into())
+}
+
+/// An instance as the modules get it.
+fn mdns_instance(s: &crate::mdns::Service) -> Arc<Vec<u8>> {
+    Arc::new(serde_json::json!({"name": s.name, "ip": s.ip.to_string(), "port": s.port, "txt": s.txt}).to_string().into_bytes())
+}
+
+/// A receiver of the instances of `service`: the watch already running for another source, or a
+/// new one.
+fn mdns_watcher(service: &str) -> tokio::sync::broadcast::Receiver<Arc<Vec<u8>>> {
+    let mut map = WATCHING.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(tx) = map.get(service) {
+        return tx.subscribe();
+    }
+    let (tx, rx) = tokio::sync::broadcast::channel(256);
+    map.insert(service.to_string(), tx.clone());
+    drop(map);
+    let service = service.to_string();
+    tokio::spawn(async move {
+        let group = match mdns_group() {
+            Ok(s) => Some(s),
+            Err(e) => {
+                tracing::info!("mdns: the group is not heard ({e}): {service} asked every {} s", MDNS_ASK_DEAF.as_secs());
+                None
+            }
+        };
+        let mut ask = tokio::time::interval(if group.is_some() { MDNS_ASK } else { MDNS_ASK_DEAF });
+        let mut buf = vec![0u8; 9000];
+        loop {
+            tokio::select! {
+                got = async { group.as_ref().expect("group").recv_from(&mut buf).await }, if group.is_some() => {
+                    if let Ok((n, SocketAddr::V4(from))) = got {
+                        if local(IpAddr::V4(*from.ip())) {
+                            for s in crate::mdns::heard(&buf[..n], *from.ip(), &service) {
+                                let _ = tx.send(mdns_instance(&s));
+                            }
+                        }
+                    }
+                }
+                _ = ask.tick() => {
+                    for s in crate::mdns::browse(&[service.as_str()], Duration::from_secs(2), &[]).await {
+                        if local(IpAddr::V4(s.ip)) {
+                            let _ = tx.send(mdns_instance(&s));
+                        }
+                    }
+                }
+                _ = tokio::time::sleep(LISTEN_CHECK) => {}
+            }
+            // Nobody listens any more: the watch ends (checked under the lock, as for a port).
+            let mut map = WATCHING.lock().unwrap_or_else(|e| e.into_inner());
+            if tx.receiver_count() == 0 {
+                map.remove(&service);
+                break;
+            }
+        }
+    });
+    rx
 }
 
 /// Shortest beat of a `tick://` subscription.
@@ -1968,6 +2081,7 @@ pub async fn loaded(m: &crate::modules::manifest::Manifest, dir: &Path) -> Resul
         devices: m.permissions.devices.clone(),
         udp_broadcast: net.udp_broadcast,
         udp_listen: net.udp_listen.clone(),
+        mdns: net.mdns.clone(),
     };
     // The tests share one cache (`BREEZONE_MODULES_CACHE`, development builds only): each of their
     // servers would compile the same modules again.
@@ -2260,6 +2374,34 @@ mod tests {
         // Nothing is sent on it.
         drop(second);
         assert!(first.out.send(b"x".to_vec()).is_err());
+    }
+
+    #[tokio::test]
+    async fn a_service_watched_by_two_sources_and_only_when_declared() {
+        let opening = || Opening { headers: &[], binary: false, identity: None };
+        let (messages, _inbox) = tokio::sync::mpsc::unbounded_channel();
+        let url = "mdns://_breezone-test._tcp";
+        // Not declared, or without the local network: refused.
+        assert!(subscribe(&Permissions { lan: true, ..Default::default() }, url, opening(), 1, messages.clone()).await.is_err());
+        assert!(subscribe(&Permissions { mdns: vec!["_breezone-test._tcp".into()], ..Default::default() }, url, opening(), 1, messages.clone()).await.is_err());
+        let p = Permissions { lan: true, mdns: vec!["_breezone-test._tcp".into()], ..Default::default() };
+        let first = subscribe(&p, url, opening(), 2, messages.clone()).await.unwrap();
+        // The same watch for a second source, whatever the spelling.
+        let second = subscribe(&p, "mdns://_Breezone-Test._tcp.local.", opening(), 3, messages.clone()).await.unwrap();
+        assert_eq!(WATCHING.lock().unwrap().get("_breezone-test._tcp").map(|tx| tx.receiver_count()), Some(2));
+        // Nothing is sent on it.
+        assert!(first.out.send(b"x".to_vec()).is_err());
+        drop(second);
+        // What a module gets of an instance.
+        let s = crate::mdns::Service {
+            service: "_ewelink._tcp".into(),
+            name: "eWeLink_1000abcdef".into(),
+            ip: Ipv4Addr::new(192, 168, 1, 40),
+            port: 8081,
+            txt: [("id".to_string(), "1000abcdef".to_string())].into(),
+        };
+        let v: serde_json::Value = serde_json::from_slice(&mdns_instance(&s)).unwrap();
+        assert_eq!(v, serde_json::json!({"name": "eWeLink_1000abcdef", "ip": "192.168.1.40", "port": 8081, "txt": {"id": "1000abcdef"}}));
     }
 
     #[test]

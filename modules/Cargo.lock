@@ -435,6 +435,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "breezone-module-sonoff"
+version = "1.0.0-beta.1"
+dependencies = [
+ "aes",
+ "base64",
+ "breezone-module-sdk",
+ "cbc",
+ "getrandom 0.4.3",
+ "hmac 0.13.0",
+ "md-5",
+ "sha2 0.11.1",
+]
+
+[[package]]
 name = "breezone-module-sonos"
 version = "1.6.0"
 dependencies = [

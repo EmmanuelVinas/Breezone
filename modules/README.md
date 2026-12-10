@@ -164,6 +164,12 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
   network comes to `on_message`, after the 4 bytes of the address that sent it
   (`host::heard(data)`). Several sources may listen on one port: each gets every datagram. Nothing
   is sent on it. Like a broadcast, it works from the host's network only (`modules/tuya/`).
+- Devices that announce themselves by mDNS, their state in their TXT (interface 1.12):
+  `host::watch_mdns("_ewelink._tcp")`, the service declared in
+  `"permissions": {"network": {"mdns": ["_ewelink._tcp"]}}`. Each instance comes to `on_message`
+  as the device announces it (at each change of its TXT) or answers the question Breezone asks
+  every minute: `host::announced(data)` gives its name, address, port and TXT. One watch per
+  service, shared by the sources. Heard from the host's network only (`modules/sonoff/`).
 - Hardware that answers only a UDP hello (Broadlink): `discovery.udp` of the manifest,
   `[{"port": 80, "hello": "<hex>"}]`. During a search Breezone sends the hello to the whole network
   and to each address of it (the way that works from a container), then asks `identify` of each

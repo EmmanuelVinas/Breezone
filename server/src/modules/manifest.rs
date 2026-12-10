@@ -385,7 +385,8 @@ pub struct Network {
     /// devices of the local network announce there (a broadcast every few seconds).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub udp_listen: Vec<u16>,
-    /// mDNS services it may browse.
+    /// mDNS services it may hear (`mdns://<service>`, interface 1.12): the instances announced on
+    /// the local network.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mdns: Vec<String>,
 }

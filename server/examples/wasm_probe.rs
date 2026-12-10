@@ -23,6 +23,7 @@ async fn main() -> anyhow::Result<()> {
             devices: vec![],
             udp_broadcast: false,
             udp_listen: vec![],
+            mdns: vec![],
         },
         None,
     )?);

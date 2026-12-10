@@ -3033,8 +3033,18 @@ const es: Record<string, string> = {
     "encendido y apagado, intensidad y color, posición de las persianas, consigna y modo, velocidad de los ventiladores, bloqueo",
   "Les appareils Zigbee2MQTT, ESPHome, Tasmota et Shelly sont laissés à leur propre module, sauf si la case du module MQTT est cochée.":
     "Los aparatos Zigbee2MQTT, ESPHome, Tasmota y Shelly se dejan a su propio módulo, salvo si la casilla del módulo MQTT está marcada.",
-  "Cloud de Tuya, par un projet gratuit de platform.tuya.com lié au compte de l'application Smart Life ou Tuya":
-    "Cloud de Tuya, mediante un proyecto gratuito de platform.tuya.com vinculado a la cuenta de la app Smart Life o Tuya",
+  "Cloud de Tuya pour la liste et les clés (projet gratuit de platform.tuya.com lié au compte Smart Life ou Tuya), puis le réseau local pour chaque appareil qui s'y annonce":
+    "Cloud de Tuya para la lista y las claves (proyecto gratuito de platform.tuya.com vinculado a la cuenta Smart Life o Tuya), luego la red local para cada aparato que se anuncia en ella",
+  "en direct sur le réseau local, toutes les minutes par le cloud":
+    "en directo en la red local, cada minuto por el cloud",
+  "Votre compte eWeLink pour la liste et les clés (application gratuite de dev.ewelink.cc), puis le réseau local pour chaque appareil qui s'y annonce":
+    "Su cuenta eWeLink para la lista y las claves (aplicación gratuita de dev.ewelink.cc), luego la red local para cada aparato que se anuncia en ella",
+  "relais, prises et interrupteurs (chaque voie) avec leur puissance, variateur D1, capteur d'ouverture DW2, température et humidité des TH":
+    "relés, enchufes e interruptores (cada canal) con su potencia, regulador D1, sensor de apertura DW2, temperatura y humedad de los TH",
+  "marche et arrêt de chaque voie, intensité du variateur":
+    "encendido y apagado de cada canal, intensidad del regulador",
+  "Sur dev.ewelink.cc : connectez-vous avec votre compte eWeLink, créez une application (gratuite) et notez son App ID et son App Secret. Breezone se connecte avec l'e-mail et le mot de passe du compte pour connaître les appareils et leurs clés, puis pilote directement ceux qu'il entend sur le réseau local : le conteneur doit être sur le réseau de l'hôte.":
+    "En dev.ewelink.cc: inicie sesión con su cuenta eWeLink, cree una aplicación (gratuita) y anote su App ID y su App Secret. Breezone se conecta con el correo y la contraseña de la cuenta para conocer los aparatos y sus claves, y luego controla directamente los que oye en la red local: el contenedor debe estar en la red del host.",
   "prises et multiprises avec leur puissance, lumières, volets, thermostats, climatiseurs, ventilateurs et capteurs":
     "enchufes y regletas con su potencia, luces, persianas, termostatos, aires acondicionados, ventiladores y sensores",
   "marche et arrêt, intensité, blanc et couleur, position et arrêt des volets, consigne et mode, vitesse des ventilateurs":

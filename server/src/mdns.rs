@@ -235,6 +235,43 @@ fn found(records: &Records) -> Vec<Service> {
         .collect()
 }
 
+/// The instances of `service` in one message heard on the mDNS group (an announce a device sends
+/// when it starts or when its TXT changes, or an answer to anyone's question), sent by `from`.
+/// An announce may carry its TXT alone, without the service or the address: the instance is then
+/// known by its name, and its address is the sender's (port 0 when not given).
+pub fn heard(msg: &[u8], from: Ipv4Addr, service: &str) -> Vec<Service> {
+    let wanted = full(service);
+    let mut records = Records { services: vec![wanted.clone()], ..Default::default() };
+    if read(msg, &mut records, Some(from)).is_none() {
+        return vec![];
+    }
+    let suffix = format!(".{wanted}");
+    let mut instances: Vec<String> = records.instances.iter().map(|(i, _)| i.to_ascii_lowercase()).collect();
+    for owner in records.srv.keys().chain(records.txt.keys()) {
+        if owner.ends_with(&suffix) && !instances.contains(owner) {
+            instances.push(owner.clone());
+        }
+    }
+    instances
+        .into_iter()
+        .filter_map(|key| {
+            let txt = records.txt.get(&key).cloned();
+            let srv = records.srv.get(&key);
+            if txt.is_none() && srv.is_none() {
+                return None;
+            }
+            let name = records.instances.iter().map(|(i, _)| i).find(|i| i.to_ascii_lowercase() == key).cloned().unwrap_or_else(|| key.clone());
+            Some(Service {
+                service: wanted.trim_end_matches(".local").to_string(),
+                name: name.get(..name.len().saturating_sub(suffix.len())).unwrap_or(&name).to_string(),
+                ip: srv.and_then(|(host, _)| records.a.get(host)).copied().unwrap_or(from),
+                port: srv.map(|(_, port)| *port).unwrap_or(0),
+                txt: txt.unwrap_or_default(),
+            })
+        })
+        .collect()
+}
+
 /// Whether an instance has the TXT values asked (`{"md": "Hue Bridge"}`), keys in any case.
 pub fn txt_matches(service: &Service, wanted: &std::collections::BTreeMap<String, String>) -> bool {
     wanted.iter().all(|(k, v)| service.txt.get(&k.to_ascii_lowercase()).is_some_and(|got| got.trim_end_matches('\0').trim() == v))
@@ -319,6 +356,40 @@ mod tests {
         println!("{:?} {:?} {:?} {:?}", records.instances, records.srv, records.txt, records.a);
         assert_eq!(records.instances.len(), 2);
         assert_eq!(records.a.len(), 2);
+    }
+
+    /// A device's announce of its TXT alone (what an eWeLink switch sends when it is turned on).
+    fn txt_alone(instance: &str, service: &str, txt: &[&str]) -> Vec<u8> {
+        let mut m = vec![0, 0, 0x84, 0, 0, 0, 0, 1, 0, 0, 0, 0];
+        for l in instance.split('.').chain(service.split('.')).chain(["local"]) {
+            m.push(l.len() as u8);
+            m.extend_from_slice(l.as_bytes());
+        }
+        m.push(0);
+        m.extend_from_slice(&[0, 16, 0x80, 1, 0, 0, 0, 120]);
+        let len: usize = txt.iter().map(|t| t.len() + 1).sum();
+        m.extend_from_slice(&(len as u16).to_be_bytes());
+        for t in txt {
+            m.push(t.len() as u8);
+            m.extend_from_slice(t.as_bytes());
+        }
+        m
+    }
+
+    #[test]
+    fn hears_the_instances_of_a_service_in_an_announce() {
+        let from = Ipv4Addr::new(192, 168, 1, 40);
+        let found = heard(&answer(), from, "_hap._tcp");
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].name.as_str(), found[0].ip, found[0].port), ("Module Control", Ipv4Addr::new(192, 168, 86, 25), 5001));
+        // The TXT alone: the sender's address, the values as they are (only the keys lowercase).
+        let found = heard(&txt_alone("eWeLink_1000abcdef", "_ewelink._tcp", &["id=1000abcdef", "data1=AbC+/=", "seq=7"]), from, "_ewelink._tcp");
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].name.as_str(), found[0].ip, found[0].port), ("ewelink_1000abcdef", from, 0));
+        assert_eq!(found[0].txt["data1"], "AbC+/=");
+        // Another service, or noise: nothing.
+        assert!(heard(&answer(), from, "_ewelink._tcp").is_empty());
+        assert!(heard(&[1, 2, 3], from, "_hap._tcp").is_empty());
     }
 
     #[test]

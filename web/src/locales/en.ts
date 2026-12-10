@@ -3001,8 +3001,18 @@ const en: Record<string, string> = {
     "on and off, brightness and colour, shutter position, setpoint and mode, fan speed, locking",
   "Les appareils Zigbee2MQTT, ESPHome, Tasmota et Shelly sont laissés à leur propre module, sauf si la case du module MQTT est cochée.":
     "Zigbee2MQTT, ESPHome, Tasmota and Shelly devices are left to their own module, unless the MQTT module's box is ticked.",
-  "Cloud de Tuya, par un projet gratuit de platform.tuya.com lié au compte de l'application Smart Life ou Tuya":
-    "Tuya's cloud, through a free project of platform.tuya.com linked to the Smart Life or Tuya app account",
+  "Cloud de Tuya pour la liste et les clés (projet gratuit de platform.tuya.com lié au compte Smart Life ou Tuya), puis le réseau local pour chaque appareil qui s'y annonce":
+    "Tuya's cloud for the list and the keys (a free project of platform.tuya.com linked to the Smart Life or Tuya account), then the local network for each device that announces itself there",
+  "en direct sur le réseau local, toutes les minutes par le cloud":
+    "live on the local network, every minute through the cloud",
+  "Votre compte eWeLink pour la liste et les clés (application gratuite de dev.ewelink.cc), puis le réseau local pour chaque appareil qui s'y annonce":
+    "Your eWeLink account for the list and the keys (a free application of dev.ewelink.cc), then the local network for each device that announces itself there",
+  "relais, prises et interrupteurs (chaque voie) avec leur puissance, variateur D1, capteur d'ouverture DW2, température et humidité des TH":
+    "relays, plugs and switches (each channel) with their power, D1 dimmer, DW2 door sensor, temperature and humidity of the TH",
+  "marche et arrêt de chaque voie, intensité du variateur":
+    "on and off of each channel, brightness of the dimmer",
+  "Sur dev.ewelink.cc : connectez-vous avec votre compte eWeLink, créez une application (gratuite) et notez son App ID et son App Secret. Breezone se connecte avec l'e-mail et le mot de passe du compte pour connaître les appareils et leurs clés, puis pilote directement ceux qu'il entend sur le réseau local : le conteneur doit être sur le réseau de l'hôte.":
+    "On dev.ewelink.cc: log in with your eWeLink account, create an application (free) and note its App ID and App Secret. Breezone logs in with the account's e-mail address and password to know the devices and their keys, then drives directly those it hears on the local network: the container must be on the host's network.",
   "prises et multiprises avec leur puissance, lumières, volets, thermostats, climatiseurs, ventilateurs et capteurs":
     "plugs and power strips with their power, lights, shutters, thermostats, air conditioners, fans and sensors",
   "marche et arrêt, intensité, blanc et couleur, position et arrêt des volets, consigne et mode, vitesse des ventilateurs":

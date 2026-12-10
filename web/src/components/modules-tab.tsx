@@ -935,9 +935,9 @@ const DRIVER: Record<
     icon: Cloud,
     tone: "bg-cool/15 text-cool",
     connection: t(
-      "Cloud de Tuya, par un projet gratuit de platform.tuya.com lié au compte de l'application Smart Life ou Tuya"
+      "Cloud de Tuya pour la liste et les clés (projet gratuit de platform.tuya.com lié au compte Smart Life ou Tuya), puis le réseau local pour chaque appareil qui s'y annonce"
     ),
-    every: t("toutes les minutes (le cloud limite les appels)"),
+    every: t("en direct sur le réseau local, toutes les minutes par le cloud"),
     reads: t(
       "prises et multiprises avec leur puissance, lumières, volets, thermostats, climatiseurs, ventilateurs et capteurs"
     ),
@@ -946,6 +946,21 @@ const DRIVER: Record<
     ),
     note: t(
       "Sur platform.tuya.com : créez un projet cloud (Smart Home, même centre de données que votre compte), notez l'Access ID et l'Access Secret, puis liez le compte de l'application (Devices › Link App Account) et copiez son UID. Les codes qu'un appareil envoie sans correspondance dans Breezone apparaissent dans le diagnostic du module."
+    ),
+  },
+  sonoff: {
+    icon: Plug,
+    tone: "bg-cool/15 text-cool",
+    connection: t(
+      "Votre compte eWeLink pour la liste et les clés (application gratuite de dev.ewelink.cc), puis le réseau local pour chaque appareil qui s'y annonce"
+    ),
+    every: t("en direct sur le réseau local, toutes les minutes par le cloud"),
+    reads: t(
+      "relais, prises et interrupteurs (chaque voie) avec leur puissance, variateur D1, capteur d'ouverture DW2, température et humidité des TH"
+    ),
+    writes: t("marche et arrêt de chaque voie, intensité du variateur"),
+    note: t(
+      "Sur dev.ewelink.cc : connectez-vous avec votre compte eWeLink, créez une application (gratuite) et notez son App ID et son App Secret. Breezone se connecte avec l'e-mail et le mot de passe du compte pour connaître les appareils et leurs clés, puis pilote directement ceux qu'il entend sur le réseau local : le conteneur doit être sur le réseau de l'hôte."
     ),
   },
   lg_thinq: {

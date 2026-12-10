@@ -515,6 +515,42 @@ pub mod host {
         subscribe(&format!("udp://0.0.0.0:{port}"))
     }
 
+    /// Hears the instances of an mDNS service (`_ewelink._tcp`, one of `permissions.network.mdns`
+    /// in the manifest) on the local network: each, as it announces itself (its TXT changed) or
+    /// answers the question Breezone asks every minute, comes to [`super::Driver::on_message`]:
+    /// see [`announced`]. Interface 1.12.
+    pub fn watch_mdns(service: &str) -> Result<u32> {
+        subscribe(&format!("mdns://{service}"))
+    }
+
+    /// An instance of a service heard by [`watch_mdns`].
+    pub fn announced(data: &[u8]) -> Option<Announced> {
+        let v: serde_json::Value = serde_json::from_slice(data).ok()?;
+        Some(Announced {
+            name: v["name"].as_str()?.to_string(),
+            ip: v["ip"].as_str()?.parse().ok()?,
+            port: v["port"].as_u64().and_then(|p| u16::try_from(p).ok()).unwrap_or(0),
+            txt: v["txt"].as_object().map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect()).unwrap_or_default(),
+        })
+    }
+
+    /// An instance of an mDNS service, as it announced itself.
+    #[derive(Debug, Clone, PartialEq)]
+    pub struct Announced {
+        /// Its name (`eWeLink_1000abcdef`, or in lowercase when only its TXT was heard).
+        pub name: String,
+        pub ip: std::net::Ipv4Addr,
+        /// 0 when not given.
+        pub port: u16,
+        /// Its TXT values, keys lowercase.
+        pub txt: std::collections::BTreeMap<String, String>,
+    }
+
+    /// The JSON of an instance, as Breezone hands it (for the tests of a module).
+    pub fn announce_json(a: &Announced) -> Vec<u8> {
+        serde_json::json!({"name": a.name, "ip": a.ip.to_string(), "port": a.port, "txt": a.txt}).to_string().into_bytes()
+    }
+
     /// The address that sent a datagram of [`listen_udp`], and the datagram.
     pub fn heard(data: &[u8]) -> Option<(std::net::Ipv4Addr, &[u8])> {
         let ip: [u8; 4] = data.get(..4)?.try_into().ok()?;

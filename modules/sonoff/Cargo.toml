@@ -1,0 +1,18 @@
+[package]
+name = "breezone-module-sonoff"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "Sonoff and the other eWeLink devices, driven on the local network with the keys of the eWeLink account"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }
+aes = "0.9.4"
+base64 = "0.23.1"
+cbc = "0.2.1"
+getrandom = "0.4.3"
+hmac = "0.13.0"
+md-5 = "0.11.0"
+sha2 = "0.11.1"
