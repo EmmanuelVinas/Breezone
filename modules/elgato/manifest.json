@@ -1,0 +1,70 @@
+{
+  "id": "elgato",
+  "version": "1.0.0",
+  "name": {
+    "en": "Elgato",
+    "es": "Elgato",
+    "fr": "Elgato"
+  },
+  "description": {
+    "en": "Elgato Key Light, Ring Light and Light Strip, on the local network",
+    "es": "Elgato Key Light, Ring Light y Light Strip, en la red local",
+    "fr": "Elgato Key Light, Ring Light et Light Strip, sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "light@1.1"
+    ]
+  },
+  "models": [
+    "Key Light, Key Light Air, Key Light Mini",
+    "Ring Light",
+    "Light Strip"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
+    }
+  ],
+  "discovery": {
+    "mdns": [
+      {
+        "service": "_elg._tcp"
+      }
+    ],
+    "http": [
+      {
+        "port": 9123,
+        "path": "/elgato/accessory-info",
+        "json_has": [
+          "productName",
+          "serialNumber"
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true,
+      "mdns": [
+        "_elg._tcp"
+      ]
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 15
+}

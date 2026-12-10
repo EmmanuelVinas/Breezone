@@ -1,0 +1,64 @@
+{
+  "id": "bond",
+  "version": "1.0.0",
+  "name": {
+    "en": "Bond",
+    "es": "Bond",
+    "fr": "Bond"
+  },
+  "description": {
+    "en": "Bond Bridge: the ceiling fans, shades, fireplaces and lights it drives by radio or infrared, on the local network",
+    "es": "Bond Bridge: los ventiladores de techo, estores, chimeneas y luces que controla por radio o infrarrojos, en la red local",
+    "fr": "Bond Bridge : les ventilateurs de plafond, stores, cheminées et lumières qu'il pilote par radio ou infrarouge, sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "fan@1.0",
+      "light@1.1",
+      "cover.position@1.0",
+      "switch.relay@1.0"
+    ]
+  },
+  "models": [
+    "Bond Bridge",
+    "Bond Bridge Pro",
+    "Smart by Bond"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
+    }
+  ],
+  "pairing": "button",
+  "discovery": {
+    "mdns": [
+      {
+        "service": "_bond._tcp"
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true,
+      "mdns": [
+        "_bond._tcp"
+      ]
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 15
+}

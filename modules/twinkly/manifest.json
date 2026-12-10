@@ -1,0 +1,60 @@
+{
+  "id": "twinkly",
+  "version": "1.0.0",
+  "name": {
+    "en": "Twinkly",
+    "es": "Twinkly",
+    "fr": "Twinkly"
+  },
+  "description": {
+    "en": "Twinkly smart lights: on, brightness, colour and the effects saved in the app, on the local network",
+    "es": "Luces inteligentes Twinkly: encendido, intensidad, color y los efectos guardados en la app, en la red local",
+    "fr": "Guirlandes et lumières Twinkly : marche, intensité, couleur et effets enregistrés dans l'application, sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "light@1.1",
+      "generic.select@1.0"
+    ]
+  },
+  "models": [
+    "Strings, Curtain, Icicle, Cluster, Festoon, Flex, Line, Squares, Spritzer, Dots"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
+    }
+  ],
+  "discovery": {
+    "http": [
+      {
+        "port": 80,
+        "path": "/xled/v1/gestalt",
+        "json_has": [
+          "number_of_led"
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 15
+}

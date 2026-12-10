@@ -1,0 +1,63 @@
+{
+  "id": "nanoleaf",
+  "version": "1.0.0",
+  "name": {
+    "en": "Nanoleaf",
+    "es": "Nanoleaf",
+    "fr": "Nanoleaf"
+  },
+  "description": {
+    "en": "Nanoleaf light panels: on, brightness, white, colour and the effects saved in the app, on the local network",
+    "es": "Paneles de luz Nanoleaf: encendido, intensidad, blanco, color y los efectos guardados en la app, en la red local",
+    "fr": "Panneaux lumineux Nanoleaf : marche, intensité, blanc, couleur et effets enregistrés dans l'application, sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "light@1.1",
+      "generic.select@1.0"
+    ]
+  },
+  "models": [
+    "Shapes, Canvas, Elements, Lines, Light Panels (Aurora)"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
+    }
+  ],
+  "pairing": "button",
+  "discovery": {
+    "mdns": [
+      {
+        "service": "_nanoleafapi._tcp"
+      }
+    ],
+    "tcp": [
+      16021
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true,
+      "mdns": [
+        "_nanoleafapi._tcp"
+      ]
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 15
+}

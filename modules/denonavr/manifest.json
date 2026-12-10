@@ -1,0 +1,60 @@
+{
+  "id": "denonavr",
+  "version": "1.0.0",
+  "name": {
+    "en": "Denon · Marantz",
+    "es": "Denon · Marantz",
+    "fr": "Denon · Marantz"
+  },
+  "description": {
+    "en": "Denon and Marantz AV receivers (main zone): power, volume, mute and input, on the local network",
+    "es": "Amplificadores AV Denon y Marantz (zona principal): encendido, volumen, silencio y entrada, en la red local",
+    "fr": "Amplis-tuners Denon et Marantz (zone principale) : marche, volume, son coupé et entrée, sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "media.tv@1.0"
+    ]
+  },
+  "models": [
+    "Denon AVR, AVR-X, AVC-X et AVC-A",
+    "Marantz SR, NR, AV et Cinema",
+    "Denon CEOL (DRA-N, RCD-N)"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
+    }
+  ],
+  "discovery": {
+    "mdns": [
+      {
+        "service": "_heos-audio._tcp"
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true,
+      "mdns": [
+        "_heos-audio._tcp"
+      ]
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 5
+}

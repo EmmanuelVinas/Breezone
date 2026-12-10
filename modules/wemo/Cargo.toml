@@ -1,0 +1,11 @@
+[package]
+name = "breezone-module-wemo"
+version = "1.0.0"
+edition.workspace = true
+description = "Belkin WeMo plugs, switches and dimmers, on the local network (UPnP)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }

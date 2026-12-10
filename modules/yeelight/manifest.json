@@ -1,0 +1,55 @@
+{
+  "id": "yeelight",
+  "version": "1.0.0",
+  "name": {
+    "en": "Yeelight",
+    "es": "Yeelight",
+    "fr": "Yeelight"
+  },
+  "description": {
+    "en": "Yeelight bulbs, strips and ceiling lights (with their ambient light), on the local network",
+    "es": "Bombillas, tiras y plafones Yeelight (con su luz ambiental), en la red local",
+    "fr": "Ampoules, rubans et plafonniers Yeelight (avec leur lumière d'ambiance), sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "light@1.1"
+    ]
+  },
+  "models": [
+    "Ampoules Yeelight couleur et blanc",
+    "Rubans Yeelight Lightstrip",
+    "Plafonniers et lampes de bureau Yeelight"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address",
+        "es": "Dirección IP",
+        "fr": "Adresse IP"
+      }
+    }
+  ],
+  "discovery": {
+    "tcp": [
+      55443
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 10
+}

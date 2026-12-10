@@ -1,0 +1,57 @@
+{
+  "id": "gree",
+  "version": "1.0.0",
+  "name": {
+    "en": "Gree",
+    "es": "Gree",
+    "fr": "Gree"
+  },
+  "description": {
+    "en": "Gree air conditioners and the brands with the same Wi-Fi module (Cooper & Hunter, Sinclair, Tosot…), on the local network",
+    "es": "Aires acondicionados Gree y las marcas con el mismo módulo Wi-Fi (Cooper & Hunter, Sinclair, Tosot…), en la red local",
+    "fr": "Climatiseurs Gree et les marques au même module Wi-Fi (Cooper & Hunter, Sinclair, Tosot…), sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.10"
+  },
+  "provides": {
+    "traits": [
+      "climate.zone@1.1"
+    ]
+  },
+  "models": [
+    "Climatiseurs Gree (appli Gree+ ou EWPE Smart)",
+    "Cooper & Hunter, Sinclair, Tosot, Ekokai"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address",
+        "es": "Dirección IP",
+        "fr": "Adresse IP"
+      }
+    }
+  ],
+  "discovery": {
+    "udp": [
+      {
+        "port": 7000,
+        "hello": "7b2274223a227363616e227d"
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 30
+}

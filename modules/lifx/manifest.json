@@ -1,0 +1,59 @@
+{
+  "id": "lifx",
+  "version": "1.0.0",
+  "name": {
+    "en": "LIFX",
+    "es": "LIFX",
+    "fr": "LIFX"
+  },
+  "description": {
+    "en": "LIFX bulbs, strips and switches, on the local network, with no LIFX account",
+    "es": "Bombillas, tiras e interruptores LIFX, en la red local, sin cuenta LIFX",
+    "fr": "Ampoules, rubans et interrupteurs LIFX, sur le réseau local, sans compte LIFX"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "light@1.1",
+      "switch.relay@1.0"
+    ]
+  },
+  "models": [
+    "A19, BR30, GU10, Mini, Candle, Filament, Downlight",
+    "Z, Beam, Lightstrip, Neon, Tile, Candle Colour (une seule couleur)",
+    "LIFX Switch"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
+    }
+  ],
+  "discovery": {
+    "udp": [
+      {
+        "port": 56700,
+        "hello": "24000034425a000100000000000000000000000000000000000000000000000002000000"
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 10
+}

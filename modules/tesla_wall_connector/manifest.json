@@ -1,0 +1,63 @@
+{
+  "id": "tesla_wall_connector",
+  "version": "1.0.0",
+  "name": {
+    "en": "Tesla Wall Connector",
+    "es": "Tesla Wall Connector",
+    "fr": "Tesla Wall Connector"
+  },
+  "description": {
+    "en": "Tesla Wall Connector (gen 3): power, energy, state of the charge and session, on the local network",
+    "es": "Tesla Wall Connector (gen 3): potencia, energía, estado de la carga y sesión, en la red local",
+    "fr": "Tesla Wall Connector (gen 3) : puissance, énergie, état de la charge et session, sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "energy.power@1.0",
+      "energy.meter@1.0",
+      "generic.sensor@1.1"
+    ]
+  },
+  "models": [
+    "Wall Connector gen 3 (Wi-Fi)",
+    "Universal Wall Connector"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
+    }
+  ],
+  "discovery": {
+    "http": [
+      {
+        "port": 80,
+        "path": "/api/1/version",
+        "json_has": [
+          "serial_number",
+          "part_number"
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 15
+}

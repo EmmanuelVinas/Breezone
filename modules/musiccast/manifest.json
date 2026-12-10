@@ -1,0 +1,62 @@
+{
+  "id": "musiccast",
+  "version": "1.0.0",
+  "name": {
+    "en": "Yamaha MusicCast",
+    "es": "Yamaha MusicCast",
+    "fr": "Yamaha MusicCast"
+  },
+  "description": {
+    "en": "Yamaha MusicCast receivers, amplifiers, sound bars and speakers: power, volume, input and what plays, zone by zone, on the local network",
+    "es": "Receptores, amplificadores, barras de sonido y altavoces Yamaha MusicCast: encendido, volumen, entrada y lo que suena, zona por zona, en la red local",
+    "fr": "Amplis, barres de son et enceintes Yamaha MusicCast : marche, volume, entrée et lecture en cours, zone par zone, sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "media.tv@1.0"
+    ]
+  },
+  "models": [
+    "Amplis AV RX-V, RX-A (Aventage), TSR",
+    "Amplis stéréo R-N, WXA, WXC",
+    "Barres de son YAS, SR-B, enceintes MusicCast 20, 50, WX"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address or name",
+        "es": "Dirección IP o nombre",
+        "fr": "Adresse IP ou nom"
+      }
+    }
+  ],
+  "discovery": {
+    "http": [
+      {
+        "port": 80,
+        "path": "/YamahaExtendedControl/v1/system/getDeviceInfo",
+        "json_has": [
+          "model_name",
+          "device_id"
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 10
+}

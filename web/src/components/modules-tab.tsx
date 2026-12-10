@@ -38,6 +38,10 @@ import {
   Pencil,
   Zap,
   Tv,
+  Hexagon,
+  Sparkles,
+  Gauge,
+  WashingMachine,
 } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
 import { toast } from "sonner"
@@ -944,6 +948,23 @@ const DRIVER: Record<
       "Sur platform.tuya.com : créez un projet cloud (Smart Home, même centre de données que votre compte), notez l'Access ID et l'Access Secret, puis liez le compte de l'application (Devices › Link App Account) et copiez son UID. Les codes qu'un appareil envoie sans correspondance dans Breezone apparaissent dans le diagnostic du module."
     ),
   },
+  lg_thinq: {
+    icon: WashingMachine,
+    tone: "bg-cool/15 text-cool",
+    connection: t(
+      "API ThinQ Connect de LG, avec un jeton d'accès personnel du compte ThinQ"
+    ),
+    every: t("toutes les minutes"),
+    reads: t(
+      "climatiseurs, purificateurs, ventilateurs et déshumidificateurs ; programme et temps restant des lave-linge, sèche-linge, lave-vaisselle, fours et robots ; températures et portes des réfrigérateurs"
+    ),
+    writes: t(
+      "marche et arrêt, mode et consigne des climatiseurs, vitesse et mode des purificateurs, ventilateurs et déshumidificateurs"
+    ),
+    note: t(
+      "Sur connect-pat.lgthinq.com, connectez-vous avec le compte de l'application LG ThinQ, créez un jeton avec toutes les autorisations et collez-le ici. Les appareils que Breezone ne sait pas encore piloter sont listés dans le diagnostic du module."
+    ),
+  },
   webos: {
     icon: Tv,
     tone: "bg-primary/15 text-primary",
@@ -991,6 +1012,251 @@ const DRIVER: Record<
     ),
     note: t(
       "Le téléviseur ne dit pas quelle entrée il affiche, ni la liste de ses applications : Breezone propose les plus courantes. En veille profonde il n'est plus joignable : pour le rallumer depuis Breezone, gardez son service réseau actif en veille (TCL : Réglages › Système › Alimentation › « Service sans écran »)."
+    ),
+  },
+  wiz: {
+    icon: Lightbulb,
+    tone: "bg-warning/15 text-warning",
+    connection: t("API locale des appareils WiZ (UDP) : sans compte"),
+    every: t("toutes les 10 s"),
+    reads: t(
+      "marche et arrêt, intensité, blanc et couleur des ampoules, scène en cours, puissance des prises, vitesse et sens des ventilateurs"
+    ),
+    writes: t(
+      "marche et arrêt, intensité, blanc, couleur et scène, vitesse et sens des ventilateurs"
+    ),
+    note: t(
+      "Les ampoules Philips Smart Wi-Fi et les autres marques équipées de WiZ fonctionnent aussi. Donnez une adresse fixe à l'appareil dans la box."
+    ),
+  },
+  homewizard: {
+    icon: Gauge,
+    tone: "bg-success/15 text-success",
+    connection: t(
+      "API locale de HomeWizard Energy : à activer dans l'application, sans compte"
+    ),
+    every: t("toutes les 5 s"),
+    reads: t(
+      "puissance par phase, énergie importée et exportée, gaz et eau du compteur communicant, consommation d'eau, état de l'Energy Socket"
+    ),
+    writes: t("marche et arrêt de l'Energy Socket"),
+    note: t(
+      "Dans l'application HomeWizard Energy : Réglages › Compteurs › le compteur › API locale."
+    ),
+  },
+  denonavr: {
+    icon: Speaker,
+    tone: "bg-primary/15 text-primary",
+    connection: t("API locale de l'ampli-tuner : sans compte"),
+    every: t("toutes les 5 s"),
+    reads: t(
+      "marche ou veille, volume, son coupé, entrée en cours et entrées utilisées (avec leurs noms)"
+    ),
+    writes: t("marche et veille, volume, son coupé, entrée"),
+    note: t(
+      "Zone principale seulement. L'ampli apparaît avec les téléviseurs, avec sa télécommande."
+    ),
+  },
+  roku: {
+    icon: Tv,
+    tone: "bg-primary/15 text-primary",
+    connection: t("API locale du Roku (ECP, port 8060) : sans compte"),
+    every: t("toutes les 5 s"),
+    reads: t(
+      "allumé ou en veille (téléviseurs), chaîne ou entrée en cours, listes des chaînes et des entrées"
+    ),
+    writes: t(
+      "allumage et extinction des téléviseurs, chaîne à lancer, entrée, touches de la télécommande"
+    ),
+    note: t(
+      "Si le Roku refuse : Paramètres › Système › Paramètres système avancés › Contrôle par les applications mobiles › Accès réseau : Par défaut. Le volume se règle par les touches."
+    ),
+  },
+  yeelight: {
+    icon: Lightbulb,
+    tone: "bg-warning/15 text-warning",
+    connection: t(
+      "API locale Yeelight (« Contrôle LAN » à activer dans l'application) : sans compte"
+    ),
+    every: t("toutes les 10 s"),
+    reads: t(
+      "marche et arrêt, intensité, blanc et couleur, lumière d'ambiance des plafonniers"
+    ),
+    writes: t("marche et arrêt, intensité, blanc et couleur"),
+    note: t(
+      "Dans l'application Yeelight : l'appareil › Réglages › Contrôle LAN. Donnez-lui une adresse fixe dans la box."
+    ),
+  },
+  fronius: {
+    icon: Sun,
+    tone: "bg-warning/15 text-warning",
+    connection: t(
+      "Solar API locale de l'onduleur ou du Datamanager : aucun compte Solar.web nécessaire"
+    ),
+    every: t("toutes les 10 s"),
+    reads: t(
+      "puissance et production de chaque onduleur, puissance échangée avec le réseau, charge et puissance de la batterie"
+    ),
+    writes: t("rien : lecture seule"),
+    note: t(
+      "Sur un GEN24 ou un Tauro, la Solar API doit être activée dans l'interface web de l'onduleur (Communication › Solar API)."
+    ),
+  },
+  lifx: {
+    icon: Lightbulb,
+    tone: "bg-warning/15 text-warning",
+    connection: t("Protocole local LIFX (UDP 56700) : sans compte LIFX"),
+    every: t("toutes les 10 s"),
+    reads: t(
+      "marche et arrêt, intensité, blanc et couleur des lumières, état des relais des interrupteurs"
+    ),
+    writes: t(
+      "marche et arrêt, intensité, blanc et couleur avec fondu, relais des interrupteurs"
+    ),
+    note: t(
+      "Rubans, Beam et Tile prennent une seule couleur pour toute leur longueur."
+    ),
+  },
+  twinkly: {
+    icon: Sparkles,
+    tone: "bg-warning/15 text-warning",
+    connection: t("API locale des lumières Twinkly : sans compte"),
+    every: t("toutes les 15 s"),
+    reads: t(
+      "marche et arrêt, intensité, couleur, effet en cours parmi ceux enregistrés"
+    ),
+    writes: t(
+      "marche et arrêt, intensité, une couleur pour toute la guirlande, effet enregistré"
+    ),
+    note: t(
+      "Les effets se créent et s'enregistrent dans l'application Twinkly ; Breezone les rejoue."
+    ),
+  },
+  nanoleaf: {
+    icon: Hexagon,
+    tone: "bg-warning/15 text-warning",
+    connection: t(
+      "API locale du contrôleur (port 16021) : appairage par le bouton marche, sans compte"
+    ),
+    every: t("toutes les 15 s"),
+    reads: t(
+      "marche et arrêt, intensité, blanc, couleur, effet en cours parmi ceux enregistrés"
+    ),
+    writes: t(
+      "marche et arrêt, intensité avec fondu, blanc, couleur, effet enregistré"
+    ),
+    note: t(
+      "Pour l'ajouter : maintenir le bouton marche du contrôleur 5 à 7 secondes, puis cliquer sur « Ajouter » dans les 30 secondes."
+    ),
+  },
+  tesla_wall_connector: {
+    icon: PlugZap,
+    tone: "bg-success/15 text-success",
+    connection: t("API locale du Wall Connector (Wi-Fi) : sans compte Tesla"),
+    every: t("toutes les 15 s"),
+    reads: t(
+      "puissance par phase, énergie totale, état de la charge, véhicule branché, énergie de la session"
+    ),
+    writes: t("rien : lecture seule"),
+    note: t(
+      "La charge se pilote depuis la voiture ou l'application Tesla : le Wall Connector ne la laisse pas piloter sur le réseau local."
+    ),
+  },
+  musiccast: {
+    icon: Speaker,
+    tone: "bg-primary/15 text-primary",
+    connection: t("API locale Yamaha Extended Control : sans compte"),
+    every: t("toutes les 10 s"),
+    reads: t(
+      "marche et veille, volume, sourdine, entrée et morceau en cours, zone par zone"
+    ),
+    writes: t(
+      "marche et veille, volume, sourdine, entrée, lecture et pause, morceau suivant ou précédent"
+    ),
+    note: t(
+      "Les noms d'entrées donnés dans l'application MusicCast sont repris."
+    ),
+  },
+  daikin: {
+    icon: AirVent,
+    tone: "bg-primary/15 text-primary",
+    connection: t("API locale de l'adaptateur Wi-Fi BRP069 : sans compte"),
+    every: t("toutes les 30 s"),
+    reads: t(
+      "marche, mode, consigne, température et humidité de la pièce, ventilation, compresseur en marche"
+    ),
+    writes: t("marche et arrêt, mode, consigne, ventilation"),
+    note: t(
+      "Les climatiseurs reliés à l'application Daikin Onecta (adaptateurs depuis 2021) n'ont plus d'API locale."
+    ),
+  },
+  magichome: {
+    icon: Lightbulb,
+    tone: "bg-warning/15 text-warning",
+    connection: t("API locale des appareils Magic Home (TCP) : sans compte"),
+    every: t("toutes les 10 s"),
+    reads: t(
+      "marche et arrêt, intensité, couleur, blancs chaud et froid, effet en cours, état des prises"
+    ),
+    writes: t(
+      "marche et arrêt, intensité, couleur, température de blanc, effets intégrés"
+    ),
+    note: t(
+      "Contrôleurs de rubans, ampoules et prises vendus avec l'appli Magic Home (LEDENET, Zengge, et beaucoup d'autres marques). Les rubans adressables et les ampoules les plus récentes ne sont pas encore pris en charge. Donnez une adresse fixe à l'appareil dans la box."
+    ),
+  },
+  wemo: {
+    icon: Plug,
+    tone: "bg-success/15 text-success",
+    connection: t("API locale des appareils WeMo (UPnP) : sans compte"),
+    every: t("toutes les 10 s"),
+    reads: t(
+      "marche et arrêt, intensité des variateurs, puissance et énergie de l'Insight"
+    ),
+    writes: t("marche et arrêt, intensité des variateurs"),
+    note: t(
+      "Prises, interrupteurs et variateurs Belkin WeMo déjà installés avec l'appli WeMo. Les cafetières, humidificateurs, détecteurs et le pont de lampes ne sont pas pris en charge."
+    ),
+  },
+  bond: {
+    icon: Fan,
+    tone: "bg-cool/15 text-cool",
+    connection: t("API locale du Bond Bridge, appairé après l'avoir rebranché"),
+    every: t("toutes les 15 s"),
+    reads: t(
+      "marche, vitesse et sens des ventilateurs, lumières et leur intensité, ouverture des stores, marche des cheminées"
+    ),
+    writes: t(
+      "marche, vitesse et sens des ventilateurs, lumières, ouverture et arrêt des stores, cheminées"
+    ),
+    note: t(
+      "Les appareils doivent déjà être ajoutés dans l'appli Bond. Le Bridge suit les ordres qu'il envoie et ceux de la télécommande qu'il entend : un appareil commandé autrement peut être affiché à tort."
+    ),
+  },
+  gree: {
+    icon: AirVent,
+    tone: "bg-cool/15 text-cool",
+    connection: t(
+      "API locale du module Wi-Fi Gree (UDP chiffré) : sans compte"
+    ),
+    every: t("toutes les 30 s"),
+    reads: t("marche, mode, consigne, température de la pièce, ventilation"),
+    writes: t("marche, mode, consigne, ventilation"),
+    note: t(
+      "Climatiseurs Gree et marques au même module Wi-Fi (Cooper & Hunter, Sinclair, Tosot, Ekokai…), déjà connectés au Wi-Fi avec l'appli Gree+ ou EWPE Smart. Donnez une adresse fixe à l'unité dans la box."
+    ),
+  },
+  elgato: {
+    icon: Lightbulb,
+    tone: "bg-warning/15 text-warning",
+    connection: t("API locale des lumières Elgato : sans compte"),
+    every: t("toutes les 15 s"),
+    reads: t(
+      "marche et arrêt, intensité, blanc des Key Light, couleur du Light Strip"
+    ),
+    writes: t("marche et arrêt, intensité, blanc, couleur"),
+    note: t(
+      "Key Light, Key Light Air, Key Light Mini, Ring Light et Light Strip déjà connectés au Wi-Fi avec l'appli Control Center."
     ),
   },
   wled: {

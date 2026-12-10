@@ -1,0 +1,63 @@
+{
+  "id": "magichome",
+  "version": "1.0.0",
+  "name": {
+    "en": "Magic Home",
+    "es": "Magic Home",
+    "fr": "Magic Home"
+  },
+  "description": {
+    "en": "LED controllers, bulbs and plugs of the Magic Home app (LEDENET, Zengge…), on the local network",
+    "es": "Controladores LED, bombillas y enchufes de la app Magic Home (LEDENET, Zengge…), en la red local",
+    "fr": "Contrôleurs LED, ampoules et prises de l'appli Magic Home (LEDENET, Zengge…), sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.10"
+  },
+  "provides": {
+    "traits": [
+      "light@1.1",
+      "switch.relay@1.0",
+      "generic.select@1.0"
+    ]
+  },
+  "models": [
+    "Contrôleurs de rubans LED RGB, RGBW, RGBCW, blancs",
+    "Ampoules Magic Home",
+    "Prises et interrupteurs Magic Home"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address",
+        "es": "Dirección IP",
+        "fr": "Adresse IP"
+      }
+    }
+  ],
+  "discovery": {
+    "udp": [
+      {
+        "port": 48899,
+        "hello": "48462d4131314153534953544852454144"
+      }
+    ],
+    "tcp": [
+      5577
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "optional_calls": [
+    "identify"
+  ],
+  "read_every_s": 10
+}

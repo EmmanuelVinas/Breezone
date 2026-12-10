@@ -795,6 +795,7 @@ pub mod testing {
         queued: std::collections::VecDeque<Vec<u8>>,
         waited: u64,
         requests: Vec<String>,
+        exchanged: Vec<(String, Vec<u8>)>,
         sent: Vec<(u32, Vec<u8>)>,
         presses: Vec<(String, u32, String)>,
         changed: u32,
@@ -865,6 +866,11 @@ pub mod testing {
     /// Answers the next TCP exchanges with these, in this order (before `answer_exchange`).
     pub fn queue_exchanges(answers: Vec<Vec<u8>>) {
         with(|b| b.queued.extend(answers));
+    }
+
+    /// What was written on each TCP exchange: (address, bytes), in order.
+    pub fn exchanged() -> Vec<(String, Vec<u8>)> {
+        with(|b| b.exchanged.clone())
     }
 
     /// Answers with JSON.
@@ -1105,6 +1111,7 @@ pub mod testing {
         pub fn exchange(url: &str, data: &[u8], _until: crate::ReadUntil, _timeout_ms: u32) -> Result<Vec<u8>, String> {
             with(|b| {
                 b.requests.push(format!("EXCHANGE {url} {}", data.len()));
+                b.exchanged.push((url.to_string(), data.to_vec()));
                 if let Some(next) = b.queued.pop_front() {
                     return Ok(next);
                 }
