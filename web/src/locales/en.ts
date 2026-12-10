@@ -3207,6 +3207,48 @@ const en: Record<string, string> = {
     "Without a One Call 3.0 subscription, Breezone reads the free APIs (forecast in 3-hour steps).",
   "Désactivé : la météo vient des autres sources.":
     "Off: the weather comes from the other sources.",
+  "Le compte de l'application Meross, seulement pour la clé de vos prises, lumières, volets et portes de garage Meross, et le nom que vous leur avez donné. Breezone ne garde pas le mot de passe, puis pilote les appareils en local, sans le cloud.":
+    "The account of the Meross app, only for the key of your Meross plugs, lights, shutters and garage doors, and the names you gave them. Breezone does not keep the password, then drives the devices locally, without the cloud.",
+  "Connectez ici le compte de l'application Meross (e-mail et mot de passe).":
+    "Connect the account of the Meross app here (e-mail and password).",
+  "Si Meross demande un code de validation en deux étapes, saisissez celui de votre application d'authentification puis connectez à nouveau.":
+    "If Meross asks for a two-step verification code, enter the one from your authenticator app and connect again.",
+  "Ajoutez ensuite les appareils dans Modules (Meross) : la recherche sur le réseau les trouve.":
+    "Then add the devices in Modules (Meross): the network search finds them.",
+  "E-mail du compte Meross": "E-mail of the Meross account",
+  "Code de validation (s'il est demandé)": "Verification code (if asked)",
+  "Désactivé : les appareils gardent la clé déjà apprise ; un appareil ajouté ensuite demande la sienne.":
+    "Off: the devices keep the key already learnt; a device added later asks for its own.",
+  "HTTP local des appareils Meross, avec la clé du compte Meross (Réglages › Comptes et services) ou saisie ici : le cloud ne sert qu'à donner cette clé":
+    "Local HTTP of the Meross devices, with the key of the Meross account (Settings › Accounts and services) or entered here: the cloud only gives this key",
+  "marche et arrêt de chaque prise, puissance, tension et intensité des prises qui les mesurent, état, intensité, blanc et couleur des lumières, position des volets, porte de garage ouverte ou fermée":
+    "on and off of each outlet, power, voltage and current of the plugs that measure them, state, brightness, white and colour of the lights, position of the shutters, garage door open or closed",
+  "marche et arrêt, intensité, blanc et couleur, position et arrêt des volets, ouverture et fermeture de la porte de garage":
+    "on and off, brightness, white and colour, position and stop of the shutters, opening and closing of the garage door",
+  "Prises, multiprises, interrupteurs, ampoules, volets roulants et portes de garage Meross en Wi-Fi. Les thermostats et les appareils reliés au hub Meross viendront ensuite.":
+    "Meross Wi-Fi plugs, power strips, switches, bulbs, roller shutters and garage doors. Thermostats and the devices linked to the Meross hub will come later.",
+  "API locale de l'adaptateur (Ethernet ou Wi-Fi), sans compte ; l'utilisateur et le mot de passe de son interface web s'il en demande":
+    "Local API of the adapter (Ethernet or Wi-Fi), no account; the user and password of its web interface if it asks them",
+  "température de chaque radio et du processeur, rôle de chaque radio (coordinateur Zigbee, routeur, Thread, Z-Wave), pile Zigbee ou Thread connectée, Ethernet ou Wi-Fi, micrologiciels":
+    "temperature of each radio and of the processor, role of each radio (Zigbee coordinator, router, Thread, Z-Wave), Zigbee or Thread stack connected, Ethernet or Wi-Fi, firmware",
+  "redémarrer l'adaptateur ou une radio, éteindre les voyants, mode nuit des voyants":
+    "restart the adapter or a radio, turn the LEDs off, night mode of the LEDs",
+  "Le module ne remplace pas Zigbee2MQTT ni le serveur Matter : il surveille l'adaptateur qu'ils utilisent. Un micrologiciel antérieur à 2.0 est à mettre à jour depuis l'interface web de l'adaptateur.":
+    "The module does not replace Zigbee2MQTT or the Matter server: it watches the adapter they use. A firmware older than 2.0 has to be updated from the adapter's web interface.",
+  "Protocole local HEOS (port 1255), sans compte : un seul appareil donne toutes les enceintes HEOS de la maison":
+    "Local HEOS protocol (port 1255), no account: one device gives all the HEOS speakers of the home",
+  "lecture ou pause, volume, son coupé, titre, artiste, album ou station, source, enceintes qui jouent ensemble, favoris HEOS":
+    "playing or paused, volume, mute, title, artist, album or station, source, speakers playing together, HEOS favourites",
+  "lecture et pause, volume, son coupé, morceau suivant et précédent, jouer un favori, jouer avec une autre enceinte ou seule":
+    "play and pause, volume, mute, next and previous track, play a favourite, play with another speaker or alone",
+  "Les favoris viennent du compte HEOS connecté dans l'application HEOS. Un ampli Denon ou Marantz avec HEOS apparaît aussi dans le module Denon · Marantz, pour sa marche, son entrée et sa télécommande.":
+    "The favourites come from the HEOS account signed in in the HEOS app. A Denon or Marantz receiver with HEOS also appears in the Denon · Marantz module, for its power, input and remote.",
+  "API locale de Govee (UDP), sans compte : la lumière répond sur le port 4002 du serveur":
+    "Govee's local API (UDP), no account: the light answers on port 4002 of the server",
+  "marche et arrêt, intensité, blanc ou couleur":
+    "on and off, brightness, white or colour",
+  "Activez « Contrôle LAN » dans les réglages de la lumière (application Govee Home) et donnez son adresse IP, affichée dans les infos de l'appareil. La recherche sur le réseau ne la trouve pas encore. Breezone doit pouvoir recevoir sur le port UDP 4002.":
+    "Turn on « LAN Control » in the light's settings (Govee Home app) and give its IP address, shown in the device info. The network search does not find it yet. Breezone must be able to receive on UDP port 4002.",
 }
 
 export default en

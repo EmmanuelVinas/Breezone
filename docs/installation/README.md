@@ -62,7 +62,8 @@ network: set it in *Settings › Installations* (e.g. `192.168.1.0/24`), type it
 HomeKit accessories use mDNS (multicast): they need the host network. So do Tuya and Smart Life
 devices on the local network: Breezone hears their announces on UDP ports 6666, 6667 and 7000
 (without it they go through Tuya's cloud). And Sonoff and the other eWeLink devices, whose mDNS
-announces Breezone hears (without it they go through eWeLink's cloud).
+announces Breezone hears (without it they go through eWeLink's cloud). Govee lights answer on UDP
+port 4002 of the server, and SMLIGHT adapters and HEOS speakers announce themselves by mDNS.
 
 ## Remote access without VPN
 

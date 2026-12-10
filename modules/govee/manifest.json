@@ -1,0 +1,54 @@
+{
+  "id": "govee",
+  "version": "1.0.0-beta.1",
+  "name": {
+    "en": "Govee (local)",
+    "es": "Govee (local)",
+    "fr": "Govee (local)"
+  },
+  "description": {
+    "en": "Govee Wi-Fi lights with « LAN Control » turned on, on the local network: on and off, brightness, white and colour",
+    "es": "Luces Wi-Fi Govee con « Control LAN » activado, en la red local: encendido y apagado, intensidad, blanco y color",
+    "fr": "Lumières Wi-Fi Govee avec le « Contrôle LAN » activé, sur le réseau local : marche et arrêt, intensité, blanc et couleur"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.12"
+  },
+  "provides": {
+    "traits": [
+      "light@1.1"
+    ]
+  },
+  "models": [
+    "Rubans LED (H6199, H619A, H61A0, H6159…)",
+    "Ampoules (H6008, H6009…)",
+    "Lampes et barres lumineuses (H6076, H6046, H6056, H6061…)",
+    "Tout modèle Govee Wi-Fi qui propose « Contrôle LAN »"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "IP address of the light (Govee Home app › the light › settings › device info)",
+        "es": "Dirección IP de la luz (app Govee Home › la luz › ajustes › información del dispositivo)",
+        "fr": "Adresse IP de la lumière (application Govee Home › la lumière › réglages › infos de l'appareil)"
+      }
+    }
+  ],
+  "permissions": {
+    "network": {
+      "lan": true,
+      "udp_listen": [
+        4002
+      ]
+    }
+  },
+  "read_every_s": 10,
+  "optional_calls": [
+    "diagnostic"
+  ]
+}

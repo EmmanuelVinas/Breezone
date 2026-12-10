@@ -1,0 +1,65 @@
+{
+  "id": "heos",
+  "version": "1.0.0-beta.1",
+  "name": {
+    "en": "Denon HEOS",
+    "es": "Denon HEOS",
+    "fr": "Denon HEOS"
+  },
+  "description": {
+    "en": "Denon HEOS speakers, amplifiers and sound bars, and the Denon and Marantz receivers with HEOS, on the local network: play and pause, volume, mute, what plays, the HEOS favourites, playing together",
+    "es": "Altavoces, amplificadores y barras de sonido Denon HEOS, y los receptores Denon y Marantz con HEOS, en la red local: reproducción y pausa, volumen, silencio, lo que suena, los favoritos HEOS, sonar juntos",
+    "fr": "Enceintes, amplificateurs et barres de son Denon HEOS, et les amplis Denon et Marantz avec HEOS, sur le réseau local : lecture et pause, volume, son coupé, ce qui joue, les favoris HEOS, jouer ensemble"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "media.player@1.0"
+    ]
+  },
+  "models": [
+    "HEOS 1, 3, 5, 7, HEOS Amp, HEOS Bar, HEOS Subwoofer, HEOS Link",
+    "Denon Home 150, 250, 350, Denon Home Sound Bar 550, Denon Home Amp",
+    "Amplis Denon AVR et Marantz avec HEOS",
+    "Marantz Model 40n, NR, SR, Cinema"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "Address of a HEOS device (any one: all of the home's are added)",
+        "es": "Dirección de un aparato HEOS (cualquiera: se añaden todos los de la casa)",
+        "fr": "Adresse d'un appareil HEOS (n'importe lequel : tous ceux de la maison sont ajoutés)"
+      }
+    }
+  ],
+  "discovery": {
+    "mdns": [
+      {
+        "service": "_heos-audio._tcp"
+      }
+    ],
+    "tcp": [
+      1255
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true,
+      "mdns": [
+        "_heos-audio._tcp"
+      ]
+    }
+  },
+  "read_every_s": 5,
+  "optional_calls": [
+    "identify",
+    "diagnostic"
+  ]
+}

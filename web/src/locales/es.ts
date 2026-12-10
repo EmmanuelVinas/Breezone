@@ -3239,6 +3239,49 @@ const es: Record<string, string> = {
     "Sin suscripción a One Call 3.0, Breezone lee las API gratuitas (previsión por tramos de 3 horas).",
   "Désactivé : la météo vient des autres sources.":
     "Desactivado: el tiempo viene de las demás fuentes.",
+  "Le compte de l'application Meross, seulement pour la clé de vos prises, lumières, volets et portes de garage Meross, et le nom que vous leur avez donné. Breezone ne garde pas le mot de passe, puis pilote les appareils en local, sans le cloud.":
+    "La cuenta de la aplicación Meross, solo para la clave de tus enchufes, luces, persianas y puertas de garaje Meross, y los nombres que les diste. Breezone no guarda la contraseña y luego controla los aparatos en local, sin la nube.",
+  "Connectez ici le compte de l'application Meross (e-mail et mot de passe).":
+    "Conecta aquí la cuenta de la aplicación Meross (correo y contraseña).",
+  "Si Meross demande un code de validation en deux étapes, saisissez celui de votre application d'authentification puis connectez à nouveau.":
+    "Si Meross pide un código de verificación en dos pasos, introduce el de tu aplicación de autenticación y vuelve a conectar.",
+  "Ajoutez ensuite les appareils dans Modules (Meross) : la recherche sur le réseau les trouve.":
+    "Después añade los aparatos en Módulos (Meross): la búsqueda en la red los encuentra.",
+  "E-mail du compte Meross": "Correo de la cuenta Meross",
+  "Code de validation (s'il est demandé)":
+    "Código de verificación (si se pide)",
+  "Désactivé : les appareils gardent la clé déjà apprise ; un appareil ajouté ensuite demande la sienne.":
+    "Desactivado: los aparatos conservan la clave ya aprendida; un aparato añadido después pide la suya.",
+  "HTTP local des appareils Meross, avec la clé du compte Meross (Réglages › Comptes et services) ou saisie ici : le cloud ne sert qu'à donner cette clé":
+    "HTTP local de los aparatos Meross, con la clave de la cuenta Meross (Ajustes › Cuentas y servicios) o introducida aquí: la nube solo sirve para dar esa clave",
+  "marche et arrêt de chaque prise, puissance, tension et intensité des prises qui les mesurent, état, intensité, blanc et couleur des lumières, position des volets, porte de garage ouverte ou fermée":
+    "encendido y apagado de cada toma, potencia, tensión e intensidad de los enchufes que las miden, estado, intensidad, blanco y color de las luces, posición de las persianas, puerta de garaje abierta o cerrada",
+  "marche et arrêt, intensité, blanc et couleur, position et arrêt des volets, ouverture et fermeture de la porte de garage":
+    "encendido y apagado, intensidad, blanco y color, posición y parada de las persianas, apertura y cierre de la puerta de garaje",
+  "Prises, multiprises, interrupteurs, ampoules, volets roulants et portes de garage Meross en Wi-Fi. Les thermostats et les appareils reliés au hub Meross viendront ensuite.":
+    "Enchufes, regletas, interruptores, bombillas, persianas y puertas de garaje Meross por Wi-Fi. Los termostatos y los aparatos unidos al hub Meross llegarán después.",
+  "API locale de l'adaptateur (Ethernet ou Wi-Fi), sans compte ; l'utilisateur et le mot de passe de son interface web s'il en demande":
+    "API local del adaptador (Ethernet o Wi-Fi), sin cuenta; el usuario y la contraseña de su interfaz web si los pide",
+  "température de chaque radio et du processeur, rôle de chaque radio (coordinateur Zigbee, routeur, Thread, Z-Wave), pile Zigbee ou Thread connectée, Ethernet ou Wi-Fi, micrologiciels":
+    "temperatura de cada radio y del procesador, función de cada radio (coordinador Zigbee, router, Thread, Z-Wave), pila Zigbee o Thread conectada, Ethernet o Wi-Fi, firmware",
+  "redémarrer l'adaptateur ou une radio, éteindre les voyants, mode nuit des voyants":
+    "reiniciar el adaptador o una radio, apagar los LED, modo noche de los LED",
+  "Le module ne remplace pas Zigbee2MQTT ni le serveur Matter : il surveille l'adaptateur qu'ils utilisent. Un micrologiciel antérieur à 2.0 est à mettre à jour depuis l'interface web de l'adaptateur.":
+    "El módulo no sustituye a Zigbee2MQTT ni al servidor Matter: vigila el adaptador que usan. Un firmware anterior a 2.0 debe actualizarse desde la interfaz web del adaptador.",
+  "Protocole local HEOS (port 1255), sans compte : un seul appareil donne toutes les enceintes HEOS de la maison":
+    "Protocolo local HEOS (puerto 1255), sin cuenta: un solo aparato da todos los altavoces HEOS de la casa",
+  "lecture ou pause, volume, son coupé, titre, artiste, album ou station, source, enceintes qui jouent ensemble, favoris HEOS":
+    "reproducción o pausa, volumen, silencio, título, artista, álbum o emisora, fuente, altavoces que suenan juntos, favoritos HEOS",
+  "lecture et pause, volume, son coupé, morceau suivant et précédent, jouer un favori, jouer avec une autre enceinte ou seule":
+    "reproducción y pausa, volumen, silencio, pista siguiente y anterior, reproducir un favorito, sonar con otro altavoz o solo",
+  "Les favoris viennent du compte HEOS connecté dans l'application HEOS. Un ampli Denon ou Marantz avec HEOS apparaît aussi dans le module Denon · Marantz, pour sa marche, son entrée et sa télécommande.":
+    "Los favoritos vienen de la cuenta HEOS conectada en la aplicación HEOS. Un receptor Denon o Marantz con HEOS aparece también en el módulo Denon · Marantz, para su encendido, su entrada y su mando.",
+  "API locale de Govee (UDP), sans compte : la lumière répond sur le port 4002 du serveur":
+    "API local de Govee (UDP), sin cuenta: la luz responde en el puerto 4002 del servidor",
+  "marche et arrêt, intensité, blanc ou couleur":
+    "encendido y apagado, intensidad, blanco o color",
+  "Activez « Contrôle LAN » dans les réglages de la lumière (application Govee Home) et donnez son adresse IP, affichée dans les infos de l'appareil. La recherche sur le réseau ne la trouve pas encore. Breezone doit pouvoir recevoir sur le port UDP 4002.":
+    "Activa « Control LAN » en los ajustes de la luz (app Govee Home) e indica su dirección IP, que aparece en la información del dispositivo. La búsqueda en la red aún no la encuentra. Breezone debe poder recibir en el puerto UDP 4002.",
 }
 
 export default es

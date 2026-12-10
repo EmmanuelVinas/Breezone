@@ -995,6 +995,23 @@ const DRIVER: Record<
       "Dans la FRITZ!Box (Système › Utilisateurs FRITZ!Box), donnez à un utilisateur le droit « Smart Home » et utilisez son nom et son mot de passe. Les groupes et les modèles de la box ne sont pas repris : chaque appareil apparaît seul."
     ),
   },
+  smlight: {
+    icon: Cpu,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "API locale de l'adaptateur (Ethernet ou Wi-Fi), sans compte ; l'utilisateur et le mot de passe de son interface web s'il en demande"
+    ),
+    every: t("toutes les 30 s"),
+    reads: t(
+      "température de chaque radio et du processeur, rôle de chaque radio (coordinateur Zigbee, routeur, Thread, Z-Wave), pile Zigbee ou Thread connectée, Ethernet ou Wi-Fi, micrologiciels"
+    ),
+    writes: t(
+      "redémarrer l'adaptateur ou une radio, éteindre les voyants, mode nuit des voyants"
+    ),
+    note: t(
+      "Le module ne remplace pas Zigbee2MQTT ni le serveur Matter : il surveille l'adaptateur qu'ils utilisent. Un micrologiciel antérieur à 2.0 est à mettre à jour depuis l'interface web de l'adaptateur."
+    ),
+  },
   nut: {
     icon: BatteryMedium,
     tone: "bg-cool/15 text-cool",
@@ -1123,6 +1140,23 @@ const DRIVER: Record<
     writes: t("marche et arrêt de l'Energy Socket"),
     note: t(
       "Dans l'application HomeWizard Energy : Réglages › Compteurs › le compteur › API locale."
+    ),
+  },
+  heos: {
+    icon: Speaker,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "Protocole local HEOS (port 1255), sans compte : un seul appareil donne toutes les enceintes HEOS de la maison"
+    ),
+    every: t("toutes les 5 s"),
+    reads: t(
+      "lecture ou pause, volume, son coupé, titre, artiste, album ou station, source, enceintes qui jouent ensemble, favoris HEOS"
+    ),
+    writes: t(
+      "lecture et pause, volume, son coupé, morceau suivant et précédent, jouer un favori, jouer avec une autre enceinte ou seule"
+    ),
+    note: t(
+      "Les favoris viennent du compte HEOS connecté dans l'application HEOS. Un ampli Denon ou Marantz avec HEOS apparaît aussi dans le module Denon · Marantz, pour sa marche, son entrée et sa télécommande."
     ),
   },
   denonavr: {
@@ -1325,6 +1359,36 @@ const DRIVER: Record<
     writes: t("marche, mode, consigne, ventilation"),
     note: t(
       "Climatiseurs Gree et marques au même module Wi-Fi (Cooper & Hunter, Sinclair, Tosot, Ekokai…), déjà connectés au Wi-Fi avec l'appli Gree+ ou EWPE Smart. Donnez une adresse fixe à l'unité dans la box."
+    ),
+  },
+  meross: {
+    icon: Plug,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "HTTP local des appareils Meross, avec la clé du compte Meross (Réglages › Comptes et services) ou saisie ici : le cloud ne sert qu'à donner cette clé"
+    ),
+    every: t("toutes les 10 s"),
+    reads: t(
+      "marche et arrêt de chaque prise, puissance, tension et intensité des prises qui les mesurent, état, intensité, blanc et couleur des lumières, position des volets, porte de garage ouverte ou fermée"
+    ),
+    writes: t(
+      "marche et arrêt, intensité, blanc et couleur, position et arrêt des volets, ouverture et fermeture de la porte de garage"
+    ),
+    note: t(
+      "Prises, multiprises, interrupteurs, ampoules, volets roulants et portes de garage Meross en Wi-Fi. Les thermostats et les appareils reliés au hub Meross viendront ensuite."
+    ),
+  },
+  govee: {
+    icon: Lightbulb,
+    tone: "bg-warning/15 text-warning",
+    connection: t(
+      "API locale de Govee (UDP), sans compte : la lumière répond sur le port 4002 du serveur"
+    ),
+    every: t("toutes les 10 s"),
+    reads: t("marche et arrêt, intensité, blanc ou couleur"),
+    writes: t("marche et arrêt, intensité, blanc, couleur"),
+    note: t(
+      "Activez « Contrôle LAN » dans les réglages de la lumière (application Govee Home) et donnez son adresse IP, affichée dans les infos de l'appareil. La recherche sur le réseau ne la trouve pas encore. Breezone doit pouvoir recevoir sur le port UDP 4002."
     ),
   },
   elgato: {

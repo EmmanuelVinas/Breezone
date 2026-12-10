@@ -1,0 +1,18 @@
+{
+  "id": "meross_cloud",
+  "version": "1.0.0-beta.1",
+  "name": {"fr": "Meross", "en": "Meross", "es": "Meross"},
+  "description": {
+    "fr": "Le compte de l'appli Meross, une seule fois : il donne la clé et le nom de vos appareils Meross, qui sont ensuite lus et pilotés sur le réseau local.",
+    "en": "The account of the Meross app, once: it gives the key and the names of your Meross devices, which are then read and driven on the local network.",
+    "es": "La cuenta de la app Meross, una sola vez: da la clave y el nombre de sus dispositivos Meross, que luego se leen y controlan en la red local."
+  },
+  "roles": ["account"],
+  "requires": {"api": "^1.1"},
+  "config": [
+    {"name": "email", "type": "string", "label": {"fr": "E-mail du compte Meross", "en": "E-mail of the Meross account", "es": "Correo de la cuenta Meross"}},
+    {"name": "password", "type": "password", "label": {"fr": "Mot de passe", "en": "Password", "es": "Contraseña"}},
+    {"name": "code", "type": "string", "optional": true, "label": {"fr": "Code de double authentification (s'il est demandé)", "en": "Two-factor code (when asked)", "es": "Código de doble autenticación (si se pide)"}}
+  ],
+  "permissions": {"network": {"lan": false, "hosts": ["iot.meross.com", "iotx-eu.meross.com", "iotx-us.meross.com", "iotx-ap.meross.com"]}}
+}

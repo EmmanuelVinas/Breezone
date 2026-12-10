@@ -12,6 +12,7 @@ import {
   Gauge,
   House,
   Loader2,
+  Plug,
   Puzzle,
   RefreshCw,
   Search,
@@ -253,6 +254,37 @@ const KINDS: Partial<Record<AccountKind, Kind>> = {
       "Désactivé : les passerelles déjà ajoutées gardent leur connexion locale tant que Breezone tourne ; au prochain démarrage, celles sans mot de passe saisi ne se connectent plus."
     ),
   },
+  meross_cloud: {
+    title: "Meross",
+    icon: Plug,
+    description: t(
+      "Le compte de l'application Meross, seulement pour la clé de vos prises, lumières, volets et portes de garage Meross, et le nom que vous leur avez donné. Breezone ne garde pas le mot de passe, puis pilote les appareils en local, sans le cloud."
+    ),
+    steps: [
+      t(
+        "Connectez ici le compte de l'application Meross (e-mail et mot de passe)."
+      ),
+      t(
+        "Si Meross demande un code de validation en deux étapes, saisissez celui de votre application d'authentification puis connectez à nouveau."
+      ),
+      t(
+        "Ajoutez ensuite les appareils dans Modules (Meross) : la recherche sur le réseau les trouve."
+      ),
+    ],
+    link: { url: "https://www.meross.com", label: "meross.com" },
+    fields: [
+      { name: "email", label: t("E-mail du compte Meross") },
+      { name: "password", label: t("Mot de passe"), secret: true },
+      {
+        name: "code",
+        label: t("Code de validation (s'il est demandé)"),
+        optional: true,
+      },
+    ],
+    off: t(
+      "Désactivé : les appareils gardent la clé déjà apprise ; un appareil ajouté ensuite demande la sienne."
+    ),
+  },
   weather: {
     title: t("Météo (Open-Meteo)"),
     icon: CloudSun,
@@ -410,6 +442,11 @@ function summary(a: AccountView): string | null {
           "{email} : ajoutez la passerelle dans Modules par son adresse, mot de passe vide",
           { email: c.email }
         )
+  if (a.kind === "meross_cloud" && c.email)
+    return t("{email} : {n} appareil(s)", {
+      email: c.email,
+      n: c.devices?.length ?? 0,
+    })
   if (a.kind === "anker_cloud" && c.email)
     return t("{email} : {n} SolarBank", {
       email: c.email,

@@ -1686,6 +1686,7 @@ export type AccountKind =
   | "ezviz"
   | "anker_cloud"
   | "deltadore"
+  | "meross_cloud"
   | "weather"
   | "forecast_solar"
   | "openweathermap"
@@ -1709,7 +1710,7 @@ export type AccountView = {
     client_id?: string
     prm?: string
     homes?: { name: string; rooms: number; modules: number }[]
-    /** EZVIZ: the names of the devices of the account. */
+    /** EZVIZ, Meross: the names of the devices of the account. */
     devices?: string[]
     /** Delta Dore: the MAC addresses of the Tydom gateways the account reaches. */
     gateways?: string[]
