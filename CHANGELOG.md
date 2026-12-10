@@ -6,6 +6,22 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1-beta.2] - 2026-12-10
+
+### Added
+
+- How long the history and the activity feed are kept is set from Settings › Breezone, with the
+  size of the database (administrators; the environment variables give the defaults). The hourly
+  summary of the devices now goes back five years.
+
+### Fixed
+
+- Charger: Breezone drives it whatever its own app says. As soon as an automation or a charge now
+  drives it, the schedule and the power profiles of its app are switched off, whoever switched them
+  on, and they are no longer switched on again once a charge now is over; its automations are no
+  longer "paused" by them. Switching them on from Breezone leaves the charger to its app. Its own
+  load shedding (from its clamp) is kept.
+
 ## [0.17.1-beta.1] - 2026-12-10
 
 ### Fixed
@@ -2530,7 +2546,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.1...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.2...HEAD
+[0.17.1-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.1...v0.17.1-beta.2
 [0.17.1-beta.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0...v0.17.1-beta.1
 [0.17.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0-beta.2...v0.17.0
 [0.17.0-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0-beta.1...v0.17.0-beta.2

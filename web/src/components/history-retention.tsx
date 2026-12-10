@@ -77,11 +77,14 @@ function DaysSelect({
 /** How long the history and the log are kept, and how big the database is (administrators). */
 export function HistoryRetention() {
   const qc = useQueryClient()
-  const view = useQuery({ queryKey: ["system-history"], queryFn: api.history })
+  const view = useQuery({
+    queryKey: ["system-history"],
+    queryFn: api.historyRetention,
+  })
   // A shorter retention deletes history: asked first.
   const [shorter, setShorter] = useState<Retention | null>(null)
   const save = useMutation({
-    mutationFn: api.setHistory,
+    mutationFn: api.setHistoryRetention,
     onSuccess: (v) => {
       qc.setQueryData(["system-history"], v)
       toast.success(t("Durée de conservation enregistrée"))

@@ -2198,8 +2198,8 @@ export const api = {
     request<UpdateView>("PUT", "/api/system/update/channel", { beta }),
   setUpdateAuto: (auto: boolean) =>
     request<UpdateView>("PUT", "/api/system/update/auto", { auto }),
-  history: () => request<HistoryView>("GET", "/api/system/history"),
-  setHistory: (r: Retention) =>
+  historyRetention: () => request<HistoryView>("GET", "/api/system/history"),
+  setHistoryRetention: (r: Retention) =>
     request<HistoryView>("PUT", "/api/system/history", r),
   setupStatus: () =>
     request<{ needs_setup: boolean }>("GET", "/api/setup", undefined, false),
