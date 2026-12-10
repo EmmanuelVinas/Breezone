@@ -3053,6 +3053,14 @@ const es: Record<string, string> = {
     "encendido y apagado de los enchufes, consigna y apagado de los termostatos, posición de las persianas, bombillas (intensidad, blanco, color)",
   "Dans la FRITZ!Box (Système › Utilisateurs FRITZ!Box), donnez à un utilisateur le droit « Smart Home » et utilisez son nom et son mot de passe. Les groupes et les modèles de la box ne sont pas repris : chaque appareil apparaît seul.":
     "En la FRITZ!Box (Sistema › Usuarios de FRITZ!Box), da a un usuario el permiso « Smart Home » y usa su nombre y contraseña. Los grupos y plantillas de la box no se recogen: cada dispositivo aparece solo.",
+  "Serveur NUT du réseau local (un NAS, un Raspberry Pi), sans compte ; un utilisateur du serveur pour les commandes":
+    "Servidor NUT de la red local (un NAS, una Raspberry Pi), sin cuenta; un usuario del servidor para los comandos",
+  "charge de la batterie, autonomie, charge de sortie, puissance fournie, coupure de courant (sur batterie) et batterie à remplacer":
+    "carga de la batería, autonomía, carga de salida, potencia suministrada, corte de corriente (en batería) y batería que cambiar",
+  "couper le bip, tester la batterie, prises pilotables de l'onduleur (avec un utilisateur)":
+    "silenciar el pitido, probar la batería, tomas conmutables del SAI (con un usuario)",
+  "Activez le serveur réseau NUT de l'appareil où l'onduleur est branché et autorisez l'adresse de Breezone. La lecture ne demande pas d'utilisateur ; pour les commandes, donnez un utilisateur qui a le droit instcmds. La coupure de courant sert dans les automatismes : prévenir, éteindre des appareils.":
+    "Active el servidor de red NUT del equipo al que está conectado el SAI y autorice la dirección de Breezone. La lectura no necesita usuario; para los comandos, indique un usuario con el permiso instcmds. El corte de corriente sirve en las automatizaciones: avisar, apagar aparatos.",
   "Votre compte eWeLink pour la liste et les clés (application gratuite de dev.ewelink.cc), puis le réseau local pour chaque appareil qui s'y annonce":
     "Su cuenta eWeLink para la lista y las claves (aplicación gratuita de dev.ewelink.cc), luego la red local para cada aparato que se anuncia en ella",
   "relais, prises et interrupteurs (chaque voie) avec leur puissance, variateur D1, capteur d'ouverture DW2, température et humidité des TH":

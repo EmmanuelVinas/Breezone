@@ -995,6 +995,23 @@ const DRIVER: Record<
       "Dans la FRITZ!Box (Système › Utilisateurs FRITZ!Box), donnez à un utilisateur le droit « Smart Home » et utilisez son nom et son mot de passe. Les groupes et les modèles de la box ne sont pas repris : chaque appareil apparaît seul."
     ),
   },
+  nut: {
+    icon: BatteryMedium,
+    tone: "bg-cool/15 text-cool",
+    connection: t(
+      "Serveur NUT du réseau local (un NAS, un Raspberry Pi), sans compte ; un utilisateur du serveur pour les commandes"
+    ),
+    every: t("toutes les 10 s"),
+    reads: t(
+      "charge de la batterie, autonomie, charge de sortie, puissance fournie, coupure de courant (sur batterie) et batterie à remplacer"
+    ),
+    writes: t(
+      "couper le bip, tester la batterie, prises pilotables de l'onduleur (avec un utilisateur)"
+    ),
+    note: t(
+      "Activez le serveur réseau NUT de l'appareil où l'onduleur est branché et autorisez l'adresse de Breezone. La lecture ne demande pas d'utilisateur ; pour les commandes, donnez un utilisateur qui a le droit instcmds. La coupure de courant sert dans les automatismes : prévenir, éteindre des appareils."
+    ),
+  },
   lg_thinq: {
     icon: WashingMachine,
     tone: "bg-cool/15 text-cool",

@@ -394,6 +394,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "breezone-module-nut"
+version = "1.0.0-beta.1"
+dependencies = [
+ "breezone-module-sdk",
+]
+
+[[package]]
 name = "breezone-module-overkiz"
 version = "1.0.1"
 dependencies = [

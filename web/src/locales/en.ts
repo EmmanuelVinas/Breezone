@@ -3021,6 +3021,14 @@ const en: Record<string, string> = {
     "on and off of the plugs, setpoint and off of the thermostats, position of the blinds, bulbs (brightness, white, colour)",
   "Dans la FRITZ!Box (Système › Utilisateurs FRITZ!Box), donnez à un utilisateur le droit « Smart Home » et utilisez son nom et son mot de passe. Les groupes et les modèles de la box ne sont pas repris : chaque appareil apparaît seul.":
     "In the FRITZ!Box (System › FRITZ!Box Users), give a user the « Smart Home » right and use its name and password. The groups and templates of the box are not taken: each device shows on its own.",
+  "Serveur NUT du réseau local (un NAS, un Raspberry Pi), sans compte ; un utilisateur du serveur pour les commandes":
+    "NUT server of the local network (a NAS, a Raspberry Pi), no account; a user of the server for the commands",
+  "charge de la batterie, autonomie, charge de sortie, puissance fournie, coupure de courant (sur batterie) et batterie à remplacer":
+    "battery charge, runtime, output load, power supplied, power cut (on battery) and battery to replace",
+  "couper le bip, tester la batterie, prises pilotables de l'onduleur (avec un utilisateur)":
+    "mute the beeper, test the battery, switchable outlets of the UPS (with a user)",
+  "Activez le serveur réseau NUT de l'appareil où l'onduleur est branché et autorisez l'adresse de Breezone. La lecture ne demande pas d'utilisateur ; pour les commandes, donnez un utilisateur qui a le droit instcmds. La coupure de courant sert dans les automatismes : prévenir, éteindre des appareils.":
+    "Switch on the network NUT server of the device the UPS is plugged into and allow Breezone's address. Reading needs no user; for the commands, give a user with the instcmds right. The power cut serves in the automations: warn, switch devices off.",
   "Votre compte eWeLink pour la liste et les clés (application gratuite de dev.ewelink.cc), puis le réseau local pour chaque appareil qui s'y annonce":
     "Your eWeLink account for the list and the keys (a free application of dev.ewelink.cc), then the local network for each device that announces itself there",
   "relais, prises et interrupteurs (chaque voie) avec leur puissance, variateur D1, capteur d'ouverture DW2, température et humidité des TH":
