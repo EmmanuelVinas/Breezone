@@ -1,4 +1,4 @@
-//! Turning Zigbee on from the settings. zigbee2mqtt-rs runs in the radio container and waits:
+//! Turning Zigbee on from the settings. Zigbee2MQTT runs in a container of its own and waits:
 //! Breezone leaves it a request (which coordinator) in a folder they share, and the container
 //! writes its own configuration, with the key of the Zigbee network that Breezone never sees.
 

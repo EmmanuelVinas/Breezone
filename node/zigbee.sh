@@ -1,8 +1,8 @@
 #!/bin/sh
-# Zigbee in the radio container: starts zigbee2mqtt-rs once it has a configuration, the one already
+# Zigbee in the Node.js container: starts Zigbee2MQTT once it has a configuration, the one already
 # in its data folder, or one written from Breezone's request or ZIGBEE_COORDINATOR (the address of
-# a network coordinator). A configuration already there is never rewritten: it holds the key of
-# the Zigbee network.
+# a network coordinator). A configuration already there is never rewritten, but for the coordinator's
+# address: it holds the key of the Zigbee network. Zigbee2MQTT writes the generated keys into it.
 set -eu
 data=${ZIGBEE_DATA:-/app/data}
 config=$data/configuration.yaml
@@ -42,7 +42,7 @@ if [ ! -f "$config" ] && [ -n "${ZIGBEE_COORDINATOR:-}" ]; then
         esac
     done
     umask 077
-    # No MQTT broker is needed: Breezone talks to the web interface.
+    # Breezone talks to the web interface; the broker is the container's own.
     cat > "$config" <<YAML
 mqtt:
   base_topic: zigbee2mqtt
@@ -51,6 +51,7 @@ serial:
   port: tcp://$coordinator
   adapter: ${ZIGBEE_ADAPTER:-zstack}
 frontend:
+  enabled: true
   port: 8080
   auth_token: '$token'
 advanced:
@@ -66,7 +67,8 @@ touch "$setup/configured"
 
 # The coordinator's address as configured, for Breezone to show (none for a USB stick).
 current() {
-    sed -n 's|^  port: tcp://\([A-Za-z0-9.:-]*\)$|\1|p' "$config" | head -n 1
+    # Zigbee2MQTT may quote the value when it writes the file again.
+    sed -n "s|^  port: ['\"]\{0,1\}tcp://\([A-Za-z0-9.:-]*\)['\"]\{0,1\}\$|\1|p" "$config" | head -n 1
 }
 
 # A new address left by Breezone (settings › Zigbee): only the port line changes, the network and
@@ -84,28 +86,44 @@ move() {
         return 0
     fi
     umask 077
-    sed "s|^  port: tcp://.*\$|  port: tcp://$to|" "$config" > "$config.new" && mv "$config.new" "$config"
+    sed "s|^  port: ['\"]\{0,1\}tcp://.*\$|  port: tcp://$to|" "$config" > "$config.new" && mv "$config.new" "$config"
     echo "Zigbee: coordinator now at $to."
 }
 
+# Settings the container owns, over those of the configuration (which may come from zigbee2mqtt-rs,
+# the stack of the radio container before): its own broker, the web interface Breezone talks to.
+export ZIGBEE2MQTT_DATA="$data"
+export ZIGBEE2MQTT_CONFIG_MQTT_SERVER=mqtt://127.0.0.1:1883
+export ZIGBEE2MQTT_CONFIG_FRONTEND_ENABLED=true
+export ZIGBEE2MQTT_CONFIG_FRONTEND_PORT=8080
+export ZIGBEE2MQTT_CONFIG_FRONTEND_PACKAGE=zigbee2mqtt-windfront
+
+mosquitto -c /app/mosquitto.conf &
+broker=$!
+
 child=
-trap 'if [ -n "$child" ]; then kill -TERM "$child" 2>/dev/null; wait "$child"; fi; exit 0' TERM INT
+trap 'if [ -n "$child" ]; then kill -TERM "$child" 2>/dev/null; wait "$child"; fi; kill -TERM "$broker" 2>/dev/null; exit 0' TERM INT
 while :; do
     move
     now=$(current)
     printf 'COORDINATOR=%s\n' "$now" > "$setup/coordinator.new" && mv "$setup/coordinator.new" "$setup/coordinator"
-    /app/zigbee2mqtt-rs --data "$data" --external-devices "$data/external" &
+    (cd /app/zigbee/node_modules/zigbee2mqtt && exec node index.js) &
     child=$!
-    # zigbee2mqtt-rs waits for its coordinator without end: a new address is watched for meanwhile.
+    # A new address is watched for while Zigbee2MQTT runs.
     while kill -0 "$child" 2>/dev/null && [ ! -f "$setup/move" ]; do
         sleep 2 &
         wait $!
     done
-    if [ ! -f "$setup/move" ]; then
-        wait "$child"
-        exit $?
+    if [ -f "$setup/move" ]; then
+        kill -TERM "$child" 2>/dev/null
+        wait "$child" || true
+        child=
+        continue
     fi
-    kill -TERM "$child" 2>/dev/null
-    wait "$child" || true
+    # Zigbee2MQTT stops when it cannot reach its coordinator: it starts again after a while, with a
+    # new address if Breezone left one meanwhile.
+    wait "$child" || echo "Zigbee: Zigbee2MQTT stopped ($?), starting again in 10 s" >&2
     child=
+    sleep 10 &
+    wait $!
 done

@@ -8,6 +8,11 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- Tuya and Smart Life devices on the local network: each one heard announcing itself is read and
+  driven directly (protocols 3.3, 3.4 and 3.5), faster and still when the Internet is down; the
+  others keep going through Tuya's cloud, which also gives the local keys.
+- Modules can listen on a fixed UDP port of the server for what the devices of the local network
+  announce there.
 - Weather from Met.no (the Norwegian Meteorological Institute), worldwide and without an account,
   beside Open-Meteo. When several services give the forecast, one is the main source and the others
   are backups, asked only when it does not answer (Settings › Accounts and services); the forecast
@@ -60,6 +65,15 @@ All notable changes are documented here. The format follows
   (`GET /api/thread`), or why there are none.
 - The address of a Zigbee network coordinator can be changed from the module's page: the radio
   container takes the new one and keeps the Zigbee network and its devices.
+
+### Changed
+
+- Zigbee now runs Zigbee2MQTT, in a new Node.js image (`breezone-node`, service `zigbee`, container
+  `breezone-zigbee`) that also holds the Matter server. The radio image (0.3.0) keeps Z-Wave and the
+  Thread routes only. To update, take the `zigbee` service from `docker-compose.yml`: the
+  `zigbee_data` volume moves to it as it is and the network is kept; the token of the web interface
+  is now in `docker logs breezone-zigbee`. `MATTER_VERSION` no longer applies (the Matter server
+  follows `NODE_VERSION`).
 
 ## [0.17.0] - 2026-12-09
 

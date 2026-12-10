@@ -68,9 +68,9 @@ Créer** : **Tout le monde**, autorisation **Lecture**, appliquée à « ce doss
 fichiers ». Sans cela, la page « Ambiance » affiche « Breezone ne peut pas lire… ». Détails :
 [Table d'ambiance](README.fr.md#table-dambiance--jouer-vos-albums).
 
-**Facultatif : Zigbee et Z-Wave (alpha).** Ils tournent dans un second conteneur,
-`breezone-radio`, qui attend sans presque rien consommer que Breezone allume l'un des deux. Ajoutez
-au projet ce service, les deux variables et le volume `radio_setup` (le détail est dans
+**Facultatif : Zigbee et Z-Wave (alpha).** Ils tournent dans leurs propres conteneurs,
+`breezone-zigbee` et `breezone-radio`, qui attendent sans presque rien consommer que Breezone les
+allume. Ajoutez au projet ces services, les deux variables et le volume `radio_setup` (le détail est dans
 [MQTT, Zigbee et Z-Wave](README.fr.md#mqtt-zigbee-et-z-wave-alpha)) :
 
 ```yaml
@@ -84,18 +84,29 @@ services:
       - breezone_data:/data
       - radio_setup:/radio-setup
 
-  radio:
-    image: ghcr.io/emmanuelvinas/breezone-radio:0.1.0
-    container_name: breezone-radio
+  zigbee:
+    image: ghcr.io/emmanuelvinas/breezone-node:0.1.0
+    container_name: breezone-zigbee
     restart: unless-stopped
+    command: ["zigbee"]
     environment:
       TZ: Europe/Paris
     ports:
       - "8088:8080"
+    volumes:
+      - zigbee_data:/app/data
+      - radio_setup:/app/setup
+    mem_limit: 256m
+
+  radio:
+    image: ghcr.io/emmanuelvinas/breezone-radio:0.3.0
+    container_name: breezone-radio
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Paris
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - zigbee_data:/app/data
       - zwave_data:/app/zwave
       - radio_setup:/app/setup
     mem_limit: 160m
@@ -340,7 +351,7 @@ sudo docker run --rm -v breezone_breezone_data:/data -v /volume1/docker/breezone
 Le fichier `breezone-backup.tgz` du dossier `docker/breezone` peut ensuite être sauvegardé avec
 Hyper Backup.
 
-Avec le conteneur radio, sauvegardez aussi `breezone_zigbee_data` et `breezone_zwave_data` (même
+Avec le Zigbee et le Z-Wave, sauvegardez aussi `breezone_zigbee_data` et `breezone_zwave_data` (même
 commande, en changeant le volume et le nom du fichier) : ils contiennent les clés des réseaux Zigbee
 et Z-Wave, sans lesquelles il faut appairer à nouveau tous les appareils.
 
