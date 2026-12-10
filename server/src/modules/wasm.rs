@@ -892,7 +892,7 @@ async fn listen(permissions: &Permissions, port: u16, id: u32, messages: tokio::
     if !(permissions.lan && permissions.udp_listen.contains(&port)) {
         return Err(format!("udp: listening on {port} not allowed for this module (permissions.network.udp_listen)"));
     }
-    let mut heard = listener(port).await?;
+    let mut heard = listener(port)?;
     Ok(tokio::spawn(async move {
         loop {
             match heard.recv().await {
@@ -911,17 +911,16 @@ async fn listen(permissions: &Permissions, port: u16, id: u32, messages: tokio::
 }
 
 /// A receiver of what comes to `port`: the socket already open for another source, or a new one.
-async fn listener(port: u16) -> Result<tokio::sync::broadcast::Receiver<Heard>, String> {
-    if let Some(tx) = LISTENING.lock().unwrap_or_else(|e| e.into_inner()).get(&port) {
-        return Ok(tx.subscribe());
-    }
-    let socket = tokio::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, port)).await.map_err(|e| format!("udp port {port}: {e}"))?;
-    socket.set_broadcast(true).map_err(|e| e.to_string())?;
+fn listener(port: u16) -> Result<tokio::sync::broadcast::Receiver<Heard>, String> {
+    // Bound under the lock, so that two sources asking at once share one socket.
     let mut map = LISTENING.lock().unwrap_or_else(|e| e.into_inner());
-    // Opened meanwhile by another source: that one is kept.
     if let Some(tx) = map.get(&port) {
         return Ok(tx.subscribe());
     }
+    let socket = std::net::UdpSocket::bind((Ipv4Addr::UNSPECIFIED, port)).map_err(|e| format!("udp port {port}: {e}"))?;
+    socket.set_broadcast(true).map_err(|e| e.to_string())?;
+    socket.set_nonblocking(true).map_err(|e| e.to_string())?;
+    let socket = tokio::net::UdpSocket::from_std(socket).map_err(|e| format!("udp port {port}: {e}"))?;
     let (tx, rx) = tokio::sync::broadcast::channel(256);
     map.insert(port, tx.clone());
     drop(map);

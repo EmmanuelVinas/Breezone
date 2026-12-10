@@ -7,9 +7,9 @@
     "fr": "Onduleurs (NUT)"
   },
   "description": {
-    "en": "The UPS watched by a Network UPS Tools server (a NAS, a Raspberry Pi), on the local network: battery charge, runtime, load, power drawn, power cuts and a battery to replace; beeper and battery test with a user of the server",
-    "es": "Los SAI que vigila un servidor Network UPS Tools (un NAS, una Raspberry Pi), en la red local: carga de la batería, autonomía, carga de salida, potencia, cortes de corriente y batería que cambiar; pitido y prueba de batería con un usuario del servidor",
-    "fr": "Les onduleurs surveillés par un serveur Network UPS Tools (un NAS, un Raspberry Pi), sur le réseau local : charge de la batterie, autonomie, charge de sortie, puissance, coupures de courant et batterie à remplacer ; bip et test de la batterie avec un utilisateur du serveur"
+    "en": "The UPS watched by a Network UPS Tools server (a NAS, a Raspberry Pi), on the local network: battery charge, runtime, load, power drawn, power cuts and a battery to replace; beeper, battery test and switchable outlets with a user of the server",
+    "es": "Los SAI que vigila un servidor Network UPS Tools (un NAS, una Raspberry Pi), en la red local: carga de la batería, autonomía, carga de salida, potencia, cortes de corriente y batería que cambiar; pitido, prueba de batería y tomas conmutables con un usuario del servidor",
+    "fr": "Les onduleurs surveillés par un serveur Network UPS Tools (un NAS, un Raspberry Pi), sur le réseau local : charge de la batterie, autonomie, charge de sortie, puissance, coupures de courant et batterie à remplacer ; bip, test de la batterie et prises pilotables avec un utilisateur du serveur"
   },
   "roles": [
     "driver"
@@ -55,9 +55,9 @@
       "type": "string",
       "optional": true,
       "label": {
-        "en": "User of the server, for the beeper and the battery test",
-        "es": "Usuario del servidor, para el pitido y la prueba de batería",
-        "fr": "Utilisateur du serveur, pour le bip et le test de la batterie"
+        "en": "User of the server, for the beeper, the battery test and the outlets",
+        "es": "Usuario del servidor, para el pitido, la prueba de batería y las tomas",
+        "fr": "Utilisateur du serveur, pour le bip, le test de la batterie et les prises"
       }
     },
     {
