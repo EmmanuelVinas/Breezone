@@ -6,6 +6,14 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1-beta.3] - 2026-12-10
+
+### Fixed
+
+- Ambience: a deck played by this browser can be scratched again, by hand or with two fingers on a
+  trackpad; the browser refused the audio code of the scratch. Two fingers over a deck no longer
+  scroll the page.
+
 ## [0.17.1-beta.2] - 2026-12-10
 
 ### Added
@@ -2546,7 +2554,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.2...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.3...HEAD
+[0.17.1-beta.3]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.2...v0.17.1-beta.3
 [0.17.1-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.1...v0.17.1-beta.2
 [0.17.1-beta.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0...v0.17.1-beta.1
 [0.17.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0-beta.2...v0.17.0
