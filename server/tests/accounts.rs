@@ -223,11 +223,11 @@ async fn accounts_are_linked_used_and_removed() {
     let kinds: Vec<&str> = list.as_array().unwrap().iter().map(|a| a["kind"].as_str().unwrap()).collect();
     assert_eq!(
         kinds,
-        ["airzone", "anker_cloud", "deltadore", "ezviz", "forecast_solar", "linky", "met", "weather", "openweathermap", "netatmo", "rte"],
+        ["airzone", "anker_cloud", "deltadore", "ezviz", "forecast_solar", "linky", "meross_cloud", "met", "weather", "openweathermap", "netatmo", "rte"],
         "the Airzone account, then the modules by name"
     );
     let account = |list: &Value, kind: &str| list.as_array().unwrap().iter().find(|a| a["kind"] == kind).cloned().unwrap();
-    assert!(["airzone", "deltadore", "ezviz", "linky", "netatmo", "openweathermap", "rte"].iter().all(|k| {
+    assert!(["airzone", "deltadore", "ezviz", "linky", "meross_cloud", "netatmo", "openweathermap", "rte"].iter().all(|k| {
         let a = account(&list, k);
         a["connected"] == false && a["state"] == "none" && a["enabled"] == true
     }));

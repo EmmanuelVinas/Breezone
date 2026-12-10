@@ -1,0 +1,16 @@
+[package]
+name = "breezone-module-meross"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "Meross plugs, power strips, lights, shutters and garage doors, on the local network"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }
+aes = "0.9.4"
+base64 = "0.23.1"
+cbc = "0.2.1"
+getrandom = "0.4.3"
+md-5 = "0.11.0"

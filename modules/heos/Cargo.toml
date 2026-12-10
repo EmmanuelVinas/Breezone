@@ -1,0 +1,11 @@
+[package]
+name = "breezone-module-heos"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "Denon HEOS speakers, amplifiers and receivers, on the local network"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }

@@ -1,0 +1,94 @@
+{
+  "id": "smlight",
+  "version": "1.0.0-beta.1",
+  "name": {
+    "en": "SMLIGHT SLZB",
+    "es": "SMLIGHT SLZB",
+    "fr": "SMLIGHT SLZB"
+  },
+  "description": {
+    "en": "The SMLIGHT SLZB Zigbee, Thread and Z-Wave adapters, on the local network: the temperature of their radios, whether a Zigbee or Thread stack is connected, Ethernet or Wi-Fi, their firmware; restart, LEDs and night mode",
+    "es": "Los adaptadores Zigbee, Thread y Z-Wave SMLIGHT SLZB, en la red local: la temperatura de sus radios, si una pila Zigbee o Thread está conectada, Ethernet o Wi-Fi, su firmware; reinicio, LED y modo noche",
+    "fr": "Les adaptateurs Zigbee, Thread et Z-Wave SMLIGHT SLZB, sur le réseau local : la température de leurs radios, si une pile Zigbee ou Thread y est connectée, Ethernet ou Wi-Fi, leur micrologiciel ; redémarrage, voyants et mode nuit"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "environment.sensor@1.0",
+      "generic.sensor@1.1",
+      "generic.switch@1.0",
+      "generic.button@1.0"
+    ]
+  },
+  "models": [
+    "SLZB-06, SLZB-06M, SLZB-06Mg24, SLZB-06P7, SLZB-06P10",
+    "SLZB-07, SLZB-07Mg24",
+    "SLZB-MR1, SLZB-MR2, SLZB-MR3, SLZB-MR4",
+    "SLZB-Ultima"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "Address of the adapter",
+        "es": "Dirección del adaptador",
+        "fr": "Adresse de l'adaptateur"
+      }
+    },
+    {
+      "name": "username",
+      "type": "string",
+      "optional": true,
+      "label": {
+        "en": "User of its web interface, if it asks one",
+        "es": "Usuario de su interfaz web, si lo pide",
+        "fr": "Utilisateur de son interface web, s'il en demande un"
+      }
+    },
+    {
+      "name": "password",
+      "type": "password",
+      "optional": true,
+      "label": {
+        "en": "Its password",
+        "es": "Su contraseña",
+        "fr": "Son mot de passe"
+      }
+    }
+  ],
+  "discovery": {
+    "mdns": [
+      {
+        "service": "_slzb-06._tcp"
+      }
+    ],
+    "http": [
+      {
+        "port": 80,
+        "path": "/ha_info",
+        "json_has": [
+          "Info"
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true,
+      "mdns": [
+        "_slzb-06._tcp"
+      ]
+    }
+  },
+  "read_every_s": 30,
+  "optional_calls": [
+    "identify",
+    "diagnostic"
+  ]
+}

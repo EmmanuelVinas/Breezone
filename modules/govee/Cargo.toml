@@ -1,0 +1,11 @@
+[package]
+name = "breezone-module-govee"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "Govee Wi-Fi lights, on the local network (LAN control)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }

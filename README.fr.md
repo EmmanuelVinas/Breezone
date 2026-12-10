@@ -64,6 +64,10 @@ que la climatisation.
 | Prises et interrupteurs | **Belkin WeMo** : prises, interrupteurs et variateurs, prise Insight avec sa puissance et son énergie | API UPnP locale de l'appareil, sans compte |
 | Ventilateurs de plafond, stores, cheminées | **Bond Bridge** : les ventilateurs de plafond (vitesse, sens, lumière), stores et cheminées qu'il pilote par radio ou infrarouge | API locale du Bridge, appairé après l'avoir rebranché |
 | Climatisation et chauffage | **Gree** et les marques à son module Wi-Fi (Cooper & Hunter, Sinclair, Tosot…) : marche, mode, consigne, ventilation, température de la pièce | API UDP chiffrée locale de l'unité, sans compte |
+| Prises, lumières, volets, portes de garage | **Meross** en Wi-Fi : prises (avec leur puissance), multiprises, interrupteurs, ampoules, volets roulants et ouvre-portes de garage | API HTTP locale de l'appareil, avec la clé que le compte Meross donne une fois |
+| Adaptateurs Zigbee, Thread et Z-Wave | **SMLIGHT SLZB** (06, 07, MR, Ultima) : température de chaque radio, son rôle, pile Zigbee ou Thread connectée, Ethernet ou Wi-Fi, micrologiciel ; redémarrage, voyants | API locale de l'adaptateur, sans compte |
+| Enceintes | **Denon HEOS** : enceintes, amplificateurs et barres de son, amplis Denon et Marantz avec HEOS : lecture et pause, volume, ce qui joue, favoris HEOS, jouer ensemble | Protocole HEOS sur le réseau local, sans compte |
+| Lumières | **Govee** en Wi-Fi (rubans, ampoules, lampes) avec le « Contrôle LAN » : marche, intensité, blanc, couleur | API locale de Govee (UDP), sans compte |
 | Lumières | **Elgato** Key Light, Ring Light et Light Strip : marche, intensité, blanc, couleur | API locale de la lumière, sans compte |
 | Ventilation | **Renson Healthbox 3.0** | API locale : débit par pièce, boost, profils ; humidité, CO₂ et COV par pièce avec la clé API Renson |
 

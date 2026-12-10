@@ -8,6 +8,20 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- Govee Wi-Fi lights with « LAN Control » on the local network: on and off, brightness, white and
+  colour, without Govee's cloud; added by their IP address.
+- Denon HEOS speakers, amplifiers and sound bars, and the Denon and Marantz receivers with HEOS, on
+  the local network: play and pause, volume, mute, what plays, the next and previous track, the
+  HEOS favourites, playing together or alone; one device gives all the home's, found by the network
+  search.
+- SMLIGHT SLZB Zigbee, Thread and Z-Wave adapters on the local network: the temperature of each
+  radio and of the processor, the role of each radio, whether Zigbee2MQTT or a Thread stack is
+  connected, Ethernet or Wi-Fi; restart the adapter or a radio, turn its LEDs off or to night mode;
+  found by the network search.
+- Meross on the local network: plugs with their power, power strips outlet by outlet, switches,
+  bulbs in white and colour, roller shutters and garage door openers, found by the network search.
+  Their key and names come once from the Meross account (Settings › Accounts and services), whose
+  password is not kept; the devices are then driven without the cloud, encrypted for the recent ones.
 - Tuya and Smart Life devices on the local network: each one heard announcing itself is read and
   driven directly (protocols 3.3, 3.4 and 3.5), faster and still when the Internet is down; the
   others keep going through Tuya's cloud, which also gives the local keys.
