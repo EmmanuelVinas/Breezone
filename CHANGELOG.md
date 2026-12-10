@@ -19,6 +19,9 @@ All notable changes are documented here. The format follows
 - FRITZ!Box Smart Home, on the local network: FRITZ!DECT plugs with their power and consumption,
   radiator thermostats, blinds, bulbs, door and window contacts, temperature and humidity sensors;
   found by the network search.
+- Weather from OpenWeather (OpenWeatherMap), worldwide, with a free API key: the main source or a
+  backup of Open-Meteo and Met.no (Settings › Accounts and services); One Call 3.0 when the key has
+  it, the free APIs otherwise.
 - Apple TV on the local network, paired once with the code it shows: wake and sleep, the keys of
   the remote, the volume of the TV or receiver it drives, the apps to open; found by the network
   search, its new port followed after a restart.

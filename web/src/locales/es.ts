@@ -2389,6 +2389,7 @@ const es: Record<string, string> = {
   "Orientation (°, 0 = sud, -90 = est, 90 = ouest)":
     "Orientación (°, 0 = sur, -90 = este, 90 = oeste)",
   "Clé d'API (facultative)": "Clave de API (opcional)",
+  "Clé d'API": "Clave de API",
   "Désactivé : plus de prévision de production ; les automatismes qui en dépendent attendent.":
     "Desactivado: sin previsión de producción; las automatizaciones que dependen de ella esperan.",
   "{kwp} kWc · inclinaison {dec}° · orientation {az}°":
@@ -3039,8 +3040,7 @@ const es: Record<string, string> = {
     "en directo en la red local, cada minuto por el cloud",
   "Service en ligne Electricity Maps, avec votre clé d'API personnelle (gratuite)":
     "Servicio en línea Electricity Maps, con tu clave de API personal (gratuita)",
-  "toutes les 15 min":
-    "cada 15 min",
+  "toutes les 15 min": "cada 15 min",
   "intensité carbone de l'électricité du réseau, part bas carbone et part renouvelable":
     "intensidad de carbono de la electricidad de la red, parte baja en carbono y parte renovable",
   "Sur electricitymaps.com, créez un compte gratuit et copiez votre clé d'API. Laissez la zone vide pour celle de la maison, ou donnez-la (FR, BE, DE…). Les mesures servent dans les automatismes : lancer un appareil quand le réseau est peu carboné.":
@@ -3229,6 +3229,16 @@ const es: Record<string, string> = {
     "De respaldo (cuando la principal no responde)",
   "Une seule source principale : en choisir une autre fait passer celle-ci en relève. Les sources en relève ne sont interrogées que si la principale ne répond pas.":
     "Una sola fuente principal: elegir otra pasa esta a respaldo. Las fuentes de respaldo solo se consultan si la principal no responde.",
+  "Les prévisions d'OpenWeather pour le monde entier, comme source principale ou en relève. Seules les coordonnées de la ville sont envoyées.":
+    "La previsión de OpenWeather para todo el mundo, como fuente principal o de reserva. Solo se envían las coordenadas de la ciudad.",
+  "Créez un compte gratuit sur openweathermap.org.":
+    "Cree una cuenta gratuita en openweathermap.org.",
+  "Dans « My API keys », copiez la clé ici. Une clé neuve peut mettre jusqu'à deux heures à s'activer.":
+    "En «My API keys», copie la clave aquí. Una clave nueva puede tardar hasta dos horas en activarse.",
+  "Sans abonnement à One Call 3.0, Breezone lit les API gratuites (prévisions par tranches de 3 heures).":
+    "Sin suscripción a One Call 3.0, Breezone lee las API gratuitas (previsión por tramos de 3 horas).",
+  "Désactivé : la météo vient des autres sources.":
+    "Desactivado: el tiempo viene de las demás fuentes.",
 }
 
 export default es

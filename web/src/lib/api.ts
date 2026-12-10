@@ -1688,6 +1688,7 @@ export type AccountKind =
   | "deltadore"
   | "weather"
   | "forecast_solar"
+  | "openweathermap"
   /** The account of a module installed from a library (its form is in its manifest). */
   | (string & {})
 export type AccountView = {

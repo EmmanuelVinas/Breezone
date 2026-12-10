@@ -849,7 +849,7 @@ secrets (mot de passe, secret client, jetons) sont chiffrés avec la clé du ser
 jamais renvoyés. Types : `airzone` (Airzone Cloud, connecté depuis le module Airzone, voir plus
 bas), `rte` (couleur Tempo officielle), `linky` (Conso API, ce qu'Enedis a mesuré), `netatmo`
 (Legrand Home + Control), `ezviz` (caméras et sonnettes, compte de l'application EZVIZ), et les services `weather` (Open-Meteo, MeteoAlarm) et `met` (Met.no) : sans identifiants,
-toujours `connected`, `service: true`.
+toujours `connected`, `service: true`. `openweathermap` (OpenWeather) donne aussi les prévisions, avec une clé d'API (`api_key`).
 
 Quand plusieurs modules donnent un même service (les prévisions météo), l'un est la source principale et les autres sont en relève :
 ils ne sont interrogés que si la principale ne répond pas. Leur vue a alors `services: [{contract, label, primary}]`.
