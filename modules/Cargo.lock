@@ -189,6 +189,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "breezone-module-electricity_maps"
+version = "1.0.0-beta.1"
+dependencies = [
+ "breezone-module-sdk",
+]
+
+[[package]]
 name = "breezone-module-elgato"
 version = "1.0.0-beta.1"
 dependencies = [
