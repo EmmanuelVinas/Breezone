@@ -889,7 +889,11 @@ l'Écocompteur (`energy.power@1`) ; le chauffage par pièce, thermostat et vanne
 `{maison}/room:{pièce}` : une consigne dure ce que la maison prévoit, `on: false` l'arrête, `on: true` revient au
 planning) ; la station météo et le Home Coach (`environment.sensor@1`, bruit, vent, rafales et pluie en
 `generic.sensor@1`) ; les caméras et la sonnette (`camera@1`, image en direct par `picture`, mouvement et ce qui a
-été vu par les événements) et les détecteurs d'ouverture (`sensor.contact@1`). Les pièces de l'appli Netatmo
+été vu par les événements) et les détecteurs d'ouverture (`sensor.contact@1`) ; l'éclairage de la caméra extérieure (`light@1`, éteint : de nouveau
+sur détection) ; les détecteurs de fumée (`sensor.smoke@1`) et de CO (`generic.sensor@1`, `code` `yes` / `no`), d'après
+leurs événements, gardés d'une lecture à l'autre ; les radiateurs à fil pilote Legrand d'une pièce
+(`generic.select@1`, référence `{maison}/room:{pièce}/pilot_wire` : Planning, Confort, Confort -1 °C, Confort -2 °C,
+Éco, Hors-gel, Arrêt). Les pièces de l'appli Netatmo
 sont proposées (`rooms`). Chaque famille demande ses droits dans le « Token generator » ; un droit non coché
 laisse seulement ses appareils de côté. Un appareil qu'une source locale a déjà (même nom, même famille :
 volet, marche-arrêt…) n'est pas ajouté une seconde fois : il reste celui de la source locale, et

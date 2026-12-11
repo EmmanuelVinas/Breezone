@@ -46,6 +46,16 @@ const MOTION_FOR: i64 = 90;
 const DEFAULT_DURATION_MIN: i64 = 180;
 /// The modules of a room's heating.
 const HEATING: &[&str] = &["NATherm1", "NRV", "OTM", "BNS"];
+/// The orders of a room of pilot-wire radiators, as shown, with Netatmo's (setpoint mode, order).
+const PILOT_WIRE: &[(&str, &str, &str)] = &[
+    ("Planning", "home", ""),
+    ("Confort", "manual", "comfort"),
+    ("Confort -1 °C", "manual", "comfort_1"),
+    ("Confort -2 °C", "manual", "comfort_2"),
+    ("Éco", "manual", "away"),
+    ("Hors-gel", "hg", "frost_guard"),
+    ("Arrêt", "hg", "stand_by"),
+];
 
 /// One measure of a weather module, shown as a sensor of its own.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -95,6 +105,14 @@ enum Kind {
     },
     /// A door tag of the indoor camera.
     DoorTag,
+    /// The pilot-wire radiators of a room (Legrand's cable outlets): their order.
+    PilotWire,
+    /// A smoke alarm: what it detects comes from its events.
+    Smoke,
+    /// A carbon monoxide alarm, the same way.
+    CarbonMonoxide,
+    /// The floodlight of an outdoor camera.
+    Floodlight,
 }
 
 /// The kind of a module from its type; `None`: nothing to show (a gateway, a remote…) unless its
@@ -110,6 +128,8 @@ fn kind_of(module_type: &str) -> Option<Kind> {
         "NACamera" | "NPC" | "NOC" | "NOC2" => Some(Kind::Camera { doorbell: false }),
         "NDB" => Some(Kind::Camera { doorbell: true }),
         "NACamDoorTag" => Some(Kind::DoorTag),
+        "NSD" => Some(Kind::Smoke),
+        "NCO" => Some(Kind::CarbonMonoxide),
         _ => None,
     }
 }
@@ -150,7 +170,9 @@ impl Module {
     fn reference(&self) -> String {
         match self.kind {
             Kind::Climate { .. } => format!("{}/room:{}", self.home, self.id),
+            Kind::PilotWire => format!("{}/room:{}/pilot_wire", self.home, self.id),
             Kind::Reading(r) => format!("{}/{}/{}", self.home, self.id, r.parts().0),
+            Kind::Floodlight => format!("{}/{}/floodlight", self.home, self.id),
             _ => format!("{}/{}", self.home, self.id),
         }
     }
@@ -167,12 +189,18 @@ impl Module {
             Kind::Camera { doorbell: true } => ("doorbell", vec!["camera@1"]),
             Kind::Camera { doorbell: false } => ("camera", vec!["camera@1"]),
             Kind::DoorTag => ("contact", vec!["sensor.contact@1"]),
+            Kind::PilotWire => ("pilot_wire", vec!["generic.select@1"]),
+            Kind::Smoke => ("smoke", vec!["sensor.smoke@1"]),
+            Kind::CarbonMonoxide => ("sensor", vec!["generic.sensor@1"]),
+            Kind::Floodlight => ("light", vec!["light@1"]),
         };
         if self.measures || self.kind == Kind::Power {
             traits.push("energy.power@1");
         }
         let name = match self.kind {
             Kind::Reading(r) => format!("{} · {}", self.name, r.parts().3),
+            Kind::PilotWire => format!("{} · radiateurs", self.name),
+            Kind::Floodlight => format!("{} · éclairage", self.name),
             _ => self.name.clone(),
         };
         DeviceInfo { reference: self.reference(), kind: kind.into(), traits: traits.into_iter().map(str::to_string).collect(), name }
@@ -245,7 +273,11 @@ fn state_of(m: &Module, s: &Value) -> Option<State> {
         Kind::Relay => {
             out.insert("on".into(), json!(s["on"].as_bool().unwrap_or(false)));
         }
-        Kind::Power | Kind::Climate { .. } => {}
+        // Their state comes from the room or from the events.
+        Kind::Power | Kind::Climate { .. } | Kind::PilotWire | Kind::Smoke | Kind::CarbonMonoxide => {}
+        Kind::Floodlight => {
+            out.insert("on".into(), json!(s["floodlight"].as_str() == Some("on")));
+        }
         Kind::Weather => {
             for (field, key) in [("temperature", "temperature"), ("humidity", "humidity"), ("pressure", "pressure"), ("co2", "co2")] {
                 if let Some(v) = num(key) {
@@ -309,6 +341,43 @@ fn room_state(room: &Value, members: &[&Value]) -> Option<State> {
         out.insert("battery".into(), json!(b));
     }
     Some(out)
+}
+
+/// The order of a room of pilot-wire radiators, as shown. `None`: the room is not reached.
+fn pilot_wire_state(room: &Value) -> Option<State> {
+    if room["reachable"].as_bool() == Some(false) {
+        return None;
+    }
+    let mode = room["therm_setpoint_mode"].as_str().unwrap_or("home");
+    let order = room["therm_setpoint_fp"].as_str().unwrap_or_default();
+    let shown = match mode {
+        "home" | "schedule" => "Planning",
+        _ => PILOT_WIRE.iter().find(|(_, _, o)| !o.is_empty() && *o == order).map_or("Planning", |(s, ..)| *s),
+    };
+    let options: Vec<&str> = PILOT_WIRE.iter().map(|(s, ..)| *s).collect();
+    let mut out = Map::new();
+    out.insert("value".into(), json!(shown));
+    out.insert("options".into(), json!(options));
+    Some(out)
+}
+
+/// What the smoke and carbon monoxide alarms last told, by module: (detected, time). Netatmo
+/// tells it only in events: `smoke` (sub_type 1 detected, 0 cleared) and `co_detected` (sub_type
+/// 0 cleared, above: a pre-alarm or an alarm).
+fn alarm_events(events: &Value) -> HashMap<String, (bool, i64)> {
+    let mut out: HashMap<String, (bool, i64)> = HashMap::new();
+    for e in events.as_array().into_iter().flatten() {
+        let (Some(id), Some(at)) = (e["module_id"].as_str().or_else(|| e["device_id"].as_str()), e["time"].as_i64()) else { continue };
+        let detected = match (e["type"].as_str(), e["sub_type"].as_i64()) {
+            (Some("smoke"), sub) => sub != Some(0),
+            (Some("co_detected"), sub) => sub.unwrap_or(1) > 0,
+            _ => continue,
+        };
+        if out.get(id).is_none_or(|(_, t)| at > *t) {
+            out.insert(id.to_string(), (detected, at));
+        }
+    }
+    out
 }
 
 /// What an event of a camera says, in a few words; `None`: not something seen (a connection, a
@@ -407,6 +476,10 @@ fn modules_of(home: &Value, status: &[Value]) -> Vec<Module> {
         let (Some(id), Some(t)) = (m["id"].as_str(), m["type"].as_str()) else { continue };
         let name = m["name"].as_str().unwrap_or(id);
         let room = m["room_id"].as_str().or_else(|| room_of(id)).map(str::to_string);
+        // A cable outlet feeding a radiator is shown with its room's pilot wire, not as a relay.
+        if t == "NLC" && m["appliance_type"].as_str() == Some("radiator") {
+            continue;
+        }
         // A module of a type not known here still counts when it measures a power.
         if let Some(kind) = kind_of(t).or_else(|| measures(id).then_some(Kind::Power)) {
             out.push(Module {
@@ -420,11 +493,23 @@ fn modules_of(home: &Value, status: &[Value]) -> Vec<Module> {
         for r in readings_of(t) {
             out.push(Module { room: room.clone(), ..Module::new(home_id, id, name, Kind::Reading(*r)) });
         }
+        if matches!(t, "NOC" | "NOC2") {
+            out.push(Module { room: room.clone(), ..Module::new(home_id, id, name, Kind::Floodlight) });
+        }
     }
     // An OpenTherm or Smarther thermostat in the home: its rooms are set through `setstate`.
     let other_thermostat = modules.iter().any(|m| matches!(m["type"].as_str(), Some("OTM" | "BNS")));
     for room in home["rooms"].as_array().into_iter().flatten() {
         let Some(room_id) = room["id"].as_str() else { continue };
+        let radiators = room["module_ids"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .any(|id| modules.iter().any(|m| m["id"].as_str() == Some(id) && m["type"].as_str() == Some("NLC") && m["appliance_type"].as_str() == Some("radiator")));
+        if radiators {
+            out.push(Module { room: Some(room_id.to_string()), ..Module::new(home_id, room_id, room["name"].as_str().unwrap_or(room_id), Kind::PilotWire) });
+        }
         let members: Vec<String> =
             room["module_ids"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|id| HEATING.contains(&type_of(id))).map(str::to_string).collect();
         if members.is_empty() {
@@ -445,6 +530,9 @@ pub struct Netatmo {
     lines: RefCell<(Option<i64>, HashMap<String, f64>)>,
     /// Where each camera answers (its `vpn_url`), from the last status.
     cameras: RefCell<HashMap<String, String>>,
+    /// What each smoke or carbon monoxide alarm last told: (detected, time), by reference. Kept,
+    /// as the events Netatmo gives back are only the last ones of the home.
+    alarms: RefCell<HashMap<String, (bool, i64)>>,
 }
 
 impl Netatmo {
@@ -501,6 +589,22 @@ impl Netatmo {
         out
     }
 
+    /// Gives an order to the pilot-wire radiators of a room, or puts them back on their schedule.
+    fn set_pilot_wire(&self, m: &Module, params: &State) -> Result<()> {
+        let value = params.get("value").and_then(Value::as_str).ok_or_else(|| Error::Invalid("`value` is required".into()))?;
+        let (_, mode, order) = PILOT_WIRE.iter().find(|(s, ..)| *s == value).ok_or_else(|| Error::Invalid(format!("{value}: not an order of the pilot wire")))?;
+        let mut room = json!({"id": m.id, "therm_setpoint_mode": mode});
+        if !order.is_empty() {
+            room["therm_setpoint_fp"] = json!(order);
+        }
+        if *mode == "manual" {
+            let minutes = self.durations.borrow().get(&m.home).copied().unwrap_or(DEFAULT_DURATION_MIN);
+            room["therm_setpoint_end_time"] = json!(host::now() + minutes * 60);
+        }
+        let body = json!({ "home": { "id": m.home, "rooms": [room] } });
+        call("POST", "/api/setstate", Some("application/json"), Some(body.to_string().as_bytes())).map(|_| ())
+    }
+
     /// Sets the heating of a room: a setpoint, off, or back to its schedule.
     fn set_room(&self, m: &Module, params: &State) -> Result<()> {
         let Kind::Climate { thermpoint } = m.kind else { return Err(Error::Unsupported("not a room".into())) };
@@ -535,7 +639,13 @@ impl Netatmo {
 
 impl Driver for Netatmo {
     fn open(_config: Value, _secret: Option<Value>) -> Result<Self> {
-        Ok(Self { modules: RefCell::default(), durations: RefCell::default(), lines: RefCell::new((None, HashMap::new())), cameras: RefCell::default() })
+        Ok(Self {
+            modules: RefCell::default(),
+            durations: RefCell::default(),
+            lines: RefCell::new((None, HashMap::new())),
+            cameras: RefCell::default(),
+            alarms: RefCell::default(),
+        })
     }
 
     fn describe(&self) -> Result<Described> {
@@ -554,21 +664,45 @@ impl Driver for Netatmo {
             let status = self.status(home)?;
             let list: Vec<Value> = status["modules"].as_array().cloned().unwrap_or_default();
             let of = |id: &str| list.iter().find(|s| s["id"].as_str() == Some(id));
-            let has_cameras = modules.iter().any(|m| m.home == home && matches!(m.kind, Kind::Camera { .. }));
-            let events = if has_cameras {
-                match get(&format!("/api/getevents?home_id={home}&size=30")) {
-                    Ok(e) => last_events(&e["body"]["home"]["events"]),
-                    Err(e) => {
-                        host::log("debug", &format!("getevents: {e:?}"));
-                        HashMap::new()
-                    }
-                }
+            let has_events = modules.iter().any(|m| m.home == home && matches!(m.kind, Kind::Camera { .. } | Kind::Smoke | Kind::CarbonMonoxide));
+            let told = if has_events {
+                get(&format!("/api/getevents?home_id={home}&size=30")).map(|e| e["body"]["home"]["events"].clone()).unwrap_or_else(|e| {
+                    host::log("debug", &format!("getevents: {e:?}"));
+                    Value::Null
+                })
             } else {
-                HashMap::new()
+                Value::Null
             };
+            let events = last_events(&told);
+            for (id, (detected, at)) in alarm_events(&told) {
+                let key = format!("{home}/{id}");
+                let mut alarms = self.alarms.borrow_mut();
+                if alarms.get(&key).is_none_or(|(_, t)| at > *t) {
+                    alarms.insert(key, (detected, at));
+                }
+            }
             for m in modules.iter().filter(|m| m.home == home) {
+                let room = status["rooms"].as_array().into_iter().flatten().find(|r| r["id"].as_str() == Some(m.id.as_str()));
+                if m.kind == Kind::PilotWire {
+                    if let Some(state) = room.and_then(pilot_wire_state) {
+                        out.push((m.reference(), state));
+                    }
+                    continue;
+                }
+                if matches!(m.kind, Kind::Smoke | Kind::CarbonMonoxide) {
+                    if of(&m.id).is_some_and(|s| s["reachable"].as_bool() == Some(false)) {
+                        continue;
+                    }
+                    let detected = self.alarms.borrow().get(&m.reference()).is_some_and(|(d, _)| *d);
+                    let mut state = Map::new();
+                    match m.kind {
+                        Kind::Smoke => state.insert("smoke".into(), json!(detected)),
+                        _ => state.insert("code".into(), json!(if detected { "yes" } else { "no" })),
+                    };
+                    out.push((m.reference(), state));
+                    continue;
+                }
                 if let Kind::Climate { .. } = m.kind {
-                    let room = status["rooms"].as_array().into_iter().flatten().find(|r| r["id"].as_str() == Some(m.id.as_str()));
                     let members: Vec<&Value> = m.members.iter().filter_map(|id| of(id)).collect();
                     if let Some(state) = room.and_then(|r| room_state(r, &members)) {
                         out.push((m.reference(), state));
@@ -612,8 +746,15 @@ impl Driver for Netatmo {
         if let Some(b) = &m.bridge {
             change.insert("bridge".into(), json!(b));
         }
+        if m.kind == Kind::Floodlight {
+            // Off: back to lighting on a motion, as the Netatmo app leaves it.
+            let on = params.get("on").and_then(Value::as_bool).ok_or_else(|| Error::Invalid("`on` is required".into()))?;
+            let body = json!({ "home": { "id": m.home, "modules": [{"id": m.id, "floodlight": if on { "on" } else { "auto" }}] } });
+            return call("POST", "/api/setstate", Some("application/json"), Some(body.to_string().as_bytes())).map(|_| ());
+        }
         match (trait_name, action) {
             ("climate.zone", "set") => return self.set_room(m, params),
+            ("generic.select", "set") => return self.set_pilot_wire(m, params),
             ("cover.position", "set") => {
                 let p = params.get("position").and_then(Value::as_i64).ok_or_else(|| Error::Invalid("`position` is required".into()))?;
                 change.insert("target_position".into(), json!(p.clamp(0, 100)));

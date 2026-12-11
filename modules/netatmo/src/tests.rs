@@ -261,7 +261,7 @@ fn nothing_of_another_installation_is_reached() {
     testing::answer_json("GET", "/api/getevents", &json!({"body": {"home": {"events": []}}}));
     let second: Netatmo = testing::open(json!({}), None);
     let refs: Vec<String> = second.describe().unwrap().devices.into_iter().map(|d| d.reference).collect();
-    assert_eq!(refs, ["h2/cam2"]);
+    assert_eq!(refs, ["h2/cam2", "h2/cam2/floodlight"]);
     second.read().unwrap();
     assert!(second.picture("h1/cam").is_err(), "the other account's camera");
     assert!(second.act("h1/room:r1", "climate.zone", "set", json!({"setpoint": 30}).as_object().unwrap()).is_err());
@@ -277,4 +277,103 @@ fn the_diagnostic_shows_neither_who_lives_there_nor_where_nor_the_cameras_addres
         assert!(!text.contains(secret), "{secret} in the diagnostic");
     }
     assert!(text.contains("NATherm1") && text.contains("therm_setpoint_mode"), "the shape stays");
+}
+
+/// A home with smoke and carbon monoxide alarms, an outdoor camera and pilot-wire radiators.
+fn alarms_home(now: i64, events: Value) {
+    testing::reset();
+    testing::set_now(now);
+    testing::access_token("t");
+    testing::answer_json(
+        "GET",
+        "/api/homesdata",
+        &json!({"body": {"homes": [{"id": "h1", "therm_setpoint_default_duration": 120,
+        "rooms": [{"id": "r1", "name": "Bureau", "module_ids": ["nlc1", "nlc2", "plug"]}, {"id": "r2", "name": "Cuisine", "module_ids": ["nsd", "nco"]}],
+        "modules": [
+            {"id": "g", "type": "NLG", "name": "Passerelle"},
+            {"id": "nlc1", "type": "NLC", "name": "Radiateur bureau", "bridge": "g", "appliance_type": "radiator"},
+            {"id": "nlc2", "type": "NLC", "name": "Sèche-serviettes", "bridge": "g", "appliance_type": "radiator"},
+            {"id": "plug", "type": "NLC", "name": "Prise bureau", "bridge": "g", "appliance_type": "other"},
+            {"id": "nsd", "type": "NSD", "name": "Détecteur de fumée"},
+            {"id": "nco", "type": "NCO", "name": "Détecteur de CO"},
+            {"id": "noc", "type": "NOC", "name": "Jardin"}
+        ]}]}}),
+    );
+    testing::answer_json(
+        "GET",
+        "/api/homestatus",
+        &json!({"body": {"home": {"id": "h1",
+        "rooms": [{"id": "r1", "reachable": true, "therm_setpoint_mode": "manual", "therm_setpoint_fp": "away"}],
+        "modules": [
+            {"id": "nlc1", "type": "NLC", "reachable": true, "on": true, "power": 900},
+            {"id": "plug", "type": "NLC", "reachable": true, "on": false},
+            {"id": "nsd", "type": "NSD"},
+            {"id": "nco", "type": "NCO"},
+            {"id": "noc", "type": "NOC", "monitoring": "on", "floodlight": "on", "vpn_url": "https://noc"}
+        ]}}}),
+    );
+    testing::answer_json("GET", "/api/getevents", &json!({"body": {"home": {"events": events}}}));
+}
+
+#[test]
+fn smoke_and_carbon_monoxide_come_from_the_events_and_are_kept() {
+    let now = 1_800_000_000;
+    alarms_home(
+        now,
+        json!([
+            {"type": "smoke", "sub_type": 1, "time": now - 60, "module_id": "nsd"},
+            {"type": "smoke", "sub_type": 0, "time": now - 600, "module_id": "nsd"},
+            {"type": "co_detected", "sub_type": 2, "time": now - 900, "module_id": "nco"},
+            {"type": "co_detected", "sub_type": 0, "time": now - 120, "module_id": "nco"}
+        ]),
+    );
+    let n: Netatmo = testing::open(json!({}), None);
+    let d = n.describe().unwrap();
+    assert_eq!(d.devices.iter().find(|x| x.reference == "h1/nsd").unwrap().traits, ["sensor.smoke@1"]);
+    let state = testing::check(&n, MANIFEST);
+    assert_eq!(state["h1/nsd"]["smoke"], json!(true), "the last smoke event: detected");
+    assert_eq!(state["h1/nco"]["code"], json!("no"), "the last CO event: cleared");
+
+    // The alarm's events fall out of the last ones Netatmo gives back: what it told is kept.
+    testing::answer_json("GET", "/api/getevents", &json!({"body": {"home": {"events": [{"type": "movement", "time": now, "module_id": "noc"}]}}}));
+    let state: HashMap<String, State> = n.read().unwrap().into_iter().collect();
+    assert_eq!(state["h1/nsd"]["smoke"], json!(true));
+    testing::answer_json("GET", "/api/getevents", &json!({"body": {"home": {"events": [{"type": "smoke", "sub_type": 0, "time": now + 30, "module_id": "nsd"}]}}}));
+    let state: HashMap<String, State> = n.read().unwrap().into_iter().collect();
+    assert_eq!(state["h1/nsd"]["smoke"], json!(false), "cleared");
+}
+
+#[test]
+fn the_pilot_wire_radiators_of_a_room_and_the_floodlight() {
+    let now = 1_800_000_000;
+    alarms_home(now, json!([]));
+    let sent: Rc<RefCell<Vec<String>>> = Rc::default();
+    let keep = sent.clone();
+    testing::respond("POST", "/api/setstate", move |_, body| {
+        keep.borrow_mut().push(String::from_utf8_lossy(body).into_owned());
+        breezone_module_sdk::host::Answer { status: 200, headers: vec![], body: br#"{"status":"ok"}"#.to_vec() }
+    });
+    let n: Netatmo = testing::open(json!({}), None);
+    let d = n.describe().unwrap();
+    let refs: Vec<&str> = d.devices.iter().map(|x| x.reference.as_str()).collect();
+    assert!(refs.contains(&"h1/room:r1/pilot_wire") && refs.contains(&"h1/plug") && refs.contains(&"h1/noc/floodlight"), "{refs:?}");
+    assert!(!refs.contains(&"h1/nlc1") && !refs.contains(&"h1/nlc2"), "a radiator's outlet is not a relay: {refs:?}");
+    let room = d.devices.iter().find(|x| x.reference == "h1/room:r1/pilot_wire").unwrap();
+    assert_eq!((room.name.as_str(), room.traits.clone()), ("Bureau · radiateurs", vec!["generic.select@1".to_string()]));
+
+    let state = testing::check(&n, MANIFEST);
+    assert_eq!(state["h1/room:r1/pilot_wire"]["value"], json!("Éco"));
+    assert_eq!(state["h1/noc/floodlight"]["on"], json!(true));
+
+    let select = |v: &str| n.act("h1/room:r1/pilot_wire", "generic.select", "set", json!({"value": v}).as_object().unwrap());
+    select("Confort").unwrap();
+    select("Hors-gel").unwrap();
+    select("Planning").unwrap();
+    assert!(select("Turbo").is_err());
+    n.act("h1/noc/floodlight", "light", "set", json!({"on": false}).as_object().unwrap()).unwrap();
+    let sent: Vec<Value> = sent.borrow().iter().map(|s| breezone_module_sdk::serde_json::from_str(s).unwrap()).collect();
+    assert_eq!(sent[0]["home"]["rooms"][0], json!({"id": "r1", "therm_setpoint_mode": "manual", "therm_setpoint_fp": "comfort", "therm_setpoint_end_time": now + 120 * 60}));
+    assert_eq!(sent[1]["home"]["rooms"][0], json!({"id": "r1", "therm_setpoint_mode": "hg", "therm_setpoint_fp": "frost_guard"}));
+    assert_eq!(sent[2]["home"]["rooms"][0], json!({"id": "r1", "therm_setpoint_mode": "home"}));
+    assert_eq!(sent[3]["home"]["modules"][0], json!({"id": "noc", "floodlight": "auto"}), "off: back to lighting on a motion");
 }

@@ -23,7 +23,9 @@
       "environment.sensor@1.0",
       "generic.sensor@1.0",
       "camera@1.0",
-      "sensor.contact@1.0"
+      "sensor.contact@1.0",
+      "sensor.smoke@1.0",
+      "generic.select@1.0"
     ]
   },
   "models": [
@@ -31,7 +33,9 @@
     "Legrand Ecocompteur",
     "Netatmo Thermostat, vannes",
     "Netatmo Station météo, Home Coach",
-    "Netatmo Caméras, sonnette, détecteurs d'ouverture"
+    "Netatmo Caméras, sonnette, détecteurs d'ouverture",
+    "Netatmo Détecteurs de fumée et de monoxyde de carbone",
+    "Legrand Câble connecté pour radiateurs à fil pilote"
   ],
   "pairing": "oauth",
   "permissions": {

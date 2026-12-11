@@ -11,8 +11,10 @@ All notable changes are documented here. The format follows
 - Netatmo through the account already used for Legrand: the thermostat and valves by room
   (setpoint for the home's usual time, off, back to the schedule, heating demand, battery), the
   weather station with its outdoor, wind and rain modules, the Home Coach, the indoor and outdoor
-  cameras and the doorbell (picture now, motion and what was seen) and the door tags; the rooms of
-  the Netatmo app are offered (Netatmo module 1.2.0). Each family needs its rights ticked in the
+  cameras and the doorbell (picture now, motion and what was seen, the outdoor camera's floodlight),
+  the door tags and the smoke and CO alarms; Legrand's pilot-wire radiators by room (comfort, eco,
+  frost guard, off or back to the schedule); the rooms of the Netatmo app are offered (Netatmo
+  module 1.2.0). Each family needs its rights ticked in the
   Token generator of one's Netatmo app.
 - The Shutters page becomes Openings: each opening has its sort (shutter, blind, curtain, awning,
   pergola, roof window, door, gate, garage door), read from Somfy TaHoma and SwitchBot; « Open
