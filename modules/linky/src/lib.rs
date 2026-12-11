@@ -10,13 +10,15 @@
 //!   GET {conso}/api/production_quotidienne?pointId&dateDebut&dateFin
 //!   GET {conso}/api/courbe_de_charge_consommation?pointId&dateDebut&dateFin
 //!       → {grandeur: [{unite: "Wh" | "W", points: [{v: "6261" | null, d: "2026-05-01"}]}]}
-//!       (on a curve, `d` is the END of its half hour, in French time: "2026-05-01 00:30:00")
+//!       (on a curve, `d` is the END of its interval, in French time: "2026-05-01 00:30:00", and
+//!       `p` its length: "PT30M", or "PT10M" or "PT15M" on some meters)
 
 use breezone_module_sdk::{host, json, module, Error, Map, Result, Service, Value};
 use chrono::{Datelike, Days, NaiveDate, NaiveDateTime, Weekday};
 use std::collections::BTreeMap;
 
 const CONSO: &str = "https://conso.boris.sh";
+const HALF_HOUR: i64 = 1800;
 
 /// The meter number: 14 digits.
 fn valid_prm(prm: &str) -> bool {
@@ -33,7 +35,7 @@ fn account() -> Result<(String, String)> {
     Ok((token, prm))
 }
 
-fn readings(what: &str, from: NaiveDate, until: NaiveDate) -> Result<Vec<(String, f64)>> {
+fn readings(what: &str, from: NaiveDate, until: NaiveDate) -> Result<Vec<Point>> {
     let (token, prm) = account()?;
     let url = format!("{CONSO}/api/{what}?pointId={prm}&dateDebut={from}&dateFin={until}");
     let headers = [("Authorization", format!("Bearer {token}")), ("User-Agent", "Breezone (self-hosted home hub)".to_string())];
@@ -50,8 +52,15 @@ fn readings(what: &str, from: NaiveDate, until: NaiveDate) -> Result<Vec<(String
     Ok(points(&a.json()?))
 }
 
-/// The points of a « Mesure synchrone V2 » answer: (date, value), the missing ones left out.
-fn points(answer: &Value) -> Vec<(String, f64)> {
+/// A point of an answer: its date, its value, its interval ("PT30M"; empty when not told).
+struct Point {
+    date: String,
+    value: f64,
+    interval: String,
+}
+
+/// The points of a « Mesure synchrone V2 » answer, the missing ones left out.
+fn points(answer: &Value) -> Vec<Point> {
     answer["grandeur"]
         .as_array()
         .into_iter()
@@ -59,7 +68,7 @@ fn points(answer: &Value) -> Vec<(String, f64)> {
         .flat_map(|g| g["points"].as_array().cloned().unwrap_or_default())
         .filter_map(|p| {
             let value = p["v"].as_str().and_then(|v| v.trim().parse().ok()).or_else(|| p["v"].as_f64())?;
-            Some((p["d"].as_str()?.to_string(), value))
+            Some(Point { date: p["d"].as_str()?.to_string(), value, interval: p["p"].as_str().unwrap_or_default().to_string() })
         })
         .collect()
 }
@@ -82,9 +91,17 @@ pub fn paris(local: NaiveDateTime) -> i64 {
     local.and_utc().timestamp() - offset * 3600
 }
 
-/// The start of the half hour ending at `date` ("2026-11-17 00:30:00", French time).
-fn half_hour_start(date: &str) -> Option<i64> {
-    Some(paris(NaiveDateTime::parse_from_str(date, "%Y-%m-%d %H:%M:%S").ok()?) - 1800)
+/// The seconds of an interval ("PT10M", "PT1H"); a half hour when it is not told.
+fn seconds(interval: &str) -> i64 {
+    let of = |unit: char, s: i64| Some(interval.strip_prefix("PT")?.strip_suffix(unit)?.parse::<i64>().ok()? * s);
+    of('M', 60).or_else(|| of('H', 3600)).filter(|s| (60..=3600).contains(s)).unwrap_or(HALF_HOUR)
+}
+
+/// The half hours the interval ending at `date` ("2026-11-17 00:30:00", French time) is in.
+fn half_hours(date: &str, interval: &str) -> Option<Vec<i64>> {
+    let end = paris(NaiveDateTime::parse_from_str(date, "%Y-%m-%d %H:%M:%S").ok()?);
+    let start = end - seconds(interval);
+    Some((start.div_euclid(HALF_HOUR)..=(end - 1).div_euclid(HALF_HOUR)).map(|h| h * HALF_HOUR).collect())
 }
 
 fn day(params: &Value, key: &str) -> Result<NaiveDate> {
@@ -96,12 +113,12 @@ fn days(from: NaiveDate, until: NaiveDate) -> Result<Value> {
     // Conso API's end is excluded.
     let end = until + Days::new(1);
     let mut out: BTreeMap<String, Map<String, Value>> = BTreeMap::new();
-    for (date, wh) in readings("consommation_quotidienne", from, end)? {
+    for Point { date, value: wh, .. } in readings("consommation_quotidienne", from, end)? {
         out.entry(date.clone()).or_default().insert("consumption".into(), json!(wh / 1000.0));
     }
     // Only there when the meter produces.
     if let Ok(made) = readings("production_quotidienne", from, end) {
-        for (date, wh) in made {
+        for Point { date, value: wh, .. } in made {
             out.entry(date).or_default().insert("production".into(), json!(wh / 1000.0));
         }
     }
@@ -115,10 +132,17 @@ fn days(from: NaiveDate, until: NaiveDate) -> Result<Value> {
     ))
 }
 
-/// The mean power of each half hour of a day.
+/// The mean power of each half hour of a day, whatever the interval of the meter.
 fn curve(day: NaiveDate) -> Result<Value> {
     let list = readings("courbe_de_charge_consommation", day, day + Days::new(1))?;
-    Ok(Value::Array(list.iter().filter_map(|(d, w)| Some(json!({"ts": half_hour_start(d)?, "power": w}))).collect()))
+    let mut sums: BTreeMap<i64, (f64, f64)> = BTreeMap::new();
+    for p in &list {
+        for half in half_hours(&p.date, &p.interval).unwrap_or_default() {
+            let s = sums.entry(half).or_default();
+            *s = (s.0 + p.value, s.1 + 1.0);
+        }
+    }
+    Ok(Value::Array(sums.into_iter().map(|(ts, (sum, n))| json!({"ts": ts, "power": sum / n})).collect()))
 }
 
 pub struct Linky;
@@ -154,7 +178,11 @@ mod tests {
         let at = |s: &str| NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S").unwrap();
         assert_eq!(paris(at("2026-11-17 01:00:00")), at("2026-11-17 00:00:00").and_utc().timestamp());
         assert_eq!(paris(at("2026-07-01 02:00:00")), at("2026-07-01 00:00:00").and_utc().timestamp());
-        assert_eq!(half_hour_start("2026-11-17 00:30:00"), Some(at("2026-11-16 23:00:00").and_utc().timestamp()));
+        let midnight = at("2026-11-16 23:00:00").and_utc().timestamp();
+        assert_eq!(half_hours("2026-11-17 00:30:00", "PT30M"), Some(vec![midnight]));
+        assert_eq!(half_hours("2026-11-17 00:30:00", ""), Some(vec![midnight]));
+        assert_eq!(half_hours("2026-11-17 00:10:00", "PT10M"), Some(vec![midnight]));
+        assert_eq!(half_hours("2026-11-17 01:00:00", "PT60M"), Some(vec![midnight, midnight + 1800]));
     }
 
     #[test]
@@ -176,6 +204,15 @@ mod tests {
         assert_eq!(c[0]["power"], json!(640.0));
         let at = |s: &str| NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S").unwrap().and_utc().timestamp();
         assert_eq!(c[0]["ts"], json!(at("2026-11-20 23:00:00")), "the half hour from midnight, French time");
+        let ten = |d: &str, v: &str| json!({"v": v, "d": format!("2026-11-22 {d}:00"), "p": "PT10M", "n": "B"});
+        testing::answer_json(
+            "GET",
+            "/api/courbe_de_charge_consommation",
+            &answer("W", json!([ten("00:10", "600"), ten("00:20", "900"), ten("00:30", "1200"), ten("00:40", "300")])),
+        );
+        let c = Linky::query("energy.history@1", "curve", json!({"day": "2026-11-22"})).unwrap();
+        let first = at("2026-11-21 23:00:00");
+        assert_eq!(c, json!([{"ts": first, "power": 900.0}, {"ts": first + 1800, "power": 300.0}]), "a meter read every 10 minutes");
         assert!(Linky::check().is_ok());
         testing::account("linky", &json!({"token": "t", "prm": "123"}));
         assert!(matches!(Linky::check(), Err(Error::Invalid(_))));

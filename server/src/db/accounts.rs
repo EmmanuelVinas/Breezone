@@ -133,9 +133,22 @@ pub async fn linky_first_day(db: &Db, prm: &str) -> sqlx::Result<Option<String>>
     sqlx::query_scalar("SELECT MIN(day) FROM linky_days WHERE prm = ? AND (consumption IS NOT NULL OR production IS NOT NULL)").bind(prm).fetch_one(db).await
 }
 
+/// The mean power of each half hour, from points that may be closer (some meters are read every
+/// 10 or 15 minutes).
+fn by_half_hour(points: &[(i64, f64)]) -> Vec<(i64, f64)> {
+    let mut sums = std::collections::BTreeMap::<i64, (f64, f64)>::new();
+    for (ts, power) in points {
+        let s = sums.entry(ts - ts.rem_euclid(1800)).or_default();
+        *s = (s.0 + power, s.1 + 1.0);
+    }
+    sums.into_iter().map(|(ts, (sum, n))| (ts, sum / n)).collect()
+}
+
+/// Keeps the half hours of `points`, in place of what was known of each.
 pub async fn set_linky_curve(db: &Db, prm: &str, points: &[(i64, f64)]) -> sqlx::Result<()> {
     let mut tx = db.begin().await?;
-    for (ts, power) in points {
+    for (ts, power) in by_half_hour(points) {
+        sqlx::query("DELETE FROM linky_curve WHERE prm = ? AND ts > ? AND ts < ?").bind(prm).bind(ts).bind(ts + 1800).execute(&mut *tx).await?;
         sqlx::query("INSERT INTO linky_curve (prm, ts, power) VALUES (?, ?, ?) ON CONFLICT (prm, ts) DO UPDATE SET power = excluded.power")
             .bind(prm)
             .bind(ts)
@@ -148,5 +161,21 @@ pub async fn set_linky_curve(db: &Db, prm: &str, points: &[(i64, f64)]) -> sqlx:
 
 /// (start of the half hour, mean power W) from `from` (included) to `until` (excluded).
 pub async fn linky_curve(db: &Db, prm: &str, from: i64, until: i64) -> sqlx::Result<Vec<(i64, f64)>> {
-    sqlx::query_as("SELECT ts, power FROM linky_curve WHERE prm = ? AND ts >= ? AND ts < ? ORDER BY ts").bind(prm).bind(from).bind(until).fetch_all(db).await
+    let points: Vec<(i64, f64)> =
+        sqlx::query_as("SELECT ts, power FROM linky_curve WHERE prm = ? AND ts >= ? AND ts < ? ORDER BY ts").bind(prm).bind(from).bind(until).fetch_all(db).await?;
+    // Versions before 0.17.1 kept closer points as they came.
+    Ok(by_half_hour(&points))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_meter_read_every_ten_minutes_keeps_its_energy() {
+        // 1 kW over an hour, every 10 minutes: two half hours of 1 kW, not six.
+        let points: Vec<(i64, f64)> = (0..6).map(|i| (7200 + i * 600, 1000.0)).collect();
+        assert_eq!(by_half_hour(&points), [(7200, 1000.0), (9000, 1000.0)]);
+        assert_eq!(by_half_hour(&[(7200, 600.0), (7800, 900.0), (8400, 1200.0)]), [(7200, 900.0)]);
+    }
 }

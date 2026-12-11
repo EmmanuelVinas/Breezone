@@ -133,9 +133,7 @@ async fn keep(state: &AppState, read: &Read) -> ApiResult<usize> {
     for (day, consumption, production) in &read.days {
         db::set_linky_day(&state.db, &read.prm, day, *consumption, *production).await?;
     }
-    for points in &read.curves {
-        db::set_linky_curve(&state.db, &read.prm, points).await?;
-    }
+    db::set_linky_curve(&state.db, &read.prm, &read.curves.concat()).await?;
     Ok(read.days.len())
 }
 
