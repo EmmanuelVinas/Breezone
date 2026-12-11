@@ -6,6 +6,11 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Ambience: the page draws the lights given to the decks only (every light until one is given), and
+  brings them closer together so that they all fit.
+
 ## [0.17.1-beta.6] - 2026-12-11
 
 ### Fixed

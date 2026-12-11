@@ -678,7 +678,8 @@ function Spot({
 }: {
   d: DeviceView
   side: "l" | "r"
-  top?: number
+  /** Where it stands on the side of the page (a CSS length). */
+  top?: string
   /** The deck it follows (0: A, 1: B). */
   deck?: 0 | 1
   /** The deck streaming to its entertainment area: the spot moves as the lamp does. */
@@ -796,7 +797,7 @@ export function LightSpots({ lights: all }: { lights: DeviceView[] }) {
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
   // An entertainment area is no lamp: its lamps are the spots.
   const isArea = (d: DeviceView) => d.traits.includes("light.show@1")
-  const lights = all.filter((d) => !isArea(d))
+  const lamps = all.filter((d) => !isArea(d))
   const areas = (devices.data ?? []).filter(isArea)
   // The area a lamp streams in, if one does.
   const areaOf = (d: DeviceView) =>
@@ -815,6 +816,9 @@ export function LightSpots({ lights: all }: { lights: DeviceView[] }) {
     }
     return undefined
   }
+  // The lights given to the decks; every light until one is.
+  const given = lamps.filter((d) => deckOf(d) !== undefined)
+  const lights = given.length ? given : lamps
   // The deck streaming to a lamp's area, while it does.
   const streamOf = (d: DeviceView) => {
     const area = areaOf(d)
@@ -844,10 +848,12 @@ export function LightSpots({ lights: all }: { lights: DeviceView[] }) {
     onError: (e) => toast.error(errorText(e)),
   })
   if (!lights.length) return null
+  // Closer together when the page is too short for them all.
+  const rows = Math.ceil(lights.length / 2)
   const sides = lights.map((d, i) => ({
     d,
     side: (i % 2 === 0 ? "l" : "r") as "l" | "r",
-    top: 120 + Math.floor(i / 2) * 330,
+    top: `calc(120px + ${Math.floor(i / 2)} * clamp(110px, (100% - 120px) / ${rows}, 330px))`,
   }))
   return (
     <>
