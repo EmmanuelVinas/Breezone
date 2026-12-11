@@ -1,6 +1,6 @@
 {
   "id": "linky",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "name": {"fr": "Linky (Conso API)", "en": "Linky (Conso API)", "es": "Linky (Conso API)"},
   "roles": ["account", "service"],
   "requires": {"api": "^1.1"},

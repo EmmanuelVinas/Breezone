@@ -6,6 +6,11 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Linky: on a meter read every 10 or 15 minutes, the cost of the days counted two or three times
+  their energy (Linky 1.2.1).
+
 ## [0.17.1-beta.5] - 2026-12-11
 
 ### Added

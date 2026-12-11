@@ -1,6 +1,6 @@
 [package]
 name = "breezone-module-linky"
-version = "1.2.0"
+version = "1.2.1"
 edition.workspace = true
 description = "What Enedis measured on the Linky meter, through Conso API"
 
