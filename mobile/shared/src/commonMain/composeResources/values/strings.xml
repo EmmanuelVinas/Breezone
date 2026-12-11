@@ -475,6 +475,7 @@
     <string name="plugs_filter_plugs">Prises</string>
     <string name="plugs_filter_buttons">Boutons</string>
     <string name="plugs_filter_remotes">Télécommandes</string>
+    <string name="plugs_filter_fans">Ventilateurs</string>
     <string name="plugs_filter_vacuums">Aspirateurs</string>
     <string name="plugs_off_all">Tout éteindre</string>
     <string name="plugs_empty">Aucune prise ni télécommande : ajoutez-les depuis Réglages › Modules, sur le web.</string>
@@ -482,6 +483,7 @@
     <string name="plugs_biggest">Plus gros poste : %1$s</string>
     <string name="plugs_buttons">Boutons</string>
     <string name="plugs_remotes">Télécommandes</string>
+    <string name="plugs_fans">Ventilateurs</string>
     <string name="plugs_vacuums">Aspirateurs robots</string>
     <string name="plugs_remote_empty">Aucun bouton appris</string>
     <string name="plug_settings">Réglages de la prise</string>
@@ -524,6 +526,8 @@
     <string name="block_plug_buttons_hint">Les boutons sans fil et leur dernier appui</string>
     <string name="block_plug_remotes">Télécommandes</string>
     <string name="block_plug_remotes_hint">Les télécommandes et leurs boutons appris</string>
+    <string name="block_plug_fans">Ventilateurs</string>
+    <string name="block_plug_fans_hint">Les ventilateurs et purificateurs : marche, vitesse, modes</string>
     <string name="block_plug_vacuums">Aspirateurs robots</string>
     <string name="block_plug_vacuums_hint">Les aspirateurs robots : état, lancer, base</string>
     <plurals name="plugs_on_of">
@@ -1182,4 +1186,41 @@
         <item quantity="many">%1$d ouvertes sur %2$d</item>
         <item quantity="other">%1$d ouvertes sur %2$d</item>
     </plurals>
+    <!-- Mesh network of a gateway (Matter, Z-Wave) -->
+    <string name="mesh_title">Réseau maillé</string>
+    <string name="mesh_scanning">Relevé en cours…</string>
+    <string name="mesh_scanned">Relevé %1$s</string>
+    <string name="mesh_not_yet">Pas encore de relevé.</string>
+    <string name="mesh_refresh">Actualiser</string>
+    <string name="mesh_coordinator">Coordinateur</string>
+    <string name="mesh_controller_zwave">Contrôleur Z-Wave</string>
+    <string name="mesh_border_router">Routeur de bordure Thread</string>
+    <string name="mesh_wifi_access_point">Point d’accès Wi-Fi</string>
+    <string name="mesh_other">Autre appareil</string>
+    <string name="mesh_relay">relais</string>
+    <string name="mesh_unreachable">injoignable</string>
+    <string name="mesh_signal_strong">Bon signal</string>
+    <string name="mesh_signal_medium">Signal moyen</string>
+    <string name="mesh_signal_weak">Signal faible</string>
+    <string name="mesh_signal_unknown">Signal inconnu</string>
+    <string name="mesh_via">Via %1$s</string>
+    <string name="mesh_ping">Tester la connexion</string>
+    <string name="mesh_remove">Retirer de Matter</string>
+    <string name="mesh_remove_zwave">Retirer de Z-Wave</string>
+    <string name="mesh_remove_confirm">Retirer « %1$s » de Matter ?</string>
+    <string name="mesh_remove_confirm_zwave">Retirer « %1$s » de Z-Wave ?</string>
+    <string name="mesh_remove_text">L’appareil quitte le réseau Matter de Breezone. Pour le retrouver, il faudra l’ajouter de nouveau avec un code.</string>
+    <string name="mesh_remove_text_zwave">Breezone lance le retrait : appuyez sur le bouton d’inclusion de l’appareil dans la minute.</string>
+    <string name="mesh_remove_text_zwave_offline">L’appareil ne répond plus : le contrôleur l’oublie directement.</string>
+    <string name="mesh_add">Ajouter</string>
+    <string name="mesh_add_matter">Ajouter un appareil Matter</string>
+    <string name="mesh_add_zwave">Ajouter un appareil Z-Wave</string>
+    <string name="mesh_add_hint">L’appareil doit déjà être sur votre réseau. Ajoutez-le d’abord avec l’application de sa marque, puis choisissez « Partager » ou « Lier à un autre service ».</string>
+    <string name="mesh_add_hint_zwave">Pour un appareil sécurisé (S2), donnez son code PIN : les 5 chiffres soulignés sur son étiquette. Pour SmartStart, le texte de son QR code (90…) : il s’ajoutera seul une fois branché. Sinon, laissez vide.</string>
+    <string name="mesh_add_running">Ajout en cours… cela peut prendre jusqu’à trois minutes. Laissez l’appareil allumé.</string>
+    <string name="mesh_add_running_zwave">En attente de l’appareil : appuyez sur son bouton d’inclusion (souvent trois appuis rapides, voir sa notice). Breezone écoute pendant une minute.</string>
+    <string name="mesh_add_failed">L’appareil n’a pas été ajouté. Vérifiez qu’il est sur le même réseau et que le partage est encore ouvert.</string>
+    <string name="mesh_add_failed_zwave">L’appareil n’a pas été ajouté. Rapprochez-le du contrôleur et réessayez ; un appareil qui appartenait à un autre réseau doit d’abord en être retiré.</string>
+    <string name="mesh_add_failed_pin">Cet appareil demande son code PIN (5 chiffres sur son étiquette) : réessayez avec.</string>
+    <string name="mesh_code">Code d’appairage</string>
 </resources>

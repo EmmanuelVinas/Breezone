@@ -84,7 +84,7 @@ private enum class Category(val label: StringResource, val kinds: Set<BlockKind>
     Shutters(Res.string.house_shutters, setOf(BlockKind.ShutterRoom), setOf(DeviceKind.Shutter, DeviceKind.Window, DeviceKind.Door), MobilePages.SHUTTERS),
     Plugs(
         Res.string.kind_switches,
-        setOf(BlockKind.Favorites, BlockKind.PlugSummary, BlockKind.PlugRoom, BlockKind.PlugButtons, BlockKind.PlugRemotes, BlockKind.PlugVacuums),
+        setOf(BlockKind.Favorites, BlockKind.PlugSummary, BlockKind.PlugRoom, BlockKind.PlugButtons, BlockKind.PlugRemotes, BlockKind.PlugVacuums, BlockKind.PlugFans),
         setOf(DeviceKind.Switch, DeviceKind.Remote),
         MobilePages.PLUGS,
     ),
@@ -377,6 +377,7 @@ private fun BlockKind.hint() = when (this) {
     BlockKind.PlugButtons -> Res.string.block_plug_buttons_hint
     BlockKind.PlugRemotes -> Res.string.block_plug_remotes_hint
     BlockKind.PlugVacuums -> Res.string.block_plug_vacuums_hint
+    BlockKind.PlugFans -> Res.string.block_plug_fans_hint
     BlockKind.VentilationValves -> Res.string.block_ventilation_valves_hint
     BlockKind.ClimateZones -> Res.string.block_climate_zones_hint
     BlockKind.ClimateDevices -> Res.string.block_climate_devices_hint

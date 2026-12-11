@@ -594,7 +594,7 @@ sans pièce) ou `{type}` (un type d'appareil), avec `hidden` (appareils masqués
 `mobile_plugs`, `mobile_ventilation`, `mobile_climate`, les pages de l'app, que chacun arrange dans l'app à part de
 celles du web. Les pages du web ajoutent `light_room` `{room_id}` (les lumières d'une pièce, `null` :
 sans pièce), `shutter_room` `{room_id}`, `favorites` (les prises en favori, avec leur interrupteur ; aussi sur l'accueil de l'app), `plug_summary`, `plug_room` `{room_id}`, `plug_buttons`,
-`plug_remotes`, `plug_vacuums` (la page Prises et télécommandes), `ventilation_valves`, `solar_kpis`, `climate_zones`
+`plug_remotes`, `plug_vacuums`, `plug_fans` (la page Prises et télécommandes), `ventilation_valves`, `solar_kpis`, `climate_zones`
 `{group}` (un groupe de zones de l'installation, `null` : sans groupe), `climate_devices` `{source}`
 (les chauffages d'un module, un poêle Hoben ; l'app les montre tous sans `source`) et `light_scenes` `{wide?}`
 (les scènes sur plusieurs pièces seulement) ; l'app, `charger_page` `{device_id?}` (la borne de sa

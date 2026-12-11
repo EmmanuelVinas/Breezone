@@ -97,6 +97,8 @@ private fun pieces(d: DeviceView, catalog: List<CatalogTrait>): List<Piece> = d.
     trait.ui?.card.orEmpty().filter { it.widget != "picture" && it.widget != "chart" }.map { w -> Piece(trait, w, trait.state.firstOrNull { it.name == w.field }) }
 }
 
+private const val MESH = "network.mesh@1"
+
 /** The pieces of the detail of one trait (`ui.detail`), shown in the remote's sheet. */
 private fun detailPieces(trait: CatalogTrait): List<Piece> =
     trait.ui?.detail.orEmpty().filter { it.widget != "picture" && it.widget != "chart" }.map { w -> Piece(trait, w, trait.state.firstOrNull { it.name == w.field }) }
@@ -121,7 +123,7 @@ private fun fieldText(field: CatalogField, value: JsonElement?): String? {
  * bring one), a speaker or a TV: its name, what sums it up, and its controls as its traits describe them.
  */
 @Composable
-fun GenericEntry(d: DeviceView, ctx: HomeContext) {
+fun GenericEntry(d: DeviceView, ctx: HomeContext, detail: Boolean = false) {
     val catalog by produceState<List<CatalogTrait>?>(null, ctx.serverId, d.traits) { value = ctx.hub.catalog(ctx.serverId, d.traits) }
     val list = catalog.orEmpty()
     val state = d.state ?: JsonObject(emptyMap())
@@ -137,8 +139,12 @@ fun GenericEntry(d: DeviceView, ctx: HomeContext) {
         else -> false
     }
     Column {
-        DeviceLine(kind.icon, kind.color(), active, d.name, if (!d.available) stringResource(Res.string.device_unavailable) else primary, onClick = null)
-        val shown = pieces(d, list)
+        var mesh by remember { mutableStateOf(false) }
+        val onClick = if (d.has(MESH)) ({ mesh = true }) else null
+        DeviceLine(kind.icon, kind.color(), active, d.name, if (!d.available) stringResource(Res.string.device_unavailable) else primary, onClick = onClick)
+        if (mesh) MeshSheet(d, ctx) { mesh = false }
+        // The detail leaves out what this device does not have (a fan that does not oscillate).
+        val shown = if (detail) d.traits.flatMap { id -> list.traitOf(id)?.let(::detailPieces).orEmpty() }.filter { p -> p.widget.field.let { it == null || it in state } } else pieces(d, list)
         if (shown.isNotEmpty()) {
             Column(Modifier.padding(start = 52.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 shown.forEach { PieceControl(d, it, state, ctx) }

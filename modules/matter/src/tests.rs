@@ -165,6 +165,11 @@ fn nothing_of_another_server_shows() {
     let other = server(json!([bridge()]));
     assert!(other.describe().unwrap().devices.iter().all(|d| d.reference != "7/2" && d.name != "Radiateur chambre"));
     assert!(other.act("7/2", "climate.zone", "set", &params(json!({"setpoint": 20}))).is_err());
+    server(json!([fan_and_lock()])).describe().unwrap();
+    let other = server(json!([bridge()]));
+    assert!(other.describe().unwrap().devices.iter().all(|d| !d.reference.starts_with("9/")));
+    assert!(other.act("9/1", "fan", "set", &params(json!({"on": true}))).is_err());
+    assert!(other.act("9/2", "lock", "set", &params(json!({"locked": false}))).is_err());
 }
 
 #[test]
@@ -210,4 +215,67 @@ fn a_server_is_recognised_on_the_network() {
     assert_eq!((found.model.as_str(), found.firmware.as_deref()), ("Matter Server", Some("1.6.1")));
     testing::answer_json("GET", "http://192.168.1.41:5580/health", &json!({"status": "ok"}));
     assert!(Matter::identify("192.168.1.41", None).is_none());
+}
+
+/// A ceiling fan with three speeds and auto, rocking and a reverse direction, and a door lock that
+/// can also pull its latch, trimmed from what a Matter server gives.
+fn fan_and_lock() -> Value {
+    json!({"node_id": 9, "available": true, "attributes": {
+        "0/40/5": "Salon", "0/47/12": 140,
+        "1/29/0": device_type(43), "1/6/0": true,
+        "1/514/0": 2, "1/514/1": 2, "1/514/2": 50, "1/514/3": 48, "1/514/7": 3, "1/514/8": 0, "1/514/11": 0, "1/514/65532": 63,
+        "2/29/0": device_type(10), "2/257/0": 1, "2/257/65532": 4096
+    }})
+}
+
+#[test]
+fn a_fan_and_a_lock() {
+    let m = server(json!([fan_and_lock()]));
+    let described = m.describe().unwrap();
+    let kinds: Vec<(&str, &str)> = described.devices.iter().map(|d| (d.reference.as_str(), d.kind.as_str())).collect();
+    assert!(kinds.contains(&("9/1", "fan")) && kinds.contains(&("9/2", "lock")), "{kinds:?}");
+    let fan = described.devices.iter().find(|d| d.reference == "9/1").unwrap();
+    assert_eq!(fan.traits, vec!["fan@1".to_string()], "its on/off is the fan's, not a relay");
+    let s = testing::check(&m, MANIFEST);
+    let f = &s["9/1"];
+    assert_eq!((&f["on"], &f["speed"], &f["preset"], &f["oscillating"], &f["direction"]), (&json!(true), &json!(48), &json!("Moyen"), &json!(false), &json!("forward")));
+    assert_eq!(f["presets"], json!(["Faible", "Moyen", "Fort", "Auto"]));
+    let l = &s["9/2"];
+    assert_eq!((&l["locked"], &l["status"], &l["openable"], &l["battery"]), (&json!(true), &json!("locked"), &json!(true), &json!(70.0)));
+
+    m.act("9/1", "fan", "set", &params(json!({"speed": 80}))).unwrap();
+    m.act("9/1", "fan", "set", &params(json!({"preset": "Auto", "oscillating": true, "direction": "reverse"}))).unwrap();
+    m.act("9/1", "fan", "set", &params(json!({"on": false}))).unwrap();
+    m.act("9/1", "fan", "set", &params(json!({"on": true}))).unwrap();
+    assert!(m.act("9/1", "fan", "set", &params(json!({"preset": "Intelligent"}))).is_err(), "not in its sequence");
+    m.act("9/2", "lock", "set", &params(json!({"locked": false}))).unwrap();
+    m.act("9/2", "lock", "open", &State::new()).unwrap();
+    let sent: Vec<Value> = testing::sent().iter().skip(1).map(|(_, d)| serde_json::from_slice(d).unwrap()).collect();
+    let writes: Vec<(String, Value)> =
+        sent.iter().filter(|m| m["command"] == "write_attribute").map(|m| (m["args"]["attribute_path"].as_str().unwrap().to_string(), m["args"]["value"].clone())).collect();
+    assert_eq!(
+        writes,
+        vec![
+            ("1/514/2".to_string(), json!(80)),
+            ("1/514/0".to_string(), json!(5)),
+            ("1/514/8".to_string(), json!(1)),
+            ("1/514/11".to_string(), json!(1)),
+            ("1/514/0".to_string(), json!(0)),
+            ("1/514/0".to_string(), json!(4)),
+        ]
+    );
+    let locks: Vec<&Value> = sent.iter().filter(|m| m["command"] == "device_command").collect();
+    assert_eq!((&locks[0]["args"]["command_name"], &locks[0]["args"]["timed_request_timeout_ms"]), (&json!("unlockDoor"), &json!(10_000)));
+    assert_eq!(locks[1]["args"]["command_name"], "unboltDoor");
+
+    // Off, and a lock that cannot pull its latch.
+    let mut node = fan_and_lock();
+    node["attributes"]["1/514/0"] = json!(0);
+    node["attributes"]["1/514/3"] = json!(0);
+    node["attributes"]["2/257/0"] = json!(2);
+    node["attributes"]["2/257/65532"] = json!(0);
+    let m = server(json!([node]));
+    let s = testing::check(&m, MANIFEST);
+    assert_eq!((&s["9/1"]["on"], &s["9/2"]["status"], &s["9/2"]["openable"]), (&json!(false), &json!("unlocked"), &json!(false)));
+    assert!(m.act("9/2", "lock", "open", &State::new()).is_err());
 }

@@ -246,7 +246,8 @@ function useModules() {
         deviceType(d).id === "switch" ||
         d.traits.includes("button@1") ||
         d.traits.includes("remote.codes@1") ||
-        d.traits.includes("vacuum@1")
+        d.traits.includes("vacuum@1") ||
+        d.traits.includes("fan@1")
     ),
   }
 }

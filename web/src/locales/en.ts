@@ -3352,8 +3352,7 @@ const en: Record<string, string> = {
     "If Ecovacs asks to confirm this new device, enter the code received by e-mail in “Code”, then connect again.",
   "Les aspirateurs apparaissent dans Prises et télécommandes. Les tondeuses et les plus anciens Deebot ne sont pas encore pris en charge.":
     "The vacuums appear in Plugs and remotes. Mowers and the oldest Deebot are not supported yet.",
-  "E-mail du compte Ecovacs":
-    "Ecovacs account e-mail",
+  "E-mail du compte Ecovacs": "Ecovacs account e-mail",
   "Pays du compte (code à deux lettres, FR par défaut)":
     "Country of the account (two-letter code, FR by default)",
   "Désactivé : le module Ecovacs s'arrête, les aspirateurs gardent leur dernier état.":
@@ -3364,70 +3363,39 @@ const en: Record<string, string> = {
     "state, battery, suction power, error, area and time of the cleaning",
   "Aspirateurs Deebot de l'appli Ecovacs Home (T8 à T30, X1 à X8, N8 à N30, OZMO, Ultra…). Les tondeuses GOAT, les plus anciens Deebot et le nettoyage pièce par pièce viendront plus tard.":
     "Deebot vacuums of the Ecovacs Home app (T8 to T30, X1 to X8, N8 to N30, OZMO, Ultra…). GOAT mowers, the oldest Deebot and room-by-room cleaning will come later.",
-  "Ouvertures":
-    "Openings",
-  "Ouvertures d'une pièce":
-    "Openings of a room",
-  "Store":
-    "Blind",
-  "Rideau":
-    "Curtain",
-  "Store banne":
-    "Awning",
-  "Pergola":
-    "Pergola",
-  "Portail":
-    "Gate",
-  "Porte de garage":
-    "Garage door",
-  "Ouvrir tous les stores":
-    "Open all the blinds",
-  "Fermer tous les stores":
-    "Close all the blinds",
-  "Ouvrir tous les rideaux":
-    "Open all the curtains",
-  "Fermer tous les rideaux":
-    "Close all the curtains",
-  "Ouvrir tous les stores bannes":
-    "Open all the awnings",
-  "Fermer tous les stores bannes":
-    "Close all the awnings",
-  "Ouvrir toutes les fenêtres":
-    "Open all the windows",
-  "Fermer toutes les fenêtres":
-    "Close all the windows",
-  "Ouvrir toutes les portes":
-    "Open all the doors",
-  "Fermer toutes les portes":
-    "Close all the doors",
-  "Ouvrir tous les portails":
-    "Open all the gates",
-  "Fermer tous les portails":
-    "Close all the gates",
-  "Ouvrir tous les volets":
-    "Open all the shutters",
-  "Fermer tous les volets":
-    "Close all the shutters",
-  "Ouvrir…":
-    "Open…",
-  "Fermer…":
-    "Close…",
-  "À part":
-    "Apart",
+  Ouvertures: "Openings",
+  "Ouvertures d'une pièce": "Openings of a room",
+  Store: "Blind",
+  Rideau: "Curtain",
+  "Store banne": "Awning",
+  Pergola: "Pergola",
+  Portail: "Gate",
+  "Porte de garage": "Garage door",
+  "Ouvrir tous les stores": "Open all the blinds",
+  "Fermer tous les stores": "Close all the blinds",
+  "Ouvrir tous les rideaux": "Open all the curtains",
+  "Fermer tous les rideaux": "Close all the curtains",
+  "Ouvrir tous les stores bannes": "Open all the awnings",
+  "Fermer tous les stores bannes": "Close all the awnings",
+  "Ouvrir toutes les fenêtres": "Open all the windows",
+  "Fermer toutes les fenêtres": "Close all the windows",
+  "Ouvrir toutes les portes": "Open all the doors",
+  "Fermer toutes les portes": "Close all the doors",
+  "Ouvrir tous les portails": "Open all the gates",
+  "Fermer tous les portails": "Close all the gates",
+  "Ouvrir tous les volets": "Open all the shutters",
+  "Fermer tous les volets": "Close all the shutters",
+  "Ouvrir…": "Open…",
+  "Fermer…": "Close…",
+  "À part": "Apart",
   "Hors des boutons « Ouvrir tous les… » et des groupes des automatismes : piloté seul, ou quand un automatisme le nomme":
     "Left out of the “Open all the…” buttons and of the groups of the automations: driven alone, or when an automation names it",
-  "Aucune ouverture":
-    "No opening",
-  "{open} ouverte(s) sur {total}":
-    "{open} open of {total}",
-  "{n} ouverture":
-    "{n} opening",
-  "{n} ouvertures":
-    "{n} openings",
-  "{n} ouverte":
-    "{n} open",
-  "{n} ouvertes":
-    "{n} open",
+  "Aucune ouverture": "No opening",
+  "{open} ouverte(s) sur {total}": "{open} open of {total}",
+  "{n} ouverture": "{n} opening",
+  "{n} ouvertures": "{n} openings",
+  "{n} ouverte": "{n} open",
+  "{n} ouvertes": "{n} open",
   "Les thermostats et vannes, la station météo, le Home Coach, les caméras, la sonnette et les détecteurs de fumée et de CO Netatmo, les radiateurs à fil pilote Legrand, et ce que la passerelle Legrand ne donne qu'à son cloud : l'Ecometer, l'arrêt des volets en cours de route, les noms et les pièces. Les volets Legrand restent pilotés en local (HomeKit).":
     "Netatmo's thermostats and valves, weather station, Home Coach, cameras, doorbell and smoke and CO alarms, Legrand's pilot-wire radiators, and what the Legrand gateway only gives its cloud: the Ecometer, stopping the shutters midway, the names and the rooms. The Legrand shutters stay driven locally (HomeKit).",
   "Dans son « Token generator », cochez les droits de vos appareils, puis « Generate Token » : read_magellan et write_magellan (Legrand), read_thermostat et write_thermostat (thermostat, vannes), read_station et read_homecoach (station météo, Home Coach), read_camera, access_camera, read_presence, access_presence, read_doorbell et access_doorbell (caméras, sonnette), read_smokedetector et read_carbonmonoxidedetector (détecteurs de fumée et de CO).":
@@ -3438,18 +3406,26 @@ const en: Record<string, string> = {
     "IQ Gateway (Envoy) on the local network; from firmware 7, with the token the Enlighten account gives once",
   "production, puissance de chaque micro-onduleur, puissance et énergie échangées avec le réseau, consommation, charge et puissance des batteries IQ":
     "production, power of each micro-inverter, power and energy exchanged with the grid, consumption, charge and power of the IQ Batteries",
-  "réserve de secours des batteries":
-    "backup reserve of the batteries",
+  "réserve de secours des batteries": "backup reserve of the batteries",
   "Un compte avec double authentification ne peut pas donner de jeton à Breezone : collez un jeton obtenu sur entrez.enphaseenergy.com. Le réseau et la consommation demandent les pinces de mesure de la passerelle Metered.":
     "An account with two-factor authentication cannot give Breezone a token: paste a token obtained on entrez.enphaseenergy.com. The grid and the consumption need the measuring clamps of the Metered gateway.",
   "Modbus TCP sur le réseau local (port 502), registres SunSpec : aucun compte":
     "Modbus TCP on the local network (port 502), SunSpec registers: no account",
   "production et énergie de l'onduleur, chaque entrée de panneaux, puissance et énergies du compteur, charge et puissance de la batterie":
     "production and energy of the inverter, each panel input, power and energies of the meter, charge and power of the battery",
-  "réserve de la batterie":
-    "battery reserve",
+  "réserve de la batterie": "battery reserve",
   "Activez Modbus TCP (SunSpec) dans l'onduleur : Fronius › Communication › Modbus, SolarEdge par SetApp, SMA par son interface (numéro d'esclave 126). Le compteur Fronius répond sur le numéro 200.":
     "Turn on Modbus TCP (SunSpec) in the inverter: Fronius › Communication › Modbus, SolarEdge through SetApp, SMA through its interface (unit id 126). The Fronius meter answers on unit 200.",
+  Ventilateurs: "Fans",
+  "Ventilateurs et purificateurs · marche, vitesse, modes":
+    "Fans and purifiers · on, speed, modes",
+  "En marche": "On",
+  Arrêté: "Off",
+  "Vitesse de {name}": "Speed of {name}",
+  Oscillation: "Oscillation",
+  Sens: "Direction",
+  "{n} ventilateur": "{n} fan",
+  "{n} ventilateurs": "{n} fans",
 }
 
 export default en

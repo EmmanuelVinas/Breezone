@@ -1,6 +1,6 @@
 [package]
 name = "breezone-module-matter"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 edition.workspace = true
 description = "Matter devices through a Matter server (matterjs-server), over its WebSocket"
 

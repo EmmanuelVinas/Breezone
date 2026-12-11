@@ -202,6 +202,7 @@ function available(home: Home): BlockType[] {
     if (b === "plug_buttons") return has("button@1")
     if (b === "plug_remotes") return has("remote.codes@1")
     if (b === "plug_vacuums") return has("vacuum@1")
+    if (b === "plug_fans") return has("fan@1")
     if (b === "favorites") return home.devices.some((d) => d.favorite)
     if (b === "ventilation_valves") return has("ventilation.room@1")
     if (b === "climate_zones") return (home.installation?.zones.length ?? 0) > 0

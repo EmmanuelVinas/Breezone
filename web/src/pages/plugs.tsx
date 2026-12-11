@@ -3,6 +3,7 @@ import { Link } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import {
+  Fan,
   Gamepad2,
   House,
   Lightbulb,
@@ -44,11 +45,13 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 /** What the page shows: everything, or one kind of device. */
-export type PlugFilter = "all" | "plugs" | "buttons" | "remotes" | "vacuums"
+export type PlugFilter =
+  "all" | "plugs" | "buttons" | "remotes" | "vacuums" | "fans"
 
 const FilterContext = createContext<PlugFilter>("all")
 
@@ -63,6 +66,7 @@ export const isButton = (d: DeviceView) => d.traits.includes("button@1")
 export const isCodeRemote = (d: DeviceView) =>
   d.traits.includes("remote.codes@1")
 export const isVacuum = (d: DeviceView) => d.traits.includes("vacuum@1")
+export const isFan = (d: DeviceView) => d.traits.includes("fan@1")
 
 const stateOf = (d: DeviceView) => (d.state ?? {}) as Record<string, unknown>
 const isOn = (d: DeviceView) => d.available && stateOf(d).on === true
@@ -734,6 +738,175 @@ export function PlugVacuumsBlock() {
   )
 }
 
+/** One fan: on and off, its speed, its modes, rocking and the direction of its blades. */
+function FanCard({ d, room }: { d: DeviceView; room?: string }) {
+  const qc = useQueryClient()
+  const catalog = useQuery({
+    queryKey: ["traits"],
+    queryFn: api.traits,
+    staleTime: Infinity,
+  })
+  const trait = traitOf(catalog.data, "fan@1")
+  const [draft, setDraft] = useState<number | null>(null)
+  const set = useMutation({
+    mutationFn: (params: Record<string, unknown>) =>
+      api.act(d.id, "fan", "set", params),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["devices"] }),
+    onError: (e) => toast.error(errorText(e)),
+    onSettled: () => setDraft(null),
+  })
+  const s = stateOf(d)
+  const on = s.on === true
+  const speed = typeof s.speed === "number" ? s.speed : null
+  const presets = Array.isArray(s.presets)
+    ? s.presets.filter((v): v is string => typeof v === "string")
+    : []
+  const direction = trait?.state.find((f) => f.name === "direction")
+  const dirWord = (k: string) => direction?.value_labels?.[k]?.[lang()] ?? k
+  const disabled = !d.can_control || !d.available || set.isPending
+  const status = !d.available
+    ? t("Indisponible")
+    : [
+        on ? t("En marche") : t("Arrêté"),
+        on && speed !== null ? `${speed} %` : null,
+        on && typeof s.preset === "string" ? s.preset : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+  return (
+    <Card
+      className={cn("gap-3 rounded-3xl py-4", !d.available && "opacity-60")}
+    >
+      <CardContent className="grid gap-3 px-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              className={cn(
+                "grid size-9 shrink-0 place-items-center rounded-xl",
+                on
+                  ? "bg-primary/15 text-primary"
+                  : "bg-muted text-muted-foreground"
+              )}
+            >
+              <Fan
+                className={cn(
+                  "size-4.5",
+                  on && "animate-spin [animation-duration:3s]"
+                )}
+              />
+            </span>
+            <div className="min-w-0">
+              <div className="truncate font-medium">{d.name}</div>
+              <div className="truncate text-xs text-muted-foreground">
+                {[room, brand(d)].filter(Boolean).join(" · ")}
+              </div>
+            </div>
+          </div>
+          <Switch
+            checked={on}
+            disabled={disabled}
+            loading={set.isPending}
+            onCheckedChange={(v) => set.mutate({ on: v })}
+            aria-label={d.name}
+          />
+        </div>
+        <div className="text-xs text-muted-foreground">{status}</div>
+        {speed !== null && (
+          <Slider
+            min={1}
+            max={100}
+            step={1}
+            value={[draft ?? Math.max(speed, 1)]}
+            disabled={disabled}
+            onValueChange={([v]) => setDraft(v)}
+            onValueCommit={([v]) => set.mutate({ speed: v })}
+            aria-label={t("Vitesse de {name}", { name: d.name })}
+          />
+        )}
+        {presets.length > 0 && (
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            className="flex-wrap justify-start"
+            value={on && typeof s.preset === "string" ? s.preset : ""}
+            disabled={disabled}
+            onValueChange={(v) => v && set.mutate({ preset: v })}
+            aria-label={t("Mode")}
+          >
+            {presets.map((k) => (
+              <ToggleGroupItem key={k} value={k}>
+                {k}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        )}
+        {(typeof s.oscillating === "boolean" ||
+          typeof s.direction === "string") && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {typeof s.oscillating === "boolean" && (
+              <label className="flex items-center gap-2 text-sm">
+                <Switch
+                  checked={s.oscillating}
+                  disabled={disabled}
+                  onCheckedChange={(v) => set.mutate({ oscillating: v })}
+                />
+                {t("Oscillation")}
+              </label>
+            )}
+            {typeof s.direction === "string" && (
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                size="sm"
+                value={s.direction}
+                disabled={disabled}
+                onValueChange={(v) => v && set.mutate({ direction: v })}
+                aria-label={direction?.label[lang()] ?? t("Sens")}
+              >
+                {["forward", "reverse"].map((k) => (
+                  <ToggleGroupItem key={k} value={k}>
+                    {dirWord(k)}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** The fans and air purifiers, on this page. */
+export function PlugFansBlock() {
+  const { devices, rooms } = useOverview()
+  if (!useShown("fans")) return null
+  const fans = devices.filter(isFan)
+  if (!fans.length) return null
+  return (
+    <section className="grid gap-3">
+      <div>
+        <h2 className="font-heading text-lg font-semibold">
+          {t("Ventilateurs")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t("Ventilateurs et purificateurs · marche, vitesse, modes")}
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {fans.map((d) => (
+          <FanCard
+            key={d.id}
+            d={d}
+            room={rooms.find((r) => r.id === d.room_id)?.name}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export function PlugsPage() {
   const admin = currentUser()?.role === "admin"
   // Read more often than the other pages: a plug switched from its own app shows soon.
@@ -750,6 +923,7 @@ export function PlugsPage() {
   const buttons = devices.filter(isButton)
   const remotes = devices.filter(isCodeRemote)
   const vacuums = devices.filter(isVacuum)
+  const fans = devices.filter(isFan)
   const lit = plugs.filter(offable)
   const title = t("Prises et télécommandes")
 
@@ -760,7 +934,13 @@ export function PlugsPage() {
         <Skeleton className="h-72 w-full rounded-3xl" />
       </>
     )
-  if (!plugs.length && !buttons.length && !remotes.length && !vacuums.length)
+  if (
+    !plugs.length &&
+    !buttons.length &&
+    !remotes.length &&
+    !vacuums.length &&
+    !fans.length
+  )
     return (
       <>
         <PageHeader title={title} />
@@ -793,6 +973,7 @@ export function PlugsPage() {
     ["buttons", t("Boutons"), buttons.length],
     ["remotes", t("Télécommandes"), remotes.length],
     ["vacuums", t("Aspirateurs"), vacuums.length],
+    ["fans", t("Ventilateurs"), fans.length],
   ]
   return (
     <FilterContext.Provider value={filter}>
@@ -812,6 +993,9 @@ export function PlugsPage() {
               : null,
             vacuums.length
               ? tn(vacuums.length, "{n} aspirateur", "{n} aspirateurs")
+              : null,
+            fans.length
+              ? tn(fans.length, "{n} ventilateur", "{n} ventilateurs")
               : null,
           ]
             .filter(Boolean)

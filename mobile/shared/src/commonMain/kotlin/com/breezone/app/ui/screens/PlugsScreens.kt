@@ -88,6 +88,7 @@ enum class PlugFilter(val label: StringResource) {
     Buttons(Res.string.plugs_filter_buttons),
     Remotes(Res.string.plugs_filter_remotes),
     Vacuums(Res.string.plugs_filter_vacuums),
+    Fans(Res.string.plugs_filter_fans),
 }
 
 /** The filter of the page, read by its cards; elsewhere (the home) they always show. */
@@ -101,7 +102,9 @@ fun isCodeRemote(d: DeviceView) = d.has(TraitIds.REMOTE_CODES)
 
 fun isVacuum(d: DeviceView) = d.has(TraitIds.VACUUM)
 
-fun isPlugsDevice(d: DeviceView) = isPlug(d) || isButton(d) || isCodeRemote(d) || isVacuum(d)
+fun isFan(d: DeviceView) = d.has(TraitIds.FAN)
+
+fun isPlugsDevice(d: DeviceView) = isPlug(d) || isButton(d) || isCodeRemote(d) || isVacuum(d) || isFan(d)
 
 fun isOn(d: DeviceView) = d.available && d.stateAs(SwitchRelayState.serializer())?.on == true
 
@@ -188,6 +191,17 @@ internal fun PlugVacuumsCard(ctx: HomeContext) {
     }
 }
 
+/** The fans and air purifiers: on and off, speed, modes, as their trait describes them. */
+@Composable
+internal fun PlugFansCard(ctx: HomeContext) {
+    if (!shows(PlugFilter.Fans)) return
+    val list = ctx.server.withTrait(TraitIds.FAN)
+    if (list.isEmpty()) return
+    DeviceGroupCard(stringResource(Res.string.plugs_fans), list.size.toString()) {
+        list.forEach { GenericEntry(it, ctx, detail = true) }
+    }
+}
+
 @Composable
 fun PlugsScreen(serverId: String, installationId: Long?, nav: HomeNav, onBack: (() -> Unit)?) {
     val hub = koinInject<Hub>()
@@ -214,6 +228,7 @@ fun PlugsScreen(serverId: String, installationId: Long?, nav: HomeNav, onBack: (
                     if (all.any { isButton(it) && !isCodeRemote(it) }) add(fixedBlock("buttons", BlockTypes.PLUG_BUTTONS))
                     if (all.any(::isCodeRemote)) add(fixedBlock("remotes", BlockTypes.PLUG_REMOTES))
                     if (all.any(::isVacuum)) add(fixedBlock("vacuums", BlockTypes.PLUG_VACUUMS))
+                    if (all.any(::isFan)) add(fixedBlock("fans", BlockTypes.PLUG_FANS))
                 }
             },
             header = {

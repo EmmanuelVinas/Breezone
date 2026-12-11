@@ -3385,8 +3385,7 @@ const es: Record<string, string> = {
     "Si Ecovacs pide confirmar este nuevo dispositivo, introduzca el código recibido por correo en «Código» y vuelva a conectar.",
   "Les aspirateurs apparaissent dans Prises et télécommandes. Les tondeuses et les plus anciens Deebot ne sont pas encore pris en charge.":
     "Los aspiradores aparecen en Enchufes y mandos. Los cortacéspedes y los Deebot más antiguos aún no son compatibles.",
-  "E-mail du compte Ecovacs":
-    "Correo de la cuenta Ecovacs",
+  "E-mail du compte Ecovacs": "Correo de la cuenta Ecovacs",
   "Pays du compte (code à deux lettres, FR par défaut)":
     "País de la cuenta (código de dos letras, FR por defecto)",
   "Désactivé : le module Ecovacs s'arrête, les aspirateurs gardent leur dernier état.":
@@ -3397,70 +3396,39 @@ const es: Record<string, string> = {
     "estado, batería, potencia de aspiración, error, superficie y duración de la limpieza",
   "Aspirateurs Deebot de l'appli Ecovacs Home (T8 à T30, X1 à X8, N8 à N30, OZMO, Ultra…). Les tondeuses GOAT, les plus anciens Deebot et le nettoyage pièce par pièce viendront plus tard.":
     "Aspiradores Deebot de la app Ecovacs Home (T8 a T30, X1 a X8, N8 a N30, OZMO, Ultra…). Los cortacéspedes GOAT, los Deebot más antiguos y la limpieza por habitaciones llegarán más adelante.",
-  "Ouvertures":
-    "Aberturas",
-  "Ouvertures d'une pièce":
-    "Aberturas de una habitación",
-  "Store":
-    "Estor",
-  "Rideau":
-    "Cortina",
-  "Store banne":
-    "Toldo",
-  "Pergola":
-    "Pérgola",
-  "Portail":
-    "Portón",
-  "Porte de garage":
-    "Puerta de garaje",
-  "Ouvrir tous les stores":
-    "Abrir todos los estores",
-  "Fermer tous les stores":
-    "Cerrar todos los estores",
-  "Ouvrir tous les rideaux":
-    "Abrir todas las cortinas",
-  "Fermer tous les rideaux":
-    "Cerrar todas las cortinas",
-  "Ouvrir tous les stores bannes":
-    "Abrir todos los toldos",
-  "Fermer tous les stores bannes":
-    "Cerrar todos los toldos",
-  "Ouvrir toutes les fenêtres":
-    "Abrir todas las ventanas",
-  "Fermer toutes les fenêtres":
-    "Cerrar todas las ventanas",
-  "Ouvrir toutes les portes":
-    "Abrir todas las puertas",
-  "Fermer toutes les portes":
-    "Cerrar todas las puertas",
-  "Ouvrir tous les portails":
-    "Abrir todos los portones",
-  "Fermer tous les portails":
-    "Cerrar todos los portones",
-  "Ouvrir tous les volets":
-    "Abrir todas las persianas",
-  "Fermer tous les volets":
-    "Cerrar todas las persianas",
-  "Ouvrir…":
-    "Abrir…",
-  "Fermer…":
-    "Cerrar…",
-  "À part":
-    "Aparte",
+  Ouvertures: "Aberturas",
+  "Ouvertures d'une pièce": "Aberturas de una habitación",
+  Store: "Estor",
+  Rideau: "Cortina",
+  "Store banne": "Toldo",
+  Pergola: "Pérgola",
+  Portail: "Portón",
+  "Porte de garage": "Puerta de garaje",
+  "Ouvrir tous les stores": "Abrir todos los estores",
+  "Fermer tous les stores": "Cerrar todos los estores",
+  "Ouvrir tous les rideaux": "Abrir todas las cortinas",
+  "Fermer tous les rideaux": "Cerrar todas las cortinas",
+  "Ouvrir tous les stores bannes": "Abrir todos los toldos",
+  "Fermer tous les stores bannes": "Cerrar todos los toldos",
+  "Ouvrir toutes les fenêtres": "Abrir todas las ventanas",
+  "Fermer toutes les fenêtres": "Cerrar todas las ventanas",
+  "Ouvrir toutes les portes": "Abrir todas las puertas",
+  "Fermer toutes les portes": "Cerrar todas las puertas",
+  "Ouvrir tous les portails": "Abrir todos los portones",
+  "Fermer tous les portails": "Cerrar todos los portones",
+  "Ouvrir tous les volets": "Abrir todas las persianas",
+  "Fermer tous les volets": "Cerrar todas las persianas",
+  "Ouvrir…": "Abrir…",
+  "Fermer…": "Cerrar…",
+  "À part": "Aparte",
   "Hors des boutons « Ouvrir tous les… » et des groupes des automatismes : piloté seul, ou quand un automatisme le nomme":
     "Fuera de los botones «Abrir todos los…» y de los grupos de las automatizaciones: se controla solo, o cuando una automatización lo nombra",
-  "Aucune ouverture":
-    "Ninguna abertura",
-  "{open} ouverte(s) sur {total}":
-    "{open} abierta(s) de {total}",
-  "{n} ouverture":
-    "{n} abertura",
-  "{n} ouvertures":
-    "{n} aberturas",
-  "{n} ouverte":
-    "{n} abierta",
-  "{n} ouvertes":
-    "{n} abiertas",
+  "Aucune ouverture": "Ninguna abertura",
+  "{open} ouverte(s) sur {total}": "{open} abierta(s) de {total}",
+  "{n} ouverture": "{n} abertura",
+  "{n} ouvertures": "{n} aberturas",
+  "{n} ouverte": "{n} abierta",
+  "{n} ouvertes": "{n} abiertas",
   "Les thermostats et vannes, la station météo, le Home Coach, les caméras, la sonnette et les détecteurs de fumée et de CO Netatmo, les radiateurs à fil pilote Legrand, et ce que la passerelle Legrand ne donne qu'à son cloud : l'Ecometer, l'arrêt des volets en cours de route, les noms et les pièces. Les volets Legrand restent pilotés en local (HomeKit).":
     "Los termostatos y válvulas, la estación meteorológica, el Home Coach, las cámaras, el timbre y los detectores de humo y de CO Netatmo, los radiadores de hilo piloto Legrand, y lo que la pasarela Legrand solo da a su nube: el Ecometer, detener las persianas a medio camino, los nombres y las habitaciones. Las persianas Legrand siguen controladas en local (HomeKit).",
   "Dans son « Token generator », cochez les droits de vos appareils, puis « Generate Token » : read_magellan et write_magellan (Legrand), read_thermostat et write_thermostat (thermostat, vannes), read_station et read_homecoach (station météo, Home Coach), read_camera, access_camera, read_presence, access_presence, read_doorbell et access_doorbell (caméras, sonnette), read_smokedetector et read_carbonmonoxidedetector (détecteurs de fumée et de CO).":
@@ -3471,18 +3439,26 @@ const es: Record<string, string> = {
     "Pasarela IQ Gateway (Envoy) en la red local; desde el firmware 7, con el token que da una vez la cuenta Enlighten",
   "production, puissance de chaque micro-onduleur, puissance et énergie échangées avec le réseau, consommation, charge et puissance des batteries IQ":
     "producción, potencia de cada microinversor, potencia y energía intercambiadas con la red, consumo, carga y potencia de las baterías IQ",
-  "réserve de secours des batteries":
-    "reserva de respaldo de las baterías",
+  "réserve de secours des batteries": "reserva de respaldo de las baterías",
   "Un compte avec double authentification ne peut pas donner de jeton à Breezone : collez un jeton obtenu sur entrez.enphaseenergy.com. Le réseau et la consommation demandent les pinces de mesure de la passerelle Metered.":
     "Una cuenta con doble autenticación no puede dar un token a Breezone: pegue un token obtenido en entrez.enphaseenergy.com. La red y el consumo necesitan las pinzas de medida de la pasarela Metered.",
   "Modbus TCP sur le réseau local (port 502), registres SunSpec : aucun compte":
     "Modbus TCP en la red local (puerto 502), registros SunSpec: sin cuenta",
   "production et énergie de l'onduleur, chaque entrée de panneaux, puissance et énergies du compteur, charge et puissance de la batterie":
     "producción y energía del inversor, cada entrada de paneles, potencia y energías del contador, carga y potencia de la batería",
-  "réserve de la batterie":
-    "reserva de la batería",
+  "réserve de la batterie": "reserva de la batería",
   "Activez Modbus TCP (SunSpec) dans l'onduleur : Fronius › Communication › Modbus, SolarEdge par SetApp, SMA par son interface (numéro d'esclave 126). Le compteur Fronius répond sur le numéro 200.":
     "Active Modbus TCP (SunSpec) en el inversor: Fronius › Communication › Modbus, SolarEdge con SetApp, SMA con su interfaz (número de esclavo 126). El contador Fronius responde en el número 200.",
+  Ventilateurs: "Ventiladores",
+  "Ventilateurs et purificateurs · marche, vitesse, modes":
+    "Ventiladores y purificadores · encendido, velocidad, modos",
+  "En marche": "Encendido",
+  Arrêté: "Apagado",
+  "Vitesse de {name}": "Velocidad de {name}",
+  Oscillation: "Oscilación",
+  Sens: "Sentido",
+  "{n} ventilateur": "{n} ventilador",
+  "{n} ventilateurs": "{n} ventiladores",
 }
 
 export default es

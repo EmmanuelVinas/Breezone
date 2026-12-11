@@ -34,7 +34,7 @@
     "detail": [
       {"widget": "toggle", "field": "on", "action": "set", "param": "on"},
       {"widget": "slider", "field": "speed", "action": "set", "param": "speed"},
-      {"widget": "value", "field": "preset"},
+      {"widget": "buttons", "field": "presets", "action": "set", "param": "preset"},
       {"widget": "toggle", "field": "oscillating", "action": "set", "param": "oscillating"},
       {"widget": "enum", "field": "direction", "action": "set", "param": "direction"}
     ]

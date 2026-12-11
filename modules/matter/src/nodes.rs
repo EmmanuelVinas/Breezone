@@ -18,6 +18,24 @@ const ELECTRICAL_ENERGY: u32 = 145;
 const DOOR_LOCK: u32 = 257;
 const COVER: u32 = 258;
 const THERMOSTAT: u32 = 513;
+/// Fan control: mode (0), its sequence (1), percent asked (2) and turning (3), rocking supported
+/// (7) and set (8), airflow direction (11).
+const FAN: u32 = 514;
+const FAN_MODE: u32 = 0;
+const FAN_SEQUENCE: u32 = 1;
+const FAN_PERCENT_SETTING: u32 = 2;
+const FAN_PERCENT_CURRENT: u32 = 3;
+const FAN_ROCK_SUPPORT: u32 = 7;
+const FAN_ROCK_SETTING: u32 = 8;
+const FAN_DIRECTION: u32 = 11;
+/// `FanMode` values and their names in Breezone (4, "on", and 0, "off", are not presets).
+const FAN_MODES: [(u64, &str); 5] = [(1, "Faible"), (2, "Moyen"), (3, "Fort"), (5, "Auto"), (6, "Intelligent")];
+/// The modes each `FanModeSequence` offers.
+const FAN_SEQUENCES: [&[u64]; 6] = [&[1, 2, 3], &[1, 3], &[1, 2, 3, 5], &[1, 3, 5], &[3, 5], &[3]];
+/// Lock state of a door lock (attribute 0): 0 not fully locked, 1 locked, 2 unlocked, 3 unlatched.
+const LOCK_STATE: u32 = 0;
+/// Feature of a door lock that can also pull the latch (unbolt): it opens the door.
+const UNBOLT: u64 = 1 << 12;
 const COLOR: u32 = 768;
 /// Attributes of the thermostat: centidegrees for the temperatures.
 const LOCAL_TEMPERATURE: u32 = 0;
@@ -42,6 +60,8 @@ const CO2: u32 = 1037;
 
 /// Device types of lights; anything else with on/off is a relay.
 const LIGHTS: [u64; 4] = [256, 257, 268, 269];
+/// Fan and air purifier: their on/off goes with the fan.
+const FANS: [u64; 2] = [43, 45];
 const CONTACT_SENSOR: u64 = 21;
 const LEAK_DETECTOR: u64 = 67;
 /// Root node, OTA, power source, aggregator, bridged node: they are not devices of their own.
@@ -156,7 +176,31 @@ fn device(node: &Value, node_id: u64, id: u32) -> Option<Device> {
         s.insert(field.into(), value);
     };
 
-    if let Some(on) = e.get(ON_OFF, 0).and_then(Value::as_bool) {
+    let thermostat = e.number(THERMOSTAT, HEATING_SETPOINT).is_some() || e.number(THERMOSTAT, COOLING_SETPOINT).is_some();
+    // The fan of a thermostat is its own business: only a fan or an air purifier is one.
+    let fan = !thermostat && e.number(FAN, FAN_MODE).is_some() && (types.is_empty() || types.iter().any(|t| FANS.contains(t)));
+    if fan {
+        let mode = e.number(FAN, FAN_MODE).map_or(0, |m| m as u64);
+        let percent = e.number(FAN, FAN_PERCENT_CURRENT).or_else(|| e.number(FAN, FAN_PERCENT_SETTING));
+        let on = e.get(ON_OFF, 0).and_then(Value::as_bool).unwrap_or(true) && (mode != 0 || percent.is_some_and(|p| p > 0.0));
+        set("fan@1", "on", json!(on));
+        if let Some(p) = percent {
+            set("fan@1", "speed", json!((p.round() as i64).clamp(0, 100)));
+        }
+        let presets = fan_presets(&e);
+        if !presets.is_empty() {
+            set("fan@1", "presets", json!(presets));
+            if let Some((_, name)) = FAN_MODES.iter().find(|(v, _)| *v == mode) {
+                set("fan@1", "preset", json!(name));
+            }
+        }
+        if e.number(FAN, FAN_ROCK_SUPPORT).is_some_and(|r| r > 0.0) {
+            set("fan@1", "oscillating", json!(e.number(FAN, FAN_ROCK_SETTING).is_some_and(|r| r > 0.0)));
+        }
+        if let Some(d) = e.number(FAN, FAN_DIRECTION) {
+            set("fan@1", "direction", json!(if d == 1.0 { "reverse" } else { "forward" }));
+        }
+    } else if let Some(on) = e.get(ON_OFF, 0).and_then(Value::as_bool) {
         if types.iter().any(|t| LIGHTS.contains(t)) {
             set("light@1", "on", json!(on));
             if let Some(level) = e.number(LEVEL, 0) {
@@ -188,7 +232,6 @@ fn device(node: &Value, node_id: u64, id: u32) -> Option<Device> {
     if let Some(milliwatt_hours) = e.get(ELECTRICAL_ENERGY, 1).and_then(|v| v["0"].as_f64()) {
         set("energy.meter@1", "energy_in", json!(milliwatt_hours / 1_000_000.0));
     }
-    let thermostat = e.number(THERMOSTAT, HEATING_SETPOINT).is_some() || e.number(THERMOSTAT, COOLING_SETPOINT).is_some();
     if thermostat {
         let mode = e.number(THERMOSTAT, SYSTEM_MODE).map(|m| m as u64);
         let on = mode != Some(0);
@@ -253,9 +296,20 @@ fn device(node: &Value, node_id: u64, id: u32) -> Option<Device> {
     if e.has(SWITCH) {
         set("button@1", "buttons", json!(buttons(node, id).len()));
     }
-    // A lock is only shown: opening a door asks for more than a switch.
-    if let Some(v) = e.number(DOOR_LOCK, 0) {
-        set("generic.sensor@1", "code", json!(if v == 1.0 { "locked" } else { "unlocked" }));
+    if e.has(DOOR_LOCK) {
+        // Null while it moves, or when it does not know.
+        let status = match e.number(DOOR_LOCK, LOCK_STATE).map(|v| v as u64) {
+            Some(1) => Some("locked"),
+            Some(2) => Some("unlocked"),
+            Some(3) => Some("open"),
+            Some(0) => Some("jammed"),
+            _ => None,
+        };
+        set("lock@1", "locked", json!(status == Some("locked")));
+        if let Some(st) = status {
+            set("lock@1", "status", json!(st));
+        }
+        set("lock@1", "openable", json!(e.number(DOOR_LOCK, 65532).is_some_and(|f| f as u64 & UNBOLT != 0)));
     }
     if traits.is_empty() {
         if types.is_empty() || types.iter().all(|t| PLUMBING.contains(t)) {
@@ -265,7 +319,7 @@ fn device(node: &Value, node_id: u64, id: u32) -> Option<Device> {
         traits.push("generic.sensor@1");
         s.insert("code".into(), json!("unsupported"));
     }
-    if traits.iter().any(|t| t.starts_with("sensor.") || t.starts_with("environment.") || t.starts_with("climate.")) {
+    if traits.iter().any(|t| t.starts_with("sensor.") || t.starts_with("environment.") || t.starts_with("climate.") || t.starts_with("lock")) {
         // Half percents, on the endpoint or on the node.
         if let Some(v) = e.number(POWER_SOURCE, 12).or_else(|| Endpoint { node, id: 0 }.number(POWER_SOURCE, 12)) {
             s.insert("battery".into(), json!((v / 2.0).clamp(0.0, 100.0)));
@@ -274,6 +328,10 @@ fn device(node: &Value, node_id: u64, id: u32) -> Option<Device> {
     let has = |t: &str| traits.iter().any(|x| x.starts_with(t));
     let kind = if has("climate.") {
         "climate.zone"
+    } else if has("fan") {
+        "fan"
+    } else if has("lock") {
+        "lock"
     } else if has("light") {
         "light"
     } else if has("cover.") {
@@ -288,6 +346,17 @@ fn device(node: &Value, node_id: u64, id: u32) -> Option<Device> {
         "other"
     };
     Some(Device { reference: format!("{node_id}/{id}"), node: node_id, endpoint: id, name: name_of(node, &e), kind, traits, state: s })
+}
+
+/// The names of the modes a fan offers, from its `FanModeSequence` (and Smart when it has it).
+fn fan_presets(e: &Endpoint) -> Vec<&'static str> {
+    let Some(sequence) = e.number(FAN, FAN_SEQUENCE).and_then(|s| FAN_SEQUENCES.get(s as usize)) else { return vec![] };
+    let mut modes: Vec<u64> = sequence.to_vec();
+    // Bit 1 of the features: auto; the Smart mode comes with the sequences 2 and 3 in Matter 1.4.
+    if e.number(FAN, 65532).is_some_and(|f| f as u64 & 2 == 0) {
+        modes.retain(|m| *m != 5);
+    }
+    modes.iter().filter_map(|m| FAN_MODES.iter().find(|(v, _)| v == m).map(|(_, n)| *n)).collect()
 }
 
 fn kelvin(mireds: f64) -> i64 {
@@ -330,6 +399,8 @@ pub enum Command {
     Invoke(u32, &'static str, Value),
     /// A value written to an attribute: cluster, attribute, value.
     Write(u32, u32, Value),
+    /// A command that Matter wants timed (a door lock's): cluster, name, payload.
+    Timed(u32, &'static str, Value),
 }
 
 fn with_options(mut payload: Value) -> Value {
@@ -388,6 +459,12 @@ pub fn commands(node: &Value, device: &Device, trait_name: &str, action: &str, p
         }
         ("cover.position", "stop") => Some(vec![Command::Invoke(COVER, "stopMotion", json!({}))]),
         ("climate.zone", "set") => thermostat(&e, params),
+        ("fan", "set") => fan(&e, params),
+        ("lock", "set") => {
+            let locked = params.get("locked").and_then(Value::as_bool)?;
+            Some(vec![Command::Timed(DOOR_LOCK, if locked { "lockDoor" } else { "unlockDoor" }, json!({}))])
+        }
+        ("lock", "open") if e.number(DOOR_LOCK, 65532).is_some_and(|f| f as u64 & UNBOLT != 0) => Some(vec![Command::Timed(DOOR_LOCK, "unboltDoor", json!({}))]),
         _ => None,
     }
 }
@@ -459,6 +536,44 @@ fn thermostat(e: &Endpoint, params: &State) -> Option<Vec<Command>> {
             let (attribute, low, high) = target?;
             out.push(Command::Write(THERMOSTAT, attribute, json!((v * 100.0).round().clamp(low, high) as i64)));
         }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// The writes a setting of a fan makes: its mode, or its speed, then its rocking and direction.
+fn fan(e: &Endpoint, params: &State) -> Option<Vec<Command>> {
+    let mut out = vec![];
+    let on = params.get("on").and_then(Value::as_bool);
+    let speed = params.get("speed").and_then(Value::as_f64);
+    let preset = params.get("preset").and_then(Value::as_str);
+    if on == Some(false) {
+        return Some(vec![Command::Write(FAN, FAN_MODE, json!(0))]);
+    }
+    match (preset, speed) {
+        (Some(name), _) => {
+            if !fan_presets(e).contains(&name) {
+                return None;
+            }
+            let mode = FAN_MODES.iter().find(|(_, n)| *n == name)?.0;
+            out.push(Command::Write(FAN, FAN_MODE, json!(mode)));
+        }
+        (None, Some(v)) => out.push(Command::Write(FAN, FAN_PERCENT_SETTING, json!(v.round().clamp(1.0, 100.0) as u64))),
+        // Switched on: Matter's « on » is the fan's own choice of speed.
+        (None, None) if on == Some(true) => out.push(Command::Write(FAN, FAN_MODE, json!(4))),
+        _ => {}
+    }
+    if let Some(rocking) = params.get("oscillating").and_then(Value::as_bool) {
+        let support = e.number(FAN, FAN_ROCK_SUPPORT).map_or(0, |r| r as u64);
+        if support == 0 {
+            return None;
+        }
+        // The first way it can rock: left and right, up and down, round.
+        let bit = [1u64, 2, 4].into_iter().find(|b| support & b != 0).unwrap_or(1);
+        out.push(Command::Write(FAN, FAN_ROCK_SETTING, json!(if rocking { bit } else { 0 })));
+    }
+    if let Some(d) = params.get("direction").and_then(Value::as_str) {
+        e.get(FAN, FAN_DIRECTION)?;
+        out.push(Command::Write(FAN, FAN_DIRECTION, json!(if d == "reverse" { 1 } else { 0 })));
     }
     (!out.is_empty()).then_some(out)
 }

@@ -465,6 +465,7 @@
     <string name="plugs_filter_plugs">Plugs</string>
     <string name="plugs_filter_buttons">Buttons</string>
     <string name="plugs_filter_remotes">Remotes</string>
+    <string name="plugs_filter_fans">Fans</string>
     <string name="plugs_filter_vacuums">Vacuums</string>
     <string name="plugs_off_all">Turn all off</string>
     <string name="plugs_empty">No plug or remote: add them from Settings › Modules, on the web.</string>
@@ -472,6 +473,7 @@
     <string name="plugs_biggest">Biggest: %1$s</string>
     <string name="plugs_buttons">Buttons</string>
     <string name="plugs_remotes">Remotes</string>
+    <string name="plugs_fans">Fans</string>
     <string name="plugs_vacuums">Robot vacuums</string>
     <string name="plugs_remote_empty">No button learned</string>
     <string name="plug_settings">Plug settings</string>
@@ -514,6 +516,8 @@
     <string name="block_plug_buttons_hint">Wireless buttons and their last press</string>
     <string name="block_plug_remotes">Remotes</string>
     <string name="block_plug_remotes_hint">Remotes and their learned buttons</string>
+    <string name="block_plug_fans">Fans</string>
+    <string name="block_plug_fans_hint">Fans and air purifiers: on, speed, modes</string>
     <string name="block_plug_vacuums">Robot vacuums</string>
     <string name="block_plug_vacuums_hint">Robot vacuums: state, start, dock</string>
     <plurals name="plugs_on_of">
@@ -1164,4 +1168,41 @@
         <item quantity="one">%1$d open of %2$d</item>
         <item quantity="other">%1$d open of %2$d</item>
     </plurals>
+    <!-- Mesh network of a gateway (Matter, Z-Wave) -->
+    <string name="mesh_title">Mesh network</string>
+    <string name="mesh_scanning">Surveying…</string>
+    <string name="mesh_scanned">Surveyed %1$s</string>
+    <string name="mesh_not_yet">Not surveyed yet.</string>
+    <string name="mesh_refresh">Refresh</string>
+    <string name="mesh_coordinator">Coordinator</string>
+    <string name="mesh_controller_zwave">Z-Wave controller</string>
+    <string name="mesh_border_router">Thread border router</string>
+    <string name="mesh_wifi_access_point">Wi-Fi access point</string>
+    <string name="mesh_other">Other device</string>
+    <string name="mesh_relay">relay</string>
+    <string name="mesh_unreachable">unreachable</string>
+    <string name="mesh_signal_strong">Good signal</string>
+    <string name="mesh_signal_medium">Fair signal</string>
+    <string name="mesh_signal_weak">Weak signal</string>
+    <string name="mesh_signal_unknown">Unknown signal</string>
+    <string name="mesh_via">Via %1$s</string>
+    <string name="mesh_ping">Test the connection</string>
+    <string name="mesh_remove">Remove from Matter</string>
+    <string name="mesh_remove_zwave">Remove from Z-Wave</string>
+    <string name="mesh_remove_confirm">Remove “%1$s” from Matter?</string>
+    <string name="mesh_remove_confirm_zwave">Remove “%1$s” from Z-Wave?</string>
+    <string name="mesh_remove_text">The device leaves Breezone’s Matter network. To get it back, add it again with a code.</string>
+    <string name="mesh_remove_text_zwave">Breezone starts the removal: press the device’s inclusion button within a minute.</string>
+    <string name="mesh_remove_text_zwave_offline">The device no longer answers: the controller forgets it straight away.</string>
+    <string name="mesh_add">Add</string>
+    <string name="mesh_add_matter">Add a Matter device</string>
+    <string name="mesh_add_zwave">Add a Z-Wave device</string>
+    <string name="mesh_add_hint">The device must already be on your network. Add it first with its maker’s app, then choose “Share” or “Link another service”.</string>
+    <string name="mesh_add_hint_zwave">For a secure device (S2), give its PIN: the 5 underlined digits on its label. For SmartStart, the text of its QR code (90…): it will add itself once powered. Otherwise, leave empty.</string>
+    <string name="mesh_add_running">Adding… this may take up to three minutes. Leave the device on.</string>
+    <string name="mesh_add_running_zwave">Waiting for the device: press its inclusion button (often three quick presses, see its manual). Breezone listens for a minute.</string>
+    <string name="mesh_add_failed">The device was not added. Check that it is on the same network and that sharing is still open.</string>
+    <string name="mesh_add_failed_zwave">The device was not added. Bring it closer to the controller and try again; a device that belonged to another network must first be removed from it.</string>
+    <string name="mesh_add_failed_pin">This device asks for its PIN (5 digits on its label): try again with it.</string>
+    <string name="mesh_code">Pairing code</string>
 </resources>
