@@ -4,8 +4,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import {
   Gamepad2,
+  House,
   Lightbulb,
   Lock,
+  MapPin,
+  Pause,
+  Play,
   Plus,
   Power,
   ShieldCheck,
@@ -15,7 +19,8 @@ import { api, currentUser } from "@/lib/api"
 import { BRAND } from "@/lib/brands"
 import { deviceType } from "@/lib/device-icons"
 import { errorText, kwh, relativeTime, watts } from "@/lib/format"
-import { t, tn } from "@/lib/i18n"
+import { fieldText, traitOf } from "@/lib/generic-device"
+import { lang, t, tn } from "@/lib/i18n"
 import { minutesText, UsageIcon } from "@/lib/plug-usage"
 import { cn } from "@/lib/utils"
 import { PageHeader } from "@/components/app-shell"
@@ -43,7 +48,7 @@ import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 /** What the page shows: everything, or one kind of device. */
-export type PlugFilter = "all" | "plugs" | "buttons" | "remotes"
+export type PlugFilter = "all" | "plugs" | "buttons" | "remotes" | "vacuums"
 
 const FilterContext = createContext<PlugFilter>("all")
 
@@ -57,6 +62,7 @@ export const isPlug = (d: DeviceView) => deviceType(d).id === "switch"
 export const isButton = (d: DeviceView) => d.traits.includes("button@1")
 export const isCodeRemote = (d: DeviceView) =>
   d.traits.includes("remote.codes@1")
+export const isVacuum = (d: DeviceView) => d.traits.includes("vacuum@1")
 
 const stateOf = (d: DeviceView) => (d.state ?? {}) as Record<string, unknown>
 const isOn = (d: DeviceView) => d.available && stateOf(d).on === true
@@ -579,6 +585,155 @@ export function PlugRemotesBlock() {
   )
 }
 
+/** One robot vacuum: its state, start or pause, back to its dock, its suction power. */
+function VacuumCard({ d, room }: { d: DeviceView; room?: string }) {
+  const qc = useQueryClient()
+  const catalog = useQuery({
+    queryKey: ["traits"],
+    queryFn: api.traits,
+    staleTime: Infinity,
+  })
+  const trait = traitOf(catalog.data, "vacuum@1")
+  const act = useMutation({
+    mutationFn: (a: { action: string; params?: Record<string, unknown> }) =>
+      api.act(d.id, "vacuum", a.action, a.params ?? {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["devices"] }),
+    onError: (e) => toast.error(errorText(e)),
+  })
+  const s = stateOf(d)
+  const word = (name: string) => {
+    const f = trait?.state.find((x) => x.name === name)
+    return f ? fieldText(f, s[name]) : null
+  }
+  const actionWord = (a: string) =>
+    trait?.actions.find((x) => x.name === a)?.label[lang()] ?? a
+  const fan = trait?.actions
+    .find((a) => a.name === "set")
+    ?.params.find((p) => p.name === "fan_speed")
+  const fanWord = (k: string) => fan?.value_labels?.[k]?.[lang()] ?? k
+  const speeds = Array.isArray(s.fan_speeds)
+    ? s.fan_speeds.filter((v): v is string => typeof v === "string")
+    : []
+  const battery = typeof s.battery === "number" ? s.battery : null
+  const cleaning = s.status === "cleaning"
+  const docked = s.status === "docked"
+  const done = [word("area"), word("duration")].filter(Boolean).join(" · ")
+  const disabled = !d.can_control || !d.available || act.isPending
+  return (
+    <Card
+      className={cn("gap-3 rounded-3xl py-4", !d.available && "opacity-60")}
+    >
+      <CardContent className="grid gap-3 px-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="truncate font-medium">{d.name}</div>
+            <div className="truncate text-xs text-muted-foreground">
+              {[room, brand(d)].filter(Boolean).join(" · ")}
+            </div>
+          </div>
+          {battery !== null && (
+            <Badge variant="outline">{`${Math.round(battery)} %`}</Badge>
+          )}
+        </div>
+        <div className="grid gap-0.5">
+          <div
+            className={cn(
+              "text-sm font-medium",
+              s.status === "error" && "text-destructive"
+            )}
+          >
+            {[word("status"), s.status === "error" ? word("error") : null]
+              .filter(Boolean)
+              .join(" · ") || t("État inconnu")}
+          </div>
+          {done && (
+            <div className="text-xs text-muted-foreground">
+              {t("Dernier nettoyage : {what}", { what: done })}
+            </div>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            disabled={disabled}
+            onClick={() => act.mutate({ action: cleaning ? "pause" : "start" })}
+          >
+            {cleaning ? <Pause /> : <Play />}
+            {actionWord(cleaning ? "pause" : "start")}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={disabled || docked}
+            onClick={() => act.mutate({ action: "dock" })}
+          >
+            <House /> {actionWord("dock")}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => act.mutate({ action: "locate" })}
+          >
+            <MapPin /> {actionWord("locate")}
+          </Button>
+        </div>
+        {speeds.length > 0 && (
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            className="flex-wrap justify-start"
+            value={typeof s.fan_speed === "string" ? s.fan_speed : ""}
+            disabled={disabled}
+            onValueChange={(v) =>
+              v && act.mutate({ action: "set", params: { fan_speed: v } })
+            }
+            aria-label={fan?.label[lang()] ?? t("Puissance")}
+          >
+            {speeds.map((k) => (
+              <ToggleGroupItem key={k} value={k}>
+                {fanWord(k)}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** The robot vacuums, for now on this page. */
+export function PlugVacuumsBlock() {
+  const { devices, rooms } = useOverview()
+  if (!useShown("vacuums")) return null
+  const vacuums = devices.filter(isVacuum)
+  if (!vacuums.length) return null
+  return (
+    <section className="grid gap-3">
+      <div>
+        <h2 className="font-heading text-lg font-semibold">
+          {t("Aspirateurs")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t(
+            "Aspirateurs robots · lancer, mettre en pause, renvoyer à la base"
+          )}
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {vacuums.map((d) => (
+          <VacuumCard
+            key={d.id}
+            d={d}
+            room={rooms.find((r) => r.id === d.room_id)?.name}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+
 export function PlugsPage() {
   const admin = currentUser()?.role === "admin"
   // Read more often than the other pages: a plug switched from its own app shows soon.
@@ -594,6 +749,7 @@ export function PlugsPage() {
   const plugs = devices.filter(isPlug)
   const buttons = devices.filter(isButton)
   const remotes = devices.filter(isCodeRemote)
+  const vacuums = devices.filter(isVacuum)
   const lit = plugs.filter(offable)
   const title = t("Prises et télécommandes")
 
@@ -604,7 +760,7 @@ export function PlugsPage() {
         <Skeleton className="h-72 w-full rounded-3xl" />
       </>
     )
-  if (!plugs.length && !buttons.length && !remotes.length)
+  if (!plugs.length && !buttons.length && !remotes.length && !vacuums.length)
     return (
       <>
         <PageHeader title={title} />
@@ -636,6 +792,7 @@ export function PlugsPage() {
     ["plugs", t("Prises"), plugs.length],
     ["buttons", t("Boutons"), buttons.length],
     ["remotes", t("Télécommandes"), remotes.length],
+    ["vacuums", t("Aspirateurs"), vacuums.length],
   ]
   return (
     <FilterContext.Provider value={filter}>
@@ -652,6 +809,9 @@ export function PlugsPage() {
               : null,
             remotes.length
               ? tn(remotes.length, "{n} télécommande", "{n} télécommandes")
+              : null,
+            vacuums.length
+              ? tn(vacuums.length, "{n} aspirateur", "{n} aspirateurs")
               : null,
           ]
             .filter(Boolean)

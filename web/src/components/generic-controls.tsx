@@ -265,18 +265,24 @@ function PieceControl({
         ? value.filter((v): v is string => typeof v === "string")
         : []
       if (!entries.length) return null
+      // The words of the parameter's values, when it has some (an enum).
+      const param = trait.actions
+        .find((a) => a.name === widget.action)
+        ?.params.find((p) => p.name === widget.param)
+      const word = (k: string) => param?.value_labels?.[k]?.[lang()] ?? k
+      const current = widget.param ? state[widget.param] : undefined
       return (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {entries.map((b) => (
             <Button
               key={b}
-              variant="outline"
+              variant={current === b ? "default" : "outline"}
               className="h-10 min-w-0 justify-center truncate rounded-xl px-2"
               disabled={disabled}
               onClick={() => send(b)}
-              title={b}
+              title={word(b)}
             >
-              <span className="truncate">{b}</span>
+              <span className="truncate">{word(b)}</span>
             </Button>
           ))}
         </div>

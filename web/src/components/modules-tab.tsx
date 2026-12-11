@@ -749,17 +749,17 @@ const DRIVER: Record<
     icon: Blinds,
     tone: "bg-primary/15 text-primary",
     connection: t(
-      "API locale de la box (port 8443), avec le jeton créé dans son application : sans compte ni cloud"
+      "API locale de la box (port 8443) : jeton créé dans l'application Energeasy Connect, ou une seule fois depuis le compte Somfy pour une TaHoma ; ensuite sans cloud"
     ),
     every: t("toutes les 3 s, par les changements que la box signale"),
     reads: t(
-      "position des volets, marche et arrêt des lumières (et leur intensité) et des prises, appareils injoignables"
+      "position des volets, stores bannes, portails et portes de garage, marche et arrêt des lumières (et leur intensité) et des prises, appareils injoignables"
     ),
     writes: t(
-      "position et arrêt des volets, marche, arrêt et intensité des lumières, marche et arrêt des prises"
+      "position et arrêt des volets, stores bannes, portails et portes de garage, marche, arrêt et intensité des lumières, marche et arrêt des prises"
     ),
     note: t(
-      "Le jeton se crée dans l'application Energeasy Connect : Réglages › Ma maison › Maintenance › la box › API locale (box V2, V3 et Rail DIN ; la première box n'en a pas). Les scénarios et le chauffage restent dans l'application."
+      "TaHoma, TaHoma Switch, Connexoon : activez le mode développeur de la box sur somfy.com, puis donnez l'e-mail et le mot de passe du compte Somfy ; Breezone crée le jeton local une fois. Energeasy Connect : le jeton se crée dans l'application, Réglages › Ma maison › Maintenance › la box › API locale (box V2, V3 et Rail DIN ; la première box n'en a pas). Les appareils RTS, qui ne disent pas leur position, et les scénarios restent dans l'application."
     ),
   },
   renson: {
@@ -1012,6 +1012,21 @@ const DRIVER: Record<
       "Le module ne remplace pas Zigbee2MQTT ni le serveur Matter : il surveille l'adaptateur qu'ils utilisent. Un micrologiciel antérieur à 2.0 est à mettre à jour depuis l'interface web de l'adaptateur."
     ),
   },
+  ecowitt: {
+    icon: CloudSun,
+    tone: "bg-cool/15 text-cool",
+    connection: t(
+      "API locale de la passerelle ou de la console (HTTP), sans compte"
+    ),
+    every: t("toutes les 30 s"),
+    reads: t(
+      "température, humidité et pression extérieures et intérieures, point de rosée, ressenti, vent et rafales, direction du vent, pluie, rayonnement solaire, indice UV ; capteurs de pièce, humidité du sol, particules fines, CO₂, fuites et foudre reçus par la passerelle"
+    ),
+    writes: t("rien : lecture seule"),
+    note: t(
+      "Passerelles GW1100, GW1200, GW2000, GW3000 et consoles récentes. Les valeurs sont converties en °C, hPa, km/h et mm, quelles que soient les unités choisies sur la passerelle. L'ancienne GW1000 n'a pas cette API."
+    ),
+  },
   nut: {
     icon: BatteryMedium,
     tone: "bg-cool/15 text-cool",
@@ -1027,6 +1042,21 @@ const DRIVER: Record<
     ),
     note: t(
       "Activez le serveur réseau NUT de l'appareil où l'onduleur est branché et autorisez l'adresse de Breezone. La lecture ne demande pas d'utilisateur ; pour les commandes, donnez un utilisateur qui a le droit instcmds. La coupure de courant sert dans les automatismes : prévenir, éteindre des appareils."
+    ),
+  },
+  homeconnect: {
+    icon: WashingMachine,
+    tone: "bg-cool/15 text-cool",
+    connection: t(
+      "API officielle de Home Connect, avec l'application du compte (Réglages › Comptes et services) ; les changements arrivent en direct par son flux d'événements"
+    ),
+    every: t("en direct"),
+    reads: t(
+      "état et temps restant du programme, porte, marche et arrêt, température du four, programme en cours, fin de programme"
+    ),
+    writes: t("marche et arrêt, programme à lancer, arrêt du programme"),
+    note: t(
+      "Lave-linge, sèche-linge, lave-vaisselle, fours, hottes, réfrigérateurs et machines à café Bosch, Siemens, Neff, Gaggenau et Constructa. Pour lancer un programme, activez le démarrage à distance sur l'appareil. Home Connect limite à 1000 appels par jour : Breezone suit les appareils par leurs événements."
     ),
   },
   lg_thinq: {
@@ -1361,6 +1391,57 @@ const DRIVER: Record<
       "Climatiseurs Gree et marques au même module Wi-Fi (Cooper & Hunter, Sinclair, Tosot, Ekokai…), déjà connectés au Wi-Fi avec l'appli Gree+ ou EWPE Smart. Donnez une adresse fixe à l'unité dans la box."
     ),
   },
+  ecovacs: {
+    icon: Plug,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "Cloud d'Ecovacs, avec le compte de l'appli Ecovacs Home (Réglages › Comptes et services)"
+    ),
+    every: t("toutes les 30 s"),
+    reads: t(
+      "état, batterie, puissance d'aspiration, erreur, surface et durée du nettoyage"
+    ),
+    writes: t(
+      "lancer, mettre en pause, arrêter, renvoyer à la base, localiser, puissance d'aspiration"
+    ),
+    note: t(
+      "Aspirateurs Deebot de l'appli Ecovacs Home (T8 à T30, X1 à X8, N8 à N30, OZMO, Ultra…). Les tondeuses GOAT, les plus anciens Deebot et le nettoyage pièce par pièce viendront plus tard."
+    ),
+  },
+  roborock: {
+    icon: Plug,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "Réseau local (TCP 58867), avec la clé que le compte Roborock donne une fois (Réglages › Comptes et services) ; les robots s'annoncent sur le port UDP 58866"
+    ),
+    every: t("toutes les 15 s"),
+    reads: t(
+      "état, batterie, puissance d'aspiration, erreur, surface et durée du dernier nettoyage"
+    ),
+    writes: t(
+      "lancer, mettre en pause, arrêter, renvoyer à la base, localiser, puissance d'aspiration"
+    ),
+    note: t(
+      "Aspirateurs de l'appli Roborock (S5 à S8, Q5 à Q8, Qrevo, Saros). Les laveurs de sols, les Q7 et Q10, les robots de l'appli Mi Home et le nettoyage pièce par pièce viendront plus tard."
+    ),
+  },
+  switchbot: {
+    icon: Plug,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "API officielle de SwitchBot, avec le jeton et la clé secrète du compte (Réglages › Comptes et services)"
+    ),
+    every: t("toutes les minutes, moins souvent au-delà de 5 appareils"),
+    reads: t(
+      "marche et arrêt et puissance des prises, position des rideaux et stores, température, humidité et CO₂, ouverture, mouvement, fuite d'eau, lumières, serrures"
+    ),
+    writes: t(
+      "marche et arrêt, position et arrêt des rideaux, intensité, blanc et couleur, verrouillage et déverrouillage"
+    ),
+    note: t(
+      "SwitchBot limite à 10 000 appels par jour : chaque appareil est lu au rythme que cela permet. Les appareils doivent avoir leur service cloud activé dans l'appli ; la commande en Bluetooth direct viendra plus tard."
+    ),
+  },
   meross: {
     icon: Plug,
     tone: "bg-primary/15 text-primary",
@@ -1376,6 +1457,23 @@ const DRIVER: Record<
     ),
     note: t(
       "Prises, multiprises, interrupteurs, ampoules, volets roulants et portes de garage Meross en Wi-Fi. Les thermostats et les appareils reliés au hub Meross viendront ensuite."
+    ),
+  },
+  xiaomi: {
+    icon: Plug,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "Protocole local miIO (UDP 54321), chiffré avec le jeton du compte Xiaomi (Réglages › Comptes et services) ou saisi ici ; la description de chaque modèle vient de miot-spec.org, une fois"
+    ),
+    every: t("toutes les 15 s"),
+    reads: t(
+      "marche et arrêt, puissance des prises qui la mesurent, intensité, blanc et couleur des lumières, vitesse, mode et oscillation des ventilateurs et purificateurs, position des rideaux, température, humidité, CO₂ et PM2,5"
+    ),
+    writes: t(
+      "marche et arrêt, intensité, blanc et couleur, vitesse, mode et oscillation, position et arrêt des rideaux"
+    ),
+    note: t(
+      "Appareils Xiaomi en Wi-Fi qui suivent la spécification MIoT (la plupart depuis 2019). Les capteurs Bluetooth et Zigbee passent par une passerelle et viendront ensuite ; les lumières Yeelight ont aussi leur propre module."
     ),
   },
   govee: {
@@ -1481,6 +1579,21 @@ const DRIVER: Record<
     writes: t("marche et arrêt, intensité, température de blanc et couleur"),
     note: t(
       "Les Tapo et les Kasa récentes demandent l'adresse e-mail et le mot de passe du compte TP-Link (celui de l'application) : ils restent chiffrés sur le serveur."
+    ),
+  },
+  unifiprotect: {
+    icon: Cctv,
+    tone: "bg-primary/15 text-primary",
+    connection: t(
+      "API d'intégration de la console UniFi sur le réseau local, avec une clé d'API ; événements reçus aussitôt"
+    ),
+    every: t("toutes les 10 s, et dès qu'un événement arrive"),
+    reads: t(
+      "image de chaque caméra, en ligne ou non, mouvement et ce qui a été vu (personne, véhicule, animal, colis), coups de sonnette ; détecteur des projecteurs ; portes et fenêtres, mouvement, température, humidité, luminosité et fuites des capteurs"
+    ),
+    writes: t("rien : lecture seule"),
+    note: t(
+      "Créez la clé dans UniFi OS › Paramètres › Control Plane › Intégrations (Protect 5.3 ou plus). Le direct vidéo viendra plus tard ; un coup de sonnette sert dans les automatismes comme l'appui d'un bouton."
     ),
   },
   reolink: {

@@ -105,6 +105,7 @@ import com.breezone.app.ui.screens.ShutterRoomCard
 import com.breezone.app.ui.screens.PlugButtonsCard
 import com.breezone.app.ui.screens.FavoritesCard
 import com.breezone.app.ui.screens.PlugRemotesCard
+import com.breezone.app.ui.screens.PlugVacuumsCard
 import com.breezone.app.ui.screens.PlugRoomCard
 import com.breezone.app.ui.screens.PlugSummaryCard
 import com.breezone.app.ui.screens.isPlug
@@ -219,6 +220,7 @@ enum class BlockKind(
     PlugRoom(BlockTypes.PLUG_ROOM, Res.string.block_plug_room, FzIcons.Power, BlockSize.Full, BlockChoice.Room),
     PlugButtons(BlockTypes.PLUG_BUTTONS, Res.string.block_plug_buttons, FzIcons.Gamepad2, BlockSize.Full),
     PlugRemotes(BlockTypes.PLUG_REMOTES, Res.string.block_plug_remotes, FzIcons.Gamepad2, BlockSize.Full),
+    PlugVacuums(BlockTypes.PLUG_VACUUMS, Res.string.block_plug_vacuums, FzIcons.Gamepad2, BlockSize.Full),
     VentilationValves(BlockTypes.VENTILATION_VALVES, Res.string.block_ventilation_valves, FzIcons.Fan, BlockSize.Full),
     ClimateZones(BlockTypes.CLIMATE_ZONES, Res.string.block_climate_zones, FzIcons.Thermometer, BlockSize.Full, BlockChoice.ZoneGroup),
     ClimateDevices(BlockTypes.CLIMATE_DEVICES, Res.string.block_climate_devices, FzIcons.Flame, BlockSize.Full),
@@ -237,6 +239,7 @@ enum class BlockKind(
         PlugSummary, PlugRoom -> ctx.server.modules.any { isPlug(it) }
         PlugButtons -> ctx.server.withTrait(TraitIds.BUTTON).isNotEmpty()
         PlugRemotes -> ctx.server.withTrait(TraitIds.REMOTE_CODES).isNotEmpty()
+        PlugVacuums -> ctx.server.withTrait(TraitIds.VACUUM).isNotEmpty()
         VentilationValves -> ctx.server.withTrait(TraitIds.VENTILATION_ROOM).isNotEmpty() && AppPage.Ventilation in ctx.pages
         ClimateZones -> ctx.installation?.zones?.isNotEmpty() == true
         ClimateDevices -> ctx.server.withTrait(TraitIds.CLIMATE).isNotEmpty()
@@ -356,6 +359,7 @@ fun BlockContent(b: DashboardBlock, ctx: HomeContext, editing: Boolean) {
         BlockKind.PlugRoom -> PlugRoomCard(ctx, b.long("room_id"))
         BlockKind.PlugButtons -> PlugButtonsCard(ctx)
         BlockKind.PlugRemotes -> PlugRemotesCard(ctx)
+        BlockKind.PlugVacuums -> PlugVacuumsCard(ctx)
         BlockKind.VentilationValves -> ValvesCard(ctx.server) { id -> openDevice(ctx, id) }
         BlockKind.ClimateZones -> ctx.installation?.let { ClimateGroupCard(ctx.serverId, it, b.string("group"), ctx.nav.openZone) }
         BlockKind.ClimateDevices -> ClimateDevicesBlock(ctx, b.string("source"))

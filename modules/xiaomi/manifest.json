@@ -1,0 +1,34 @@
+{
+  "id": "xiaomi",
+  "version": "1.0.0-beta.1",
+  "name": {"fr": "Xiaomi", "en": "Xiaomi", "es": "Xiaomi"},
+  "description": {
+    "fr": "Prises, lumières, ventilateurs, purificateurs d'air, rideaux et capteurs Xiaomi (Mi Home) en Wi-Fi, lus et pilotés sur le réseau local, même quand Internet est coupé ; le jeton vient du compte Xiaomi, une seule fois",
+    "en": "Xiaomi (Mi Home) plugs, lights, fans, air purifiers, curtains and sensors on Wi-Fi, read and driven on the local network, still when the Internet is down; the token comes from the Xiaomi account, once",
+    "es": "Enchufes, luces, ventiladores, purificadores de aire, cortinas y sensores Xiaomi (Mi Home) por Wi-Fi, leídos y controlados en la red local, incluso sin Internet; el token viene de la cuenta Xiaomi, una sola vez"
+  },
+  "roles": ["driver"],
+  "requires": {"api": "^1.10", "accounts": ["xiaomi_cloud"]},
+  "provides": {"traits": ["switch.relay@1.0", "energy.power@1.0", "light@1.1", "fan@1.0", "cover.position@1.0", "environment.sensor@1.0", "generic.sensor@1.0"]},
+  "models": [
+    "Prises Xiaomi, Mijia, Cuco, Chuangmi (avec la puissance quand elles la mesurent)",
+    "Lumières Xiaomi, Mijia et Yeelight du protocole MIoT",
+    "Ventilateurs Mijia et Dmaker, purificateurs d'air Xiaomi et Zhimi",
+    "Rideaux Aqara et Mijia en Wi-Fi",
+    "Capteurs en Wi-Fi : température, humidité, CO₂, PM2,5"
+  ],
+  "config": [
+    {"name": "host", "type": "string", "label": {"fr": "Adresse IP", "en": "IP address", "es": "Dirección IP"}},
+    {"name": "token", "type": "password", "optional": true, "label": {
+      "fr": "Jeton de l'appareil (vide : celui du compte Xiaomi relié dans Réglages › Comptes et services)",
+      "en": "Token of the device (empty: the one of the Xiaomi account linked in Settings › Accounts and services)",
+      "es": "Token del dispositivo (vacío: el de la cuenta Xiaomi vinculada en Ajustes › Cuentas y servicios)"
+    }}
+  ],
+  "discovery": {
+    "udp": [{"port": 54321, "hello": "21310020ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}]
+  },
+  "permissions": {"network": {"lan": true, "hosts": ["miot-spec.org"]}},
+  "optional_calls": ["identify", "diagnostic"],
+  "read_every_s": 15
+}

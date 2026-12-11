@@ -1,6 +1,12 @@
-//! Overkiz boxes (Rexel Energeasy Connect V2, V3, Ambiance V3, Rail DIN), through their local API:
-//! `https://<box>:8443/enduser-mobile-web/1/enduserAPI`, with a token made in the box's app, over
-//! the box's own certificate. The original Energeasy Connect (V1) has no local API.
+//! Overkiz boxes (Somfy TaHoma, TaHoma Switch, Connexoon; Rexel Energeasy Connect V2, V3, Ambiance
+//! V3, Rail DIN), through their local API: `https://<box>:8443/enduser-mobile-web/1/enduserAPI`, with
+//! a local token, over the box's own certificate. The original Energeasy Connect (V1) has no local
+//! API.
+//!
+//! The token is typed (made in the Energeasy Connect app), or made once from the Somfy account
+//! (developer mode turned on at somfy.com): a password grant at Somfy's accounts, the box found in
+//! the account's cloud, `config/{pin}/local/tokens/generate`, then activated with the `devmode`
+//! scope. It is kept in the source's store; the account is not used again while the box takes it.
 //!
 //! - `GET setup/devices`: every device of the box and its states, at start and every 10 minutes;
 //! - `POST events/register`, then `POST events/{id}/fetch` at each reading: what changed since;
@@ -22,10 +28,45 @@ const TIMEOUT_MS: u32 = 10_000;
 /// Everything is read again this often, in case an event was missed.
 const FULL_EVERY_S: i64 = 600;
 pub const BOX: &str = "box";
+/// Kept token made from the Somfy account.
+const STORED_TOKEN: &str = "local_token";
+
+const SOMFY_TOKEN_URL: &str = "https://accounts.somfy.com/oauth/oauth/v2/token/jwt";
+// The client of Somfy's own app: public by design.
+const SOMFY_CLIENT_ID: &str = "0d8e920c-1478-11e7-a377-02dd59bd3041_1ewvaqmclfogo4kcsoo0c8k4kso884owg08sg8c40sk4go4ksg";
+const SOMFY_CLIENT_SECRET: &str = "12k73w1n540g8o4cokg0cw84cog840k84cwggscwg884004kgk";
+
+/// The cloud of a Somfy region, for making the local token only.
+pub fn cloud_of(region: &str) -> Option<&'static str> {
+    match region.trim().to_ascii_lowercase().as_str() {
+        "" | "europe" | "eu" => Some("https://ha101-1.overkiz.com"),
+        "oceania" | "asia" | "ap" => Some("https://ha201-1.overkiz.com"),
+        "america" | "north america" | "us" => Some("https://ha401-1.overkiz.com"),
+        _ => None,
+    }
+}
+
+fn url_encode(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+/// A Somfy account, to make the local token once.
+struct Somfy {
+    email: String,
+    password: String,
+    cloud: &'static str,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Kind {
     Cover,
+    /// An awning: how far it is deployed is how open it is.
+    Awning,
     Light,
     Relay,
 }
@@ -33,7 +74,7 @@ pub enum Kind {
 impl Kind {
     pub fn trait_name(self) -> &'static str {
         match self {
-            Kind::Cover => "cover.position",
+            Kind::Cover | Kind::Awning => "cover.position",
             Kind::Light => "light",
             Kind::Relay => "switch.relay",
         }
@@ -54,11 +95,23 @@ pub fn kind_of(d: &Value) -> Option<Kind> {
     let cmds = commands(d);
     let can = |c: &str| cmds.contains(&c);
     match ui {
-        "RollerShutter" | "ExteriorScreen" | "Screen" | "Window" | "Shutter" | "ExteriorVenetianBlind" | "VenetianBlind"
+        "RollerShutter"
+        | "ExteriorScreen"
+        | "Screen"
+        | "Window"
+        | "Shutter"
+        | "ExteriorVenetianBlind"
+        | "VenetianBlind"
+        | "Curtain"
+        | "SwingingShutter"
+        | "GarageDoor"
+        | "Gate"
+        | "Pergola"
             if can("setClosure") && declares(d, "core:ClosureState") =>
         {
             Some(Kind::Cover)
         }
+        "Awning" if can("setDeployment") && declares(d, "core:DeploymentState") => Some(Kind::Awning),
         "Light" if can("on") && can("off") && declares(d, "core:OnOffState") => Some(Kind::Light),
         "OnOff" if can("on") && can("off") && declares(d, "core:OnOffState") => Some(Kind::Relay),
         _ => None,
@@ -134,6 +187,11 @@ impl Kept {
                 s.insert("position".into(), json!((100.0 - closure).round().clamp(0.0, 100.0) as i64));
                 s.insert("stoppable".into(), json!(true));
             }
+            Kind::Awning => {
+                let deployed = self.states.get("core:DeploymentState").and_then(Value::as_f64)?;
+                s.insert("position".into(), json!(deployed.round().clamp(0.0, 100.0) as i64));
+                s.insert("stoppable".into(), json!(true));
+            }
             kind @ (Kind::Light | Kind::Relay) => {
                 let on = self.states.get("core:OnOffState").and_then(Value::as_str)? == "on";
                 s.insert("on".into(), json!(on));
@@ -164,9 +222,78 @@ fn command(name: &str, parameters: Value) -> Value {
     json!({"name": name, "parameters": parameters})
 }
 
+fn somfy_error(what: &str, a: &host::Answer) -> Error {
+    let detail: String = String::from_utf8_lossy(&a.body).chars().take(200).collect();
+    Error::Unreachable(format!("compte Somfy : HTTP {} sur {what} : {detail}", a.status))
+}
+
+/// Makes and activates a local token for the box, from the Somfy account.
+fn make_token(somfy: &Somfy, box_host: &str) -> Result<String> {
+    let form = format!(
+        "grant_type=password&client_id={}&client_secret={}&username={}&password={}",
+        url_encode(SOMFY_CLIENT_ID),
+        url_encode(SOMFY_CLIENT_SECRET),
+        url_encode(&somfy.email),
+        url_encode(&somfy.password)
+    );
+    let a = host::request("POST", SOMFY_TOKEN_URL, &[("Content-Type", "application/x-www-form-urlencoded")], Some(form.as_bytes()), TIMEOUT_MS)?;
+    let v: Value = serde_json::from_slice(&a.body).unwrap_or(Value::Null);
+    let access = match v["access_token"].as_str() {
+        Some(t) if (200..300).contains(&a.status) => t.to_string(),
+        _ if v["message"] == "error.invalid.grant" || a.status == 400 || a.status == 401 => {
+            return Err(Error::Invalid("le compte Somfy refuse l'e-mail ou le mot de passe".into()));
+        }
+        _ => return Err(somfy_error("la connexion", &a)),
+    };
+    let auth = format!("Bearer {access}");
+    let headers = [("Authorization", auth.as_str()), ("Accept", "application/json")];
+    let cloud = |method: &str, path: &str, body: Option<&Value>| -> Result<host::Answer> {
+        let url = format!("{}/enduser-mobile-web/enduserAPI/{path}", somfy.cloud);
+        let text = body.map(Value::to_string);
+        let mut h = headers.to_vec();
+        if text.is_some() {
+            h.push(("Content-Type", "application/json"));
+        }
+        host::request(method, &url, &h, text.as_deref().map(str::as_bytes), TIMEOUT_MS)
+    };
+    let a = cloud("GET", "setup/gateways", None)?;
+    if !(200..300).contains(&a.status) {
+        return Err(somfy_error("la liste des box", &a));
+    }
+    let gateways: Value = serde_json::from_slice(&a.body).unwrap_or(Value::Null);
+    let pins: Vec<&str> = gateways.as_array().into_iter().flatten().filter_map(|g| g["gatewayId"].as_str()).collect();
+    // The box at that address when it is named after its PIN, the only one otherwise.
+    let host_ = box_host.trim().trim_start_matches("https://").to_ascii_lowercase();
+    let pin = match pins.iter().find(|p| host_.starts_with(&p.to_ascii_lowercase())) {
+        Some(p) => *p,
+        None if pins.len() == 1 => pins[0],
+        None if pins.is_empty() => return Err(Error::Invalid("aucune box sur ce compte Somfy (vérifiez la région)".into())),
+        None => {
+            return Err(Error::Invalid(format!("plusieurs box sur ce compte Somfy : donnez l'adresse <PIN>.local de la bonne ({})", pins.join(", "))));
+        }
+    };
+    let a = cloud("GET", &format!("config/{pin}/local/tokens/generate"), None)?;
+    let v: Value = serde_json::from_slice(&a.body).unwrap_or(Value::Null);
+    let token = match v["token"].as_str() {
+        Some(t) if (200..300).contains(&a.status) && !t.is_empty() => t.to_string(),
+        _ if matches!(a.status, 400 | 403 | 404) => {
+            return Err(Error::Invalid("la box n'accepte pas de jeton local : activez le mode développeur de la TaHoma sur somfy.com".into()));
+        }
+        _ => return Err(somfy_error("la création du jeton", &a)),
+    };
+    let a = cloud("POST", &format!("config/{pin}/local/tokens"), Some(&json!({"label": "Breezone", "token": token, "scope": "devmode"})))?;
+    if !(200..300).contains(&a.status) {
+        return Err(somfy_error("l'activation du jeton", &a));
+    }
+    Ok(token)
+}
+
 pub struct Overkiz {
     base: String,
-    token: String,
+    host: String,
+    /// Empty until made from the Somfy account.
+    token: RefCell<String>,
+    somfy: Option<Somfy>,
     devices: RefCell<Vec<Kept>>,
     listener: RefCell<Option<String>>,
     read_at: Cell<i64>,
@@ -174,8 +301,9 @@ pub struct Overkiz {
 
 impl Overkiz {
     fn call(&self, method: &str, path: &str, body: Option<&Value>) -> Result<Value> {
+        self.ensure_token()?;
         let url = format!("{}{API}{path}", self.base);
-        let auth = format!("Bearer {}", self.token);
+        let auth = format!("Bearer {}", self.token.borrow());
         let text = body.map(Value::to_string);
         let mut headers = vec![("Authorization", auth.as_str()), ("Accept", "application/json")];
         if text.is_some() {
@@ -185,12 +313,35 @@ impl Overkiz {
         match a.status {
             200..=299 if a.body.is_empty() => Ok(Value::Null),
             200..=299 => a.json(),
+            401 | 403 if self.somfy.is_some() => {
+                // A token made from the account and since removed: another is made at the next reading.
+                host::store_set(STORED_TOKEN, None);
+                self.token.borrow_mut().clear();
+                Err(Error::Unreachable("la box refuse le jeton local : un autre sera créé depuis le compte Somfy".into()))
+            }
             401 | 403 => Err(Error::Invalid("la box refuse le jeton de l'API locale : générez-en un autre dans l'app de la box".into())),
             s => {
                 let detail: String = String::from_utf8_lossy(&a.body).chars().take(200).collect();
                 Err(Error::Unreachable(format!("box Overkiz : HTTP {s} sur {path} : {detail}")))
             }
         }
+    }
+
+    /// The local token: typed, kept, or made now from the Somfy account.
+    fn ensure_token(&self) -> Result<()> {
+        if !self.token.borrow().is_empty() {
+            return Ok(());
+        }
+        if let Some(t) = host::store_get(STORED_TOKEN).and_then(|b| String::from_utf8(b).ok()).filter(|t| !t.is_empty()) {
+            *self.token.borrow_mut() = t;
+            return Ok(());
+        }
+        let somfy = self.somfy.as_ref().ok_or_else(|| Error::Invalid("le jeton de l'API locale est requis".into()))?;
+        let t = make_token(somfy, &self.host)?;
+        host::store_set(STORED_TOKEN, Some(t.as_bytes()));
+        host::log("info", "local token made from the Somfy account");
+        *self.token.borrow_mut() = t;
+        Ok(())
     }
 
     /// Reads every device again.
@@ -277,14 +428,24 @@ impl Driver for Overkiz {
     fn open(config: Value, secret: Option<Value>) -> Result<Self> {
         let host_ = config["host"].as_str().map(str::trim).filter(|h| !h.is_empty()).ok_or_else(|| Error::Invalid("l'adresse de la box est requise".into()))?;
         let base = base_of(host_).ok_or_else(|| Error::Invalid("adresse de la box invalide".into()))?;
-        let token = secret
-            .as_ref()
-            .and_then(|s| s["token"].as_str().or(s.as_str()))
-            .map(str::trim)
-            .filter(|t| !t.is_empty())
-            .ok_or_else(|| Error::Invalid("le jeton de l'API locale est requis (app de la box › Réglages › Ma maison › Maintenance › la box › API locale)".into()))?
-            .to_string();
-        Ok(Overkiz { base, token, devices: RefCell::new(vec![]), listener: RefCell::new(None), read_at: Cell::new(0) })
+        let token = secret.as_ref().and_then(|s| s["token"].as_str().or(s.as_str())).map(str::trim).unwrap_or_default().to_string();
+        let email = config["email"].as_str().map(str::trim).unwrap_or_default();
+        let password = secret.as_ref().and_then(|s| s["password"].as_str()).unwrap_or_default();
+        let somfy = match (email.is_empty(), password.is_empty()) {
+            (false, false) => {
+                let region = config["region"].as_str().unwrap_or_default();
+                let cloud = cloud_of(region).ok_or_else(|| Error::Invalid(format!("région Somfy inconnue : {region} (europe, america ou oceania)")))?;
+                Some(Somfy { email: email.to_string(), password: password.to_string(), cloud })
+            }
+            (true, true) => None,
+            _ => return Err(Error::Invalid("le compte Somfy demande l'e-mail et le mot de passe".into())),
+        };
+        if token.is_empty() && somfy.is_none() {
+            return Err(Error::Invalid(
+                "le jeton de l'API locale est requis (Energeasy Connect : Réglages › Ma maison › Maintenance › la box › API locale), ou le compte Somfy pour une TaHoma".into(),
+            ));
+        }
+        Ok(Overkiz { base, host: host_.to_string(), token: RefCell::new(token), somfy, devices: RefCell::new(vec![]), listener: RefCell::new(None), read_at: Cell::new(0) })
     }
 
     fn describe(&self) -> Result<Described> {
@@ -328,7 +489,11 @@ impl Driver for Overkiz {
                 let p = int("position").ok_or_else(|| Error::Invalid("position manquante".into()))?.clamp(0, 100);
                 vec![command("setClosure", json!([100 - p]))]
             }
-            (Kind::Cover, "cover.position", "stop") => vec![command("stop", json!([]))],
+            (Kind::Awning, "cover.position", "set") => {
+                let p = int("position").ok_or_else(|| Error::Invalid("position manquante".into()))?.clamp(0, 100);
+                vec![command("setDeployment", json!([p]))]
+            }
+            (Kind::Cover | Kind::Awning, "cover.position", "stop") => vec![command("stop", json!([]))],
             (Kind::Light, "light", "set") | (Kind::Relay, "switch.relay", "set") => match (on, brightness) {
                 (Some(false), _) => vec![command("off", json!([]))],
                 (_, Some(b)) => vec![command("setIntensity", json!([b]))],
@@ -339,7 +504,7 @@ impl Driver for Overkiz {
         };
         self.call("POST", "/exec/apply", Some(&json!({"label": "Breezone", "actions": [{"deviceURL": url, "commands": commands}]})))?;
         // A light shows what was asked at once; a shutter, where it is once the box tells.
-        if kind != Kind::Cover {
+        if !matches!(kind, Kind::Cover | Kind::Awning) {
             if let Some(k) = self.devices.borrow_mut().iter_mut().find(|k| k.url == url) {
                 k.states.insert("core:OnOffState".into(), json!(if on == Some(false) { "off" } else { "on" }));
                 if let (Some(b), true) = (brightness, on != Some(false)) {
@@ -375,7 +540,7 @@ impl Driver for Overkiz {
         let txt = |k: &str| a["txt"][k].as_str().map(str::trim).filter(|v| !v.is_empty()).map(str::to_string);
         Some(Found {
             model: "Box Overkiz".into(),
-            note: Some("jeton de l'API locale requis : app de la box › Réglages › Ma maison › Maintenance › la box › API locale".into()),
+            note: Some("TaHoma : compte Somfy (mode développeur activé sur somfy.com) ; Energeasy Connect : jeton de l'API locale (Réglages › Ma maison › Maintenance › la box › API locale)".into()),
             device_id: txt("gateway_pin"),
             firmware: txt("fw_version"),
             port: Some(a["port"].as_u64().and_then(|p| u16::try_from(p).ok()).unwrap_or(PORT)),
@@ -509,10 +674,14 @@ mod tests {
     }
 
     fn sent() -> std::rc::Rc<RefCell<Vec<Value>>> {
+        sent_with("Bearer jeton")
+    }
+
+    fn sent_with(auth: &'static str) -> std::rc::Rc<RefCell<Vec<Value>>> {
         let sent = std::rc::Rc::new(RefCell::new(vec![]));
         let keep = sent.clone();
         testing::respond("POST", "/exec/apply", move |headers, body| {
-            assert!(headers.contains(&("Authorization", "Bearer jeton")));
+            assert!(headers.contains(&("Authorization", auth)));
             let v: Value = serde_json::from_slice(body).unwrap();
             keep.borrow_mut().push(v["actions"][0].clone());
             Answer { status: 200, headers: vec![], body: br#"{"execId":"e"}"#.to_vec() }
@@ -548,6 +717,117 @@ mod tests {
         let s: BTreeMap<String, State> = b.read().unwrap().into_iter().collect();
         assert_eq!(s["io/222"]["on"], true, "shown at once");
         assert!(b.act("io/444", "switch.relay", "set", &params(json!({"on": true}))).is_err(), "a remote is not driven");
+    }
+
+    /// A TaHoma with an awning and a gate, reached with the Somfy account only.
+    fn the_tahoma() -> Overkiz {
+        testing::reset();
+        testing::respond("POST", "accounts.somfy.com/oauth/oauth/v2/token/jwt", |_, body| {
+            let form = String::from_utf8_lossy(body);
+            assert!(form.contains("grant_type=password") && form.contains("username=a%40b.fr") && form.contains("password=p%26ss"), "{form}");
+            Answer { status: 200, headers: vec![], body: br#"{"access_token":"cloud","refresh_token":"r","expires_in":3600}"#.to_vec() }
+        });
+        testing::answer_json("GET", "ha101-1.overkiz.com/enduser-mobile-web/enduserAPI/setup/gateways", &json!([{"gatewayId": "2001-0001-1234"}]));
+        testing::answer_json("GET", "/config/2001-0001-1234/local/tokens/generate", &json!({"token": "fait"}));
+        testing::respond("POST", "/config/2001-0001-1234/local/tokens", |headers, body| {
+            assert!(headers.contains(&("Authorization", "Bearer cloud")));
+            let v: Value = serde_json::from_slice(body).unwrap();
+            assert_eq!((v["label"].clone(), v["scope"].clone()), (json!("Breezone"), json!("devmode")));
+            assert!(v["token"].as_str().is_some_and(|t| !t.is_empty()));
+            Answer { status: 200, headers: vec![], body: br#"{"requestId":"q"}"#.to_vec() }
+        });
+        testing::answer_json(
+            "GET",
+            "8443/enduser-mobile-web/1/enduserAPI/setup/devices",
+            &json!([
+                {"deviceURL": "io://2001-0001-1234/1", "label": "Store", "available": true, "controllableName": "io:HorizontalAwningIOComponent",
+                 "definition": {"uiClass": "Awning", "commands": cmds(&["deploy", "undeploy", "stop", "setDeployment"]), "states": decl(&["core:DeploymentState"])},
+                 "states": [{"name": "core:DeploymentState", "type": 1, "value": 80}]},
+                {"deviceURL": "io://2001-0001-1234/2", "label": "Portail", "available": true, "controllableName": "io:SlidingDiscreteGateOpenerIOComponent",
+                 "definition": {"uiClass": "Gate", "commands": cmds(&["open", "close", "stop", "setClosure"]), "states": decl(&["core:ClosureState"])},
+                 "states": [{"name": "core:ClosureState", "type": 1, "value": 100}]},
+                {"deviceURL": "rts://2001-0001-1234/3", "label": "Volet RTS", "available": true, "controllableName": "rts:RollerShutterRTSComponent",
+                 "definition": {"uiClass": "RollerShutter", "commands": cmds(&["open", "close", "stop", "my"]), "states": []}, "states": []}
+            ]),
+        );
+        testing::answer_json("POST", "8443/enduser-mobile-web/1/enduserAPI/events/register", &json!({"id": "l"}));
+        testing::answer_json("POST", "/events/l/fetch", &json!([]));
+        testing::open(json!({"host": "2001-0001-1234.local", "email": "a@b.fr"}), Some(json!({"password": "p&ss"})))
+    }
+
+    #[test]
+    fn a_tahoma_gets_its_token_from_the_somfy_account_once() {
+        let b = the_tahoma();
+        let s: BTreeMap<String, State> = b.read().unwrap().into_iter().collect();
+        assert_eq!(s["io/1"]["position"], 80, "deployed is open");
+        assert_eq!(s["io/2"]["position"], 0);
+        assert!(!s.contains_key("rts/3"), "no state to show");
+        assert!(testing::requests().iter().any(|r| r == "POST https://ha101-1.overkiz.com/enduser-mobile-web/enduserAPI/config/2001-0001-1234/local/tokens"), "activated");
+        assert_eq!(host::store_get(STORED_TOKEN).as_deref(), Some(&b"fait"[..]));
+        // Opened again, the kept token is used: the account is not asked again.
+        let again: Overkiz = testing::open(json!({"host": "2001-0001-1234.local", "email": "a@b.fr"}), Some(json!({"password": "p&ss"})));
+        again.read().unwrap();
+        assert_eq!(testing::requests().iter().filter(|r| r.contains("accounts.somfy.com")).count(), 1);
+        let sent = sent_with("Bearer fait");
+        again.act("io/1", "cover.position", "set", &params(json!({"position": 30}))).unwrap();
+        again.act("io/2", "cover.position", "set", &params(json!({"position": 100}))).unwrap();
+        let got: Vec<Value> = sent.borrow().iter().map(|a| a["commands"][0].clone()).collect();
+        assert_eq!(got, vec![json!({"name": "setDeployment", "parameters": [30]}), json!({"name": "setClosure", "parameters": [0]})]);
+    }
+
+    #[test]
+    fn a_removed_token_is_made_again() {
+        let b = the_tahoma();
+        b.read().unwrap();
+        // Removed in the Somfy account: the box refuses it, another is made within the same reading.
+        testing::answer("POST", "/events/l/fetch", 401, "");
+        testing::answer_json("GET", "/local/tokens/generate", &json!({"token": "neuf"}));
+        testing::answer_json("POST", "/events/register", &json!({"id": "l2"}));
+        testing::answer_json("POST", "/events/l2/fetch", &json!([]));
+        b.read().unwrap();
+        assert_eq!(testing::requests().iter().filter(|r| r.contains("accounts.somfy.com")).count(), 2);
+        assert_eq!(host::store_get(STORED_TOKEN).as_deref(), Some(&b"neuf"[..]));
+    }
+
+    #[test]
+    fn a_token_made_for_one_home_is_not_used_by_another() {
+        let b = the_tahoma();
+        b.read().unwrap();
+        // Another home, another source: its own store, empty.
+        let first = testing::swap_store(Default::default());
+        testing::answer_json("GET", "/local/tokens/generate", &json!({"token": "autre"}));
+        let other: Overkiz = testing::open(json!({"host": "2001-0001-1234.local", "email": "a@b.fr"}), Some(json!({"password": "p&ss"})));
+        let sent = sent_with("Bearer autre");
+        other.read().unwrap();
+        other.act("io/2", "cover.position", "stop", &Map::new()).unwrap();
+        assert_eq!(sent.borrow().len(), 1);
+        assert_eq!(host::store_get(STORED_TOKEN).as_deref(), Some(&b"autre"[..]));
+        assert_eq!(first.get(STORED_TOKEN).map(Vec::as_slice), Some(&b"fait"[..]), "the first home keeps its own");
+    }
+
+    #[test]
+    fn what_the_somfy_account_refuses_says_so() {
+        testing::reset();
+        testing::answer("POST", "accounts.somfy.com", 400, r#"{"message":"error.invalid.grant"}"#);
+        let b: Overkiz = testing::open(json!({"host": "192.168.1.80", "email": "a@b.fr"}), Some(json!({"password": "faux"})));
+        assert!(matches!(b.read(), Err(Error::Invalid(m)) if m.contains("mot de passe")));
+
+        testing::reset();
+        testing::answer_json("POST", "accounts.somfy.com", &json!({"access_token": "cloud"}));
+        testing::answer_json("GET", "/setup/gateways", &json!([{"gatewayId": "2001-0001-1234"}]));
+        testing::answer("GET", "/local/tokens/generate", 400, r#"{"error":"Developer mode not activated"}"#);
+        let b: Overkiz = testing::open(json!({"host": "192.168.1.80", "email": "a@b.fr"}), Some(json!({"password": "p"})));
+        assert!(matches!(b.read(), Err(Error::Invalid(m)) if m.contains("mode développeur")));
+
+        testing::reset();
+        testing::answer_json("POST", "accounts.somfy.com", &json!({"access_token": "cloud"}));
+        testing::answer_json("GET", "/setup/gateways", &json!([{"gatewayId": "2001-0001-1111"}, {"gatewayId": "2001-0001-2222"}]));
+        let b: Overkiz = testing::open(json!({"host": "192.168.1.80", "email": "a@b.fr"}), Some(json!({"password": "p"})));
+        assert!(matches!(b.read(), Err(Error::Invalid(m)) if m.contains("2001-0001-2222")));
+
+        assert!(Overkiz::open(json!({"host": "192.168.1.80", "email": "a@b.fr"}), None).is_err(), "no password");
+        assert!(Overkiz::open(json!({"host": "192.168.1.80", "email": "a@b.fr", "region": "mars"}), Some(json!({"password": "p"}))).is_err());
+        assert_eq!(cloud_of("America"), Some("https://ha401-1.overkiz.com"));
     }
 
     #[test]

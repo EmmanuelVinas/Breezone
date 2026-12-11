@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -228,11 +229,15 @@ private fun RemoteControl(d: DeviceView, piece: Piece, state: JsonObject, ctx: H
 /** One button per entry of a list field (the buttons of a remote driven by codes). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ButtonGrid(value: JsonElement?, enabled: Boolean, press: (String) -> Unit) {
+private fun ButtonGrid(value: JsonElement?, enabled: Boolean, current: String? = null, word: (String) -> String = { it }, press: (String) -> Unit) {
     val entries = (value as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         entries.forEach { b ->
-            OutlinedButton(onClick = { press(b) }, enabled = enabled, shape = RoundedCornerShape(12.dp)) { Text(b, maxLines = 1) }
+            if (b == current) {
+                Button(onClick = { press(b) }, enabled = enabled, shape = RoundedCornerShape(12.dp)) { Text(word(b), maxLines = 1) }
+            } else {
+                OutlinedButton(onClick = { press(b) }, enabled = enabled, shape = RoundedCornerShape(12.dp)) { Text(word(b), maxLines = 1) }
+            }
         }
     }
 }
@@ -252,7 +257,14 @@ private fun PieceControl(d: DeviceView, piece: Piece, state: JsonObject, ctx: Ho
     val kind = if (w.widget in KNOWN && w.action != null) w.widget else "value"
     when (kind) {
         "remote" -> RemoteControl(d, piece, state, ctx, inline, send)
-        "buttons" -> ButtonGrid(value, enabled) { b -> ctx.hub.act(ctx.serverId, d, trait.trait, w.action ?: "press", JsonObject(mapOf((w.param ?: "button") to JsonPrimitive(b)))) }
+        "buttons" -> {
+            // The words of the parameter's values, when it has some (an enum); the one in use stands out.
+            val param = trait.actions.firstOrNull { it.name == w.action }?.params?.firstOrNull { it.name == w.param }
+            val current = w.param?.let { (state[it] as? JsonPrimitive)?.contentOrNull }
+            ButtonGrid(value, enabled, current, { k -> param?.valueLabels?.get(k)?.text()?.ifEmpty { null } ?: k }) { b ->
+                ctx.hub.act(ctx.serverId, d, trait.trait, w.action ?: "press", JsonObject(mapOf((w.param ?: "button") to JsonPrimitive(b))))
+            }
+        }
         "toggle" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(name, fontSize = 13.sp, color = Fz.colors.muted, modifier = Modifier.weight(1f))
             Switch(checked = (value as? JsonPrimitive)?.booleanOrNull == true, enabled = enabled, onCheckedChange = { send(JsonPrimitive(it)) })

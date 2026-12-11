@@ -1,0 +1,65 @@
+{
+  "id": "ecowitt",
+  "version": "1.0.0-beta.1",
+  "name": {
+    "en": "Ecowitt",
+    "es": "Ecowitt",
+    "fr": "Ecowitt"
+  },
+  "description": {
+    "en": "Ecowitt weather stations, on the local network: outdoor and indoor temperature, humidity and pressure, wind, rain, sun and UV, and the sensors of the gateway (rooms, soil, air quality, leaks, lightning)",
+    "es": "Estaciones meteorológicas Ecowitt, en la red local: temperatura, humedad y presión exterior e interior, viento, lluvia, sol y UV, y los sensores de la pasarela (habitaciones, suelo, calidad del aire, fugas, rayos)",
+    "fr": "Stations météo Ecowitt, sur le réseau local : température, humidité et pression extérieures et intérieures, vent, pluie, soleil et UV, et les capteurs de la passerelle (pièces, sol, qualité de l'air, fuites, foudre)"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.1"
+  },
+  "provides": {
+    "traits": [
+      "environment.sensor@1.0",
+      "generic.sensor@1.1",
+      "sensor.leak@1.0"
+    ]
+  },
+  "models": [
+    "Passerelles GW1100, GW1200, GW2000, GW3000",
+    "Consoles WN1820, WN1900, WN1980, WS3800, WS3900, WS3910, HP2560",
+    "Stations WS69, WS80, WS85, WS90 et capteurs WH31, WH51, WH41, WH45, WH55, WH57"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "Address of the gateway or console",
+        "es": "Dirección de la pasarela o consola",
+        "fr": "Adresse de la passerelle ou de la console"
+      }
+    }
+  ],
+  "discovery": {
+    "http": [
+      {
+        "port": 80,
+        "path": "/get_version",
+        "json_has": [
+          "version",
+          "platform"
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "read_every_s": 30,
+  "optional_calls": [
+    "identify",
+    "diagnostic"
+  ]
+}

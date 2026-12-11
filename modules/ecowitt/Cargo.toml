@@ -1,0 +1,11 @@
+[package]
+name = "breezone-module-ecowitt"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "Ecowitt weather station gateways (GW1100, GW1200, GW2000, GW3000, WN19x0, HP25x0…), on the local network"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }

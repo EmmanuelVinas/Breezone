@@ -87,6 +87,7 @@ enum class PlugFilter(val label: StringResource) {
     Plugs(Res.string.plugs_filter_plugs),
     Buttons(Res.string.plugs_filter_buttons),
     Remotes(Res.string.plugs_filter_remotes),
+    Vacuums(Res.string.plugs_filter_vacuums),
 }
 
 /** The filter of the page, read by its cards; elsewhere (the home) they always show. */
@@ -98,7 +99,9 @@ fun isButton(d: DeviceView) = d.has(TraitIds.BUTTON)
 
 fun isCodeRemote(d: DeviceView) = d.has(TraitIds.REMOTE_CODES)
 
-fun isPlugsDevice(d: DeviceView) = isPlug(d) || isButton(d) || isCodeRemote(d)
+fun isVacuum(d: DeviceView) = d.has(TraitIds.VACUUM)
+
+fun isPlugsDevice(d: DeviceView) = isPlug(d) || isButton(d) || isCodeRemote(d) || isVacuum(d)
 
 fun isOn(d: DeviceView) = d.available && d.stateAs(SwitchRelayState.serializer())?.on == true
 
@@ -174,6 +177,17 @@ internal fun PlugRemotesCard(ctx: HomeContext) {
     }
 }
 
+/** The robot vacuums, for now on this page: their state and controls, as their trait describes them. */
+@Composable
+internal fun PlugVacuumsCard(ctx: HomeContext) {
+    if (!shows(PlugFilter.Vacuums)) return
+    val list = ctx.server.withTrait(TraitIds.VACUUM)
+    if (list.isEmpty()) return
+    DeviceGroupCard(stringResource(Res.string.plugs_vacuums), list.size.toString()) {
+        list.forEach { GenericEntry(it, ctx) }
+    }
+}
+
 @Composable
 fun PlugsScreen(serverId: String, installationId: Long?, nav: HomeNav, onBack: (() -> Unit)?) {
     val hub = koinInject<Hub>()
@@ -199,6 +213,7 @@ fun PlugsScreen(serverId: String, installationId: Long?, nav: HomeNav, onBack: (
                     }
                     if (all.any { isButton(it) && !isCodeRemote(it) }) add(fixedBlock("buttons", BlockTypes.PLUG_BUTTONS))
                     if (all.any(::isCodeRemote)) add(fixedBlock("remotes", BlockTypes.PLUG_REMOTES))
+                    if (all.any(::isVacuum)) add(fixedBlock("vacuums", BlockTypes.PLUG_VACUUMS))
                 }
             },
             header = {

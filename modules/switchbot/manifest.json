@@ -1,0 +1,30 @@
+{
+  "id": "switchbot",
+  "version": "1.0.0-beta.1",
+  "name": {"fr": "SwitchBot (cloud)", "en": "SwitchBot (cloud)", "es": "SwitchBot (cloud)"},
+  "description": {
+    "fr": "Les appareils SwitchBot par l'API officielle : prises, Bot, rideaux et stores, thermomètres et Meter, détecteurs d'ouverture, de mouvement et de fuite, lumières et serrures, reliés à un hub SwitchBot ou en Wi-Fi",
+    "en": "SwitchBot devices through the official API: plugs, Bots, curtains and shades, thermometers and Meters, contact, motion and leak sensors, lights and locks, behind a SwitchBot hub or on Wi-Fi",
+    "es": "Los dispositivos SwitchBot por la API oficial: enchufes, Bot, cortinas y estores, termómetros y Meter, sensores de apertura, movimiento y fugas, luces y cerraduras, con un hub SwitchBot o por Wi-Fi"
+  },
+  "roles": ["account", "driver"],
+  "requires": {"api": "^1.1"},
+  "provides": {"traits": ["switch.relay@1.0", "energy.power@1.0", "cover.position@1.0", "environment.sensor@1.0", "sensor.contact@1.0", "sensor.motion@1.0", "sensor.leak@1.0", "light@1.1", "lock@1.0"]},
+  "models": [
+    "Plug Mini, Relay Switch (avec la puissance)",
+    "Bot",
+    "Curtain, Curtain 3, Roller Shade",
+    "Meter, Meter Plus, Meter Pro (CO₂), capteur extérieur, Hub 2",
+    "Contact Sensor, Motion Sensor, Water Leak Detector",
+    "Color Bulb, Strip Light, Ceiling Light",
+    "Smart Lock, Lock Pro, Lock Ultra"
+  ],
+  "permissions": {"network": {"lan": false, "hosts": ["api.switch-bot.com"]}},
+  "read_every_s": 30,
+  "cloud": true,
+  "optional_calls": ["diagnostic"],
+  "config": [
+    {"name": "token", "type": "password", "label": {"fr": "Jeton (token)", "en": "Token", "es": "Token"}},
+    {"name": "secret", "type": "password", "label": {"fr": "Clé secrète", "en": "Secret key", "es": "Clave secreta"}}
+  ]
+}

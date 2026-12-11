@@ -1,17 +1,20 @@
 {
   "id": "overkiz",
-  "version": "1.0.1",
-  "name": {"fr": "Rexel Energeasy Connect (Overkiz)", "en": "Rexel Energeasy Connect (Overkiz)", "es": "Rexel Energeasy Connect (Overkiz)"},
+  "version": "1.1.0",
+  "name": {"fr": "Somfy TaHoma · Rexel Energeasy Connect (Overkiz)", "en": "Somfy TaHoma · Rexel Energeasy Connect (Overkiz)", "es": "Somfy TaHoma · Rexel Energeasy Connect (Overkiz)"},
   "roles": ["driver"],
   "requires": {"api": "^1.1"},
   "provides": {"traits": ["gateway@1.0", "cover.position@1.0", "light@1.0", "switch.relay@1.0"]},
-  "models": ["Rexel Energeasy Connect (V2, V3, Ambiance V3, Rail DIN)"],
+  "models": ["Somfy TaHoma, TaHoma Switch, Connexoon (mode développeur)", "Rexel Energeasy Connect (V2, V3, Ambiance V3, Rail DIN)"],
   "config": [
     {"name": "host", "type": "string", "label": {"fr": "Adresse IP de la box, ou <PIN>.local", "en": "IP address of the box, or <PIN>.local", "es": "Dirección IP de la caja, o <PIN>.local"}},
-    {"name": "token", "type": "password", "label": {"fr": "Jeton de l'API locale", "en": "Local API token", "es": "Token de la API local"}}
+    {"name": "token", "type": "password", "optional": true, "label": {"fr": "Jeton de l'API locale (Energeasy Connect)", "en": "Local API token (Energeasy Connect)", "es": "Token de la API local (Energeasy Connect)"}},
+    {"name": "email", "type": "string", "optional": true, "label": {"fr": "E-mail du compte Somfy (TaHoma)", "en": "Somfy account e-mail (TaHoma)", "es": "Correo de la cuenta Somfy (TaHoma)"}},
+    {"name": "password", "type": "password", "optional": true, "label": {"fr": "Mot de passe du compte Somfy", "en": "Somfy account password", "es": "Contraseña de la cuenta Somfy"}},
+    {"name": "region", "type": "string", "optional": true, "label": {"fr": "Région Somfy (europe, america, oceania) : vide pour l'Europe", "en": "Somfy region (europe, america, oceania): empty for Europe", "es": "Región Somfy (europe, america, oceania): vacío para Europa"}}
   ],
   "discovery": {"mdns": [{"service": "_kizboxdev._tcp"}]},
-  "permissions": {"network": {"lan": true, "mdns": ["_kizboxdev._tcp"]}},
+  "permissions": {"network": {"lan": true, "mdns": ["_kizboxdev._tcp"], "hosts": ["accounts.somfy.com", "ha101-1.overkiz.com", "ha201-1.overkiz.com", "ha401-1.overkiz.com"]}},
   "read_every_s": 3,
   "optional_calls": ["identify", "diagnostic"]
 }

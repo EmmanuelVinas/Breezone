@@ -63,7 +63,8 @@ HomeKit accessories use mDNS (multicast): they need the host network. So do Tuya
 devices on the local network: Breezone hears their announces on UDP ports 6666, 6667 and 7000
 (without it they go through Tuya's cloud). And Sonoff and the other eWeLink devices, whose mDNS
 announces Breezone hears (without it they go through eWeLink's cloud). Govee lights answer on UDP
-port 4002 of the server, and SMLIGHT adapters and HEOS speakers announce themselves by mDNS.
+port 4002 of the server, SMLIGHT adapters and HEOS speakers announce themselves by mDNS, Xiaomi
+devices answer on their UDP port 54321, and Roborock vacuums announce themselves on UDP port 58866.
 
 ## Remote access without VPN
 

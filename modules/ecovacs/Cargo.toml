@@ -1,0 +1,20 @@
+[package]
+name = "breezone-module-ecovacs"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "Ecovacs Deebot robot vacuums, through the account of the Ecovacs Home app"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }
+aes-gcm = { version = "0.10", default-features = false, features = ["aes", "alloc"] }
+base64 = "0.23.1"
+getrandom = "0.4.3"
+hkdf = "0.12"
+md-5 = "0.11.0"
+p256 = { version = "0.13", default-features = false, features = ["arithmetic", "ecdh", "pkcs8"] }
+rand_core = "0.6"
+rsa = { version = "0.9", default-features = false, features = ["std"] }
+sha2 = "0.10"

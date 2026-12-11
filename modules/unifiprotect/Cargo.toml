@@ -1,0 +1,11 @@
+[package]
+name = "breezone-module-unifiprotect"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "UniFi Protect cameras, doorbells, floodlights and sensors, through the console on the local network"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }

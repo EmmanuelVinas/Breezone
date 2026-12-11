@@ -1,0 +1,27 @@
+{
+  "id": "roborock",
+  "version": "1.0.0-beta.1",
+  "name": {"fr": "Roborock", "en": "Roborock", "es": "Roborock"},
+  "description": {
+    "fr": "Les aspirateurs robots Roborock, pilotés sur le réseau local avec la clé que le compte Roborock donne une fois : état, batterie, puissance d'aspiration, lancer, mettre en pause, renvoyer à la base, localiser",
+    "en": "Roborock robot vacuums, driven on the local network with the key the Roborock account gives once: state, battery, suction power, start, pause, send back to the dock, locate",
+    "es": "Los robots aspiradores Roborock, controlados en la red local con la clave que da una vez la cuenta Roborock: estado, batería, potencia de aspiración, iniciar, pausar, enviar a la base, localizar"
+  },
+  "roles": ["account", "driver"],
+  "requires": {"api": "^1.12"},
+  "provides": {"traits": ["vacuum@1.0"]},
+  "models": ["Roborock S5 à S8, Q5 à Q8, Qrevo, Saros (appli Roborock)"],
+  "permissions": {
+    "network": {
+      "lan": true,
+      "udp_listen": [58866],
+      "hosts": ["euiot.roborock.com", "usiot.roborock.com", "cniot.roborock.com", "ruiot.roborock.com", "api-eu.roborock.com", "api-us.roborock.com", "api-cn.roborock.com", "api-ru.roborock.com"]
+    }
+  },
+  "read_every_s": 15,
+  "optional_calls": ["diagnostic"],
+  "config": [
+    {"name": "email", "type": "string", "label": {"fr": "E-mail du compte Roborock", "en": "Roborock account e-mail", "es": "Correo de la cuenta Roborock"}},
+    {"name": "code", "type": "string", "optional": true, "label": {"fr": "Code reçu par e-mail (laissez vide la première fois)", "en": "Code received by e-mail (leave empty the first time)", "es": "Código recibido por correo (vacío la primera vez)"}}
+  ]
+}
