@@ -837,6 +837,8 @@ pub mod testing {
     type Responder = std::rc::Rc<dyn Fn(&[(&str, &str)], &[u8]) -> crate::host::Answer>;
     /// A fake device on a subscription: the pieces it sends back for what it receives.
     type Device = std::rc::Rc<dyn Fn(u32, &[u8]) -> Vec<Vec<u8>>>;
+    /// A fake device behind TCP exchanges: its answer to what it is sent.
+    type Exchanger = std::rc::Rc<dyn Fn(&[u8]) -> Vec<u8>>;
 
     #[derive(Default)]
     struct Bench {
@@ -844,6 +846,7 @@ pub mod testing {
         responders: Vec<(String, String, Responder)>,
         exchanges: Vec<(String, Vec<u8>)>,
         queued: std::collections::VecDeque<Vec<u8>>,
+        exchangers: Vec<(String, Exchanger)>,
         waited: u64,
         requests: Vec<String>,
         exchanged: Vec<(String, Vec<u8>)>,
@@ -917,6 +920,12 @@ pub mod testing {
     /// Answers the next TCP exchanges with these, in this order (before `answer_exchange`).
     pub fn queue_exchanges(answers: Vec<Vec<u8>>) {
         with(|b| b.queued.extend(answers));
+    }
+
+    /// Answers the TCP exchanges whose address contains `url` with what `f` makes of the bytes
+    /// sent (a device that computes its answer), after the queued answers.
+    pub fn respond_exchange(url: &str, f: impl Fn(&[u8]) -> Vec<u8> + 'static) {
+        with(|b| b.exchangers.push((url.to_string(), std::rc::Rc::new(f))));
     }
 
     /// What was written on each TCP exchange: (address, bytes), in order.
@@ -1165,6 +1174,9 @@ pub mod testing {
                 b.exchanged.push((url.to_string(), data.to_vec()));
                 if let Some(next) = b.queued.pop_front() {
                     return Ok(next);
+                }
+                if let Some((_, f)) = b.exchangers.iter().rev().find(|(u, _)| url.contains(u.as_str())) {
+                    return Ok(f(data));
                 }
                 b.exchanges.iter().rev().find(|(u, _)| url.contains(u.as_str())).map(|(_, answer)| answer.clone()).ok_or_else(|| format!("no answer for {url} on the bench"))
             })

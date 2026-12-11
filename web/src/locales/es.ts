@@ -3465,6 +3465,24 @@ const es: Record<string, string> = {
     "Los termostatos y válvulas, la estación meteorológica, el Home Coach, las cámaras, el timbre y los detectores de humo y de CO Netatmo, los radiadores de hilo piloto Legrand, y lo que la pasarela Legrand solo da a su nube: el Ecometer, detener las persianas a medio camino, los nombres y las habitaciones. Las persianas Legrand siguen controladas en local (HomeKit).",
   "Dans son « Token generator », cochez les droits de vos appareils, puis « Generate Token » : read_magellan et write_magellan (Legrand), read_thermostat et write_thermostat (thermostat, vannes), read_station et read_homecoach (station météo, Home Coach), read_camera, access_camera, read_presence, access_presence, read_doorbell et access_doorbell (caméras, sonnette), read_smokedetector et read_carbonmonoxidedetector (détecteurs de fumée et de CO).":
     "En su «Token generator», marque los permisos de sus aparatos y luego «Generate Token»: read_magellan y write_magellan (Legrand), read_thermostat y write_thermostat (termostato, válvulas), read_station y read_homecoach (estación meteorológica, Home Coach), read_camera, access_camera, read_presence, access_presence, read_doorbell y access_doorbell (cámaras, timbre), read_smokedetector y read_carbonmonoxidedetector (detectores de humo y de CO).",
+  "Les clés au micrologiciel récent chiffrent leurs messages : Breezone lit la clé de chiffrement qu'elles donnent et déchiffre, sans réglage.":
+    "Las llaves con firmware reciente cifran sus mensajes: Breezone lee la clave de cifrado que dan y descifra, sin ajustes.",
+  "Passerelle IQ Gateway (Envoy) sur le réseau local ; à partir du micrologiciel 7, avec le jeton que le compte Enlighten donne une fois":
+    "Pasarela IQ Gateway (Envoy) en la red local; desde el firmware 7, con el token que da una vez la cuenta Enlighten",
+  "production, puissance de chaque micro-onduleur, puissance et énergie échangées avec le réseau, consommation, charge et puissance des batteries IQ":
+    "producción, potencia de cada microinversor, potencia y energía intercambiadas con la red, consumo, carga y potencia de las baterías IQ",
+  "réserve de secours des batteries":
+    "reserva de respaldo de las baterías",
+  "Un compte avec double authentification ne peut pas donner de jeton à Breezone : collez un jeton obtenu sur entrez.enphaseenergy.com. Le réseau et la consommation demandent les pinces de mesure de la passerelle Metered.":
+    "Una cuenta con doble autenticación no puede dar un token a Breezone: pegue un token obtenido en entrez.enphaseenergy.com. La red y el consumo necesitan las pinzas de medida de la pasarela Metered.",
+  "Modbus TCP sur le réseau local (port 502), registres SunSpec : aucun compte":
+    "Modbus TCP en la red local (puerto 502), registros SunSpec: sin cuenta",
+  "production et énergie de l'onduleur, chaque entrée de panneaux, puissance et énergies du compteur, charge et puissance de la batterie":
+    "producción y energía del inversor, cada entrada de paneles, potencia y energías del contador, carga y potencia de la batería",
+  "réserve de la batterie":
+    "reserva de la batería",
+  "Activez Modbus TCP (SunSpec) dans l'onduleur : Fronius › Communication › Modbus, SolarEdge par SetApp, SMA par son interface (numéro d'esclave 126). Le compteur Fronius répond sur le numéro 200.":
+    "Active Modbus TCP (SunSpec) en el inversor: Fronius › Communication › Modbus, SolarEdge con SetApp, SMA con su interfaz (número de esclavo 126). El contador Fronius responde en el número 200.",
 }
 
 export default es

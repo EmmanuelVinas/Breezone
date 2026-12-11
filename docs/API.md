@@ -497,8 +497,37 @@ clé, fourni par le scanner). Protocole local de la clé sur le port TCP 10081, 
 2 s au moins entre deux requêtes, car ces clés supportent mal les interrogations fréquentes. Chaque
 micro-onduleur est un appareil `energy.power@1` + `solar.inverter@1` (puissance AC, production du jour
 et totale, température, fréquence) qui peut être la production solaire de la page Énergie ; chacun de
-ses panneaux est un appareil `solar.panel@1` (puissance, tension, intensité, production). Une clé qui
-chiffre ses échanges (firmware récent) est reconnue mais pas encore prise en charge.
+ses panneaux est un appareil `solar.panel@1` (puissance, tension, intensité, production). Une clé au
+firmware récent chiffre ses échanges, sauf `AppInfoData` : AES-128-GCM, la clé et les nonces tirés
+d'`enc_rand` que donne `AppInfoData` ; Breezone les lit au premier relevé, avec l'écart de l'horloge de
+la clé, et les relit si un échange échoue (clé redémarrée).
+
+Pilote `enphase` (passerelle Enphase IQ Gateway, ou Envoy) : `config: {host, email?}`, secret
+`{password?, token?}`. `GET /info` (XML, ouvert) donne le numéro de série et le micrologiciel. À partir du
+micrologiciel 7, la passerelle répond en HTTPS (son propre certificat, accepté sur le réseau local
+seulement) et demande un jeton : le compte Enlighten le donne (`login/login.json` puis
+`entrez.enphaseenergy.com/tokens`), Breezone le garde dans la réserve de la source et le redemande une
+fois s'il est refusé ; un jeton collé (`token`) passe avant, pour les comptes à double authentification.
+Appareils : `production` (`energy.power@1` + `solar.inverter@1`, la pince de production si elle mesure,
+les micro-onduleurs sinon), `inv:{série}` par micro-onduleur (`energy.power@1`), `grid` (pince de
+consommation nette : `energy.power@1`, avec `energy.meter@1` quand `/ivp/meters/readings` donne
+l'énergie importée et injectée), `consumption` (pince de consommation totale), `battery` (batteries IQ
+d'`/ivp/ensemble/inventory` et `/ivp/ensemble/power`, ou AC Battery de `/production.json` :
+`energy.battery@1` + `energy.power@1`, puissance positive en charge) et `battery/reserve`
+(`generic.number@1`, `reserved_soc` d'`/admin/lib/tariff` ; `set {value}` de 0 à 100 renvoie ces
+réglages avec la seule réserve changée). Lecture toutes les 15 s.
+
+Pilote `sunspec` (onduleurs, compteurs et batteries SunSpec en Modbus TCP) : `config: {host, port?,
+unit?, meter_unit?}` (502 et 1 par défaut ; `meter_unit` pour un compteur sur un autre numéro
+d'esclave, 200 chez Fronius) ; le fuseau horaire du serveur est donné au module. La chaîne de modèles
+est suivie depuis « SunS » (registre 40000, 0 ou 50000). Appareils : `inverter` (modèles 101 à 103 :
+`energy.power@1` + `solar.inverter@1`), `pv:{n}` par entrée du modèle 160 (`solar.panel@1`), sauf les
+entrées d'une batterie (« StCha », « StDisCha » du GEN24) qui donnent sa puissance, `meter` (modèles
+201 à 204 : `energy.power@1` + `energy.meter@1`, l'énergie importée en `energy_in`), `battery`
+(modèle 124 : charge, état ; `energy.power@1` quand les entrées de la batterie sont connues) et
+`battery/reserve` (`MinRsvPct`, `generic.number@1` ; `set {value}` l'écrit, fonction Modbus 6). La
+production du jour est l'énergie totale moins celle du début du jour (ou du premier relevé du jour),
+gardée dans la réserve de la source. Lecture toutes les 15 s.
 
 Pilote `hoben` (poêles à granulés Hoben d'Inovalp, et ceux qui en sont issus comme le Fondis Modbox
 Granulés, par le service MyHoben : le poêle n'a pas d'accès local) : `config: {identifier, code?,

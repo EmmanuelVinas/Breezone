@@ -4,7 +4,7 @@
 resolver = "2"
 members = ["sdk", "anker", "anker_cloud", "deye", "forecast_solar", "hoymiles", "reolink", "shelly", "tasmota", "trydan", "tplink", "tydom", "deltadore", "hue", "renson", "rte", "weather", "linky", "netatmo", "ezviz", "generic_camera", "esphome", "homekit", "airzone_local", "overkiz", "sonos", "ambiance", "hoben", "zigbee2mqtt", "matter", "mqtt", "tuya", "sonoff", "webos", "samsungtv", "wled", "broadlink", "androidtv", "lg_thinq", "wiz", "homewizard", "denonavr", "roku", "yeelight", "fronius", "lifx", "twinkly", "nanoleaf", "tesla_wall_connector", "musiccast", "daikin", "magichome", "wemo", "bond", "gree", "elgato", "met", "electricity_maps", "fritzbox",
     "nut",
-    "appletv", "openweathermap", "meross_cloud", "meross", "smlight", "heos", "govee", "ecowitt", "unifiprotect", "xiaomi_cloud", "xiaomi", "homeconnect", "switchbot", "roborock", "ecovacs", "testing/misbehave", "testing/contract-1-0"]
+    "appletv", "openweathermap", "meross_cloud", "meross", "smlight", "heos", "govee", "ecowitt", "unifiprotect", "xiaomi_cloud", "xiaomi", "homeconnect", "switchbot", "roborock", "ecovacs", "enphase", "sunspec", "testing/misbehave", "testing/contract-1-0"]
 
 [workspace.package]
 edition = "2021"
