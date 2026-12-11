@@ -1081,4 +1081,23 @@
         <item quantity="one">%1$d open of %2$d</item>
         <item quantity="other">%1$d open of %2$d</item>
     </plurals>
+    <string name="node_certificate_changed">“%1$s” changed its certificate</string>
+    <string name="node_certificate_invalid">The certificate of “%1$s” is not valid</string>
+    <string name="node_offline">“%1$s” does not answer</string>
+    <string name="node_revoked">“%1$s” revoked its share</string>
+    <string name="node_expired">The share of “%1$s” expired</string>
+    <string name="node_stale">Its devices are no longer updated (last answer %1$s).</string>
+    <string name="node_review">Review</string>
+    <string name="node_tell_admin">Tell an administrator of this server.</string>
+    <string name="node_certificate_why">The certificate of “%1$s” is not signed by a recognised authority: this server only accepts the one you approved. A renewal by an authority (Let’s Encrypt…) is accepted on its own.</string>
+    <string name="node_certificate_accepted">Accepted so far</string>
+    <string name="node_certificate_presented">Presented now</string>
+    <string name="node_certificate_none">none (usual HTTPS checks)</string>
+    <string name="node_certificate_issuer">Issued by</string>
+    <string name="node_certificate_self_signed">itself (self-signed)</string>
+    <string name="node_certificate_until">Valid until</string>
+    <string name="node_certificate_fingerprint">SHA-256 fingerprint</string>
+    <string name="node_certificate_advice">If you have just regenerated the certificate of “%1$s” (NAS update, new installation), trust the new one. Otherwise, do not: someone could pretend to be “%1$s”.</string>
+    <string name="node_later">Later</string>
+    <string name="node_trust">Trust it</string>
 </resources>

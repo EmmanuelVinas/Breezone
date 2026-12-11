@@ -1,5 +1,9 @@
 package com.breezone.app.ui.home
 
+import com.breezone.app.data.LinkedNode
+import com.breezone.app.ui.components.NoticeCard
+import com.breezone.app.ui.screens.NodeCertificateDialog
+import com.breezone.app.ui.screens.nodeNotices
 import com.breezone.app.data.devicesOf
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,6 +93,8 @@ fun HomeBoard(serverId: String, installationId: Long, nav: HomeNav, onInstallati
     val installations = server?.installations.orEmpty()
     val serverDevices = servers.devicesOf(all, serverId, installationId)
     LaunchedEffect(serverId) { hub.followDevices(serverId, everyMs = 10_000) }
+    var reviewing by remember(serverId) { mutableStateOf<LinkedNode?>(null) }
+    val notices = nodeNotices(server) { reviewing = it }
 
     // The layout: null while it is read, `generated` when nobody arranged one.
     var saved by remember(serverId, installationId) { mutableStateOf<DashboardLayout?>(null) }
@@ -201,6 +207,7 @@ fun HomeBoard(serverId: String, installationId: Long, nav: HomeNav, onInstallati
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingWave() }
             return@Scaffold
         }
+        reviewing?.let { node -> NodeCertificateDialog(serverId, node) { reviewing = null } }
         FzPullRefresh({ hub.reload(serverId) }, Modifier.fillMaxSize(), top = padding.calculateTopPadding(), enabled = !editing) {
             LazyColumn(
                 Modifier.fillMaxSize(),
@@ -235,6 +242,7 @@ fun HomeBoard(serverId: String, installationId: Long, nav: HomeNav, onInstallati
                         }
                     }
                 } else {
+                    items(notices, key = { it.key }, contentType = { "notice" }) { NoticeCard(it) }
                     // Two half cards side by side; a full card, or a half one alone, takes the row.
                     items(rows(blocks), key = { row -> row.first().id }, contentType = { row -> if (row.size == 2) "pair" else row.first().type }) { row ->
                         if (row.size == 1) {

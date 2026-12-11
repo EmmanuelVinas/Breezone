@@ -2853,6 +2853,31 @@ const es: Record<string, string> = {
     "Autorice este certificado solo si sabe por qué no es válido. Para estar seguro, compare la huella con la que muestra su navegador en esta dirección. El asistente solo aceptará su clave; nada más cambia en su ordenador.",
   "Certificat refusé ? L'autoriser quand même":
     "¿Certificado rechazado? Autorizarlo igualmente",
+  "« {name} » a changé de certificat": "«{name}» cambió de certificado",
+  "Le certificat de « {name} » n'est pas valide":
+    "El certificado de «{name}» no es válido",
+  "« {name} » ne répond pas": "«{name}» no responde",
+  "« {name} » a révoqué son partage": "«{name}» revocó su uso compartido",
+  "Le partage de « {name} » a expiré": "El uso compartido de «{name}» caducó",
+  "Ses appareils ne sont plus mis à jour (dernière réponse {when}).":
+    "Sus aparatos ya no se actualizan (última respuesta {when}).",
+  Examiner: "Revisar",
+  "Prévenez un administrateur de ce serveur.":
+    "Avise a un administrador de este servidor.",
+  "Réglages › Serveurs": "Ajustes › Servidores",
+  "Valable jusqu'au": "Válido hasta",
+  "Ses appareils ne sont plus mis à jour. Ce serveur refuse de lui parler tant que vous n'avez pas examiné son certificat.":
+    "Sus aparatos ya no se actualizan. Este servidor se niega a hablarle hasta que usted revise su certificado.",
+  "Le certificat de « {name} » n'est pas signé par une autorité reconnue : ce serveur n'accepte donc que celui que vous avez approuvé. Un renouvellement par une autorité (Let's Encrypt…) est accepté tout seul.":
+    "El certificado de «{name}» no está firmado por una autoridad reconocida: este servidor solo acepta el que usted aprobó. Una renovación por una autoridad (Let's Encrypt…) se acepta sola.",
+  "Accepté jusqu'ici": "Aceptado hasta ahora",
+  "aucun (vérification HTTPS habituelle)":
+    "ninguno (verificación HTTPS habitual)",
+  "Présenté maintenant": "Presentado ahora",
+  "Si vous venez de régénérer le certificat de « {name} » (mise à jour du NAS, nouvelle installation), faites confiance au nouveau. Sinon, ne le faites pas : quelqu'un pourrait se faire passer pour « {name} ». Comparez l'empreinte avec celle que votre navigateur affiche sur l'adresse de « {name} ».":
+    "Si acaba de regenerar el certificado de «{name}» (actualización del NAS, nueva instalación), confíe en el nuevo. Si no, no lo haga: alguien podría hacerse pasar por «{name}». Compare la huella con la que muestra su navegador en la dirección de «{name}».",
+  "Plus tard": "Más tarde",
+  "Faire confiance au nouveau": "Confiar en el nuevo",
 }
 
 export default es

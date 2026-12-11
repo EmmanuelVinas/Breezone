@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react"
 import { Link, NavLink, useLocation, useNavigate } from "react-router"
+import { PageNotices } from "@/components/page-notices"
 import {
   Activity,
   CalendarClock,
@@ -623,6 +624,7 @@ export function AppShell({
           )}
         >
           <Presenting.Provider value={presentation.on}>
+            {!presentation.on && <PageNotices />}
             {children}
           </Presenting.Provider>
         </main>
