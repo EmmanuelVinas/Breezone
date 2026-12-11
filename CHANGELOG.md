@@ -6,6 +6,10 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Energy: the cost of several days says how many days it adds up.
+
 ## [0.17.1-beta.7] - 2026-12-11
 
 ### Changed

@@ -1076,6 +1076,8 @@ export type DayCost = {
   saved: number
   /** What the energy returned to the grid was paid. */
   earned: number
+  /** The days added up (several days only). */
+  days?: number
 }
 
 export type EnergyDay = {
