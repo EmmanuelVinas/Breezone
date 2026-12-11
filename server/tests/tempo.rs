@@ -1,5 +1,6 @@
-//! The colour of the Tempo days: read from the relay when a tariff follows it, then used by the
-//! price of the day.
+//! The colour of the Tempo days: read from a module (the relay, through the regulated tariff's)
+//! when a tariff follows it, then used by the price of the day.
+#![cfg(feature = "wasm")]
 
 mod support;
 
@@ -36,7 +37,7 @@ async fn a_red_day_is_priced_as_red() {
     let _ = std::fs::remove_dir_all(&dir);
     let mut cfg = support::config(&dir);
     cfg.scan_port = 9;
-    cfg.tempo_url = Some(format!("http://127.0.0.1:{relay_port}"));
+    breezone_server::modules::wasm::redirect_for_tests("www.api-couleur-tempo.fr", &format!("127.0.0.1:{relay_port}"));
     let state = breezone_server::init_state(cfg).await.unwrap();
 
     // Nothing is asked while no tariff follows colours.

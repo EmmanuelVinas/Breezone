@@ -1,0 +1,12 @@
+[package]
+name = "breezone-module-edf"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "EDF's regulated tariff (Tarif Bleu): the prices the CRE publishes, and the colour of the Tempo days"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }
+chrono = { version = "0.4", default-features = false, features = ["std"] }

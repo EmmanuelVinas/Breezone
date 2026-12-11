@@ -1,0 +1,15 @@
+{
+  "id": "entsoe",
+  "version": "1.0.0-beta.1",
+  "name": {"fr": "ENTSO-E (prix du marché en Europe)", "en": "ENTSO-E (market prices in Europe)", "es": "ENTSO-E (precios de mercado en Europa)"},
+  "description": {
+    "fr": "Les prix des marchés de la veille pour le lendemain de toute l'Europe (Italie et ses zones, Espagne, Portugal, Belgique, Pays-Bas, Allemagne, France, Autriche, Pologne), pour les contrats indexés dessus : la formule du fournisseur (coefficient, marge, TVA) s'applique. Il faut un jeton de la plateforme de transparence d'ENTSO-E, gratuit : créez un compte sur transparency.entsoe.eu, puis demandez l'accès à l'API par e-mail à transparency@entsoe.eu (« Restful API access »).",
+    "en": "The prices of the day-ahead markets across Europe (Italy and its zones, Spain, Portugal, Belgium, the Netherlands, Germany, France, Austria, Poland), for the contracts indexed on them: the supplier's formula (factor, markup, VAT) applies. It needs a token of ENTSO-E's transparency platform, free: create an account on transparency.entsoe.eu, then ask for access to the API by email to transparency@entsoe.eu (\"Restful API access\").",
+    "es": "Los precios de los mercados diarios de toda Europa (Italia y sus zonas, España, Portugal, Bélgica, Países Bajos, Alemania, Francia, Austria, Polonia), para los contratos indexados: se aplica la fórmula del proveedor (coeficiente, margen, IVA). Hace falta un token de la plataforma de transparencia de ENTSO-E, gratuito: cree una cuenta en transparency.entsoe.eu y pida el acceso a la API por correo a transparency@entsoe.eu («Restful API access»)."
+  },
+  "roles": ["account", "service"],
+  "requires": {"api": "^1.0"},
+  "provides": {"services": ["tariff.offers@1.0"]},
+  "config": [{"name": "token", "type": "password", "label": {"fr": "Jeton de sécurité", "en": "Security token", "es": "Token de seguridad"}}],
+  "permissions": {"network": {"lan": false, "hosts": ["web-api.tp.entsoe.eu"]}}
+}

@@ -1,0 +1,69 @@
+{
+  "service": "tariff.offers",
+  "version": 1,
+  "revision": 0,
+  "label": { "fr": "Offres d'électricité", "en": "Electricity offers", "es": "Ofertas de electricidad" },
+  "each": true,
+  "queries": [
+    {
+      "name": "offers",
+      "label": { "fr": "Offres", "en": "Offers", "es": "Ofertas" },
+      "list": true,
+      "result": [
+        { "name": "id", "type": "string", "label": { "fr": "Identifiant", "en": "Id", "es": "Identificador" } },
+        { "name": "name", "type": "json", "label": { "fr": "Nom (fr, en, es)", "en": "Name (fr, en, es)", "es": "Nombre (fr, en, es)" } },
+        { "name": "supplier", "type": "string", "label": { "fr": "Fournisseur", "en": "Supplier", "es": "Proveedor" } },
+        { "name": "countries", "type": "json", "label": { "fr": "Pays (ISO 3166-1)", "en": "Countries (ISO 3166-1)", "es": "Países (ISO 3166-1)" } },
+        { "name": "dynamic", "type": "bool", "label": { "fr": "Prix qui changent chaque jour", "en": "Prices that change every day", "es": "Precios que cambian cada día" } },
+        { "name": "power", "type": "bool", "optional": true, "label": { "fr": "Selon la puissance souscrite", "en": "By the subscribed power", "es": "Según la potencia contratada" } },
+        { "name": "offpeak", "type": "bool", "optional": true, "label": { "fr": "Heures creuses du logement", "en": "Off-peak hours of the home", "es": "Horas valle de la vivienda" } },
+        { "name": "params", "type": "json", "optional": true, "label": { "fr": "Réglages de l'offre", "en": "Settings of the offer", "es": "Ajustes de la oferta" } }
+      ]
+    },
+    {
+      "name": "tariffs",
+      "label": { "fr": "Grilles de prix", "en": "Price grids", "es": "Tablas de precios" },
+      "params": [
+        { "name": "offer", "type": "string", "label": { "fr": "Offre", "en": "Offer", "es": "Oferta" } },
+        { "name": "power_kva", "type": "number", "optional": true, "label": { "fr": "Puissance souscrite (kVA)", "en": "Subscribed power (kVA)", "es": "Potencia contratada (kVA)" } },
+        { "name": "offpeak", "type": "json", "optional": true, "label": { "fr": "Heures creuses", "en": "Off-peak hours", "es": "Horas valle" } },
+        { "name": "params", "type": "json", "optional": true, "label": { "fr": "Réglages de l'offre", "en": "Settings of the offer", "es": "Ajustes de la oferta" } }
+      ],
+      "list": true,
+      "result": [
+        { "name": "from", "type": "string", "label": { "fr": "À partir du (AAAA-MM-JJ)", "en": "From (YYYY-MM-DD)", "es": "Desde (AAAA-MM-DD)" } },
+        { "name": "tariff", "type": "json", "label": { "fr": "Grille", "en": "Grid", "es": "Tabla" } }
+      ]
+    },
+    {
+      "name": "prices",
+      "label": { "fr": "Prix du kWh", "en": "Price of the kWh", "es": "Precio del kWh" },
+      "params": [
+        { "name": "offer", "type": "string", "label": { "fr": "Offre", "en": "Offer", "es": "Oferta" } },
+        { "name": "from", "type": "string", "label": { "fr": "Du (AAAA-MM-JJ)", "en": "From (YYYY-MM-DD)", "es": "Desde (AAAA-MM-DD)" } },
+        { "name": "until", "type": "string", "label": { "fr": "Au (AAAA-MM-JJ, inclus)", "en": "Until (YYYY-MM-DD, included)", "es": "Hasta (AAAA-MM-DD, incluido)" } },
+        { "name": "currency", "type": "string", "label": { "fr": "Devise (ISO 4217)", "en": "Currency (ISO 4217)", "es": "Moneda (ISO 4217)" } },
+        { "name": "params", "type": "json", "optional": true, "label": { "fr": "Réglages de l'offre", "en": "Settings of the offer", "es": "Ajustes de la oferta" } }
+      ],
+      "list": true,
+      "result": [
+        { "name": "start", "type": "string", "label": { "fr": "Début (RFC 3339)", "en": "Start (RFC 3339)", "es": "Inicio (RFC 3339)" } },
+        { "name": "end", "type": "string", "label": { "fr": "Fin (RFC 3339)", "en": "End (RFC 3339)", "es": "Fin (RFC 3339)" } },
+        { "name": "price", "type": "number", "label": { "fr": "Prix du kWh, TTC", "en": "Price of the kWh, taxes included", "es": "Precio del kWh, impuestos incluidos" } },
+        { "name": "name", "type": "string", "optional": true, "label": { "fr": "Nom de la plage", "en": "Name of the slot", "es": "Nombre del tramo" } }
+      ]
+    },
+    {
+      "name": "subscription",
+      "label": { "fr": "Abonnement", "en": "Subscription", "es": "Término fijo" },
+      "params": [
+        { "name": "offer", "type": "string", "label": { "fr": "Offre", "en": "Offer", "es": "Oferta" } },
+        { "name": "currency", "type": "string", "label": { "fr": "Devise (ISO 4217)", "en": "Currency (ISO 4217)", "es": "Moneda (ISO 4217)" } },
+        { "name": "params", "type": "json", "optional": true, "label": { "fr": "Réglages de l'offre", "en": "Settings of the offer", "es": "Ajustes de la oferta" } }
+      ],
+      "result": [
+        { "name": "per_month", "type": "number", "label": { "fr": "Prix par mois, TTC", "en": "Price per month, taxes included", "es": "Precio al mes, impuestos incluidos" } }
+      ]
+    }
+  ]
+}

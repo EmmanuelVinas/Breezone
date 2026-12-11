@@ -223,8 +223,8 @@ avec un identifiant stable. Les routes des zones restent celles qui les pilotent
 | POST 🔒 | `/api/devices/{id}/actions` | `{trait, action, params}` : action d'un trait de l'appareil, quelle que soit sa source (`climate.zone` / `set` pour une zone Airzone, avec les droits de l'installation ; `switch.relay` / `set` pour un relais Shelly, réservé aux administrateurs pour l'instant). Paramètre inconnu → `422 unsupported` ; manquant ou mal typé → `400` → appareil à jour |
 | GET 🔒 | `/api/devices/{id}/history?hours=24&points=96` ou `?from=&until=&bucket=` | `{bucket, series:{field:[[ts, value]]}}` : chaque nombre de l'état d'un appareil d'une source (puissance, énergie, relais en 0/1…), moyenne par intervalle (dernière valeur pour un compteur `energy_in` / `energy_out`). Avec `from` et `until` (horodatages), sur cette période, par exemple un jour local, et `bucket` secondes par point. Un point est enregistré toutes les 5 min (`BREEZONE_HISTORY_INTERVAL_SECS`) : moyenne des lectures depuis le point précédent |
 | GET 🔒 | `/api/devices/{id}/picture` | Image du dernier événement d'une caméra (`camera@1`), déchiffrée : `image/jpeg` ou `image/png` ; `409` sans image (ou chiffrée sans code de vérification) |
-| POST 🔒 | `/api/devices/{id}/live` | Ouvre (ou rejoint) le direct d'une caméra qui a une URL de flux (`camera@1`, `live: true`), avec les droits de l'appareil ; attend ses premières secondes (15 s au plus) : `{url: "/live/{token}/index.m3u8", codec, width, height}` (`codec` en RFC 6381). `409` sans URL de flux, `502` avec `code` : `unreachable`, `refused`, `no_video`, `codec` |
-| GET | `/live/{token}/{index.m3u8 \| init.mp4 \| N.m4s}` | Le direct en HLS (segments MP4 fragmentés, sans transcodage), lu par son jeton sans session. Un seul flux RTSP par caméra, partagé par les spectateurs, fermé une minute après la dernière requête ; le jeton ne vaut que tant que le flux est ouvert (`404` ensuite) |
+| POST 🔒 | `/api/devices/{id}/live` | Ouvre (ou rejoint) le direct d'une caméra (`camera@1`, `live: true`), avec les droits de l'appareil : l'URL de flux de sa source (caméra générique), sinon celle que son module donne à ce moment (`live_stream` : Netatmo, EZVIZ, UniFi Protect) ; attend ses premières secondes (15 s au plus) : `{url: "/live/{token}/index.m3u8", codec, width, height}` (`codec` en RFC 6381 ; `width` et `height` à 0 quand une caméra relayée ne les dit pas). `409` sans flux, `502` avec `code` : `unreachable` (aussi quand le module dit que la caméra ne peut pas filmer maintenant), `refused`, `no_video`, `codec` |
+| GET | `/live/{token}/{index.m3u8 \| init.mp4 \| N.m4s \| rN.ext}` | Le direct en HLS (segments MP4 fragmentés, sans transcodage), lu par son jeton sans session. Un seul flux RTSP par caméra, partagé par les spectateurs, fermé une minute après la dernière requête ; le jeton ne vaut que tant que le flux est ouvert (`404` ensuite). Une caméra qui donne une liste de lecture HLS (Netatmo) est relayée : sa meilleure variante, ses segments sous des noms du serveur (`rN.ts`), l'adresse de la caméra jamais donnée au navigateur ; seuls les fichiers de la même origine que la liste sont lus (`502` si la caméra ne répond plus) |
 | GET 🔒 | `/api/devices/{id}/forecast` | Courbes prévues par l'appareil (le `forecast` de ses traits, ex. `solar.forecast@1` → `power` en W) : `{series: {power: [[ts, valeur]…]}}`, aujourd'hui et demain ; `409` si l'appareil ne prévoit rien |
 
 ### Énergie
@@ -388,8 +388,13 @@ la Trydan, ni la clé Hoymiles n'y répondent.
 Le scanner interroge chaque adresse pour toutes les marques à la fois (128 adresses en parallèle,
 environ 3 s pour un /24) : port 3000 pour Airzone, `GET /shelly` sur le port 80 pour Shelly, `GET /RealTimeData` sur le port 80 pour la Trydan, `AppInfoData` sur le port 10081 pour une clé Hoymiles.
 
-Pilote `shelly` (Plus, Pro, Gen3, Gen4 par l'API RPC locale ; première génération par son API HTTP) : `config: {host, device_id?}`. Avec
-`device_id` (fourni par le scanner), un autre appareil qui répondrait à cette adresse est refusé.
+Pilote `shelly` (Plus, Pro, Gen3, Gen4 par l'API RPC locale ; première génération par son API HTTP) : `config: {host, device_id?, pilot_wire?}`. Avec
+`device_id` (fourni par le scanner), un autre appareil qui répondrait à cette adresse est refusé. Avec
+`pilot_wire` (2e génération et suivantes), les relais câblés avec des diodes sur le fil pilote de radiateurs
+deviennent des radiateurs `climate.heater@1` (référence `pilot_wire:N`) : les relais 1 et 2 forment le
+premier, 3 et 4 le suivant ; le premier relais d'une paire laisse passer l'alternance négative (`frost`),
+le second la positive (`off`), les deux le signal entier (`eco`), aucun `comfort`. Un relais seul donne
+`comfort` et `frost`. Au changement, le relais qui s'ouvre passe en premier.
 Les modèles sont reconnus par leur application (`Shelly Pro 3EM`, en triphasé ou en monophasé à
 3 voies, `Shelly Plus Plug S`…). La 1re génération est reconnue par le `type` de `/shelly` : `relay:N`
 (`/relay/N`, avec la puissance et l'énergie de `meters[N]`), `roller:N` (Shelly 2 / 2.5 en mode volet,
@@ -469,6 +474,14 @@ joints sur le port TCP 58867 (protocoles `1.0` et `L01`). Un appareil par robot,
 `duid` (`vacuum@1` : `status` (`cleaning`, `returning`, `docked`, `paused`, `idle`, `error`),
 `battery`, `fan_speed`, `fan_speeds`, `error`, `error_code`, `area` (m²), `duration` (min) ; actions
 `start`, `pause`, `stop`, `dock`, `locate`, `set {fan_speed}`). Lecture toutes les 15 s.
+
+**Heatzy** (`heatzy`, compte et pilote) : les boîtiers fil pilote (Pilote, Pilote Pro) et radiateurs
+(Glow, Onyx, Shine, Bloom) de l'appli Heatzy, par le cloud Gizwits (`euapi.gizwits.com`) : Heatzy n'a
+pas d'interface locale. Compte `{email, password}` ; le jeton (une semaine) est gardé et refait seul à son
+expiration. Un appareil `climate.heater@1` par boîtier, référence son `did` : `mode` (`comfort`, `eco`,
+`frost`, `off`, et `comfort_1`, `comfort_2` pour ceux qui mesurent la pièce ; `schedule` quand le boîtier
+suit son planning), `modes`, `room_temp`. Le premier Pilote reçoit une trame (`raw`), les autres le nom
+du mode. Lecture toutes les minutes.
 
 **Ecovacs** (`ecovacs`, compte et pilote) : les aspirateurs Deebot de l'appli Ecovacs Home, par le
 cloud d'Ecovacs (les robots n'ont pas d'interface locale). Le compte se connecte comme l'appli ;
@@ -921,8 +934,8 @@ planning) ; la station météo et le Home Coach (`environment.sensor@1`, bruit, 
 été vu par les événements) et les détecteurs d'ouverture (`sensor.contact@1`) ; l'éclairage de la caméra extérieure (`light@1`, éteint : de nouveau
 sur détection) ; les détecteurs de fumée (`sensor.smoke@1`) et de CO (`generic.sensor@1`, `code` `yes` / `no`), d'après
 leurs événements, gardés d'une lecture à l'autre ; les radiateurs à fil pilote Legrand d'une pièce
-(`generic.select@1`, référence `{maison}/room:{pièce}/pilot_wire` : Planning, Confort, Confort -1 °C, Confort -2 °C,
-Éco, Hors-gel, Arrêt). Les pièces de l'appli Netatmo
+(`climate.heater@1`, référence `{maison}/room:{pièce}/pilot_wire`, modes `schedule`, `comfort`, `comfort_1`,
+`comfort_2`, `eco`, `frost`, `off`, et la température de la pièce). Les pièces de l'appli Netatmo
 sont proposées (`rooms`). Chaque famille demande ses droits dans le « Token generator » ; un droit non coché
 laisse seulement ses appareils de côté. Un appareil qu'une source locale a déjà (même nom, même famille :
 volet, marche-arrêt…) n'est pas ajouté une seconde fois : il reste celui de la source locale, et

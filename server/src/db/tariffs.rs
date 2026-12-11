@@ -12,6 +12,8 @@ struct ContractRow {
     power_kva: Option<f64>,
     currency: String,
     offpeak: Option<String>,
+    module: Option<String>,
+    params: Option<String>,
 }
 
 impl ContractRow {
@@ -23,13 +25,15 @@ impl ContractRow {
             power_kva: self.power_kva,
             currency: self.currency,
             offpeak: self.offpeak.and_then(|o| serde_json::from_str(&o).ok()).unwrap_or_default(),
+            module: self.module,
+            params: self.params.and_then(|p| serde_json::from_str(&p).ok()).unwrap_or_default(),
         }
     }
 }
 
 macro_rules! contract_query {
     ($rest:literal) => {
-        concat!("SELECT installation_id, country, supplier, offer, power_kva, currency, offpeak FROM electricity_contracts", $rest)
+        concat!("SELECT installation_id, country, supplier, offer, power_kva, currency, offpeak, module, params FROM electricity_contracts", $rest)
     };
 }
 
@@ -46,9 +50,10 @@ pub async fn contracts(db: &Db) -> sqlx::Result<Vec<(i64, Contract)>> {
 
 pub async fn set_contract(db: &Db, installation_id: i64, c: &Contract) -> sqlx::Result<()> {
     sqlx::query(
-        "INSERT INTO electricity_contracts (installation_id, country, supplier, offer, power_kva, currency, offpeak, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) \
+        "INSERT INTO electricity_contracts (installation_id, country, supplier, offer, power_kva, currency, offpeak, module, params, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) \
          ON CONFLICT (installation_id) DO UPDATE SET country = excluded.country, supplier = excluded.supplier, offer = excluded.offer, \
-         power_kva = excluded.power_kva, currency = excluded.currency, offpeak = excluded.offpeak, updated_at = excluded.updated_at",
+         power_kva = excluded.power_kva, currency = excluded.currency, offpeak = excluded.offpeak, module = excluded.module, params = excluded.params, \
+         updated_at = excluded.updated_at",
     )
     .bind(installation_id)
     .bind(&c.country)
@@ -57,6 +62,8 @@ pub async fn set_contract(db: &Db, installation_id: i64, c: &Contract) -> sqlx::
     .bind(c.power_kva)
     .bind(&c.currency)
     .bind((!c.offpeak.is_empty()).then(|| serde_json::to_string(&c.offpeak).unwrap_or_default()))
+    .bind(&c.module)
+    .bind((!c.params.is_empty()).then(|| serde_json::to_string(&c.params).unwrap_or_default()))
     .bind(now())
     .execute(db)
     .await?;
@@ -93,10 +100,11 @@ pub async fn delete_tariff(db: &Db, installation_id: i64, valid_from: &str) -> s
 }
 
 /// The prices of an installation replaced by these (`valid_from`, JSON), at once: those of an
-/// offer read from the CRE.
-pub async fn replace_tariffs(db: &Db, installation_id: i64, tariffs: &[(String, String)]) -> sqlx::Result<()> {
+/// offer read from a module. `since`: only those from that day on ("YYYY-MM-DD"; the prices of
+/// each day of an offer whose prices change every day), the days before kept.
+pub async fn replace_tariffs(db: &Db, installation_id: i64, since: Option<&str>, tariffs: &[(String, String)]) -> sqlx::Result<()> {
     let mut tx = db.begin().await?;
-    sqlx::query("DELETE FROM electricity_prices WHERE installation_id = ?").bind(installation_id).execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM electricity_prices WHERE installation_id = ? AND valid_from >= ?").bind(installation_id).bind(since.unwrap_or("")).execute(&mut *tx).await?;
     for (from, json) in tariffs {
         sqlx::query("INSERT INTO electricity_prices (installation_id, valid_from, tariff, updated_at) VALUES (?, ?, ?, ?)")
             .bind(installation_id)

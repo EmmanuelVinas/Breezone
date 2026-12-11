@@ -23,3 +23,12 @@ export function useTariff() {
     staleTime: 5 * 60_000,
   })
 }
+
+/** The offers of the suppliers the modules give (for the contract). */
+export function useOffers() {
+  return useQuery({
+    queryKey: ["electricity-offers"],
+    queryFn: () => api.electricityOffers(),
+    staleTime: 10 * 60_000,
+  })
+}

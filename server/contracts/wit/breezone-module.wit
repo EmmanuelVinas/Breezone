@@ -32,7 +32,9 @@
 // subscriptions (listening on a port of the server of the manifest's `permissions.network.udp_listen`:
 // what the devices of the local network announce there, each datagram after the 4 bytes of the IPv4
 // address that sent it) and `mdns://<service>` subscriptions (the instances of a service of the
-// manifest's `permissions.network.mdns` heard on the local network, each as JSON).
+// manifest's `permissions.network.mdns` heard on the local network, each as JSON). Version 1.13:
+// `extras.live-stream` (where the live video of a camera is, for a camera whose address comes from its
+// service).
 package breezone:module@1.0.0;
 
 interface types {
@@ -387,6 +389,13 @@ interface extras {
     /// bridge). `rename` in `optional-calls`, interface 1.4; from the source's configuration and
     /// secret, in an instance of its own.
     rename: func(config: json, secret: option<string>, reference: string, name: string) -> result<_, error>;
+
+    /// Where the live video of a camera is now (`live_stream` in `optional-calls`, interface 1.13), from
+    /// the source's configuration and secret, in an instance of its own. JSON: `{"url", "username"?,
+    /// "password"?}`: an RTSP stream (`rtsp://`, `rtsps://`) Breezone reads, or an HLS playlist
+    /// (`https://…m3u8`) it relays; never shown to the viewers. Its host must be one the module may
+    /// reach. An error when the camera cannot stream now (asleep, off the network).
+    live-stream: func(config: json, secret: option<string>, reference: string) -> result<json, error>;
 }
 
 /// What a module is built against.

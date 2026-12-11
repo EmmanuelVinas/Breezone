@@ -2,7 +2,7 @@
 //! a source or an account uses it.
 
 /// The version of the module interface this server is built against.
-pub const INTERFACE: &str = "1.12";
+pub const INTERFACE: &str = "1.13";
 
 /// Versions of the module interface (`contracts/wit/breezone-module.wit`) this server hosts: none
 /// while the WebAssembly host is not built in (only Airzone then, which is part of the core).
@@ -182,6 +182,9 @@ pub async fn shared_services(db: &crate::db::Db, id: &str) -> Vec<(String, bool)
     let Some(m) = manifest(id) else { return vec![] };
     let mut out = vec![];
     for contract in &m.provides.services {
+        if crate::services::by_id(contract).is_some_and(|s| s.each) {
+            continue;
+        }
         let ranked = ranked_providers(db, contract).await;
         if ranked.len() > 1 && ranked.iter().any(|p| p.id == id) {
             out.push((contract.clone(), ranked[0].id == id));

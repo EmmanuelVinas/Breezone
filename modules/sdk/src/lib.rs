@@ -121,6 +121,13 @@ pub trait Driver: Sized + 'static {
     fn rename(_config: Value, _secret: Option<Value>, _reference: &str, _name: &str) -> Result<()> {
         unsupported("rename")
     }
+    /// Where the live video of a camera is now (`live_stream` in `optional_calls`, interface 1.13:
+    /// `"requires": {"api": "^1.13"}`): `{"url", "username"?, "password"?}`, an RTSP stream or an
+    /// HLS playlist on a host the module may reach. From the source's configuration and secret, in
+    /// an instance of its own.
+    fn live_stream(_config: Value, _secret: Option<Value>, _reference: &str) -> Result<Value> {
+        unsupported("live_stream")
+    }
     /// Ends the connections it keeps, before the server stops.
     fn close(&self) {}
     /// Whether this address is hardware of this module, and its name (the network scan, by a
@@ -379,6 +386,12 @@ macro_rules! module {
                 let config = $crate::serde_json::from_str(&config).map_err(|e| $crate::Error::Invalid(e.to_string()))?;
                 let secret = secret.map(|s| $crate::serde_json::from_str(&s).unwrap_or($crate::Value::String(s)));
                 <$driver as $crate::Driver>::rename(config, secret, &reference, &name)
+            }
+
+            fn live_stream(config: String, secret: Option<String>, reference: String) -> $crate::Result<String> {
+                let config = $crate::serde_json::from_str(&config).map_err(|e| $crate::Error::Invalid(e.to_string()))?;
+                let secret = secret.map(|s| $crate::serde_json::from_str(&s).unwrap_or($crate::Value::String(s)));
+                Ok(<$driver as $crate::Driver>::live_stream(config, secret, &reference)?.to_string())
             }
         }
 

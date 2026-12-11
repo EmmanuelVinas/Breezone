@@ -15,6 +15,7 @@ const FILES: &[(&str, &str)] = &[
     ("conditions.json", include_str!("../contracts/services/conditions.json")),
     ("energy.history.json", include_str!("../contracts/services/energy.history.json")),
     ("tariff.day_color.json", include_str!("../contracts/services/tariff.day_color.json")),
+    ("tariff.offers.json", include_str!("../contracts/services/tariff.offers.json")),
     ("weather.forecast.json", include_str!("../contracts/services/weather.forecast.json")),
     ("weather.warnings.json", include_str!("../contracts/services/weather.warnings.json")),
 ];
@@ -45,6 +46,9 @@ pub struct Service {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub since: BTreeMap<String, u32>,
     pub label: Label,
+    /// Every module that gives it is asked (the offers of each supplier): none is the main one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub each: bool,
     pub queries: Vec<Query>,
 }
 

@@ -16,6 +16,10 @@
 //!   GET  /v3/userdevices/v1/resources/pagelist?groupId=-1&limit=30&offset=…&filter=… → {deviceInfos, page: {hasNext}}
 //!   GET  /v3/unifiedmsg/list?serials=…&stype=…&limit=…&date=YYYYMMDD&endTime= → {message: [{msgId, deviceSerial, time, title, subType, pic, ext}]}
 //!
+//! The live video is the camera's own RTSP stream on the local network (`CONNECTION.localIp`,
+//! `localRtspPort`), user `admin` and the verification code of the cameras as its password, as
+//! Home Assistant reads it; the battery cameras have none.
+//!
 //! EZVIZ does not push: its messages (motion, person, ring…) are read every few seconds, and a ring
 //! newer than the last one seen is a press. The picture of the last event is fetched when asked,
 //! and decrypted with the verification code of the cameras when EZVIZ encrypted it.
@@ -272,6 +276,8 @@ struct Cam {
     name: String,
     doorbell: bool,
     online: bool,
+    /// Its RTSP stream on the local network: address and port.
+    local: Option<(String, u16)>,
 }
 
 impl Cam {
@@ -291,7 +297,10 @@ fn cam_of(d: &Value) -> Option<Cam> {
     let serial = d["deviceSerial"].as_str()?.to_string();
     let name = d["name"].as_str().filter(|n| !n.trim().is_empty()).unwrap_or(&serial).to_string();
     let online = d["status"].as_i64().or_else(|| d["STATUS"]["status"].as_i64()) == Some(1);
-    Some(Cam { serial, name, doorbell, online })
+    let ip = d["CONNECTION"]["localIp"].as_str().filter(|ip| ip.parse::<std::net::Ipv4Addr>().is_ok_and(|a| a.is_private()));
+    let port = d["CONNECTION"]["localRtspPort"].as_u64().filter(|p| *p > 0 && *p < 65536).unwrap_or(554) as u16;
+    let local = ip.filter(|_| category != "BatteryCamera").map(|ip| (ip.to_string(), port));
+    Some(Cam { serial, name, doorbell, online, local })
 }
 
 /// The last event of a device, from a message.
@@ -369,6 +378,7 @@ fn kind_of_image(data: &[u8]) -> &'static str {
 fn state_of(cam: &Cam, last: Option<&Event>, now: i64) -> State {
     let mut out = Map::new();
     out.insert("online".into(), json!(cam.online));
+    out.insert("live".into(), json!(cam.online && cam.local.is_some()));
     out.insert("motion".into(), json!(last.is_some_and(|e| !e.ring && now - e.at < MOTION_FOR)));
     if let Some(e) = last {
         out.insert("last_event".into(), json!(e.label));
@@ -464,6 +474,17 @@ impl Driver for Ezviz {
 
     fn act(&self, _reference: &str, _trait_name: &str, _action: &str, _params: &State) -> Result<()> {
         Err(Error::Unsupported("nothing to drive on an EZVIZ camera yet".into()))
+    }
+
+    fn live_stream(_config: Value, _secret: Option<Value>, reference: &str) -> Result<Value> {
+        // Only a camera of this account.
+        let cam = devices()?.iter().filter_map(cam_of).find(|c| c.serial == reference).ok_or_else(|| Error::Invalid(format!("{reference} : inconnue de ce compte")))?;
+        let (ip, port) = cam.local.ok_or_else(|| Error::Unsupported(format!("{} : pas de flux sur le réseau local", cam.name)))?;
+        let code =
+            host::account("ezviz")?["image_code"].as_str().map(str::trim).filter(|c| !c.is_empty()).map(str::to_string).ok_or_else(|| {
+                Error::Invalid("le direct demande le code de vérification des caméras : saisissez-le dans le compte EZVIZ (Réglages › Comptes et services)".into())
+            })?;
+        Ok(json!({"url": format!("rtsp://{ip}:{port}/Streaming/Channels/101"), "username": "admin", "password": code}))
     }
 
     /// The picture of the last event of a device, decrypted.
@@ -613,6 +634,31 @@ mod tests {
         testing::answer_json("GET", "/v3/unifiedmsg/list", &ring(now - 5));
         cams.read().unwrap();
         assert_eq!(testing::presses(), [("BD1".to_string(), 1, "single".to_string())]);
+    }
+
+    #[test]
+    fn the_live_video_is_the_local_rtsp_stream_with_the_verification_code() {
+        testing::reset();
+        cloud();
+        testing::answer_json(
+            "GET",
+            "/v3/userdevices/v1/resources/pagelist",
+            &json!({"meta": {"code": 200}, "page": {"hasNext": false},
+                "deviceInfos": [{"deviceSerial": "C1", "name": "Salon", "deviceCategory": "IPC", "status": 1}, {"deviceSerial": "B1", "name": "Jardin", "deviceCategory": "BatteryCamera", "status": 1}],
+                "CONNECTION": {"C1": {"localIp": "192.168.1.30", "localRtspPort": 554}, "B1": {"localIp": "192.168.1.31"}}}),
+        );
+        testing::answer_json("GET", "/v3/unifiedmsg/list", &json!({"meta": {"code": 200}, "message": []}));
+        testing::account("ezviz", &json!({"account": "moi@exemple.fr", "password": "secret", "image_code": "ABCDEF"}));
+        Account::check().unwrap();
+        let cams: Ezviz = testing::open(json!({}), None);
+        let state = testing::check(&cams, MANIFEST);
+        assert_eq!((state["C1"]["live"].clone(), state["B1"]["live"].clone()), (json!(true), json!(false)), "a battery camera streams to its app only");
+        let stream = Ezviz::live_stream(json!({}), None, "C1").unwrap();
+        assert_eq!(stream, json!({"url": "rtsp://192.168.1.30:554/Streaming/Channels/101", "username": "admin", "password": "ABCDEF"}));
+        assert!(Ezviz::live_stream(json!({}), None, "B1").is_err());
+        assert!(Ezviz::live_stream(json!({}), None, "X9").is_err(), "a camera of this account only");
+        let public = cam_of(&json!({"deviceSerial": "P", "deviceCategory": "IPC", "status": 1, "CONNECTION": {"localIp": "8.8.8.8"}})).unwrap();
+        assert!(public.local.is_none(), "only an address of the local network");
     }
 
     #[test]

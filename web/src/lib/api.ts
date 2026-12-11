@@ -1152,6 +1152,24 @@ export type UiPage = {
   blocks: UiBlock[]
 }
 
+/** An offer of an electricity supplier, given by a module (`GET /api/electricity/offers`). */
+export type ElectricityOffer = {
+  module: string
+  id: string
+  name: TraitLabel
+  supplier: string
+  /** ISO 3166-1 alpha-2. */
+  countries: string[]
+  /** Prices that change every day (else grids, each from a date). */
+  dynamic: boolean
+  /** The prices depend on the subscribed power. */
+  power: boolean
+  /** The off-peak hours are those of the home. */
+  offpeak: boolean
+  /** What else the contract sets for it (a region, a markup…). */
+  params: TraitField[]
+}
+
 /** A value of the state of a trait, or a parameter of one of its actions. */
 export type TraitField = {
   name: string
@@ -2060,6 +2078,9 @@ export const api = {
       `/api/energy/day${query ? `?${query}` : ""}`
     )
   },
+  /** The offers of the suppliers the modules give. */
+  electricityOffers: () =>
+    request<ElectricityOffer[]>("GET", "/api/electricity/offers"),
   /** The electricity contract of an installation and its dated prices. */
   tariff: (installationId: number) =>
     request<TariffView>(

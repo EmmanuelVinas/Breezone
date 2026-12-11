@@ -1,0 +1,22 @@
+{
+  "id": "heatzy",
+  "version": "1.0.0-beta.1",
+  "name": {"fr": "Heatzy", "en": "Heatzy", "es": "Heatzy"},
+  "description": {
+    "fr": "Les boîtiers fil pilote et radiateurs Heatzy, par le compte de l'appli Heatzy : mode de chaque radiateur, planning, température quand il la mesure",
+    "en": "Heatzy pilot-wire boxes and heaters, through the account of the Heatzy app: the mode of each heater, its schedule, the temperature when it measures it",
+    "es": "Los módulos de hilo piloto y radiadores Heatzy, con la cuenta de la app Heatzy: el modo de cada radiador, su programa, la temperatura cuando la mide"
+  },
+  "roles": ["account", "driver"],
+  "requires": {"api": "^1.1"},
+  "provides": {"traits": ["climate.heater@1.0"]},
+  "models": ["Heatzy Pilote (1re et 2e génération)", "Heatzy Pilote Pro", "Heatzy Glow, Onyx, Shine, Bloom"],
+  "permissions": {"network": {"lan": false, "hosts": ["euapi.gizwits.com"]}},
+  "read_every_s": 60,
+  "cloud": true,
+  "optional_calls": ["diagnostic"],
+  "config": [
+    {"name": "email", "type": "string", "label": {"fr": "E-mail du compte Heatzy", "en": "Heatzy account e-mail", "es": "Correo de la cuenta Heatzy"}},
+    {"name": "password", "type": "password", "label": {"fr": "Mot de passe", "en": "Password", "es": "Contraseña"}}
+  ]
+}

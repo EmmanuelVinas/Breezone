@@ -26,6 +26,8 @@
 //!        heating of a room with a Netatmo thermostat or valves.
 //!   GET  /api/getevents?home_id=…&size=… → {body: {home: {events: [{type, time, module_id, subevents}]}}}
 //!   GET  {vpn_url}/live/snapshot_720.jpg: what a camera sees now.
+//!   {vpn_url}/live/files/high/index.m3u8: its live video in HLS, for the indoor camera (NACamera)
+//!                                       and the first Presence (NOC); the newer ones speak WebRTC only.
 //!   POST /api/getmeasure (device_id, module_id, scale=30min, type=sum_energy_elec…, date_begin, date_end)
 //!        → {body: [{beg_time, step_time, value: [[Wh…], …]}]}: what the lines of an Ecometer (NLE)
 //!        used, by half hour. Their status has no power: the power shown is the mean of the last
@@ -44,17 +46,19 @@ const ECOMETER_TYPES: &str = "sum_energy_elec,sum_energy_elec$0,sum_energy_elec$
 const MOTION_FOR: i64 = 90;
 /// A manual setpoint lasts this long when the home does not say (minutes, Netatmo's default).
 const DEFAULT_DURATION_MIN: i64 = 180;
+/// The cameras whose live video is an HLS playlist at their `vpn_url`.
+const HLS_CAMERAS: &[&str] = &["NACamera", "NOC"];
 /// The modules of a room's heating.
 const HEATING: &[&str] = &["NATherm1", "NRV", "OTM", "BNS"];
-/// The orders of a room of pilot-wire radiators, as shown, with Netatmo's (setpoint mode, order).
+/// The modes of a room of pilot-wire radiators (`climate.heater`), with Netatmo's (setpoint mode, order).
 const PILOT_WIRE: &[(&str, &str, &str)] = &[
-    ("Planning", "home", ""),
-    ("Confort", "manual", "comfort"),
-    ("Confort -1 °C", "manual", "comfort_1"),
-    ("Confort -2 °C", "manual", "comfort_2"),
-    ("Éco", "manual", "away"),
-    ("Hors-gel", "hg", "frost_guard"),
-    ("Arrêt", "hg", "stand_by"),
+    ("schedule", "home", ""),
+    ("comfort", "manual", "comfort"),
+    ("comfort_1", "manual", "comfort_1"),
+    ("comfort_2", "manual", "comfort_2"),
+    ("eco", "manual", "away"),
+    ("frost", "hg", "frost_guard"),
+    ("off", "hg", "stand_by"),
 ];
 
 /// One measure of a weather module, shown as a sensor of its own.
@@ -189,7 +193,7 @@ impl Module {
             Kind::Camera { doorbell: true } => ("doorbell", vec!["camera@1"]),
             Kind::Camera { doorbell: false } => ("camera", vec!["camera@1"]),
             Kind::DoorTag => ("contact", vec!["sensor.contact@1"]),
-            Kind::PilotWire => ("pilot_wire", vec!["generic.select@1"]),
+            Kind::PilotWire => ("climate.heater", vec!["climate.heater@1"]),
             Kind::Smoke => ("smoke", vec!["sensor.smoke@1"]),
             Kind::CarbonMonoxide => ("sensor", vec!["generic.sensor@1"]),
             Kind::Floodlight => ("light", vec!["light@1"]),
@@ -298,7 +302,7 @@ fn state_of(m: &Module, s: &Value) -> Option<State> {
             let online = s["vpn_url"].as_str().is_some_and(|u| !u.is_empty()) && s["monitoring"].as_str() != Some("off");
             out.insert("online".into(), json!(online));
             out.insert("motion".into(), json!(false));
-            out.insert("live".into(), json!(false));
+            out.insert("live".into(), json!(online && HLS_CAMERAS.contains(&s["type"].as_str().unwrap_or_default())));
         }
         Kind::DoorTag => {
             let open = match s["status"].as_str() {
@@ -343,7 +347,7 @@ fn room_state(room: &Value, members: &[&Value]) -> Option<State> {
     Some(out)
 }
 
-/// The order of a room of pilot-wire radiators, as shown. `None`: the room is not reached.
+/// The mode of a room of pilot-wire radiators. `None`: the room is not reached.
 fn pilot_wire_state(room: &Value) -> Option<State> {
     if room["reachable"].as_bool() == Some(false) {
         return None;
@@ -351,13 +355,16 @@ fn pilot_wire_state(room: &Value) -> Option<State> {
     let mode = room["therm_setpoint_mode"].as_str().unwrap_or("home");
     let order = room["therm_setpoint_fp"].as_str().unwrap_or_default();
     let shown = match mode {
-        "home" | "schedule" => "Planning",
-        _ => PILOT_WIRE.iter().find(|(_, _, o)| !o.is_empty() && *o == order).map_or("Planning", |(s, ..)| *s),
+        "home" | "schedule" => "schedule",
+        _ => PILOT_WIRE.iter().find(|(_, _, o)| !o.is_empty() && *o == order).map_or("schedule", |(s, ..)| *s),
     };
-    let options: Vec<&str> = PILOT_WIRE.iter().map(|(s, ..)| *s).collect();
+    let modes: Vec<&str> = PILOT_WIRE.iter().map(|(s, ..)| *s).collect();
     let mut out = Map::new();
-    out.insert("value".into(), json!(shown));
-    out.insert("options".into(), json!(options));
+    out.insert("mode".into(), json!(shown));
+    out.insert("modes".into(), json!(modes));
+    if let Some(t) = room["therm_measured_temperature"].as_f64() {
+        out.insert("room_temp".into(), json!(t));
+    }
     Some(out)
 }
 
@@ -591,8 +598,8 @@ impl Netatmo {
 
     /// Gives an order to the pilot-wire radiators of a room, or puts them back on their schedule.
     fn set_pilot_wire(&self, m: &Module, params: &State) -> Result<()> {
-        let value = params.get("value").and_then(Value::as_str).ok_or_else(|| Error::Invalid("`value` is required".into()))?;
-        let (_, mode, order) = PILOT_WIRE.iter().find(|(s, ..)| *s == value).ok_or_else(|| Error::Invalid(format!("{value}: not an order of the pilot wire")))?;
+        let value = params.get("mode").and_then(Value::as_str).ok_or_else(|| Error::Invalid("`mode` is required".into()))?;
+        let (_, mode, order) = PILOT_WIRE.iter().find(|(s, ..)| *s == value).ok_or_else(|| Error::Invalid(format!("{value}: not a mode of the pilot wire")))?;
         let mut room = json!({"id": m.id, "therm_setpoint_mode": mode});
         if !order.is_empty() {
             room["therm_setpoint_fp"] = json!(order);
@@ -754,7 +761,7 @@ impl Driver for Netatmo {
         }
         match (trait_name, action) {
             ("climate.zone", "set") => return self.set_room(m, params),
-            ("generic.select", "set") => return self.set_pilot_wire(m, params),
+            ("climate.heater", "set") => return self.set_pilot_wire(m, params),
             ("cover.position", "set") => {
                 let p = params.get("position").and_then(Value::as_i64).ok_or_else(|| Error::Invalid("`position` is required".into()))?;
                 change.insert("target_position".into(), json!(p.clamp(0, 100)));
@@ -775,6 +782,27 @@ impl Driver for Netatmo {
         }
         let body = json!({ "home": { "id": m.home, "modules": [Value::Object(change)] } });
         call("POST", "/api/setstate", Some("application/json"), Some(body.to_string().as_bytes())).map(|_| ())
+    }
+
+    fn live_stream(_config: Value, _secret: Option<Value>, reference: &str) -> Result<Value> {
+        let (home, id) = reference.split_once('/').ok_or_else(|| Error::Invalid(format!("{reference}: not a camera")))?;
+        let n = Netatmo::open(Value::Null, None)?;
+        // Only a camera of this account.
+        let m = n
+            .modules()?
+            .into_iter()
+            .find(|m| m.reference() == reference && matches!(m.kind, Kind::Camera { .. }))
+            .ok_or_else(|| Error::Invalid(format!("{reference}: unknown camera")))?;
+        let status = n.status(home)?;
+        let s = status["modules"].as_array().into_iter().flatten().find(|x| x["id"].as_str() == Some(id)).ok_or_else(|| unreachable(format!("{}: not in the status", m.name)))?;
+        if !HLS_CAMERAS.contains(&s["type"].as_str().unwrap_or_default()) {
+            return Err(Error::Unsupported(format!("{}: live video in WebRTC only", m.name)));
+        }
+        if s["monitoring"].as_str() == Some("off") {
+            return Err(unreachable(format!("{}: monitoring is off", m.name)));
+        }
+        let url = s["vpn_url"].as_str().filter(|u| !u.is_empty()).ok_or_else(|| unreachable(format!("{}: not reached", m.name)))?;
+        Ok(json!({"url": format!("{}/live/files/high/index.m3u8", url.trim_end_matches('/'))}))
     }
 
     fn picture(&self, reference: &str) -> Result<Picture> {

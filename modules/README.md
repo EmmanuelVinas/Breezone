@@ -129,6 +129,12 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
 - A bridge whose devices come and go (a Zigbee coordinator): when a reading gives the state of a
   reference it did not describe, Breezone describes the source again, once for that reference, so
   that a device just paired shows up by itself. `modules/tasmota/` is an example.
+- A camera whose live video comes from its service or has an address of the moment lists
+  `live_stream` in `optional_calls` (interface 1.13: `"api": "^1.13"`) and implements
+  `Driver::live_stream(config, secret, reference)`: `{"url", "username"?, "password"?}`, an RTSP
+  stream Breezone reads or an HLS playlist (`https://…m3u8`) it relays, on a host the manifest lets
+  the module reach (checked by Breezone), never shown to the viewers. Its state says `live: true`
+  when it can stream. `modules/netatmo/` (HLS), `modules/unifiprotect/` and `modules/ezviz/` (RTSP).
 - Hardware that keeps the names of its devices lists `rename` in `optional_calls` (interface 1.4:
   `"api": "^1.4"`) and implements `Driver::rename(config, secret, reference, name)`: Breezone calls
   it, in an instance of its own, when a device is named in Breezone (the answer does not wait for

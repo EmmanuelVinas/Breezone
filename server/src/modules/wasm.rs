@@ -1548,6 +1548,36 @@ impl WasmModule {
         answer.map_err(from_wit)
     }
 
+    /// `extras.live-stream` on an instance of its own: where the live video of a camera is. Its host
+    /// must be one the module may reach (it is read by the server, not by the module).
+    pub async fn live_stream(&self, config: &serde_json::Value, secret: Option<&str>, reference: &str) -> Result<serde_json::Value, DriverError> {
+        let (mut store, _, instance) = self.instantiate_with(self.one_shot()).await?;
+        let missing = || DriverError::Unsupported(format!("{}: no live video", self.id));
+        let extras = instance.get_export_index(&mut store, None, EXTRAS).ok_or_else(missing)?;
+        let index = instance.get_export_index(&mut store, Some(&extras), "live-stream").ok_or_else(missing)?;
+        let func = instance
+            .get_typed_func::<(String, Option<String>, String), (Result<String, WitError>,)>(&mut store, &index)
+            .map_err(|e| DriverError::Invalid(format!("{}: stream: {e}", self.id)))?;
+        let args = (config.to_string(), secret.map(str::to_string), reference.to_string());
+        let (answer,) = tokio::time::timeout(CALL_TIMEOUT, func.call_async(&mut store, args))
+            .await
+            .map_err(|_| DriverError::Unreachable(format!("{}: no answer", self.id)))?
+            .map_err(|e| DriverError::Invalid(format!("{}: {e}", self.id)))?;
+        let stream: serde_json::Value = serde_json::from_str(&answer.map_err(from_wit)?).map_err(|e| DriverError::Invalid(format!("{}: stream: {e}", self.id)))?;
+        let url = stream["url"].as_str().and_then(|u| reqwest::Url::parse(u).ok()).ok_or_else(|| DriverError::Invalid(format!("{}: stream: no url", self.id)))?;
+        if !matches!(url.scheme(), "rtsp" | "rtsps" | "http" | "https") {
+            return Err(DriverError::Invalid(format!("{}: stream: {} is not a stream", self.id, url.scheme())));
+        }
+        // RTSP has no known default port for `Url`: the host alone is checked then.
+        let checked = if url.port_or_known_default().is_some() {
+            url.clone()
+        } else {
+            reqwest::Url::parse(&format!("http://{}", url.host_str().unwrap_or_default())).map_err(|e| DriverError::Invalid(e.to_string()))?
+        };
+        self.permissions.resolve(&checked).await.map_err(|e| DriverError::Invalid(format!("{}: stream: {e}", self.id)))?;
+        Ok(stream)
+    }
+
     /// The context of an instance of its own (a probe, a step of an appairage, a query): what its
     /// subscriptions receive goes to its inbox, for `receive`.
     fn one_shot(&self) -> Arc<SourceCtx> {
@@ -1961,6 +1991,14 @@ impl Driver for WasmSource {
             self.has("rename")?;
             let config = serde_json::from_str(&self.config).unwrap_or(serde_json::Value::Null);
             self.module.rename(&config, self.secret.as_deref(), reference, name).await
+        })
+    }
+
+    fn live_stream<'a>(&'a self, reference: &'a str) -> DriverFuture<'a, serde_json::Value> {
+        Box::pin(async move {
+            self.has("live_stream")?;
+            let config = serde_json::from_str(&self.config).unwrap_or(serde_json::Value::Null);
+            self.module.live_stream(&config, self.secret.as_deref(), reference).await
         })
     }
 

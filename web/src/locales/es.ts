@@ -3459,6 +3459,35 @@ const es: Record<string, string> = {
   Sens: "Sentido",
   "{n} ventilateur": "{n} ventilador",
   "{n} ventilateurs": "{n} ventiladores",
+  "marche et arrêt des relais ; mode des radiateurs à fil pilote":
+    "encendido y apagado de los relés; modo de los radiadores de hilo piloto",
+  "Des relais câblés sur le fil pilote de radiateurs avec des diodes deviennent des radiateurs (case « fil pilote » de la source) : les relais 1 et 2 pilotent un radiateur, le premier pour l'alternance négative (Hors-gel), le second pour la positive (Arrêt). Un relais seul donne Confort et Hors-gel.":
+    "Los relés cableados al hilo piloto de radiadores con diodos se convierten en radiadores (casilla « hilo piloto » de la fuente): los relés 1 y 2 controlan un radiador, el primero para la semionda negativa (Antihielo), el segundo para la positiva (Apagado). Un relé solo da Confort y Antihielo.",
+  "Cloud de Heatzy, avec le compte de l'appli Heatzy (Réglages › Comptes et services)":
+    "Nube de Heatzy, con la cuenta de la app Heatzy (Ajustes › Cuentas y servicios)",
+  "mode de chaque radiateur, planning, température de la pièce":
+    "modo de cada radiador, programa, temperatura de la habitación",
+  "mode (Confort, Éco, Hors-gel, Arrêt…) et retour au planning":
+    "modo (Confort, Eco, Antihielo, Apagado…) y vuelta al programa",
+  "Boîtiers Heatzy Pilote et radiateurs Glow, Onyx, Shine, Bloom déjà installés avec l'appli Heatzy. Heatzy n'a pas d'interface locale : ses boîtiers passent par son cloud.":
+    "Módulos Heatzy Pilote y radiadores Glow, Onyx, Shine, Bloom ya instalados con la app Heatzy. Heatzy no tiene interfaz local: sus módulos pasan por su nube.",
+  Italie: "Italia",
+  "Royaume-Uni": "Reino Unido",
+  Allemagne: "Alemania",
+  "Pays-Bas": "Países Bajos",
+  Autriche: "Austria",
+  Portugal: "Portugal",
+  Facultatif: "Opcional",
+  "Le module de cette offre est arrêté : choisissez-en une autre.":
+    "El módulo de esta oferta está detenido: elija otra.",
+  "Complétez les réglages de l'offre.": "Complete los ajustes de la oferta.",
+  "Le prix de chaque jour, publié la veille par {supplier} et relu chaque heure. L'abonnement et le rachat du surplus restent les vôtres.":
+    "El precio de cada día, publicado la víspera por {supplier} y releído cada hora. La suscripción y la compra del excedente siguen siendo los suyos.",
+  "Les grilles publiées pour votre puissance, relues chaque semaine : une nouvelle grille s'ajoute à sa date.":
+    "Las tarifas publicadas para su potencia, releídas cada semana: una nueva tarifa se añade en su fecha.",
+  "Aucun module ne donne d'offre pour ce pays : réglez vos prix ci-dessous, ou ajoutez le module de votre fournisseur dans Réglages › Modules.":
+    "Ningún módulo da una oferta para este país: ajuste sus precios abajo, o añada el módulo de su proveedor en Ajustes › Módulos.",
+  "Lecture des prix de l'offre…": "Leyendo los precios de la oferta…",
 }
 
 export default es

@@ -234,6 +234,21 @@ fn the_picture_of_a_camera_is_its_live_snapshot() {
 }
 
 #[test]
+fn the_live_video_of_an_indoor_camera_is_its_hls_playlist() {
+    netatmo_home(1_800_000_000);
+    let n: Netatmo = testing::open(json!({}), None);
+    n.describe().unwrap();
+    assert_eq!(n.read().unwrap().into_iter().find(|(r, _)| r == "h1/cam").unwrap().1["live"], json!(true));
+    let stream = Netatmo::live_stream(json!({}), None, "h1/cam").unwrap();
+    assert_eq!(stream, json!({"url": "https://prodvpn-eu-2.netatmo.net/restricted/10.0.0.1/abc/live/files/high/index.m3u8"}));
+    assert!(Netatmo::live_stream(json!({}), None, "h1/therm").is_err(), "not a camera");
+    assert!(Netatmo::live_stream(json!({}), None, "h9/cam").is_err());
+
+    let newer = Module::new("h", "c", "Caméra", Kind::Camera { doorbell: false });
+    assert_eq!(state_of(&newer, &json!({"type": "NPC", "monitoring": "on", "vpn_url": "https://x"})).unwrap()["live"], json!(false), "WebRTC only");
+}
+
+#[test]
 fn a_camera_switched_off_and_a_door_tag_that_does_not_know() {
     let cam = Module::new("h", "c", "Caméra", Kind::Camera { doorbell: false });
     assert_eq!(state_of(&cam, &json!({"monitoring": "off", "vpn_url": "https://x"})).unwrap()["online"], json!(false));
@@ -264,6 +279,7 @@ fn nothing_of_another_installation_is_reached() {
     assert_eq!(refs, ["h2/cam2", "h2/cam2/floodlight"]);
     second.read().unwrap();
     assert!(second.picture("h1/cam").is_err(), "the other account's camera");
+    assert!(Netatmo::live_stream(json!({}), None, "h1/cam").is_err(), "nor its live video");
     assert!(second.act("h1/room:r1", "climate.zone", "set", json!({"setpoint": 30}).as_object().unwrap()).is_err());
     assert!(!testing::requests().iter().any(|r| r.contains("h1") || r.contains("netatmo.net/restricted/10.0.0.1")));
 }
@@ -359,17 +375,17 @@ fn the_pilot_wire_radiators_of_a_room_and_the_floodlight() {
     assert!(refs.contains(&"h1/room:r1/pilot_wire") && refs.contains(&"h1/plug") && refs.contains(&"h1/noc/floodlight"), "{refs:?}");
     assert!(!refs.contains(&"h1/nlc1") && !refs.contains(&"h1/nlc2"), "a radiator's outlet is not a relay: {refs:?}");
     let room = d.devices.iter().find(|x| x.reference == "h1/room:r1/pilot_wire").unwrap();
-    assert_eq!((room.name.as_str(), room.traits.clone()), ("Bureau · radiateurs", vec!["generic.select@1".to_string()]));
+    assert_eq!((room.name.as_str(), room.traits.clone()), ("Bureau · radiateurs", vec!["climate.heater@1".to_string()]));
 
     let state = testing::check(&n, MANIFEST);
-    assert_eq!(state["h1/room:r1/pilot_wire"]["value"], json!("Éco"));
+    assert_eq!(state["h1/room:r1/pilot_wire"]["mode"], json!("eco"));
     assert_eq!(state["h1/noc/floodlight"]["on"], json!(true));
 
-    let select = |v: &str| n.act("h1/room:r1/pilot_wire", "generic.select", "set", json!({"value": v}).as_object().unwrap());
-    select("Confort").unwrap();
-    select("Hors-gel").unwrap();
-    select("Planning").unwrap();
-    assert!(select("Turbo").is_err());
+    let select = |v: &str| n.act("h1/room:r1/pilot_wire", "climate.heater", "set", json!({"mode": v}).as_object().unwrap());
+    select("comfort").unwrap();
+    select("frost").unwrap();
+    select("schedule").unwrap();
+    assert!(select("turbo").is_err());
     n.act("h1/noc/floodlight", "light", "set", json!({"on": false}).as_object().unwrap()).unwrap();
     let sent: Vec<Value> = sent.borrow().iter().map(|s| breezone_module_sdk::serde_json::from_str(s).unwrap()).collect();
     assert_eq!(sent[0]["home"]["rooms"][0], json!({"id": "r1", "therm_setpoint_mode": "manual", "therm_setpoint_fp": "comfort", "therm_setpoint_end_time": now + 120 * 60}));

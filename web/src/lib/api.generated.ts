@@ -196,13 +196,17 @@ export type Contract = {
   /** ISO 3166-1 alpha-2 ("FR"). */
   country: string | null
   supplier: string | null
-  /** "custom": prices set by hand. */
+  /** "custom": prices set by hand; else an offer of the module `module` (its prices are read from it). */
   offer: string
+  /** The module whose offer it is. */
+  module?: string
+  /** The settings of the offer, as the module asks for them (a region, a markup…). */
+  params?: Record<string, unknown>
   /** Subscribed power (kVA). */
   power_kva: number | null
   /** ISO 4217 ("EUR"). */
   currency: string
-  /** The off-peak hours of an "hc" offer read from the CRE (empty: 22:00 to 06:00). */
+  /** The off-peak hours of the home, for an offer whose grids follow them (empty: 22:00 to 06:00). */
   offpeak: OffPeak[]
 }
 

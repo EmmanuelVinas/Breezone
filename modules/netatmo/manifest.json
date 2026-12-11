@@ -11,7 +11,7 @@
     "driver"
   ],
   "requires": {
-    "api": "^1.1"
+    "api": "^1.13"
   },
   "provides": {
     "traits": [
@@ -25,7 +25,7 @@
       "camera@1.0",
       "sensor.contact@1.0",
       "sensor.smoke@1.0",
-      "generic.select@1.0"
+      "climate.heater@1.0"
     ]
   },
   "models": [
@@ -52,7 +52,8 @@
   "optional_calls": [
     "diagnostic",
     "picture",
-    "rooms"
+    "rooms",
+    "live_stream"
   ],
   "config": [
     {

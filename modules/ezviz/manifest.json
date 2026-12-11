@@ -1,6 +1,6 @@
 {
   "id": "ezviz",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "name": {
     "en": "EZVIZ (cloud)",
     "es": "EZVIZ (cloud)",
@@ -11,7 +11,7 @@
     "driver"
   ],
   "requires": {
-    "api": "^1.1"
+    "api": "^1.13"
   },
   "provides": {
     "traits": [
@@ -25,7 +25,7 @@
   ],
   "permissions": {
     "network": {
-      "lan": false,
+      "lan": true,
       "hosts": [
         "*.ezvizlife.com",
         "*.ezviz.com",
@@ -39,7 +39,8 @@
   "optional_calls": [
     "listen",
     "picture",
-    "diagnostic"
+    "diagnostic",
+    "live_stream"
   ],
   "config": [
     {

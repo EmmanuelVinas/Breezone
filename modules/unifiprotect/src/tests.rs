@@ -93,7 +93,7 @@ fn cameras_lights_and_sensors() {
         ]
     );
     let r = p.read().unwrap();
-    assert_eq!(get(&r, "cam-cam1"), json!({"online": true, "motion": false, "image_at": 1_735_689_960, "live": false}));
+    assert_eq!(get(&r, "cam-cam1"), json!({"online": true, "motion": false, "image_at": 1_735_689_960, "live": true}));
     assert_eq!(get(&r, "cam-bell")["online"], json!(false));
     assert_eq!(get(&r, "cam-bell")["buttons"], json!(1));
     assert_eq!(get(&r, "light-fl1"), json!({"motion": true}));
@@ -164,6 +164,21 @@ fn found_by_the_network_search() {
 
 /// Two homes, each with its console at the same address on its own network and its own key: a
 /// source never reads the other's cameras, nor takes its events.
+#[test]
+fn the_live_video_is_the_rtsp_stream_of_the_console() {
+    testing::reset();
+    console("10.0.0.1", "key-a", "nvr-a");
+    testing::answer_json("GET", &format!("{BASE}/cameras/cam1/rtsps-stream"), &json!({}));
+    testing::answer_json("POST", &format!("{BASE}/cameras/cam1/rtsps-stream"), &json!({"high": "rtsps://10.0.0.1:7441/Ab12Cd34?enableSrtp"}));
+    let config = json!({"host": "10.0.0.1"});
+    let stream = Protect::live_stream(config.clone(), Some(json!({"api_key": "key-a"})), "cam-cam1").unwrap();
+    assert_eq!(stream, json!({"url": "rtsp://10.0.0.1:7447/Ab12Cd34"}), "made, then read in plain RTSP");
+    assert!(testing::requests().iter().any(|r| r == &format!("POST {BASE}/cameras/cam1/rtsps-stream")));
+    assert!(Protect::live_stream(config.clone(), Some(json!({"api_key": "key-a"})), "cam-other").is_err(), "a camera of this console only");
+    assert!(Protect::live_stream(config.clone(), Some(json!({"api_key": "key-a"})), "light-fl1").is_err());
+    assert!(Protect::live_stream(config, Some(json!({"api_key": "key-b"})), "cam-cam1").is_err(), "another key opens nothing");
+}
+
 #[test]
 fn nothing_leaks_between_two_installations() {
     testing::reset();

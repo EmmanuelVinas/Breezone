@@ -3426,6 +3426,35 @@ const en: Record<string, string> = {
   Sens: "Direction",
   "{n} ventilateur": "{n} fan",
   "{n} ventilateurs": "{n} fans",
+  "marche et arrêt des relais ; mode des radiateurs à fil pilote":
+    "on and off of the relays; mode of the pilot-wire heaters",
+  "Des relais câblés sur le fil pilote de radiateurs avec des diodes deviennent des radiateurs (case « fil pilote » de la source) : les relais 1 et 2 pilotent un radiateur, le premier pour l'alternance négative (Hors-gel), le second pour la positive (Arrêt). Un relais seul donne Confort et Hors-gel.":
+    "Relays wired to the pilot wire of heaters through diodes become heaters (« pilot wire » box of the source): relays 1 and 2 drive one heater, the first for the negative half-wave (Frost guard), the second for the positive one (Off). A lone relay gives Comfort and Frost guard.",
+  "Cloud de Heatzy, avec le compte de l'appli Heatzy (Réglages › Comptes et services)":
+    "Heatzy cloud, with the account of the Heatzy app (Settings › Accounts and services)",
+  "mode de chaque radiateur, planning, température de la pièce":
+    "mode of each heater, schedule, room temperature",
+  "mode (Confort, Éco, Hors-gel, Arrêt…) et retour au planning":
+    "mode (Comfort, Eco, Frost guard, Off…) and back to the schedule",
+  "Boîtiers Heatzy Pilote et radiateurs Glow, Onyx, Shine, Bloom déjà installés avec l'appli Heatzy. Heatzy n'a pas d'interface locale : ses boîtiers passent par son cloud.":
+    "Heatzy Pilote boxes and Glow, Onyx, Shine, Bloom heaters already set up with the Heatzy app. Heatzy has no local interface: its boxes go through its cloud.",
+  Italie: "Italy",
+  "Royaume-Uni": "United Kingdom",
+  Allemagne: "Germany",
+  "Pays-Bas": "Netherlands",
+  Autriche: "Austria",
+  Portugal: "Portugal",
+  Facultatif: "Optional",
+  "Le module de cette offre est arrêté : choisissez-en une autre.":
+    "The module of this offer is stopped: choose another one.",
+  "Complétez les réglages de l'offre.": "Complete the settings of the offer.",
+  "Le prix de chaque jour, publié la veille par {supplier} et relu chaque heure. L'abonnement et le rachat du surplus restent les vôtres.":
+    "The price of each day, published the day before by {supplier} and read again every hour. The subscription and the surplus buy-back stay yours.",
+  "Les grilles publiées pour votre puissance, relues chaque semaine : une nouvelle grille s'ajoute à sa date.":
+    "The price lists published for your power, read again every week: a new list is added at its date.",
+  "Aucun module ne donne d'offre pour ce pays : réglez vos prix ci-dessous, ou ajoutez le module de votre fournisseur dans Réglages › Modules.":
+    "No module gives an offer for this country: set your prices below, or add your supplier's module in Settings › Modules.",
+  "Lecture des prix de l'offre…": "Reading the prices of the offer…",
 }
 
 export default en

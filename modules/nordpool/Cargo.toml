@@ -1,0 +1,12 @@
+[package]
+name = "breezone-module-nordpool"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "Nord Pool: the prices of the market of the day ahead, for the contracts indexed on it"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
