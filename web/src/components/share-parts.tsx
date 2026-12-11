@@ -73,7 +73,7 @@ export const PARTS: {
   { id: "lights", label: t("Lumières"), icon: Lightbulb, types: ["light"] },
   {
     id: "shutters",
-    label: t("Volets"),
+    label: t("Ouvertures"),
     icon: Blinds,
     types: ["shutter", "window", "door"],
   },

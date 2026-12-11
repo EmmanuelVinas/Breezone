@@ -32,6 +32,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.vector.ImageVector
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -158,9 +164,40 @@ private fun coverKind(d: DeviceView): String = stringResource(
     when (d.kind) {
         "window" -> Res.string.shutter_kind_window
         "door" -> Res.string.shutter_kind_door
+        "blind" -> Res.string.shutter_kind_blind
+        "curtain" -> Res.string.shutter_kind_curtain
+        "awning" -> Res.string.shutter_kind_awning
+        "pergola" -> Res.string.shutter_kind_pergola
+        "gate" -> Res.string.shutter_kind_gate
+        "garage" -> Res.string.shutter_kind_garage
         else -> Res.string.shutter_kind_shutter
     },
 )
+
+/** The sorts of openings, each with its « open all the… » buttons, in the order they are shown. */
+internal enum class CoverFamily(val open: StringResource, val close: StringResource) {
+    Shutter(Res.string.openings_open_shutter, Res.string.openings_close_shutter),
+    Blind(Res.string.openings_open_blind, Res.string.openings_close_blind),
+    Curtain(Res.string.openings_open_curtain, Res.string.openings_close_curtain),
+    Awning(Res.string.openings_open_awning, Res.string.openings_close_awning),
+    Window(Res.string.openings_open_window, Res.string.openings_close_window),
+    Door(Res.string.openings_open_door, Res.string.openings_close_door),
+    Gate(Res.string.openings_open_gate, Res.string.openings_close_gate),
+}
+
+internal fun DeviceView.coverFamily(): CoverFamily = when (kind) {
+    "blind" -> CoverFamily.Blind
+    "curtain" -> CoverFamily.Curtain
+    "awning", "pergola" -> CoverFamily.Awning
+    "window" -> CoverFamily.Window
+    "door" -> CoverFamily.Door
+    "gate", "garage" -> CoverFamily.Gate
+    else -> CoverFamily.Shutter
+}
+
+/** The openings the group buttons drive, by sort: those set apart (gates and garage doors by default) are left out. */
+internal fun coverGroups(covers: List<DeviceView>): List<Pair<CoverFamily, List<DeviceView>>> =
+    CoverFamily.entries.map { f -> f to covers.filter { !it.apart && it.coverFamily() == f } }.filter { it.second.isNotEmpty() }
 
 private fun Hub.setCover(serverId: String, d: DeviceView, position: Int) {
     val target = position.coerceIn(0, 100)
@@ -178,24 +215,64 @@ private fun Hub.stopCover(serverId: String, d: DeviceView) {
     act(serverId, d, "cover.position", "stop", JsonObject(emptyMap()), optimistic = buildJsonObject { put("moving", "stopped") })
 }
 
-/** Every shutter open or closed at once. */
+/** The openings of a sort opened or closed at once: two chips for one sort, two menus of the sorts for several. */
 @Composable
 internal fun ShuttersAllRow(serverId: String, covers: List<DeviceView>) {
     val hub = koinInject<Hub>()
-    val usable = covers.filter { it.usable }
+    val groups = coverGroups(covers)
+    if (groups.isEmpty()) return
+    fun move(list: List<DeviceView>, position: Int) = list.filter { it.usable }.forEach { hub.setCover(serverId, it, position) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val single = groups.singleOrNull()
+        if (single != null) {
+            val (family, list) = single
+            val enabled = list.any { it.usable }
+            AssistChip(
+                onClick = { move(list, 100) },
+                enabled = enabled,
+                label = { Text(stringResource(family.open), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(FzIcons.ChevronUp, null, Modifier.size(16.dp)) },
+            )
+            AssistChip(
+                onClick = { move(list, 0) },
+                enabled = enabled,
+                label = { Text(stringResource(family.close), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(FzIcons.ChevronDown, null, Modifier.size(16.dp)) },
+            )
+        } else {
+            GroupMenu(Res.string.openings_open_menu, FzIcons.ChevronUp, groups, { it.open }) { move(it, 100) }
+            GroupMenu(Res.string.openings_close_menu, FzIcons.ChevronDown, groups, { it.close }) { move(it, 0) }
+        }
+    }
+}
+
+@Composable
+private fun GroupMenu(
+    label: StringResource,
+    icon: ImageVector,
+    groups: List<Pair<CoverFamily, List<DeviceView>>>,
+    words: (CoverFamily) -> StringResource,
+    onPick: (List<DeviceView>) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
         AssistChip(
-            onClick = { usable.forEach { hub.setCover(serverId, it, 100) } },
-            enabled = usable.isNotEmpty(),
-            label = { Text(stringResource(Res.string.shutters_open_all)) },
-            leadingIcon = { Icon(FzIcons.ChevronUp, null, Modifier.size(16.dp)) },
+            onClick = { expanded = true },
+            label = { Text(stringResource(label)) },
+            leadingIcon = { Icon(icon, null, Modifier.size(16.dp)) },
         )
-        AssistChip(
-            onClick = { usable.forEach { hub.setCover(serverId, it, 0) } },
-            enabled = usable.isNotEmpty(),
-            label = { Text(stringResource(Res.string.shutters_close_all)) },
-            leadingIcon = { Icon(FzIcons.ChevronDown, null, Modifier.size(16.dp)) },
-        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            groups.forEach { (family, list) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(words(family))) },
+                    onClick = {
+                        expanded = false
+                        onPick(list)
+                    },
+                    enabled = list.any { it.usable },
+                )
+            }
+        }
     }
 }
 
@@ -285,6 +362,8 @@ fun ShutterScreen(serverId: String, deviceId: Long, onBack: () -> Unit) {
     val moving = d?.let { hub.coverView(serverId, it).moving() } == true
     LaunchedEffect(serverId, moving) { hub.followDevices(serverId, everyMs = if (moving) 1_500 else 5_000) }
     val room = data.rooms.firstOrNull { it.id == d?.roomId }
+    val admin = hub.server(serverId)?.user?.isAdmin == true
+    val scope = rememberCoroutineScope()
     Scaffold(topBar = {
         FzTopBar(d?.name ?: stringResource(Res.string.house_shutters), listOfNotNull(room?.name, d?.let { coverKind(it) }).joinToString(" · "), onBack) {
             CommandIndicator(status["$serverId/$deviceId"], Modifier.padding(end = 16.dp))
@@ -327,6 +406,15 @@ fun ShutterScreen(serverId: String, deviceId: Long, onBack: () -> Unit) {
                             OutlinedButton(onClick = { hub.setCover(serverId, d, 0) }, enabled = d.usable, modifier = Modifier.weight(1f), shape = Fz.shapes.button, contentPadding = PaddingValues(horizontal = 8.dp)) {
                                 Icon(FzIcons.ChevronDown, null, Modifier.size(18.dp))
                                 Text(stringResource(Res.string.shutter_down), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                if (admin) {
+                    item(key = "settings", contentType = "settings") {
+                        SectionCard {
+                            SettingSwitch(FzIcons.Lock, stringResource(Res.string.opening_apart), stringResource(Res.string.opening_apart_hint), d.apart) { v ->
+                                scope.launch { hub.updateDevice(serverId, d.id, buildJsonObject { put("apart", v) }) }
                             }
                         }
                     }

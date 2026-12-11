@@ -111,6 +111,9 @@ async fn a_plug_kept_on_stays_on_through_scenes_and_its_settings_stay_with_who_m
     }
     let (s, _) = admin.call(Method::PUT, &format!("/api/devices/{meter}"), Some(json!({"keep_on": true}))).await;
     assert_eq!(s, StatusCode::BAD_REQUEST, "a meter is not switched");
+    let (s, _) = admin.call(Method::PUT, &path, Some(json!({"apart": true}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "only an opening is set apart");
+    assert_eq!(read(&admin, plug).await["apart"], json!(false));
 
     // A scene switching it off leaves it on; a hand on its switch still turns it off.
     let off = json!({"trait": "switch.relay", "action": "set", "params": {"on": false}});

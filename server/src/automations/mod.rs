@@ -868,6 +868,7 @@ impl Context {
             .iter()
             .filter(|d| {
                 d.installation_id.is_none()
+                    && !d.apart
                     && devices::type_of(&d.kind, &d.traits) == device_type
                     && room_id.is_none_or(|r| d.room_id == Some(r))
                     && d.traits.iter().any(|t| t.split_once('@').is_some_and(|(n, _)| n == trait_name))
@@ -1144,6 +1145,7 @@ mod tests {
             can_control: true,
             usage: None,
             keep_on: false,
+            apart: false,
             auto_off: None,
             favorite: false,
             reference: json!({"system_id": 1, "zone_id": id}),
@@ -1169,6 +1171,39 @@ mod tests {
             state: json!({"status": status, "boost": false}),
             ..zone(id, "Borne", 0.0)
         }
+    }
+
+    fn opening(id: i64, kind: &str, apart: Option<bool>) -> DeviceView {
+        DeviceView {
+            kind: kind.into(),
+            traits: vec!["cover.position@1".into()],
+            source: "overkiz".into(),
+            source_id: Some(4),
+            installation_id: None,
+            reference: json!(format!("io/{id}")),
+            apart: devices::apart(kind, apart),
+            state: json!({"position": 0}),
+            ..zone(id, "Ouverture", 0.0)
+        }
+    }
+
+    #[test]
+    fn a_gate_or_a_garage_door_is_left_out_of_the_groups() {
+        let mut c = ctx(at(2026, 12, 11, 8, 0), 0.0, 20.0);
+        c.devices = vec![opening(10, "shutter", None), opening(11, "gate", None), opening(12, "garage", None), opening(13, "awning", Some(true)), opening(14, "gate", Some(false))];
+        let ids: Vec<i64> = c.members("shutter", None, "cover.position").iter().map(|d| d.id).collect();
+        assert_eq!(ids, [10, 14], "a gate told otherwise follows the group");
+        let open = Step::Group {
+            device_type: "shutter".into(),
+            room_id: None,
+            trait_name: "cover.position".into(),
+            action: "set".into(),
+            params: json!({"position": 100}).as_object().unwrap().clone(),
+        };
+        assert_eq!(c.expand(&[open]).len(), 2);
+        // Named, it is driven.
+        let named = Step::Device { device_id: 11, trait_name: "cover.position".into(), action: "set".into(), params: Map::new() };
+        assert_eq!(c.expand(&[named]).len(), 1);
     }
 
     pub(super) fn ctx(now: i64, grid: f64, salon: f64) -> Context {

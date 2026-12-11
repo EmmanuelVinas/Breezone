@@ -118,6 +118,22 @@ pub fn kind_of(d: &Value) -> Option<Kind> {
     }
 }
 
+/// The sort of an opening, as Breezone names it from the class of the box: a gate or a garage door
+/// is left out of « open all » unless told otherwise.
+pub fn sort_of(ui: &str) -> Option<&'static str> {
+    Some(match ui {
+        "RollerShutter" | "Shutter" | "SwingingShutter" => "shutter",
+        "ExteriorScreen" | "Screen" | "ExteriorVenetianBlind" | "VenetianBlind" => "blind",
+        "Curtain" => "curtain",
+        "Awning" => "awning",
+        "Pergola" => "pergola",
+        "Window" => "window",
+        "Gate" => "gate",
+        "GarageDoor" => "garage",
+        _ => return None,
+    })
+}
+
 /// `io://1234-5678-9012/4567890` → `io/4567890`; a part of a device (`…#2`) → `…/2`.
 pub fn reference_of(url: &str) -> Option<String> {
     let (scheme, rest) = url.split_once("://")?;
@@ -458,7 +474,7 @@ impl Driver for Overkiz {
         let mut list = vec![device(BOX, "gateway", &["gateway@1"], name)];
         list.extend(devices.iter().filter_map(|k| {
             let t = k.kind?.trait_name();
-            Some(device(k.reference.clone(), t, &[&format!("{t}@1")], k.name.clone()))
+            Some(device(k.reference.clone(), sort_of(&k.ui).unwrap_or(t), &[&format!("{t}@1")], k.name.clone()))
         }));
         Ok(Described {
             model: "Box Overkiz".into(),
@@ -603,7 +619,7 @@ mod tests {
         let s = testing::check(&b, MANIFEST);
         let d = b.describe().unwrap();
         let refs: Vec<(&str, &str)> = d.devices.iter().map(|x| (x.reference.as_str(), x.kind.as_str())).collect();
-        assert_eq!(refs, vec![("box", "gateway"), ("io/111", "cover.position"), ("io/222", "light"), ("io/333", "light")]);
+        assert_eq!(refs, vec![("box", "gateway"), ("io/111", "shutter"), ("io/222", "light"), ("io/333", "light")]);
         assert_eq!(d.devices[0].name, "Ambiance");
         assert_eq!((d.firmware.as_deref(), d.identity.as_deref()), (Some("2026.5.3-5"), Some("1234-5678-9012")));
         // Closed at 30 % is open at 70 %.
@@ -762,6 +778,8 @@ mod tests {
         assert_eq!(s["io/1"]["position"], 80, "deployed is open");
         assert_eq!(s["io/2"]["position"], 0);
         assert!(!s.contains_key("rts/3"), "no state to show");
+        let kinds: Vec<(String, String)> = b.describe().unwrap().devices.into_iter().map(|d| (d.reference, d.kind)).collect();
+        assert!(kinds.contains(&("io/1".into(), "awning".into())) && kinds.contains(&("io/2".into(), "gate".into())), "{kinds:?}");
         assert!(testing::requests().iter().any(|r| r == "POST https://ha101-1.overkiz.com/enduser-mobile-web/enduserAPI/config/2001-0001-1234/local/tokens"), "activated");
         assert_eq!(host::store_get(STORED_TOKEN).as_deref(), Some(&b"fait"[..]));
         // Opened again, the kept token is used: the account is not asked again.

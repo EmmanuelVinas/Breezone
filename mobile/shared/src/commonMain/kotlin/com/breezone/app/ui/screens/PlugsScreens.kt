@@ -456,7 +456,7 @@ private fun PlugSettings(d: DeviceView, save: (JsonObject) -> Unit) {
 }
 
 @Composable
-private fun SettingSwitch(icon: ImageVector, title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SettingSwitch(icon: ImageVector, title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(18.dp), tint = Fz.colors.muted)
         Spacer(Modifier.width(12.dp))

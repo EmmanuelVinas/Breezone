@@ -17,11 +17,108 @@ export const coverState = (d: DeviceView) => (d.state ?? {}) as CoverState
  * shutter without « hold position », like Legrand's). */
 export const isStoppable = (d: DeviceView) => coverState(d).stoppable !== false
 
-/** What the device is: its driver says it (a HomeKit shutter, a VELUX window…). */
+/** What the device is: its driver says it (a HomeKit shutter, a VELUX window, a Somfy gate…). */
 export function coverKind(d: DeviceView) {
-  if (d.kind === "window") return t("Fenêtre de toit")
-  if (d.kind === "door") return t("Porte")
-  return t("Volet roulant")
+  switch (d.kind) {
+    case "window":
+      return t("Fenêtre de toit")
+    case "door":
+      return t("Porte")
+    case "blind":
+      return t("Store")
+    case "curtain":
+      return t("Rideau")
+    case "awning":
+      return t("Store banne")
+    case "pergola":
+      return t("Pergola")
+    case "gate":
+      return t("Portail")
+    case "garage":
+      return t("Porte de garage")
+    default:
+      return t("Volet roulant")
+  }
+}
+
+/** The sorts of openings driven together, in the order their buttons show. */
+export const COVER_FAMILIES = [
+  "shutter",
+  "blind",
+  "curtain",
+  "awning",
+  "window",
+  "door",
+  "gate",
+] as const
+export type CoverFamily = (typeof COVER_FAMILIES)[number]
+
+export function coverFamily(d: DeviceView): CoverFamily {
+  switch (d.kind) {
+    case "blind":
+    case "curtain":
+    case "window":
+    case "door":
+      return d.kind
+    case "awning":
+    case "pergola":
+      return "awning"
+    case "gate":
+    case "garage":
+      return "gate"
+    default:
+      return "shutter"
+  }
+}
+
+/** The words of the buttons that open or close all the openings of a sort. */
+export function familyWords(f: CoverFamily) {
+  switch (f) {
+    case "blind":
+      return {
+        open: t("Ouvrir tous les stores"),
+        close: t("Fermer tous les stores"),
+      }
+    case "curtain":
+      return {
+        open: t("Ouvrir tous les rideaux"),
+        close: t("Fermer tous les rideaux"),
+      }
+    case "awning":
+      return {
+        open: t("Ouvrir tous les stores bannes"),
+        close: t("Fermer tous les stores bannes"),
+      }
+    case "window":
+      return {
+        open: t("Ouvrir toutes les fenêtres"),
+        close: t("Fermer toutes les fenêtres"),
+      }
+    case "door":
+      return {
+        open: t("Ouvrir toutes les portes"),
+        close: t("Fermer toutes les portes"),
+      }
+    case "gate":
+      return {
+        open: t("Ouvrir tous les portails"),
+        close: t("Fermer tous les portails"),
+      }
+    default:
+      return {
+        open: t("Ouvrir tous les volets"),
+        close: t("Fermer tous les volets"),
+      }
+  }
+}
+
+/** The openings driven together, by sort: those set apart (a gate, a garage door, unless told
+ * otherwise) are only driven one by one. */
+export function coverGroups(list: DeviceView[]) {
+  return COVER_FAMILIES.map((family) => ({
+    family,
+    devices: list.filter((d) => !d.apart && coverFamily(d) === family),
+  })).filter((g) => g.devices.length > 0)
 }
 
 export function coverText(s: CoverState) {
