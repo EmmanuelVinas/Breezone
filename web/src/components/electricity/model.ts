@@ -92,15 +92,6 @@ const profile = (
 const every = (id: string) => Array.from({ length: 7 }, () => id)
 
 /** The offers of a contract: EDF's regulated ones (prices of the CRE), or prices of one's own. */
-export type Offer = "base" | "hc" | "tempo" | "custom"
-
-export const OFFER_LABEL: Record<Offer, string> = {
-  base: t("Base"),
-  hc: t("Heures creuses"),
-  tempo: "Tempo",
-  custom: t("Personnalisée"),
-}
-
 /** Prices of one's own to start from: one price all day long, to change. */
 export function template(): Tariff {
   return {

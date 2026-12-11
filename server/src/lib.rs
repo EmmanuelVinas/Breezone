@@ -17,7 +17,6 @@ pub mod capabilities;
 pub mod charging;
 pub mod cloud;
 pub mod config;
-pub mod cre;
 pub mod crypto;
 pub mod dashboard;
 pub mod db;
@@ -40,6 +39,7 @@ pub mod mock_devices;
 pub mod modules;
 pub mod news;
 pub mod node_devices;
+pub mod offers;
 pub mod price;
 pub mod pulse;
 pub mod retention;
@@ -335,7 +335,7 @@ pub fn spawn_background(state: &AppState) {
         let state = state.clone();
         tokio::spawn(async move { modules::install::replace_incompatible(&state.db, &state.cfg.data_dir, &state.library).await });
     }
-    tokio::spawn(cre::run_loop(state.clone()));
+    tokio::spawn(offers::run_loop(state.clone()));
 }
 
 pub async fn run(cfg: Config) -> anyhow::Result<()> {

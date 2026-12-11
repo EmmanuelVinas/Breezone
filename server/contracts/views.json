@@ -148,10 +148,12 @@
       "fields": [
         { "name": "country", "type": "string | null", "doc": "ISO 3166-1 alpha-2 (\"FR\")." },
         { "name": "supplier", "type": "string | null" },
-        { "name": "offer", "type": "string", "doc": "\"custom\": prices set by hand." },
+        { "name": "offer", "type": "string", "doc": "\"custom\": prices set by hand; else an offer of the module `module` (its prices are read from it)." },
+        { "name": "module", "type": "string", "optional": true, "doc": "The module whose offer it is." },
+        { "name": "params", "type": "Record<string, unknown>", "optional": true, "doc": "The settings of the offer, as the module asks for them (a region, a markup…)." },
         { "name": "power_kva", "type": "number | null", "doc": "Subscribed power (kVA)." },
         { "name": "currency", "type": "string", "doc": "ISO 4217 (\"EUR\")." },
-        { "name": "offpeak", "type": "OffPeak[]", "doc": "The off-peak hours of an \"hc\" offer read from the CRE (empty: 22:00 to 06:00)." }
+        { "name": "offpeak", "type": "OffPeak[]", "doc": "The off-peak hours of the home, for an offer whose grids follow them (empty: 22:00 to 06:00)." }
       ]
     },
     "OffPeak": {

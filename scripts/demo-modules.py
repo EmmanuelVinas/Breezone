@@ -106,8 +106,8 @@ plan = {
     ("renson", "room:3"): (None, "Salle de bains", None),
     ("forecast_solar", None): ("Prévision solaire", "Jardin", None),
     ("tasmota", "power1"): ("Lampadaire", "Salon", None),
-    ("tasmota", "power2"): ("Télévision", "Salon", None),
-    ("tasmota", "energy"): ("Télévision · mesure", "Salon", None),
+    ("tasmota", "power2"): ("Prise TV", "Salon", None),
+    ("tasmota", "energy"): ("Prise TV · mesure", "Salon", None),
     ("tasmota", "sensor/BME280"): ("Capteur du salon", "Salon", None),
     ("tasmota", "zigbee/0x00124B0026B64D1E"): (None, "Chambre", None),
     ("tasmota", "zigbee/0x7CB03EBB0A0292DD"): (None, "Cuisine", None),
@@ -126,6 +126,8 @@ plan = {
     ("fronius", "grid"): ("Réseau vu par l'onduleur", "Garage", None),
     ("sonos", "RINCON_DEMO000000001400"): ("Enceinte du salon", "Salon", None),
 }
+# What a plug feeds: its icon, and its place among the lights when it is a lamp.
+usages = {("tasmota", "power2"): "media", ("shelly", "switch:0"): "heater"}
 renson_rooms = {"Salle de bains": "Salle de bains", "Cuisine": "Cuisine"}
 
 for d in call("GET", "/api/devices") or []:
@@ -153,6 +155,8 @@ for d in call("GET", "/api/devices") or []:
         body["room_id"] = rooms[room]
     if role:
         body["role"] = role
+    if (d["source"], ref) in usages:
+        body["usage"] = usages[(d["source"], ref)]
     if body:
         call("PUT", f"/api/devices/{d['id']}", body)
 print("✓ Modules de démonstration ajoutés")

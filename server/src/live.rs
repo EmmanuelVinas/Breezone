@@ -5,6 +5,10 @@
 //! shares it, and it is closed a minute after the last request of the last one. A viewer gets a
 //! token (`POST /api/devices/{id}/live`, with the rights of the device); the playlist and the
 //! segments are then read at `/live/{token}/…`, a link that works only while the stream is open.
+//!
+//! A camera whose service gives an HLS playlist (Netatmo, through its own address of the moment)
+//! is relayed instead: the server reads the playlist and the segments for the viewer, under names
+//! of its own, so that the camera's address never reaches the browser.
 
 use axum::body::Bytes;
 use retina::client::{Credentials, PlayOptions, Session, SessionOptions, SetupOptions, Transport};
@@ -103,7 +107,156 @@ impl Stream {
 #[derive(Default)]
 pub struct Live {
     streams: Mutex<HashMap<i64, Arc<Stream>>>,
+    relays: Mutex<HashMap<i64, Arc<Relay>>>,
     tokens: Mutex<HashMap<String, i64>>,
+}
+
+/// An HLS playlist of a camera, relayed.
+struct Relay {
+    /// The media playlist (a variant, when the camera gave a master playlist).
+    playlist: reqwest::Url,
+    codec: String,
+    size: (u32, u32),
+    names: Mutex<RelayNames>,
+    last_seen: AtomicI64,
+}
+
+/// The names given to the camera's files: `r{n}.{ext}` for each address, the last ones only.
+#[derive(Default)]
+struct RelayNames {
+    by_url: HashMap<String, u64>,
+    by_id: HashMap<u64, String>,
+    next: u64,
+}
+
+/// Files of a relayed camera whose names are kept (a playlist names a few).
+const RELAY_NAMES: u64 = 64;
+/// Largest file of a relayed camera.
+const RELAY_MAX: usize = 16 << 20;
+
+fn relay_client() -> &'static reqwest::Client {
+    static CLIENT: std::sync::LazyLock<reqwest::Client> =
+        std::sync::LazyLock::new(|| reqwest::Client::builder().timeout(Duration::from_secs(10)).redirect(reqwest::redirect::Policy::none()).build().unwrap_or_default());
+    &CLIENT
+}
+
+fn same_origin(a: &reqwest::Url, b: &reqwest::Url) -> bool {
+    a.scheme() == b.scheme() && a.host_str() == b.host_str() && a.port_or_known_default() == b.port_or_known_default()
+}
+
+async fn fetch(url: &reqwest::Url) -> Result<Bytes, Failure> {
+    let answer = relay_client().get(url.clone()).send().await.map_err(|e| Failure::Unreachable(e.without_url().to_string()))?;
+    match answer.status().as_u16() {
+        401 | 403 => return Err(Failure::Refused),
+        s if !(200..300).contains(&s) => return Err(Failure::Unreachable(format!("HTTP {s}"))),
+        _ => {}
+    }
+    if answer.content_length().is_some_and(|n| n as usize > RELAY_MAX) {
+        return Err(Failure::Unreachable("file too large".into()));
+    }
+    let body = answer.bytes().await.map_err(|e| Failure::Unreachable(e.without_url().to_string()))?;
+    if body.len() > RELAY_MAX {
+        return Err(Failure::Unreachable("file too large".into()));
+    }
+    Ok(body)
+}
+
+/// The value of an attribute of an HLS tag (`CODECS="avc1.4d401f,mp4a.40.2"`).
+fn attribute<'a>(line: &'a str, name: &str) -> Option<&'a str> {
+    let at = line.find(&format!("{name}="))? + name.len() + 1;
+    let rest = &line[at..];
+    match rest.strip_prefix('"') {
+        Some(quoted) => quoted.split('"').next(),
+        None => rest.split(',').next(),
+    }
+}
+
+/// A variant of a master playlist: its address, codec and size.
+type Variant = (reqwest::Url, Option<String>, (u32, u32));
+
+/// The variant to play in a master playlist (the best one); `None` for a media playlist.
+fn variant(base: &reqwest::Url, text: &str) -> Option<Variant> {
+    let mut best: Option<(u64, Variant)> = None;
+    let mut lines = text.lines().map(str::trim);
+    while let Some(line) = lines.next() {
+        let Some(tag) = line.strip_prefix("#EXT-X-STREAM-INF:") else { continue };
+        let Some(uri) = lines.by_ref().find(|l| !l.is_empty() && !l.starts_with('#')) else { break };
+        let Ok(url) = base.join(uri) else { continue };
+        let bandwidth = attribute(tag, "BANDWIDTH").and_then(|b| b.parse().ok()).unwrap_or(0);
+        let codec =
+            attribute(tag, "CODECS").and_then(|c| c.split(',').map(str::trim).find(|c| ["avc1", "avc3", "hvc1", "hev1"].iter().any(|p| c.starts_with(p))).map(str::to_string));
+        let size = attribute(tag, "RESOLUTION").and_then(|r| r.split_once('x')).and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))).unwrap_or((0, 0));
+        if best.as_ref().is_none_or(|b| bandwidth > b.0) {
+            best = Some((bandwidth, (url, codec, size)));
+        }
+    }
+    best.map(|(_, v)| v)
+}
+
+fn relay_type(name: &str) -> &'static str {
+    match name.rsplit('.').next() {
+        Some("ts") => "video/mp2t",
+        Some("aac") => "audio/aac",
+        Some("vtt") => "text/vtt",
+        _ => "video/mp4",
+    }
+}
+
+impl Relay {
+    fn touch(&self) {
+        self.last_seen.store(crate::db::now(), Ordering::Relaxed);
+    }
+
+    /// The local name of a file of the camera: the same address keeps its name.
+    fn name(&self, url: &reqwest::Url) -> String {
+        let ext = url.path().rsplit_once('.').map(|(_, e)| e).filter(|e| e.len() <= 4 && e.bytes().all(|b| b.is_ascii_alphanumeric())).unwrap_or("ts");
+        let mut n = self.names.lock().unwrap_or_else(|e| e.into_inner());
+        let id = match n.by_url.get(url.as_str()) {
+            Some(id) => *id,
+            None => {
+                let id = n.next;
+                n.next += 1;
+                n.by_url.insert(url.to_string(), id);
+                n.by_id.insert(id, url.to_string());
+                if let Some(old) = id.checked_sub(RELAY_NAMES) {
+                    if let Some(u) = n.by_id.remove(&old) {
+                        n.by_url.remove(&u);
+                    }
+                }
+                id
+            }
+        };
+        format!("r{id}.{ext}")
+    }
+
+    /// The camera's playlist with the names of the relay; its files elsewhere are left out.
+    fn rewrite(&self, text: &str) -> String {
+        let mut out = String::new();
+        for line in text.lines().map(str::trim_end) {
+            if line.is_empty() {
+                continue;
+            }
+            if let Some(tag) = line.strip_prefix("#EXT-X-MAP:") {
+                if let Some(local) = attribute(tag, "URI").and_then(|u| self.playlist.join(u).ok()).filter(|u| same_origin(u, &self.playlist)).map(|u| self.name(&u)) {
+                    out += &format!("#EXT-X-MAP:URI=\"{local}\"\n");
+                }
+                continue;
+            }
+            if line.starts_with('#') {
+                out += line;
+                out.push('\n');
+                continue;
+            }
+            match self.playlist.join(line) {
+                Ok(u) if same_origin(&u, &self.playlist) => {
+                    out += &self.name(&u);
+                    out.push('\n');
+                }
+                _ => {}
+            }
+        }
+        out
+    }
 }
 
 fn new_token() -> String {
@@ -115,8 +268,12 @@ impl Live {
         Arc::new(Live::default())
     }
 
-    /// Opens (or joins) the stream of `device`, and waits for its first segment.
+    /// Opens (or joins) the stream of `device`, and waits for its first segment. An HLS playlist
+    /// (`http(s)://`) is relayed rather than read.
     pub async fn open(&self, device: i64, source: Source) -> Result<Opened, Failure> {
+        if source.url.trim().starts_with("http://") || source.url.trim().starts_with("https://") {
+            return self.open_relay(device, &source).await;
+        }
         let stream = {
             let mut streams = self.streams.lock().unwrap_or_else(|e| e.into_inner());
             streams
@@ -163,6 +320,66 @@ impl Live {
         Ok(Opened { url: format!("/live/{token}/index.m3u8"), codec, width, height })
     }
 
+    /// Relays the HLS playlist of `device`: its best variant, checked once.
+    async fn open_relay(&self, device: i64, source: &Source) -> Result<Opened, Failure> {
+        let open = self.relays.lock().unwrap_or_else(|e| e.into_inner()).get(&device).cloned();
+        if let Some(relay) = open {
+            relay.touch();
+            return Ok(self.relay_opened(device, &relay));
+        }
+        let given = reqwest::Url::parse(source.url.trim()).map_err(|e| Failure::Unreachable(format!("URL: {e}")))?;
+        let first = fetch(&given).await?;
+        let text = String::from_utf8_lossy(&first);
+        if !text.trim_start().starts_with("#EXTM3U") {
+            return Err(Failure::Unreachable("not an HLS playlist".into()));
+        }
+        let (playlist, codec, (width, height)) = match variant(&given, &text) {
+            Some((url, codec, size)) => {
+                if !same_origin(&url, &given) {
+                    return Err(Failure::Unreachable("a variant elsewhere".into()));
+                }
+                let media = fetch(&url).await?;
+                if !String::from_utf8_lossy(&media).contains("#EXTINF") {
+                    return Err(Failure::NoVideo);
+                }
+                (url, codec, size)
+            }
+            None if text.contains("#EXTINF") => (given, None, (0, 0)),
+            None => return Err(Failure::NoVideo),
+        };
+        // Cameras that do not say their codec send H.264 (Main profile).
+        let codec = codec.unwrap_or_else(|| "avc1.4D401F".into());
+        let relay = Arc::new(Relay { playlist, codec, size: (width, height), names: Mutex::default(), last_seen: AtomicI64::new(crate::db::now()) });
+        let relay = self.relays.lock().unwrap_or_else(|e| e.into_inner()).entry(device).or_insert(relay).clone();
+        Ok(self.relay_opened(device, &relay))
+    }
+
+    fn relay_opened(&self, device: i64, relay: &Relay) -> Opened {
+        let token = new_token();
+        self.tokens.lock().unwrap_or_else(|e| e.into_inner()).insert(token.clone(), device);
+        Opened { url: format!("/live/{token}/index.m3u8"), codec: relay.codec.clone(), width: relay.size.0, height: relay.size.1 }
+    }
+
+    fn relay(&self, token: &str) -> Option<Arc<Relay>> {
+        let device = *self.tokens.lock().unwrap_or_else(|e| e.into_inner()).get(token)?;
+        let relay = self.relays.lock().unwrap_or_else(|e| e.into_inner()).get(&device).cloned()?;
+        relay.touch();
+        Some(relay)
+    }
+
+    /// A file of a relayed camera (`index.m3u8` or a name of the relay), with its media type;
+    /// `None` when the token is not one of a relay.
+    pub async fn relayed(&self, token: &str, file: &str) -> Option<Result<(&'static str, Bytes), Failure>> {
+        let relay = self.relay(token)?;
+        if file == "index.m3u8" {
+            return Some(fetch(&relay.playlist).await.map(|b| ("application/vnd.apple.mpegurl", Bytes::from(relay.rewrite(&String::from_utf8_lossy(&b))))));
+        }
+        let id: u64 = file.strip_prefix('r')?.split('.').next()?.parse().ok()?;
+        let url = relay.names.lock().unwrap_or_else(|e| e.into_inner()).by_id.get(&id).cloned()?;
+        let url = reqwest::Url::parse(&url).ok()?;
+        Some(fetch(&url).await.map(|b| (relay_type(file), b)))
+    }
+
     fn stream(&self, token: &str) -> Option<Arc<Stream>> {
         let device = *self.tokens.lock().unwrap_or_else(|e| e.into_inner()).get(token)?;
         let stream = self.streams.lock().unwrap_or_else(|e| e.into_inner()).get(&device).cloned()?;
@@ -195,12 +412,13 @@ impl Live {
                 task.abort();
             }
         }
+        self.relays.lock().unwrap_or_else(|e| e.into_inner()).remove(&device);
         self.tokens.lock().unwrap_or_else(|e| e.into_inner()).retain(|_, d| *d != device);
     }
 
     /// The streams open now (for the tests and the diagnostics).
     pub fn open_streams(&self) -> usize {
-        self.streams.lock().unwrap_or_else(|e| e.into_inner()).len()
+        self.streams.lock().unwrap_or_else(|e| e.into_inner()).len() + self.relays.lock().unwrap_or_else(|e| e.into_inner()).len()
     }
 
     /// Closes the streams nobody reads any more, and those that failed.
@@ -212,6 +430,7 @@ impl Live {
             .iter()
             .filter(|(_, s)| now - s.last_seen.load(Ordering::Relaxed) >= IDLE_SECS || s.shared.lock().unwrap_or_else(|e| e.into_inner()).failure.is_some())
             .map(|(d, _)| *d)
+            .chain(self.relays.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|(_, r)| now - r.last_seen.load(Ordering::Relaxed) >= IDLE_SECS).map(|(d, _)| *d))
             .collect();
         for device in done {
             tracing::debug!("live view of device {device} closed");
@@ -639,6 +858,67 @@ mod tests {
         live.reap(crate::db::now() + IDLE_SECS);
         assert_eq!(live.open_streams(), 0, "nobody for a minute: closed");
         assert!(live.playlist(&token).is_none(), "its token is forgotten");
+    }
+
+    /// A camera of a service, in HLS: a master playlist, its variant and its segments, and a file
+    /// of another host the relay must not reach.
+    async fn fake_hls() -> u16 {
+        use axum::routing::get;
+        let app = axum::Router::new()
+            .route("/cam/index.m3u8", get(|| async { "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=300000,RESOLUTION=640x360,CODECS=\"avc1.42e01e,mp4a.40.2\"\nlow/index.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=1500000,RESOLUTION=1280x720,CODECS=\"avc1.4d401f,mp4a.40.2\"\nhigh/index.m3u8\n" }))
+            .route(
+                "/cam/high/index.m3u8",
+                get(|| async { "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:7\n#EXTINF:2.0,\nseg7.ts\n#EXTINF:2.0,\n/cam/high/seg8.ts?k=1\n#EXTINF:2.0,\nhttp://elsewhere.example/seg9.ts\n" }),
+            )
+            .route("/cam/high/seg7.ts", get(|| async { vec![0x47u8; 188] }))
+            .route("/cam/high/seg8.ts", get(|| async { vec![0x47u8; 376] }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        port
+    }
+
+    #[tokio::test]
+    async fn an_hls_camera_is_relayed_under_names_of_its_own() {
+        let port = fake_hls().await;
+        let live = Live::new();
+        let source = Source { url: format!("http://127.0.0.1:{port}/cam/index.m3u8"), username: String::new(), password: String::new() };
+        let opened = live.open(5, source.clone()).await.expect("the playlist is relayed");
+        assert_eq!((opened.codec.as_str(), opened.width, opened.height), ("avc1.4d401f", 1280, 720), "the best variant");
+        let token = opened.url.strip_prefix("/live/").and_then(|u| u.strip_suffix("/index.m3u8")).unwrap().to_string();
+
+        let (kind, playlist) = live.relayed(&token, "index.m3u8").await.unwrap().unwrap();
+        let playlist = String::from_utf8(playlist.to_vec()).unwrap();
+        assert_eq!(kind, "application/vnd.apple.mpegurl");
+        assert!(playlist.contains("r0.ts") && playlist.contains("r1.ts") && playlist.contains("#EXT-X-MEDIA-SEQUENCE:7"), "{playlist}");
+        assert!(!playlist.contains("127.0.0.1") && !playlist.contains("seg") && !playlist.contains("elsewhere"), "the camera's addresses stay on the server: {playlist}");
+        let (kind, segment) = live.relayed(&token, "r1.ts").await.unwrap().unwrap();
+        assert_eq!((kind, segment.len()), ("video/mp2t", 376));
+        let again = live.relayed(&token, "index.m3u8").await.unwrap().unwrap().1;
+        assert_eq!(String::from_utf8(again.to_vec()).unwrap(), playlist, "the same files keep their names");
+        assert!(live.relayed(&token, "r9.ts").await.is_none(), "only the names it gave");
+
+        let second = live.open(5, source).await.unwrap();
+        assert_ne!(second.url, opened.url, "each viewer has a token of its own");
+        assert_eq!(live.open_streams(), 1, "one relay per camera");
+        assert!(live.relayed("not-a-token", "index.m3u8").await.is_none());
+        live.reap(crate::db::now() + IDLE_SECS);
+        assert_eq!(live.open_streams(), 0);
+        assert!(live.relayed(&token, "index.m3u8").await.is_none(), "its token is forgotten");
+    }
+
+    #[tokio::test]
+    async fn a_token_reads_only_its_own_camera() {
+        let port = fake_hls().await;
+        let live = Live::new();
+        let source = |path: &str| Source { url: format!("http://127.0.0.1:{port}{path}"), username: String::new(), password: String::new() };
+        let a = live.open(1, source("/cam/index.m3u8")).await.unwrap();
+        live.open(2, source("/cam/high/index.m3u8")).await.unwrap();
+        let token = a.url.strip_prefix("/live/").and_then(|u| u.strip_suffix("/index.m3u8")).unwrap().to_string();
+        live.relayed(&token, "index.m3u8").await.unwrap().unwrap();
+        assert!(live.relayed(&token, "r5.ts").await.is_none());
+        let e = live.open(3, source("/nothing.m3u8")).await.unwrap_err();
+        assert!(matches!(e, Failure::Unreachable(_)), "{e:?}");
     }
 
     #[tokio::test]

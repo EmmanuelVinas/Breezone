@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import {
   CalendarPlus,
   Euro,
+  Info,
   History,
   Plus,
   Save,
@@ -14,6 +15,7 @@ import { toast } from "sonner"
 import type {
   Contract,
   DayColor,
+  ElectricityOffer,
   OffPeak,
   DayProfile,
   PriceView,
@@ -21,12 +23,13 @@ import type {
   TariffCalendar,
   TariffView,
   TempoView,
+  TraitField,
 } from "@/lib/api"
 import { api } from "@/lib/api"
 import { useChosenInstallation } from "@/lib/selected-installation"
-import { usePrice, useTariff } from "./hooks"
+import { useOffers, usePrice, useTariff } from "./hooks"
 import { DAY_LABEL, errorText, time } from "@/lib/format"
-import { locale, t } from "@/lib/i18n"
+import { lang, locale, t } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 import { Confirm } from "@/components/confirm"
 import { Badge } from "@/components/ui/badge"
@@ -52,12 +55,10 @@ import { Switch } from "@/components/ui/switch"
 import {
   money,
   newProfileId,
-  OFFER_LABEL,
   PROFILE_COLORS,
   problem,
   template,
   today,
-  type Offer,
 } from "./model"
 import { PriceInput, ProfileEditor } from "./profile-editor"
 
@@ -66,12 +67,16 @@ const COUNTRIES: [string, string][] = [
   ["BE", t("Belgique")],
   ["CH", t("Suisse")],
   ["ES", t("Espagne")],
+  ["IT", t("Italie")],
+  ["GB", t("Royaume-Uni")],
+  ["DE", t("Allemagne")],
+  ["NL", t("Pays-Bas")],
+  ["AT", t("Autriche")],
+  ["PT", t("Portugal")],
   ["LU", t("Luxembourg")],
 ]
+const CURRENCY: Record<string, string> = { CH: "CHF", GB: "GBP" }
 const POWERS = [3, 6, 9, 12, 15, 18, 24, 30, 36]
-const OFFERS: Offer[] = ["base", "hc", "tempo", "custom"]
-/** Offers whose prices are read from the CRE (EDF's regulated tariff). */
-const REGULATED: Offer[] = ["base", "hc", "tempo"]
 const COLORS = [
   ["blue", t("Bleu")],
   ["white", t("Blanc")],
@@ -93,8 +98,16 @@ function dayText(day: string) {
   })
 }
 
-const offerOf = (c: Contract | null): Offer =>
-  OFFERS.includes(c?.offer as Offer) ? (c!.offer as Offer) : "custom"
+/** The offer of a module a contract is on (none: prices of one's own, or the module is off). */
+const offerOf = (offers: ElectricityOffer[], c: Contract) =>
+  c.offer === "custom"
+    ? undefined
+    : offers.find(
+        (o) => o.id === c.offer && (!c.module || o.module === c.module)
+      )
+
+const keyOf = (o: { module?: string | null; id: string }) =>
+  `${o.module ?? ""}/${o.id}`
 
 function Field({
   label,
@@ -410,6 +423,69 @@ export function CalendarCard({
   )
 }
 
+/** A setting of an offer, as its module describes it (a region, a markup…). */
+function OfferParam({
+  field,
+  value,
+  onChange,
+}: {
+  field: TraitField
+  value: unknown
+  onChange: (v: unknown) => void
+}) {
+  const label = field.label[lang()] + (field.unit ? ` (${field.unit})` : "")
+  const id = `offer-${field.name}`
+  if (field.type === "enum")
+    return (
+      <Field label={label}>
+        <Select
+          value={typeof value === "string" ? value : undefined}
+          onValueChange={onChange}
+        >
+          <SelectTrigger className="w-full" aria-label={label}>
+            <SelectValue placeholder={t("Choisir")} />
+          </SelectTrigger>
+          <SelectContent>
+            {(field.values ?? []).map((v) => (
+              <SelectItem key={v} value={v}>
+                {field.value_labels?.[v]?.[lang()] ?? v}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+    )
+  if (field.type === "bool")
+    return (
+      <Field label={label} htmlFor={id}>
+        <Switch
+          id={id}
+          checked={value === true}
+          onCheckedChange={(v) => onChange(v)}
+        />
+      </Field>
+    )
+  const numeric = field.type === "number" || field.type === "integer"
+  return (
+    <Field label={label} htmlFor={id}>
+      <Input
+        id={id}
+        inputMode={numeric ? "decimal" : undefined}
+        defaultValue={
+          value === undefined || value === null ? "" : String(value)
+        }
+        placeholder={field.optional ? t("Facultatif") : undefined}
+        onChange={(e) => {
+          const text = e.target.value.trim()
+          if (!numeric) return onChange(text || undefined)
+          const n = Number(text.replace(",", "."))
+          onChange(text === "" || !Number.isFinite(n) ? undefined : n)
+        }}
+      />
+    </Field>
+  )
+}
+
 /** Settings › Electricity: the contract of the home and its prices, dated. */
 export function ElectricityTab() {
   const qc = useQueryClient()
@@ -418,6 +494,7 @@ export function ElectricityTab() {
   const id = installation?.id ?? 0
   const view = useTariff()
   const price = usePrice()
+  const offers = useOffers().data ?? []
   // What is being changed: the contract, and the tariff from `from` on (null: as saved).
   const [contract, setContract] = useState<Contract | null>(null)
   const [edit, setEdit] = useState<{ from: string; tariff: Tariff } | null>(
@@ -440,11 +517,22 @@ export function ElectricityTab() {
       currency: "EUR",
       offpeak: [],
     }
-  // A regulated offer takes the prices of the CRE: only the buy-back price is one's own.
-  const regulated = REGULATED.includes(c.offer as Offer)
+  // An offer of a module takes its prices: only the buy-back price is one's own (and the
+  // subscription of an offer of daily prices).
+  const byModule = c.offer !== "custom"
+  const offer = offerOf(offers, c)
+  const country = c.country ?? "FR"
+  const available = offers.filter(
+    (o) => o.countries.includes(country) || keyOf(o) === keyOf(c)
+  )
+  const ownSubscription = !byModule || !!offer?.dynamic
   const dirty = contract !== null || edit !== null
   // No offer stands out before a contract is set.
-  const chosen = contract || saved?.contract ? offerOf(c) : null
+  const chosen =
+    contract || saved?.contract ? (byModule ? keyOf(c) : "custom") : null
+  const missing = offer?.params.find(
+    (f) => !f.optional && (c.params?.[f.name] ?? "") === ""
+  )
 
   const done = (v: TariffView) => {
     qc.setQueryData(["tariff", id], v)
@@ -455,8 +543,15 @@ export function ElectricityTab() {
   const save = useMutation({
     mutationFn: async () => {
       let v: TariffView | undefined
-      if (edit && regulated) {
-        // The buy-back price, on every grid (the CRE's are read again with it).
+      if (edit && byModule && offer?.dynamic && latest) {
+        // The days to come start from the last one.
+        v = await api.saveTariff(id, latest.valid_from, {
+          ...latest.tariff,
+          subscription: edit.tariff.subscription,
+          export_price: edit.tariff.export_price,
+        })
+      } else if (edit && byModule) {
+        // The buy-back price, on every grid (the module's are read again with it).
         for (const x of versions)
           v = await api.saveTariff(id, x.valid_from, {
             ...x.tariff,
@@ -495,24 +590,37 @@ export function ElectricityTab() {
 
   const setTariff = (tariff: Tariff) =>
     setEdit({ from: shown?.from ?? today(), tariff })
-  const chooseOffer = (offer: Offer) => {
-    if (offer === "custom") {
+  const chooseOffer = (o: ElectricityOffer | null) => {
+    if (!o) {
       // Prices of one's own, from today: those shown, to change.
-      setContract({ ...c, offer })
+      setContract({ ...c, offer: "custom", module: undefined, params: {} })
       setEdit({
         from: today(),
         tariff: latest ? structuredClone(latest.tariff) : template(),
       })
     } else {
-      setContract({ ...c, offer, supplier: c.supplier ?? "EDF" })
+      const same = keyOf(o) === keyOf(c)
+      setContract({
+        ...c,
+        offer: o.id,
+        module: o.module,
+        supplier: o.supplier,
+        params: same ? (c.params ?? {}) : {},
+      })
       setEdit(null)
     }
   }
+  const setParam = (name: string, value: unknown) =>
+    setContract({ ...c, params: { ...(c.params ?? {}), [name]: value } })
   const tariff = shown?.tariff
-  const wrong = regulated
-    ? c.power_kva
-      ? null
-      : t("Choisissez la puissance souscrite.")
+  const wrong = byModule
+    ? !offer
+      ? t("Le module de cette offre est arrêté : choisissez-en une autre.")
+      : offer.power && !c.power_kva
+        ? t("Choisissez la puissance souscrite.")
+        : missing
+          ? t("Complétez les réglages de l'offre.")
+          : null
     : tariff
       ? problem(tariff)
       : null
@@ -545,7 +653,7 @@ export function ElectricityTab() {
                   setContract({
                     ...c,
                     country,
-                    currency: country === "CH" ? "CHF" : "EUR",
+                    currency: CURRENCY[country] ?? "EUR",
                   })
                 }
               >
@@ -564,6 +672,7 @@ export function ElectricityTab() {
             <Field label={t("Fournisseur")} htmlFor="supplier">
               <Input
                 id="supplier"
+                readOnly={byModule}
                 value={c.supplier ?? ""}
                 placeholder="EDF, TotalEnergies…"
                 onChange={(e) =>
@@ -594,29 +703,62 @@ export function ElectricityTab() {
           <div className="grid gap-2">
             <Label>{t("Offre")}</Label>
             <div className="flex flex-wrap gap-2">
-              {OFFERS.map((o) => (
+              {available.map((o) => (
                 <Button
-                  key={o}
+                  key={keyOf(o)}
                   type="button"
-                  variant={chosen === o ? "default" : "outline"}
-                  aria-pressed={chosen === o}
+                  variant={chosen === keyOf(o) ? "default" : "outline"}
+                  aria-pressed={chosen === keyOf(o)}
                   onClick={() => chooseOffer(o)}
                 >
-                  {OFFER_LABEL[o]}
+                  {o.supplier} · {o.name[lang()]}
                 </Button>
               ))}
+              <Button
+                type="button"
+                variant={chosen === "custom" ? "default" : "outline"}
+                aria-pressed={chosen === "custom"}
+                onClick={() => chooseOffer(null)}
+              >
+                {t("Personnalisée")}
+              </Button>
             </div>
             <p className="text-sm text-muted-foreground">
-              {regulated
+              {!byModule
                 ? t(
-                    "Prix du tarif réglementé d'EDF publiés par la CRE (TTC), pour votre puissance, relus chaque semaine : une nouvelle grille s'ajoute à sa date."
-                  )
-                : t(
                     "Des prix à vous, réglés ci-dessous. « Personnalisée » part des prix affichés."
-                  )}
+                  )
+                : offer?.dynamic
+                  ? t(
+                      "Le prix de chaque jour, publié la veille par {supplier} et relu chaque heure. L'abonnement et le rachat du surplus restent les vôtres.",
+                      { supplier: offer.supplier }
+                    )
+                  : t(
+                      "Les grilles publiées pour votre puissance, relues chaque semaine : une nouvelle grille s'ajoute à sa date."
+                    )}
             </p>
+            {available.length === 0 && (
+              <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+                {t(
+                  "Aucun module ne donne d'offre pour ce pays : réglez vos prix ci-dessous, ou ajoutez le module de votre fournisseur dans Réglages › Modules."
+                )}
+              </p>
+            )}
           </div>
-          {c.offer === "hc" && (
+          {offer && offer.params.length > 0 && (
+            <div className="grid gap-4 sm:grid-cols-3">
+              {offer.params.map((f) => (
+                <OfferParam
+                  key={f.name}
+                  field={f}
+                  value={c.params?.[f.name]}
+                  onChange={(v) => setParam(f.name, v)}
+                />
+              ))}
+            </div>
+          )}
+          {offer?.offpeak && (
             <div className="grid gap-2">
               <Label>{t("Heures creuses")}</Label>
               <p className="text-sm text-muted-foreground">
@@ -723,7 +865,7 @@ export function ElectricityTab() {
                   })}
                   htmlFor="subscription"
                 >
-                  {regulated ? (
+                  {!ownSubscription ? (
                     <Input
                       id="subscription"
                       readOnly
@@ -755,7 +897,7 @@ export function ElectricityTab() {
               <div className="grid gap-3">
                 <div className="flex items-center justify-between gap-3">
                   <Label>{t("Profils de jour")}</Label>
-                  {!regulated && (
+                  {!byModule && (
                     <Button
                       variant="outline"
                       size="sm"
@@ -785,7 +927,7 @@ export function ElectricityTab() {
                   <ProfileEditor
                     key={p.id}
                     profile={p}
-                    readOnly={regulated}
+                    readOnly={byModule}
                     currency={c.currency}
                     onChange={(next) =>
                       setTariff({
@@ -828,7 +970,7 @@ export function ElectricityTab() {
             </CardContent>
           </Card>
 
-          {!regulated && (
+          {!byModule && (
             <CalendarCard
               tariff={tariff}
               onChange={(calendar) => setTariff({ ...tariff, calendar })}
@@ -856,8 +998,8 @@ export function ElectricityTab() {
             onClick={() => save.mutate()}
           >
             <Save />{" "}
-            {save.isPending && regulated && contract
-              ? t("Lecture des prix de la CRE…")
+            {save.isPending && byModule && contract
+              ? t("Lecture des prix de l'offre…")
               : t("Enregistrer")}
           </Button>
         </div>
@@ -912,7 +1054,7 @@ export function ElectricityTab() {
                       {i === 0 && (
                         <Badge variant="secondary">{t("en cours")}</Badge>
                       )}
-                      {!regulated && (
+                      {!byModule && (
                         <Button
                           variant={current ? "secondary" : "outline"}
                           size="sm"
@@ -924,7 +1066,7 @@ export function ElectricityTab() {
                           {current ? t("Affichés") : t("Voir et modifier")}
                         </Button>
                       )}
-                      {!regulated && (
+                      {!byModule && (
                         <Confirm
                           title={t("Supprimer ces prix ?")}
                           description={t(
@@ -958,7 +1100,7 @@ export function ElectricityTab() {
                 : t("Tout afficher ({n})", { n: versions.length })}
             </Button>
           )}
-          {tariff && !regulated && (
+          {tariff && !byModule && (
             <div className="flex flex-wrap items-end gap-3">
               <Field label={t("Nouveaux prix à partir du")} htmlFor="new-from">
                 <Input

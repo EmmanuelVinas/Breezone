@@ -494,6 +494,35 @@ mod tests {
     }
 
     #[test]
+    fn a_nodon_pilot_wire_module_drives_its_radiator() {
+        testing::reset();
+        let nodon = zigbee(
+            "0x20",
+            "radiateur chambre",
+            json!([
+                {"type": "enum", "name": "pilot_wire_mode", "property": "pilot_wire_mode", "access": 7, "values": ["comfort", "eco", "frost_protection", "off", "comfort_-1", "comfort_-2"]},
+                {"type": "numeric", "name": "power", "property": "power", "access": 5, "unit": "W"},
+                {"type": "numeric", "name": "energy", "property": "energy", "access": 5, "unit": "kWh"}
+            ]),
+        );
+        testing::incoming(1, message("bridge/devices", json!([nodon])));
+        testing::incoming(1, message("radiateur chambre", json!({"pilot_wire_mode": "frost_protection", "power": 0, "energy": 12.5})));
+        let z: Zigbee2Mqtt = testing::open(json!({"host": "192.168.1.40"}), None);
+        let described = z.describe().unwrap();
+        let heater = described.devices.iter().find(|d| d.reference == "0x20").unwrap();
+        assert_eq!(heater.kind, "climate.heater");
+        assert_eq!(heater.traits, vec!["climate.heater@1", "energy.power@1", "energy.meter@1"]);
+        let s = &testing::check(&z, MANIFEST)["0x20"];
+        assert_eq!((&s["mode"], &s["modes"]), (&json!("frost"), &json!(["comfort", "comfort_1", "comfort_2", "eco", "frost", "off"])));
+
+        let params = |v: Value| v.as_object().unwrap().clone();
+        z.act("0x20", "climate.heater", "set", &params(json!({"mode": "comfort_1"}))).unwrap();
+        assert!(z.act("0x20", "climate.heater", "set", &params(json!({"mode": "schedule"}))).is_err(), "the module has no schedule of its own");
+        let sent: Vec<Value> = testing::sent().iter().map(|(_, d)| serde_json::from_slice(d).unwrap()).collect();
+        assert_eq!(sent, vec![json!({"topic": "radiateur chambre/set", "payload": {"pilot_wire_mode": "comfort_-1"}})]);
+    }
+
+    #[test]
     fn nothing_of_another_network_shows() {
         let z = with_valve(json!({"local_temperature": 19.5, "occupied_heating_setpoint": 21, "system_mode": "heat"}));
         z.describe().unwrap();

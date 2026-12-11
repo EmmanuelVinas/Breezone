@@ -14,11 +14,30 @@ use axum::Json;
 use serde_json::Value;
 
 /// Where the stream of a camera is: the `stream_url` of its source, with its `username` and the
-/// `password` of its secret (the generic camera's form).
-async fn source_of(state: &AppState, source_id: i64) -> ApiResult<Option<crate::live::Source>> {
+/// `password` of its secret (the generic camera's form); else what its module says of it now (a
+/// camera of a service, whose address changes).
+async fn source_of(state: &AppState, source_id: i64, reference: Option<&str>) -> ApiResult<Option<crate::live::Source>> {
     let Some(source) = crate::db::source_by_id(&state.db, source_id).await? else { return Ok(None) };
     let config: Value = serde_json::from_str(&source.config).unwrap_or_default();
-    let Some(url) = config["stream_url"].as_str().map(str::trim).filter(|u| !u.is_empty()) else { return Ok(None) };
+    let Some(url) = config["stream_url"].as_str().map(str::trim).filter(|u| !u.is_empty()) else {
+        let (Some(driver), Some(reference)) = (state.drivers.driver(source_id).await, reference) else { return Ok(None) };
+        return match driver.live_stream(reference).await {
+            Ok(s) => Ok(s["url"].as_str().map(|url| crate::live::Source {
+                url: url.to_string(),
+                username: s["username"].as_str().unwrap_or_default().to_string(),
+                password: s["password"].as_str().unwrap_or_default().to_string(),
+            })),
+            Err(crate::drivers::DriverError::Unsupported(_)) => Ok(None),
+            Err(e) => {
+                tracing::info!("live view of source {source_id}: {e}");
+                Err(ApiError::new(
+                    StatusCode::BAD_GATEWAY,
+                    crate::text!("la caméra ne peut pas filmer en direct maintenant", "the camera cannot stream live now", "la cámara no puede emitir en directo ahora"),
+                )
+                .with_detail("code", "unreachable"))
+            }
+        };
+    };
     let secret: Value = source.secret.as_deref().and_then(|s| crate::crypto::decrypt(&state.data_key, s)).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     Ok(Some(crate::live::Source {
         url: url.to_string(),
@@ -36,7 +55,7 @@ pub async fn open(State(state): State<AppState>, user: AuthUser, Path(id): Path<
         return Err(ApiError::not_found("device not found"));
     }
     let Some(source) = (match view.source_id {
-        Some(s) => source_of(&state, s).await?,
+        Some(s) => source_of(&state, s, view.reference.as_str()).await?,
         None => None,
     }) else {
         return Err(ApiError::conflict(crate::text!("cette caméra n'a pas d'URL de flux", "this camera has no stream URL", "esta cámara no tiene URL de flujo")));
@@ -76,6 +95,15 @@ fn no_store(kind: &'static str, body: impl IntoResponse) -> Response {
 
 /// `/live/{token}/{file}`: `index.m3u8`, `init.mp4` or `{n}.m4s`.
 pub async fn file(State(state): State<AppState>, Path((token, file)): Path<(String, String)>) -> Response {
+    if let Some(relayed) = state.live.relayed(&token, &file).await {
+        return match relayed {
+            Ok((kind, body)) => no_store(kind, body),
+            Err(e) => {
+                tracing::debug!("live view relayed: {e}");
+                StatusCode::BAD_GATEWAY.into_response()
+            }
+        };
+    }
     let found = match file.as_str() {
         "index.m3u8" => state.live.playlist(&token).map(|p| no_store("application/vnd.apple.mpegurl", p)),
         "init.mp4" => state.live.init(&token).map(|b| no_store("video/mp4", b)),

@@ -228,8 +228,10 @@ async fn accounts_are_linked_used_and_removed() {
             "anker_cloud",
             "deltadore",
             "ecovacs",
+            "entsoe",
             "ezviz",
             "forecast_solar",
+            "heatzy",
             "homeconnect",
             "linky",
             "meross_cloud",
@@ -237,20 +239,39 @@ async fn accounts_are_linked_used_and_removed() {
             "weather",
             "openweathermap",
             "netatmo",
+            "nordpool",
+            "octopus",
+            "pvpc",
             "roborock",
             "rte",
             "switchbot",
+            "edf",
             "xiaomi_cloud"
         ],
         "the Airzone account, then the modules by name"
     );
     let account = |list: &Value, kind: &str| list.as_array().unwrap().iter().find(|a| a["kind"] == kind).cloned().unwrap();
-    assert!(["airzone", "deltadore", "ecovacs", "ezviz", "homeconnect", "linky", "meross_cloud", "netatmo", "openweathermap", "roborock", "rte", "switchbot", "xiaomi_cloud"]
-        .iter()
-        .all(|k| {
-            let a = account(&list, k);
-            a["connected"] == false && a["state"] == "none" && a["enabled"] == true
-        }));
+    assert!([
+        "airzone",
+        "deltadore",
+        "ecovacs",
+        "entsoe",
+        "ezviz",
+        "homeconnect",
+        "linky",
+        "meross_cloud",
+        "netatmo",
+        "openweathermap",
+        "roborock",
+        "rte",
+        "switchbot",
+        "xiaomi_cloud"
+    ]
+    .iter()
+    .all(|k| {
+        let a = account(&list, k);
+        a["connected"] == false && a["state"] == "none" && a["enabled"] == true
+    }));
     let weather = account(&list, "weather");
     assert_eq!((weather["connected"].clone(), weather["service"].clone(), weather["enabled"].clone()), (json!(true), json!(true), json!(true)));
 
@@ -258,7 +279,10 @@ async fn accounts_are_linked_used_and_removed() {
     let rank = |list: &Value, kind: &str| account(list, kind)["services"][0]["primary"].clone();
     assert_eq!((rank(&list, "weather"), rank(&list, "met")), (json!(true), json!(false)), "{list}");
     assert_eq!(account(&list, "met")["services"][0]["contract"], "weather.forecast@1.0");
-    assert!(account(&list, "rte").get("services").is_none(), "a contract no other module gives: no choice");
+    assert!(account(&list, "linky").get("services").is_none(), "a contract no other module gives: no choice");
+    // The colours of the Tempo days: RTE's account first, the regulated tariff's relay in relief.
+    assert_eq!((rank(&list, "rte"), rank(&list, "edf")), (json!(true), json!(false)), "{list}");
+    assert!(account(&list, "pvpc").get("services").is_none(), "the offers of every supplier are asked: no main one");
     let (s, v) = c.call(reqwest::Method::PUT, "/api/accounts/met/primary", Some(json!({"contract": "weather.forecast@1.0", "primary": true}))).await;
     assert_eq!((s, v["services"][0]["primary"].clone()), (StatusCode::OK, json!(true)), "{v}");
     let (_, list) = c.call(reqwest::Method::GET, "/api/accounts", None).await;
@@ -268,7 +292,7 @@ async fn accounts_are_linked_used_and_removed() {
     let (_, list) = c.call(reqwest::Method::GET, "/api/accounts", None).await;
     assert_eq!((rank(&list, "weather"), rank(&list, "met")), (json!(true), json!(false)), "the main one made a backup: the next one is the main one");
     let (s, _) = c.call(reqwest::Method::PUT, "/api/accounts/rte/primary", Some(json!({"contract": "tariff.day_color@1.0", "primary": true}))).await;
-    assert_eq!(s, StatusCode::NOT_FOUND, "no other module gives the Tempo colours");
+    assert_eq!(s, StatusCode::OK, "the relay gives the Tempo colours too");
 
     for kind in ["weather", "met"] {
         let (s, v) = c.call(reqwest::Method::PUT, &format!("/api/accounts/{kind}/enabled"), Some(json!({"enabled": false}))).await;

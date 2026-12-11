@@ -258,6 +258,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "breezone-module-edf"
+version = "1.0.0-beta.1"
+dependencies = [
+ "breezone-module-sdk",
+ "chrono",
+]
+
+[[package]]
 name = "breezone-module-electricity_maps"
 version = "1.0.0-beta.1"
 dependencies = [
@@ -279,6 +287,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "breezone-module-entsoe"
+version = "1.0.0-beta.1"
+dependencies = [
+ "breezone-module-sdk",
+ "chrono",
+]
+
+[[package]]
 name = "breezone-module-esphome"
 version = "1.0.1"
 dependencies = [
@@ -289,7 +305,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-ezviz"
-version = "1.1.1"
+version = "1.2.0"
 dependencies = [
  "aes 0.9.4",
  "breezone-module-sdk",
@@ -349,6 +365,13 @@ version = "1.0.0-beta.1"
 dependencies = [
  "aes 0.9.4",
  "base64",
+ "breezone-module-sdk",
+]
+
+[[package]]
+name = "breezone-module-heatzy"
+version = "1.0.0-beta.1"
+dependencies = [
  "breezone-module-sdk",
 ]
 
@@ -515,10 +538,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "breezone-module-nordpool"
+version = "1.0.0-beta.1"
+dependencies = [
+ "breezone-module-sdk",
+ "chrono",
+]
+
+[[package]]
 name = "breezone-module-nut"
 version = "1.0.0-beta.1"
 dependencies = [
  "breezone-module-sdk",
+]
+
+[[package]]
+name = "breezone-module-octopus"
+version = "1.0.0-beta.1"
+dependencies = [
+ "breezone-module-sdk",
+ "chrono",
 ]
 
 [[package]]
@@ -533,6 +572,14 @@ name = "breezone-module-overkiz"
 version = "1.1.0"
 dependencies = [
  "breezone-module-sdk",
+]
+
+[[package]]
+name = "breezone-module-pvpc"
+version = "1.0.0-beta.1"
+dependencies = [
+ "breezone-module-sdk",
+ "chrono",
 ]
 
 [[package]]

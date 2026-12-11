@@ -8,6 +8,12 @@
 //! * `switch:N` (Plus 1PM, Plug S, Pro…) → `switch.relay@1`, with power and energy when measured;
 //! * `pm1:N` (Plus PM Mini) → `energy.power@1`, `energy.meter@1`.
 //!
+//! Relays wired to the pilot wire of electric heaters through diodes (`pilot_wire` of the source)
+//! make `climate.heater@1` devices instead: relays 1 and 2 one heater, 3 and 4 the next. The first
+//! relay of a pair lets the negative half-wave through (Hors-gel), the second the positive one
+//! (Arrêt), both the whole wave (Éco), none nothing (Confort). A relay left alone gives Confort and
+//! Hors-gel only.
+//!
 //! Besides the readings, the module keeps the Shelly's WebSocket (`/rpc`): each `NotifyStatus`
 //! makes Breezone read it at once (a relay switched by hand shows without waiting).
 //!
@@ -41,6 +47,16 @@ const MODELS: &[(&str, &str, Option<&str>)] = &[
     ("S1PMG3", "Shelly 1PM Gen3", None),
     ("PMMiniG3", "Shelly PM Mini Gen3", None),
 ];
+
+/// The modes of a pilot wire, with the relays of its pair that are on (first, second).
+const PILOT_WIRE: &[(&str, bool, bool)] = &[("comfort", false, false), ("eco", true, true), ("frost", true, false), ("off", false, true)];
+
+/// The pilot wires the relays make, in order: (heater, first relay, second relay if any).
+fn pilot_wires(status: &Map<String, Value>) -> Vec<(u32, u32, Option<u32>)> {
+    let mut relays: Vec<u32> = status.keys().filter_map(|k| component(k)).filter(|(kind, _)| *kind == "switch").map(|(_, n)| n).collect();
+    relays.sort_unstable();
+    relays.chunks(2).enumerate().map(|(i, pair)| (i as u32, pair[0], pair.get(1).copied())).collect()
+}
 
 /// What a `/shelly` (or `Shelly.GetDeviceInfo`) answer says.
 struct Identified {
@@ -95,13 +111,16 @@ fn component(key: &str) -> Option<(&str, u32)> {
 }
 
 /// Devices found in a `Shelly.GetStatus` answer (`model`: the name shown, "Shelly Pro 3EM").
-fn devices_of(model: &str, status: &Map<String, Value>) -> Vec<DeviceInfo> {
+fn devices_of(model: &str, status: &Map<String, Value>, pilot_wire: bool) -> Vec<DeviceInfo> {
     let app = model.strip_prefix("Shelly ").unwrap_or(model);
     let mut keys: Vec<&String> = status.keys().collect();
     keys.sort();
     let mut out = vec![];
     for key in keys {
         let Some((kind, n)) = component(key) else { continue };
+        if pilot_wire && kind == "switch" {
+            continue;
+        }
         let c = &status[key];
         let label = |what: &str| if n == 0 { format!("{app} {what}") } else { format!("{app} {what} {}", n + 1) };
         let found: Option<(&str, Vec<&str>, String)> = match kind {
@@ -136,14 +155,42 @@ fn devices_of(model: &str, status: &Map<String, Value>) -> Vec<DeviceInfo> {
             out.push(device(key.clone(), kind, &traits, name));
         }
     }
+    if pilot_wire {
+        for (i, first, _) in pilot_wires(status) {
+            let mut traits = vec!["climate.heater@1"];
+            if status[&format!("switch:{first}")].get("apower").is_some() {
+                traits.push("energy.power@1");
+            }
+            let name = if i == 0 { format!("{app} fil pilote") } else { format!("{app} fil pilote {}", i + 1) };
+            out.push(device(format!("pilot_wire:{i}"), "climate.heater", &traits, name));
+        }
+    }
     out
 }
 
 /// State of each device, from a `Shelly.GetStatus` answer.
-fn states_of(status: &Map<String, Value>) -> Vec<(String, State)> {
+fn states_of(status: &Map<String, Value>, pilot_wire: bool) -> Vec<(String, State)> {
     let mut out = vec![];
+    if pilot_wire {
+        for (i, first, second) in pilot_wires(status) {
+            let relay = |n: u32| &status[&format!("switch:{n}")];
+            let (Some(a), b) = (relay(first)["output"].as_bool(), second.map(|n| relay(n)["output"].as_bool())) else { continue };
+            let Some(b) = b.unwrap_or(Some(false)) else { continue };
+            let mut s = State::new();
+            let mode = PILOT_WIRE.iter().find(|(_, x, y)| *x == a && *y == b).map_or("comfort", |(m, ..)| *m);
+            s.insert("mode".into(), json!(mode));
+            let modes: Vec<&str> = PILOT_WIRE.iter().filter(|(_, _, y)| second.is_some() || !*y).map(|(m, ..)| *m).collect();
+            s.insert("modes".into(), json!(modes));
+            let power: Option<f64> = [Some(first), second].into_iter().flatten().map(|n| num(&relay(n)["apower"])).sum();
+            put(&mut s, "power", power);
+            out.push((format!("pilot_wire:{i}"), s));
+        }
+    }
     for (key, c) in status {
         let Some((kind, n)) = component(key) else { continue };
+        if pilot_wire && kind == "switch" {
+            continue;
+        }
         let mut s = State::new();
         match kind {
             "em" => {
@@ -231,6 +278,8 @@ pub struct Shelly {
     socket_tried: Cell<bool>,
     /// Its generation, once known: `Some(None)` second or later, `Some(Some(type))` first.
     first: RefCell<Option<Option<String>>>,
+    /// Its relays drive the pilot wire of heaters through diodes.
+    pilot_wire: bool,
 }
 
 impl Shelly {
@@ -350,7 +399,8 @@ impl Driver for Shelly {
             return Err(Error::Invalid("invalid Shelly address".into()));
         }
         let device_id = config["device_id"].as_str().map(str::trim).filter(|d| !d.is_empty()).map(str::to_string);
-        Ok(Shelly { host, device_id, socket: Cell::new(None), socket_tried: Cell::new(false), first: RefCell::new(None) })
+        let pilot_wire = config["pilot_wire"].as_bool().unwrap_or(false);
+        Ok(Shelly { host, device_id, socket: Cell::new(None), socket_tried: Cell::new(false), first: RefCell::new(None), pilot_wire })
     }
 
     fn describe(&self) -> Result<Described> {
@@ -372,7 +422,7 @@ impl Driver for Shelly {
             Some(n) => format!("{model} ({n})"),
             None => model.clone(),
         };
-        Ok(Described { model: shown, firmware, devices: devices_of(&model, &status), identity: Some(id) })
+        Ok(Described { model: shown, firmware, devices: devices_of(&model, &status, self.pilot_wire), identity: Some(id) })
     }
 
     fn history(config: Value, secret: Option<Value>, reference: &str, since: i64, until: i64) -> Result<History> {
@@ -393,7 +443,7 @@ impl Driver for Shelly {
                 _ => return Err(e),
             },
         };
-        let states = states_of(&status);
+        let states = states_of(&status, self.pilot_wire);
         self.listen();
         Ok(states)
     }
@@ -407,6 +457,25 @@ impl Driver for Shelly {
             (Some(("switch", n)), "switch.relay", "set") => {
                 let on = params.get("on").and_then(Value::as_bool).ok_or_else(|| Error::Invalid("`on` is required".into()))?;
                 self.rpc("Switch.Set", &format!("id={n}&on={on}"))?;
+                Ok(())
+            }
+            (Some(("pilot_wire", i)), "climate.heater", "set") if self.pilot_wire => {
+                let mode = params.get("mode").and_then(Value::as_str).ok_or_else(|| Error::Invalid("`mode` is required".into()))?;
+                let (_, first, second) = pilot_wires(&self.status()?).into_iter().find(|(h, ..)| *h == i).ok_or_else(|| Error::Invalid(format!("{reference}: no such heater")))?;
+                let (_, a, b) = PILOT_WIRE
+                    .iter()
+                    .find(|(m, ..)| *m == mode)
+                    .filter(|(_, _, b)| second.is_some() || !*b)
+                    .ok_or_else(|| Error::Invalid(format!("{mode}: not a mode of this pilot wire")))?;
+                // The relay that turns off first, so that the heater never sees Éco on its way.
+                let mut orders = vec![(first, *a)];
+                if let Some(n) = second {
+                    orders.push((n, *b));
+                }
+                orders.sort_by_key(|(_, on)| *on);
+                for (n, on) in orders {
+                    self.rpc("Switch.Set", &format!("id={n}&on={on}"))?;
+                }
                 Ok(())
             }
             _ => Err(Error::Unsupported(format!("{reference}: {trait_name}.{action}"))),
@@ -554,6 +623,44 @@ mod tests {
     }
 
     #[test]
+    fn relays_wired_with_diodes_drive_pilot_wire_heaters() {
+        testing::reset();
+        testing::answer_json("GET", "/rpc/Shelly.GetDeviceInfo", &info("Pro4PM"));
+        let relay = |on: bool, w: f64| json!({"output": on, "apower": w, "aenergy": {"total": 0.0}});
+        testing::answer_json(
+            "GET",
+            "/rpc/Shelly.GetStatus",
+            &json!({"switch:0": relay(true, 0.0), "switch:1": relay(false, 0.0), "switch:2": relay(true, 2.0), "switch:3": relay(true, 1.5)}),
+        );
+        testing::answer_json("GET", "/rpc/Switch.Set", &json!({"was_on": true}));
+        let shelly: Shelly = testing::open(json!({"host": "192.168.1.40", "pilot_wire": true}), None);
+        let d = shelly.describe().unwrap();
+        let refs: Vec<(&str, &str)> = d.devices.iter().map(|x| (x.reference.as_str(), x.name.as_str())).collect();
+        assert_eq!(refs, vec![("pilot_wire:0", "Pro 4PM fil pilote"), ("pilot_wire:1", "Pro 4PM fil pilote 2")], "its relays are no longer relays of their own");
+        assert_eq!((d.devices[0].kind.as_str(), d.devices[0].traits.clone()), ("climate.heater", vec!["climate.heater@1".to_string(), "energy.power@1".to_string()]));
+        let s = testing::check(&shelly, MANIFEST);
+        assert_eq!((&s["pilot_wire:0"]["mode"], &s["pilot_wire:1"]["mode"], &s["pilot_wire:1"]["power"]), (&json!("frost"), &json!("eco"), &json!(3.5)));
+        assert_eq!(s["pilot_wire:0"]["modes"], json!(["comfort", "eco", "frost", "off"]));
+
+        shelly.act("pilot_wire:1", "climate.heater", "set", json!({"mode": "off"}).as_object().unwrap()).unwrap();
+        let sets: Vec<String> = testing::requests().into_iter().filter(|r| r.contains("Switch.Set")).collect();
+        // Off first, so that the heater never goes through Éco.
+        assert_eq!(sets, vec!["GET http://192.168.1.40/rpc/Switch.Set?id=2&on=false", "GET http://192.168.1.40/rpc/Switch.Set?id=3&on=true"]);
+        assert!(shelly.act("pilot_wire:0", "climate.heater", "set", json!({"mode": "schedule"}).as_object().unwrap()).is_err());
+    }
+
+    #[test]
+    fn a_lone_relay_gives_comfort_and_frost_guard_only() {
+        testing::reset();
+        testing::answer_json("GET", "/rpc/Shelly.GetDeviceInfo", &info("Plus1"));
+        testing::answer_json("GET", "/rpc/Shelly.GetStatus", &json!({"switch:0": {"output": false}}));
+        let shelly: Shelly = testing::open(json!({"host": "192.168.1.40", "pilot_wire": true}), None);
+        let s = testing::check(&shelly, MANIFEST);
+        assert_eq!((&s["pilot_wire:0"]["mode"], &s["pilot_wire:0"]["modes"]), (&json!("comfort"), &json!(["comfort", "frost"])));
+        assert!(shelly.act("pilot_wire:0", "climate.heater", "set", json!({"mode": "eco"}).as_object().unwrap()).is_err());
+    }
+
+    #[test]
     fn a_pro_3em_in_single_phase_profile_has_three_channels() {
         let found = identify(&json!({"name": null, "id": "shellypro3em-8c4f009097c4", "mac": "8C4F009097C4", "model": "SPEM-003CEBEU", "gen": 2,
                                      "ver": "1.7.1-pro3emmprod0", "app": "Pro3EMM", "auth_en": false, "profile": "monophase"}))
@@ -569,9 +676,9 @@ mod tests {
             "em1data:2": {"id": 2, "total_act_energy": 32.15, "total_act_ret_energy": 412330.01}
         });
         let status = status.as_object().unwrap();
-        let devices = devices_of(&found.model, status);
+        let devices = devices_of(&found.model, status, false);
         assert_eq!(devices.iter().map(|d| d.name.as_str()).collect::<Vec<_>>(), vec!["Pro 3EM voie 1", "Pro 3EM voie 2", "Pro 3EM voie 3"]);
-        let states: std::collections::HashMap<_, _> = states_of(status).into_iter().collect();
+        let states: std::collections::HashMap<_, _> = states_of(status, false).into_iter().collect();
         assert_eq!(states["em1:2"]["power"], -369.2, "negative: the channel returns energy (solar)");
         assert_eq!(states["em1:2"]["energy_out"], 412.33);
     }

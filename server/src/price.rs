@@ -14,7 +14,8 @@ use chrono_tz::Tz;
 use serde::{Deserialize, Serialize};
 
 pub const MAX_PROFILES: usize = 10;
-pub const MAX_SLOTS: usize = 24;
+/// A day of prices by the quarter hour (the markets of the day ahead).
+pub const MAX_SLOTS: usize = 96;
 /// More than any bill: a price beyond is a typing mistake (a price per MWh, cents…).
 const MAX_PRICE: f64 = 10.0;
 
@@ -26,9 +27,17 @@ pub struct Contract {
     pub country: Option<String>,
     #[serde(default)]
     pub supplier: Option<String>,
-    /// "custom": prices set by hand.
+    /// "custom": prices set by hand; else an offer of the module `module` (its prices are read
+    /// from it).
     #[serde(default = "custom")]
     pub offer: String,
+    /// The module whose offer it is (`None` with an offer of a module: the one that has it, for
+    /// the contracts kept before modules gave the offers).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub module: Option<String>,
+    /// The settings of the offer, as the module asks for them (a region, a markup…).
+    #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+    pub params: serde_json::Map<String, serde_json::Value>,
     /// Subscribed power (kVA).
     #[serde(default)]
     pub power_kva: Option<f64>,
@@ -143,6 +152,12 @@ pub fn validate_contract(c: &Contract) -> Result<(), String> {
     if c.currency.len() != 3 || !c.currency.chars().all(|ch| ch.is_ascii_uppercase()) {
         return Err("currency: three capital letters (ISO 4217)".into());
     }
+    if c.module.as_deref().is_some_and(|m| m.is_empty() || m.len() > 64) {
+        return Err("module: 1 to 64 characters".into());
+    }
+    if serde_json::to_string(&c.params).map_or(true, |p| p.len() > 4096) {
+        return Err("params: 4 KB at most".into());
+    }
     if c.offpeak.len() > 3 {
         return Err("offpeak: 3 stretches at most".into());
     }
@@ -155,8 +170,9 @@ pub fn validate_contract(c: &Contract) -> Result<(), String> {
     Ok(())
 }
 
+/// Below zero too: the markets of the day ahead pay for some hours of plenty.
 fn price_ok(p: f64) -> bool {
-    p.is_finite() && (0.0..=MAX_PRICE).contains(&p)
+    p.is_finite() && (-MAX_PRICE..=MAX_PRICE).contains(&p)
 }
 
 /// Whether a tariff can be used: profiles that cover each day, a calendar that names them.
@@ -165,7 +181,7 @@ pub fn validate(t: &Tariff) -> Result<(), String> {
         return Err("subscription: between 0 and 10000 per month".into());
     }
     if t.export_price.is_some_and(|p| !price_ok(p)) {
-        return Err(format!("export_price: between 0 and {MAX_PRICE} per kWh"));
+        return Err(format!("export_price: between -{MAX_PRICE} and {MAX_PRICE} per kWh"));
     }
     if t.profiles.is_empty() || t.profiles.len() > MAX_PROFILES {
         return Err(format!("profiles: 1 to {MAX_PROFILES}"));
@@ -189,7 +205,7 @@ pub fn validate(t: &Tariff) -> Result<(), String> {
                 _ => {}
             }
             if s.name.chars().count() > 30 || !price_ok(s.price) {
-                return Err(format!("profile {}: a slot name of 30 characters at most, a price between 0 and {MAX_PRICE}", p.id));
+                return Err(format!("profile {}: a slot name of 30 characters at most, a price between -{MAX_PRICE} and {MAX_PRICE}", p.id));
             }
             previous = Some(start);
         }
@@ -468,6 +484,8 @@ mod tests {
         let mut t = hc();
         t.profiles[0].slots[1].price = 270.0;
         assert!(validate(&t).is_err(), "a price per MWh");
+        t.profiles[0].slots[1].price = -0.02;
+        assert_eq!(validate(&t), Ok(()), "an hour of plenty on the market of the day ahead");
         let mut t = hc();
         t.calendar.weekdays.pop();
         assert!(validate(&t).is_err());

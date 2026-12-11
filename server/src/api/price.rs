@@ -92,15 +92,31 @@ fn read_colors(state: &AppState) {
 pub async fn save_contract(State(state): State<AppState>, user: AuthUser, Path(id): Path<i64>, Json(contract): Json<Contract>) -> ApiResult<Json<TariffView>> {
     let access = manager(&state, &user, id).await?;
     price::validate_contract(&contract).map_err(ApiError::bad_request)?;
-    // A regulated offer takes the prices of the CRE: read before anything is kept.
-    if crate::cre::is_regulated(&contract.offer) {
-        crate::cre::sync_contract(&state, id, &contract).await.map_err(|e| {
-            ApiError::bad_gateway(crate::text!("Prix de la CRE illisibles : {0}", "Prices of the CRE not read: {0}", "Precios de la CRE no leídos: {0}", format!("{e:#}")))
+    // An offer of a module takes its prices: read before anything is kept.
+    let contract = if contract.offer == "custom" {
+        contract
+    } else {
+        let Some(offer) = crate::offers::offer_of(&state.db, &contract).await else {
+            return Err(ApiError::bad_request(crate::text!(
+                "aucun module actif ne propose cette offre",
+                "no module switched on gives this offer",
+                "ningún módulo activo ofrece esta oferta"
+            )));
+        };
+        let contract = Contract { module: Some(offer.module), ..contract };
+        crate::offers::sync_contract(&state, id, &contract).await.map_err(|e| {
+            ApiError::bad_gateway(crate::text!("Prix de l'offre illisibles : {0}", "Prices of the offer not read: {0}", "Precios de la oferta no leídos: {0}", format!("{e:#}")))
         })?;
-    }
+        contract
+    };
     db::set_contract(&state.db, id, &contract).await?;
     read_colors(&state);
     Ok(Json(view(&state, &access, id).await?))
+}
+
+/// The offers of the modules (for the contract).
+pub async fn offers(State(state): State<AppState>, _user: AuthUser) -> ApiResult<Json<Vec<crate::offers::Offer>>> {
+    Ok(Json(crate::offers::list(&state.db).await))
 }
 
 /// The tariff from a day on (a new one, or the one of that day changed).

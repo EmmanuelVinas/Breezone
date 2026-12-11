@@ -677,7 +677,10 @@ const DRIVER: Record<
     reads: t(
       "puissance, tension, intensité, énergie consommée et injectée de chaque voie ; état des relais"
     ),
-    writes: t("marche et arrêt des relais"),
+    writes: t("marche et arrêt des relais ; mode des radiateurs à fil pilote"),
+    note: t(
+      "Des relais câblés sur le fil pilote de radiateurs avec des diodes deviennent des radiateurs (case « fil pilote » de la source) : les relais 1 et 2 pilotent un radiateur, le premier pour l'alternance négative (Hors-gel), le second pour la positive (Arrêt). Un relais seul donne Confort et Hors-gel."
+    ),
   },
   trydan: {
     icon: PlugZap,
@@ -1422,6 +1425,19 @@ const DRIVER: Record<
     writes: t("marche, mode, consigne, ventilation"),
     note: t(
       "Climatiseurs Gree et marques au même module Wi-Fi (Cooper & Hunter, Sinclair, Tosot, Ekokai…), déjà connectés au Wi-Fi avec l'appli Gree+ ou EWPE Smart. Donnez une adresse fixe à l'unité dans la box."
+    ),
+  },
+  heatzy: {
+    icon: Flame,
+    tone: "bg-warning/15 text-warning",
+    connection: t(
+      "Cloud de Heatzy, avec le compte de l'appli Heatzy (Réglages › Comptes et services)"
+    ),
+    every: t("toutes les minutes"),
+    reads: t("mode de chaque radiateur, planning, température de la pièce"),
+    writes: t("mode (Confort, Éco, Hors-gel, Arrêt…) et retour au planning"),
+    note: t(
+      "Boîtiers Heatzy Pilote et radiateurs Glow, Onyx, Shine, Bloom déjà installés avec l'appli Heatzy. Heatzy n'a pas d'interface locale : ses boîtiers passent par son cloud."
     ),
   },
   ecovacs: {

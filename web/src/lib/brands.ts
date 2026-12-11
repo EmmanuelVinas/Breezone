@@ -33,6 +33,7 @@ export const BRAND: Record<string, string> = {
   switchbot: "SwitchBot",
   roborock: "Roborock",
   ecovacs: "Ecovacs",
+  heatzy: "Heatzy",
   wled: "WLED",
   broadlink: "Broadlink",
   tplink: "TP-Link",

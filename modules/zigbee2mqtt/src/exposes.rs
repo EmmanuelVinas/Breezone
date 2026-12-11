@@ -32,6 +32,10 @@ pub struct Climate {
 const MODES: [(&str, &str); 7] =
     [("stop", "off"), ("heating", "heat"), ("cooling", "cool"), ("auto", "auto"), ("fan", "fan_only"), ("dry", "dry"), ("aux_heating", "emergency_heating")];
 
+/// Breezone's modes of a pilot wire and Zigbee2MQTT's `pilot_wire_mode` (NodOn, Legrand).
+const PILOT_WIRE: [(&str, &str); 6] =
+    [("comfort", "comfort"), ("comfort_1", "comfort_-1"), ("comfort_2", "comfort_-2"), ("eco", "eco"), ("frost", "frost_protection"), ("off", "off")];
+
 /// One value a device publishes, and what it fills.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Part {
@@ -39,6 +43,8 @@ pub enum Part {
     Light(Light),
     Cover(String),
     Climate(Climate),
+    /// A pilot wire: `pilot_wire_mode` and the values it takes.
+    PilotWire(String, Vec<String>),
     /// A number of `environment.sensor`, `energy.power` or `energy.meter`: field, property.
     Number(&'static str, String),
     /// A yes or no: field, property, whether the device says the opposite (a contact says closed).
@@ -69,6 +75,7 @@ impl Device {
                 Part::Light(_) => "light@1",
                 Part::Cover(_) => "cover.position@1",
                 Part::Climate(_) => "climate.zone@1",
+                Part::PilotWire(..) => "climate.heater@1",
                 Part::Number("power", _) => "energy.power@1",
                 Part::Number("energy_in", _) => "energy.meter@1",
                 Part::Number(..) => "environment.sensor@1",
@@ -88,7 +95,9 @@ impl Device {
             }
         }
         let has = |t: &str| traits.iter().any(|x| x.starts_with(t));
-        let kind = if has("climate.") {
+        let kind = if has("climate.heater") {
+            "climate.heater"
+        } else if has("climate.") {
             "climate.zone"
         } else if has("light") {
             "light"
@@ -170,6 +179,12 @@ impl Device {
                         (None, None) => on && matches!((room, setpoint), (Some(r), Some(sp)) if r < sp),
                     };
                     s.insert("demand".into(), json!(demand));
+                }
+                Part::PilotWire(p, values) => {
+                    let now = published.get(p)?.as_str()?;
+                    s.insert("mode".into(), json!(PILOT_WIRE.iter().find(|(_, z)| *z == now)?.0));
+                    let modes: Vec<&str> = PILOT_WIRE.iter().filter(|(_, z)| values.iter().any(|v| v == z)).map(|(b, _)| *b).collect();
+                    s.insert("modes".into(), json!(modes));
                 }
                 Part::Number(field, p) => match number(p) {
                     Some(v) => {
@@ -280,6 +295,14 @@ impl Device {
                         }
                     }
                 }
+                (Part::PilotWire(p, values), "climate.heater", "set") => {
+                    let wanted = params.get("mode").and_then(Value::as_str)?;
+                    let value = PILOT_WIRE.iter().find(|(b, _)| *b == wanted)?.1;
+                    if !values.iter().any(|v| v == value) {
+                        return None;
+                    }
+                    out.insert(p.clone(), json!(value));
+                }
                 (Part::GenericSelect(f), "generic.select", "set") => {
                     out.insert(f["property"].as_str()?.to_string(), params.get("value")?.clone());
                 }
@@ -375,6 +398,11 @@ pub fn devices_of(device: &Value) -> Vec<Device> {
         let flat: Vec<&Value> = if e["features"].is_array() { features(e).collect() } else { vec![e] };
         for f in flat {
             let (Some(name), Some(p)) = (f["name"].as_str(), property(f)) else { continue };
+            if name == "pilot_wire_mode" && f["access"].as_u64().unwrap_or(1) & SET != 0 {
+                let values = f["values"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_string).collect();
+                actuators.push((endpoint.clone(), Part::PilotWire(p, values)));
+                continue;
+            }
             let part = match name {
                 "temperature" => Part::Number("temperature", p),
                 "humidity" => Part::Number("humidity", p),

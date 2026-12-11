@@ -8,6 +8,8 @@
 //!   GET …/v1/sensors  → [{id, name, mountType, isOpened, isMotionDetected, stats: {temperature: {value}…},
 //!                         batteryStatus: {percentage}, leakDetectedAt}]
 //!   GET …/v1/cameras/{id}/snapshot → JPEG
+//!   GET | POST {"qualities": ["high"]} …/v1/cameras/{id}/rtsps-stream → {"high": "rtsps://<console>:7441/<alias>?enableSrtp"}:
+//!       the live video, read in plain RTSP at rtsp://<console>:7447/<alias> (the same alias)
 //!   WSS …/v1/subscribe/events → {"type": "add"|"update", "item": {id, type: motion|ring|smartDetectZone…,
 //!                                 start, end, device, smartDetectTypes}}
 //!
@@ -73,6 +75,37 @@ impl Protect {
             404 => Err(Error::Unsupported("cette console n'a pas l'API d'intégration de Protect : mettez Protect à jour (5.3 ou plus)".into())),
             s => Err(Error::Unreachable(format!("UniFi Protect: HTTP {s}"))),
         }
+    }
+
+    fn post(&self, path: &str, body: &Value) -> Result<Value> {
+        let body = body.to_string();
+        let a = host::request_insecure(
+            "POST",
+            &format!("{}{path}", self.base()),
+            &[("X-API-KEY", &self.key), ("Accept", "application/json"), ("Content-Type", "application/json")],
+            Some(body.as_bytes()),
+            TIMEOUT_MS,
+        )?;
+        match a.status {
+            200 | 201 => a.json(),
+            401 | 403 => Err(refused()),
+            s => Err(Error::Unreachable(format!("UniFi Protect: HTTP {s}"))),
+        }
+    }
+
+    /// The RTSP address of a camera's live video: the alias of its high quality stream, made if
+    /// it has none yet.
+    fn rtsp(&self, id: &str) -> Result<String> {
+        let path = format!("/cameras/{id}/rtsps-stream");
+        let mut streams = self.get(&path).unwrap_or(Value::Null);
+        if streams["high"].as_str().is_none() {
+            streams = self.post(&path, &json!({"qualities": ["high"]}))?;
+        }
+        let given = streams["high"].as_str().ok_or_else(|| Error::Unreachable("UniFi Protect gives no stream for this camera".into()))?;
+        let alias =
+            given.split('?').next().and_then(|u| u.rsplit('/').next()).filter(|a| !a.is_empty()).ok_or_else(|| Error::Invalid(format!("UniFi Protect: {given} has no alias")))?;
+        let console = self.host.split(':').next().unwrap_or(&self.host);
+        Ok(format!("rtsp://{console}:7447/{alias}"))
     }
 
     fn list(&self, what: &str) -> Vec<Value> {
@@ -217,7 +250,7 @@ impl Driver for Protect {
                 "motion": self.moving(id),
                 // The picture is that of now: a new one every minute.
                 "image_at": now - now % 60,
-                "live": false,
+                "live": c["state"] == "CONNECTED",
             }));
             if let Some((kind, at)) = self.last.borrow().get(id) {
                 s.insert("last_event".into(), json!(kind));
@@ -267,6 +300,16 @@ impl Driver for Protect {
 
     fn act(&self, reference: &str, trait_name: &str, action: &str, _params: &State) -> Result<()> {
         Err(Error::Unsupported(format!("{reference}: {trait_name}.{action}")))
+    }
+
+    fn live_stream(config: Value, secret: Option<Value>, reference: &str) -> Result<Value> {
+        let id = reference.strip_prefix("cam-").ok_or_else(|| Error::Unsupported("not a camera".into()))?;
+        let protect = Protect::open(config, secret)?;
+        // Only a camera of this console.
+        if !protect.cameras()?.iter().any(|c| c["id"].as_str() == Some(id)) {
+            return Err(Error::Invalid(format!("{reference}: unknown camera")));
+        }
+        Ok(json!({"url": protect.rtsp(id)?}))
     }
 
     fn picture(&self, reference: &str) -> Result<Picture> {

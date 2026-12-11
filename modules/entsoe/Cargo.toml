@@ -1,0 +1,12 @@
+[package]
+name = "breezone-module-entsoe"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "ENTSO-E Transparency Platform: the prices of the markets of the day ahead across Europe"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }
+chrono = { version = "0.4", default-features = false, features = ["std"] }

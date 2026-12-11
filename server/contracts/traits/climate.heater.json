@@ -1,0 +1,35 @@
+{
+  "trait": "climate.heater",
+  "version": 1,
+  "revision": 0,
+  "label": { "fr": "Radiateur électrique", "en": "Electric heater", "es": "Radiador eléctrico" },
+  "state": [
+    { "name": "mode", "type": "enum", "values": ["schedule", "comfort", "comfort_1", "comfort_2", "eco", "frost", "off"], "values_from": "modes", "value_labels": { "schedule": { "fr": "Planning", "en": "Schedule", "es": "Programa" }, "comfort": { "fr": "Confort", "en": "Comfort", "es": "Confort" }, "comfort_1": { "fr": "Confort -1 °C", "en": "Comfort -1 °C", "es": "Confort -1 °C" }, "comfort_2": { "fr": "Confort -2 °C", "en": "Comfort -2 °C", "es": "Confort -2 °C" }, "eco": { "fr": "Éco", "en": "Eco", "es": "Eco" }, "frost": { "fr": "Hors-gel", "en": "Frost guard", "es": "Antihielo" }, "off": { "fr": "Arrêt", "en": "Off", "es": "Apagado" } }, "label": { "fr": "Mode", "en": "Mode", "es": "Modo" } },
+    { "name": "modes", "type": "list", "history": false, "optional": true, "label": { "fr": "Modes possibles", "en": "Available modes", "es": "Modos posibles" } },
+    { "name": "room_temp", "type": "number", "unit": "°C", "optional": true, "label": { "fr": "Température", "en": "Temperature", "es": "Temperatura" } },
+    { "name": "power", "type": "number", "unit": "W", "optional": true, "label": { "fr": "Puissance", "en": "Power", "es": "Potencia" } }
+  ],
+  "actions": [
+    {
+      "name": "set",
+      "label": { "fr": "Régler", "en": "Set", "es": "Ajustar" },
+      "params": [
+        { "name": "mode", "type": "enum", "values": ["schedule", "comfort", "comfort_1", "comfort_2", "eco", "frost", "off"], "values_from": "modes", "value_labels": { "schedule": { "fr": "Planning", "en": "Schedule", "es": "Programa" }, "comfort": { "fr": "Confort", "en": "Comfort", "es": "Confort" }, "comfort_1": { "fr": "Confort -1 °C", "en": "Comfort -1 °C", "es": "Confort -1 °C" }, "comfort_2": { "fr": "Confort -2 °C", "en": "Comfort -2 °C", "es": "Confort -2 °C" }, "eco": { "fr": "Éco", "en": "Eco", "es": "Eco" }, "frost": { "fr": "Hors-gel", "en": "Frost guard", "es": "Antihielo" }, "off": { "fr": "Arrêt", "en": "Off", "es": "Apagado" } }, "label": { "fr": "Mode", "en": "Mode", "es": "Modo" } }
+      ]
+    }
+  ],
+  "ui": {
+    "kind": "climate",
+    "primary": "mode",
+    "card": [
+      {"widget": "enum", "field": "mode", "action": "set", "param": "mode"},
+      {"widget": "value", "field": "room_temp"}
+    ],
+    "detail": [
+      {"widget": "enum", "field": "mode", "action": "set", "param": "mode"},
+      {"widget": "value", "field": "room_temp"},
+      {"widget": "value", "field": "power"},
+      {"widget": "chart", "field": "room_temp"}
+    ]
+  }
+}

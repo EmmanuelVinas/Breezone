@@ -104,6 +104,11 @@ pub trait Driver: Send + Sync {
     fn rename<'a>(&'a self, _reference: &'a str, _name: &'a str) -> DriverFuture<'a, ()> {
         Box::pin(async { Err(DriverError::Unsupported("rename".into())) })
     }
+    /// Where the live video of a camera is now, checked against what the module may reach:
+    /// `{"url", "username"?, "password"?}`.
+    fn live_stream<'a>(&'a self, _reference: &'a str) -> DriverFuture<'a, serde_json::Value> {
+        Box::pin(async { Err(DriverError::Unsupported("live_stream".into())) })
+    }
     /// The schedules the hardware keeps and runs itself (`schedule.hardware`).
     fn schedules(&self) -> DriverFuture<'_, Vec<Schedule>> {
         Box::pin(async { Err(DriverError::Unsupported("schedules".into())) })

@@ -1,0 +1,14 @@
+{
+  "id": "pvpc",
+  "version": "1.0.0-beta.1",
+  "name": {"fr": "PVPC (Espagne)", "en": "PVPC (Spain)", "es": "PVPC (España)"},
+  "description": {
+    "fr": "Le tarif régulé espagnol (PVPC 2.0TD) : le prix de chaque heure publié la veille par REE, taxes comprises (impôt sur l'électricité et TVA), avec ses périodes pointe, plein et creux. Sans compte.",
+    "en": "Spain's regulated tariff (PVPC 2.0TD): the price of each hour REE publishes the day before, taxes included (electricity tax and VAT), with its peak, standard and off-peak periods. Without an account.",
+    "es": "La tarifa regulada española (PVPC 2.0TD): el precio de cada hora que publica REE la víspera, impuestos incluidos (impuesto eléctrico e IVA), con sus periodos punta, llano y valle. Sin cuenta."
+  },
+  "roles": ["service"],
+  "requires": {"api": "^1.0"},
+  "provides": {"services": ["tariff.offers@1.0"]},
+  "permissions": {"network": {"lan": false, "hosts": ["api.esios.ree.es"]}}
+}

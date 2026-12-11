@@ -102,7 +102,15 @@ function LivePlayer({
 
   const format =
     phase.kind === "playing"
-      ? `${phase.codec.startsWith("hvc") || phase.codec.startsWith("hev") ? "H.265" : "H.264"} · ${phase.width} × ${phase.height}`
+      ? [
+          phase.codec.startsWith("hvc") || phase.codec.startsWith("hev")
+            ? "H.265"
+            : "H.264",
+          // A relayed camera may not say its size.
+          phase.width > 0 ? `${phase.width} × ${phase.height}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
       : null
 
   return (

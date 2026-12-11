@@ -18,7 +18,8 @@
       "energy.meter@1.0",
       "switch.relay@1.0",
       "light@1.0",
-      "cover.position@1.0"
+      "cover.position@1.0",
+      "climate.heater@1.0"
     ]
   },
   "models": [
@@ -56,7 +57,8 @@
     "Shelly Bulb",
     "Shelly Bulb RGBW",
     "Shelly Duo",
-    "Shelly Vintage"
+    "Shelly Vintage",
+    "Radiateurs à fil pilote par relais et diodes (Plus, Pro, Gen3)"
   ],
   "config": [
     {
@@ -66,6 +68,16 @@
         "en": "IP address or name",
         "es": "Dirección IP o nombre",
         "fr": "Adresse IP ou nom"
+      }
+    },
+    {
+      "name": "pilot_wire",
+      "type": "bool",
+      "optional": true,
+      "label": {
+        "en": "Relays wired to the pilot wire of heaters (diodes)",
+        "es": "Relés cableados al hilo piloto de radiadores (diodos)",
+        "fr": "Relais câblés sur le fil pilote de radiateurs (diodes)"
       }
     }
   ],
