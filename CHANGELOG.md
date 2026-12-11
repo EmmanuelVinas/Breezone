@@ -6,6 +6,23 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1-beta.4] - 2026-12-11
+
+### Added
+
+- Routines: a light added with « Appareil » gets its full setting: on or off, colour or white,
+  brightness, and how long: for good, or for a moment (from 50 ms to 10 min, or any other length)
+  after which it goes back as it was or switches off. A short moment makes a flash, down to 50 ms
+  on Hue lights; lights that cannot go that fast show their shortest moment. Running the routine
+  again during the moment starts it over and still puts back the state from before. Works for the
+  delayed actions of a scene and for timers too.
+
+### Changed
+
+- Charger: its own load shedding (from its clamp) is kept unless the new option « Breezone may
+  switch this load shedding off » is on; without it Breezone only starts and stops the charge,
+  on the solar surplus too, and no longer sets its current.
+
 ## [0.17.1-beta.3] - 2026-12-10
 
 ### Fixed
@@ -2554,7 +2571,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.3...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.4...HEAD
+[0.17.1-beta.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.3...v0.17.1-beta.4
 [0.17.1-beta.3]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.2...v0.17.1-beta.3
 [0.17.1-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.1...v0.17.1-beta.2
 [0.17.1-beta.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0...v0.17.1-beta.1
