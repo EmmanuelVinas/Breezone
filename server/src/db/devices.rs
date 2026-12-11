@@ -60,6 +60,8 @@ pub struct Device {
     pub measures_room_id: Option<i64>,
     /// The name of a consumption measure on the energy page, when not that of what it measures.
     pub energy_label: Option<String>,
+    /// The last name its source gave it, kept for when the source does not answer.
+    pub source_name: Option<String>,
 }
 
 /// The home has one measure of the whole of it at the grid: the others become what fills its gaps.
@@ -83,17 +85,23 @@ pub async fn set_energy_label(db: &Db, id: i64, label: Option<&str>) -> sqlx::Re
     Ok(())
 }
 
-/// Records a device of a source if it is new (its id then stays the same for good).
-pub async fn ensure_source_device(db: &Db, source_id: i64, driver: &str, reference: &str, kind: &str) -> sqlx::Result<()> {
+/// Records a device of a source if it is new (its id then stays the same for good), with the name
+/// its source gives it.
+pub async fn ensure_source_device(db: &Db, source_id: i64, driver: &str, reference: &str, kind: &str, name: &str) -> sqlx::Result<()> {
     // The kind may get finer with a new version (a shutter, not just a cover): it follows.
-    sqlx::query("INSERT INTO devices (source, source_ref, source_id, kind, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (source, source_ref) DO UPDATE SET kind = excluded.kind WHERE devices.kind <> excluded.kind")
-        .bind(driver)
-        .bind(format!("{source_id}/{reference}"))
-        .bind(source_id)
-        .bind(kind)
-        .bind(now())
-        .execute(db)
-        .await?;
+    sqlx::query(
+        "INSERT INTO devices (source, source_ref, source_id, kind, source_name, created_at) VALUES (?, ?, ?, ?, ?, ?) \
+         ON CONFLICT (source, source_ref) DO UPDATE SET kind = excluded.kind, source_name = excluded.source_name \
+         WHERE devices.kind <> excluded.kind OR devices.source_name IS NOT excluded.source_name",
+    )
+    .bind(driver)
+    .bind(format!("{source_id}/{reference}"))
+    .bind(source_id)
+    .bind(kind)
+    .bind(name)
+    .bind(now())
+    .execute(db)
+    .await?;
     Ok(())
 }
 

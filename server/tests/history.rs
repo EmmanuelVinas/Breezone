@@ -27,7 +27,7 @@ fn at(day: u32, hour: u32, minute: u32) -> i64 {
 async fn hours_and_days_are_summed_up_and_read_by_period() {
     let db = database().await;
     let source = db::insert_source(&db, "shelly", "Compteur", "{}").await.unwrap();
-    db::ensure_source_device(&db, source, "shelly", "em1:0", "energy.power").await.unwrap();
+    db::ensure_source_device(&db, source, "shelly", "em1:0", "energy.power", "Compteur").await.unwrap();
     let device: i64 = sqlx::query_scalar("SELECT id FROM devices").fetch_one(&db).await.unwrap();
     // Two days (the clocks change on the night of the 29th of March), a point every 5 minutes:
     // the power is the hour of the day × 100 W; the counter grows by 1 kWh per hour.
@@ -127,7 +127,7 @@ async fn the_retention_set_from_the_web_wins_over_the_environment() {
 async fn a_longer_retention_does_not_forget_what_was_deleted() {
     let db = database().await;
     let source = db::insert_source(&db, "shelly", "Compteur", "{}").await.unwrap();
-    db::ensure_source_device(&db, source, "shelly", "em1:0", "energy.power").await.unwrap();
+    db::ensure_source_device(&db, source, "shelly", "em1:0", "energy.power", "Compteur").await.unwrap();
     let device: i64 = sqlx::query_scalar("SELECT id FROM devices").fetch_one(&db).await.unwrap();
     let now = db::now();
     let samples: Vec<_> = (0..40).map(|d| db::DeviceSample { device_id: device, ts: now - d * 86_400, field: "power".into(), value: 100.0 }).collect();
