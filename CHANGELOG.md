@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1-beta.6] - 2026-12-11
+
 ### Fixed
 
 - Linky: on a meter read every 10 or 15 minutes, the cost of the days counted two or three times
@@ -2588,7 +2590,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.5...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.6...HEAD
+[0.17.1-beta.6]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.5...v0.17.1-beta.6
 [0.17.1-beta.5]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.4...v0.17.1-beta.5
 [0.17.1-beta.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.3...v0.17.1-beta.4
 [0.17.1-beta.3]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.2...v0.17.1-beta.3
