@@ -2822,6 +2822,30 @@ const en: Record<string, string> = {
     "Allow this certificate only if you know why it is not valid. To be sure, compare the fingerprint with the one your browser shows at this address. The assistant will accept only its key; nothing else changes on your computer.",
   "Certificat refusé ? L'autoriser quand même":
     "Certificate refused? Allow it anyway",
+  "« {name} » a changé de certificat": "“{name}” changed its certificate",
+  "Le certificat de « {name} » n'est pas valide":
+    "The certificate of “{name}” is not valid",
+  "« {name} » ne répond pas": "“{name}” does not answer",
+  "« {name} » a révoqué son partage": "“{name}” revoked its share",
+  "Le partage de « {name} » a expiré": "The share of “{name}” expired",
+  "Ses appareils ne sont plus mis à jour (dernière réponse {when}).":
+    "Its devices are no longer updated (last answer {when}).",
+  Examiner: "Review",
+  "Prévenez un administrateur de ce serveur.":
+    "Tell an administrator of this server.",
+  "Réglages › Serveurs": "Settings › Servers",
+  "Valable jusqu'au": "Valid until",
+  "Ses appareils ne sont plus mis à jour. Ce serveur refuse de lui parler tant que vous n'avez pas examiné son certificat.":
+    "Its devices are no longer updated. This server refuses to talk to it until you have reviewed its certificate.",
+  "Le certificat de « {name} » n'est pas signé par une autorité reconnue : ce serveur n'accepte donc que celui que vous avez approuvé. Un renouvellement par une autorité (Let's Encrypt…) est accepté tout seul.":
+    "The certificate of “{name}” is not signed by a recognised authority: this server only accepts the one you approved. A renewal by an authority (Let's Encrypt…) is accepted on its own.",
+  "Accepté jusqu'ici": "Accepted so far",
+  "aucun (vérification HTTPS habituelle)": "none (usual HTTPS checks)",
+  "Présenté maintenant": "Presented now",
+  "Si vous venez de régénérer le certificat de « {name} » (mise à jour du NAS, nouvelle installation), faites confiance au nouveau. Sinon, ne le faites pas : quelqu'un pourrait se faire passer pour « {name} ». Comparez l'empreinte avec celle que votre navigateur affiche sur l'adresse de « {name} ».":
+    "If you have just regenerated the certificate of “{name}” (NAS update, new installation), trust the new one. Otherwise, do not: someone could pretend to be “{name}”. Compare the fingerprint with the one your browser shows on the address of “{name}”.",
+  "Plus tard": "Later",
+  "Faire confiance au nouveau": "Trust the new one",
 }
 
 export default en

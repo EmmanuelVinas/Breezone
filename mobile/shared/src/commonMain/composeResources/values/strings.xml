@@ -1098,4 +1098,23 @@
         <item quantity="many">%1$d ouverts sur %2$d</item>
         <item quantity="other">%1$d ouverts sur %2$d</item>
     </plurals>
+    <string name="node_certificate_changed">« %1$s » a changé de certificat</string>
+    <string name="node_certificate_invalid">Le certificat de « %1$s » n’est pas valide</string>
+    <string name="node_offline">« %1$s » ne répond pas</string>
+    <string name="node_revoked">« %1$s » a révoqué son partage</string>
+    <string name="node_expired">Le partage de « %1$s » a expiré</string>
+    <string name="node_stale">Ses appareils ne sont plus mis à jour (dernière réponse %1$s).</string>
+    <string name="node_review">Examiner</string>
+    <string name="node_tell_admin">Prévenez un administrateur de ce serveur.</string>
+    <string name="node_certificate_why">Le certificat de « %1$s » n’est pas signé par une autorité reconnue : ce serveur n’accepte donc que celui que vous avez approuvé. Un renouvellement par une autorité (Let’s Encrypt…) est accepté tout seul.</string>
+    <string name="node_certificate_accepted">Accepté jusqu’ici</string>
+    <string name="node_certificate_presented">Présenté maintenant</string>
+    <string name="node_certificate_none">aucun (vérification HTTPS habituelle)</string>
+    <string name="node_certificate_issuer">Émis par</string>
+    <string name="node_certificate_self_signed">lui-même (auto-signé)</string>
+    <string name="node_certificate_until">Valable jusqu’au</string>
+    <string name="node_certificate_fingerprint">Empreinte SHA-256</string>
+    <string name="node_certificate_advice">Si vous venez de régénérer le certificat de « %1$s » (mise à jour du NAS, nouvelle installation), faites confiance au nouveau. Sinon, ne le faites pas : quelqu’un pourrait se faire passer pour « %1$s ».</string>
+    <string name="node_later">Plus tard</string>
+    <string name="node_trust">Faire confiance</string>
 </resources>

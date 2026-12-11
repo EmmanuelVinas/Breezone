@@ -51,6 +51,8 @@ data class ServerState(
     /** The server speaks a newer API: still compatible, an app update would bring its new features. */
     val appUpdateAvailable: Boolean = false,
     val error: String? = null,
+    /** The other Breezone servers linked to this one, and whether they answer. */
+    val nodes: List<LinkedNode> = emptyList(),
 )
 
 
@@ -215,9 +217,20 @@ class Hub(
                 updateServer(id) { it.copy(user = user, installations = installations, remote = remote, loaded = true, error = null, authRequired = false, update = null, minAppVersion = null) }
                 // What the server's modules provide: the screens of an installation depend on it.
                 scope.launch { refreshDevices(id) }
-                api.live().collect { msg ->
-                    attempt = 0
-                    handle(id, msg)
+                // A linked server that stops answering is told on the pages (its certificate changed…).
+                val nodes = scope.launch {
+                    while (true) {
+                        refreshNodes(id)
+                        delay(60_000)
+                    }
+                }
+                try {
+                    api.live().collect { msg ->
+                        attempt = 0
+                        handle(id, msg)
+                    }
+                } finally {
+                    nodes.cancel()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -290,8 +303,21 @@ class Hub(
             _servers.value.filter { (serverId == null || it.account.id == serverId) && !it.authRequired }.forEach { s ->
                 launch { resync(s.account.id) }
                 launch { refreshDevices(s.account.id, withScenes = true) }
+                launch { refreshNodes(s.account.id) }
             }
         }
+    }
+
+    suspend fun refreshNodes(serverId: String) {
+        val nodes = runCatching { apis[serverId]?.nodes() }.getOrNull() ?: return
+        updateServer(serverId) { it.copy(nodes = nodes) }
+    }
+
+    /** Trusts the certificate a linked server now presents (the one the user reviewed). */
+    suspend fun trustNodeCertificate(serverId: String, nodeId: Long, fingerprint: String) {
+        val api = apis[serverId] ?: return
+        api.trustNodeCertificate(nodeId, fingerprint)
+        refreshNodes(serverId)
     }
 
     private fun applyLocally(serverId: String, zone: Zone, cmd: ZoneCommand) {

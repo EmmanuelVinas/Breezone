@@ -464,3 +464,27 @@ data class ModuleInfo(
     val loaded: Boolean = false,
     val manifest: ModuleManifestInfo = ModuleManifestInfo(),
 )
+
+/** Another Breezone server linked to this one (its devices appear here while it answers). */
+@Serializable
+data class LinkedNode(
+    val id: Long,
+    val name: String,
+    val status: LinkedNodeStatus = LinkedNodeStatus(),
+    val certificatePinned: Boolean = false,
+)
+
+@Serializable
+data class LinkedNodeStatus(val state: String = "unknown", val lastSeen: Long? = null)
+
+/** The certificate a linked server presents, next to the one trusted so far. */
+@Serializable
+data class NodeCertificate(val pinned: String? = null, val certificate: PresentedCertificate)
+
+@Serializable
+data class PresentedCertificate(
+    val fingerprint: String,
+    val issuer: String? = null,
+    val notAfter: Long? = null,
+    val selfSigned: Boolean = false,
+)

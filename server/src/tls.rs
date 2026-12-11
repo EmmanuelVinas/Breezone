@@ -4,8 +4,9 @@
 //! validity dates). When an administrator decides to trust a certificate that fails them (e.g. a
 //! NAS certificate that does not cover the reverse proxy name, or a self-signed one), that exact
 //! certificate is pinned by its SHA-256 fingerprint: it is accepted whatever its name or issuer,
-//! and any other certificate is refused, so that trusting it does not open the door to someone
-//! impersonating the node.
+//! and any other certificate that fails the usual checks is refused, so that trusting it does not
+//! open the door to someone impersonating the node. One that passes them is accepted: a NAS that
+//! gets a certificate from a public authority renews it every few months.
 
 use base64::Engine;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -79,24 +80,38 @@ pub fn describe_certificate(der: &[u8]) -> CertificateInfo {
     info
 }
 
-/// Accepts one certificate only (by fingerprint), whatever its name, issuer or dates; the
-/// handshake signatures are still checked, so the node must hold the matching private key.
+/// Accepts the pinned certificate (by fingerprint) whatever its name, issuer or dates, and
+/// otherwise only one that passes the usual checks; the handshake signatures are still checked, so
+/// the node must hold the matching private key.
 #[derive(Debug)]
 struct Pinned {
     fingerprint: String,
     provider: Arc<CryptoProvider>,
+    usual: Option<Arc<rustls::client::WebPkiServerVerifier>>,
+}
+
+impl Pinned {
+    fn new(fingerprint: &str) -> Self {
+        Self::with_roots(fingerprint, rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() })
+    }
+
+    fn with_roots(fingerprint: &str, roots: rustls::RootCertStore) -> Self {
+        let provider = provider();
+        let usual = rustls::client::WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone()).build().ok();
+        Self { fingerprint: fingerprint.to_string(), provider, usual }
+    }
 }
 
 impl ServerCertVerifier for Pinned {
     fn verify_server_cert(
         &self,
         end_entity: &CertificateDer<'_>,
-        _: &[CertificateDer<'_>],
-        _: &ServerName<'_>,
-        _: &[u8],
-        _: UnixTime,
+        intermediates: &[CertificateDer<'_>],
+        name: &ServerName<'_>,
+        ocsp: &[u8],
+        now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
-        if fingerprint(end_entity) == self.fingerprint {
+        if fingerprint(end_entity) == self.fingerprint || self.usual.as_ref().is_some_and(|v| v.verify_server_cert(end_entity, intermediates, name, ocsp, now).is_ok()) {
             Ok(ServerCertVerified::assertion())
         } else {
             Err(rustls::Error::General(PIN_MISMATCH.into()))
@@ -158,9 +173,9 @@ fn custom_tls(verifier: Arc<dyn ServerCertVerifier>) -> Option<rustls::ClientCon
     Some(config)
 }
 
-/// HTTP client towards a node: usual checks, or only the pinned certificate.
+/// HTTP client towards a node: usual checks, or the pinned certificate as well.
 pub fn node_http_client(pinned: Option<&str>) -> reqwest::Client {
-    match pinned.and_then(|fp| custom_tls(Arc::new(Pinned { fingerprint: fp.to_string(), provider: provider() }))) {
+    match pinned.and_then(|fp| custom_tls(Arc::new(Pinned::new(fp)))) {
         Some(tls) => builder().use_preconfigured_tls(tls).build().unwrap_or_default(),
         None => builder().build().unwrap_or_default(),
     }
@@ -199,6 +214,30 @@ mod tests {
         let fp = "AB:".repeat(31) + "AB";
         assert_eq!(normalize_fingerprint(&fp), Some("ab".repeat(32)));
         assert_eq!(normalize_fingerprint("abc"), None);
+    }
+
+    #[test]
+    fn a_pinned_node_is_also_accepted_with_a_valid_certificate_but_not_with_another_one() {
+        use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
+        let ca_key = KeyPair::generate().unwrap();
+        let mut ca_params = CertificateParams::new(vec![]).unwrap();
+        ca_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+        let ca = ca_params.self_signed(&ca_key).unwrap();
+        let authority = Issuer::new(ca_params, ca_key);
+        let mut roots = rustls::RootCertStore::empty();
+        roots.add(ca.der().clone()).unwrap();
+        // The certificate trusted once, self-signed; then the one the NAS renews from an authority.
+        let old = rcgen::generate_simple_self_signed(vec!["node.example".to_string()]).unwrap();
+        let renewed_key = KeyPair::generate().unwrap();
+        let renewed = CertificateParams::new(vec!["node.example".to_string()]).unwrap().signed_by(&renewed_key, &authority).unwrap();
+        let stranger = rcgen::generate_simple_self_signed(vec!["node.example".to_string()]).unwrap();
+
+        let verifier = Pinned::with_roots(&fingerprint(old.cert.der()), roots);
+        let check = |der: &CertificateDer<'_>, name: &str| verifier.verify_server_cert(der, &[], &ServerName::try_from(name.to_string()).unwrap(), &[], UnixTime::now()).is_ok();
+        assert!(check(old.cert.der(), "anything.else"), "the pinned one, whatever its name");
+        assert!(check(renewed.der(), "node.example"), "renewed by an authority");
+        assert!(!check(renewed.der(), "other.example"), "valid, but not for that name");
+        assert!(!check(stranger.cert.der(), "node.example"), "another self-signed one");
     }
 
     #[test]

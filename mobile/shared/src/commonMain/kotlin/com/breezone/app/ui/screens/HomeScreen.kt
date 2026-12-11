@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.breezone.app.data.CloudInstallation
+import com.breezone.app.data.LinkedNode
 import com.breezone.app.data.Hub
 import com.breezone.app.data.ServerState
 import com.breezone.app.data.UpdateNeeded
@@ -36,6 +37,9 @@ import com.breezone.app.data.Live
 import com.breezone.app.APP_VERSION
 import com.breezone.app.resources.*
 import com.breezone.app.ui.components.InstallationCard
+import com.breezone.app.ui.components.Notice
+import com.breezone.app.ui.components.NoticeAction
+import com.breezone.app.ui.components.NoticeCard
 import com.breezone.app.ui.components.RemoteInstallationCard
 import com.breezone.app.ui.components.StatusDot
 import com.breezone.app.ui.icons.FzIcons
@@ -44,8 +48,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 private const val TYPE_HEADER = "header"
-private const val TYPE_REAUTH = "reauth"
-private const val TYPE_UPDATE = "update"
+private const val TYPE_NOTICE = "notice"
 private const val TYPE_LOADING = "loading"
 private const val TYPE_INSTALLATION = "installation"
 private const val TYPE_REMOTE = "remote"
@@ -74,6 +77,21 @@ fun HomeScreen(onOpenInstallation: (serverId: String, installationId: Long) -> U
     }
     val expired = servers.filter { it.authRequired }
     val outdated = servers.filter { it.update != null }
+    var reviewing by remember { mutableStateOf<Pair<String, LinkedNode>?>(null) }
+    val notices = expired.map { s ->
+        Notice(
+            key = "reauth-${s.account.id}",
+            title = stringResource(Res.string.home_reauth_title, s.account.label),
+            text = stringResource(Res.string.home_reauth_text),
+            action = NoticeAction(stringResource(Res.string.home_reauth_button)) { onReauth(s.account.id) },
+        )
+    } + outdated.map { s ->
+        Notice(
+            key = "update-${s.account.id}",
+            title = stringResource(if (s.update == UpdateNeeded.App) Res.string.update_app_title else Res.string.update_server_title, s.account.label),
+            text = if (s.update == UpdateNeeded.App) appUpdateText(s) else stringResource(Res.string.update_server_text, s.serverVersion ?: "?"),
+        )
+    } + servers.flatMap { s -> nodeNotices(s) { node -> reviewing = s.account.id to node } }
     val empty = servers.isEmpty() || (!loading && servers.all { it.loaded && it.installations.isEmpty() } && remote.isEmpty())
 
     FzPullRefresh({ hub.reload() }, Modifier.fillMaxSize().statusBarsPadding()) {
@@ -114,35 +132,7 @@ fun HomeScreen(onOpenInstallation: (serverId: String, installationId: Long) -> U
                     }
                 }
             }
-            items(expired, key = { "reauth-${it.account.id}" }, contentType = { TYPE_REAUTH }) { s ->
-                SectionCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(FzIcons.TriangleAlert, null, tint = Fz.colors.warning, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(Res.string.home_reauth_title, s.account.label), style = MaterialTheme.typography.titleSmall)
-                    }
-                    Muted(stringResource(Res.string.home_reauth_text))
-                    Button(onClick = { onReauth(s.account.id) }, shape = Fz.shapes.button) {
-                        Text(stringResource(Res.string.home_reauth_button))
-                    }
-                }
-            }
-            items(outdated, key = { "update-${it.account.id}" }, contentType = { TYPE_UPDATE }) { s ->
-                SectionCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(FzIcons.TriangleAlert, null, tint = Fz.colors.warning, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(
-                            stringResource(if (s.update == UpdateNeeded.App) Res.string.update_app_title else Res.string.update_server_title, s.account.label),
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                    }
-                    Muted(
-                        if (s.update == UpdateNeeded.App) appUpdateText(s)
-                        else stringResource(Res.string.update_server_text, s.serverVersion ?: "?"),
-                    )
-                }
-            }
+            items(notices, key = { it.key }, contentType = { TYPE_NOTICE }) { NoticeCard(it) }
             if (loading) {
                 item(key = TYPE_LOADING, contentType = TYPE_LOADING) {
                     Row(Modifier.fillMaxWidth().padding(40.dp), horizontalArrangement = Arrangement.Center) { LoadingWave() }
@@ -170,6 +160,7 @@ fun HomeScreen(onOpenInstallation: (serverId: String, installationId: Long) -> U
         }
     }
 
+    reviewing?.let { (serverId, node) -> NodeCertificateDialog(serverId, node) { reviewing = null } }
     remoteInfo?.let { r ->
         AlertDialog(
             onDismissRequest = { remoteInfo = null },
