@@ -1,10 +1,10 @@
 //! Personal access tokens: a user creates one for a tool (an assistant over MCP, a script).
 
-use crate::auth::{self, AuthUser};
+use crate::auth::{self, AdminUser, AuthUser};
 use crate::db::{self, ApiToken};
 use crate::error::{ApiError, ApiResult};
-use crate::AppState;
-use axum::extract::{Path, State};
+use crate::{tls, AppState};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
 use serde::{Deserialize, Serialize};
@@ -47,6 +47,35 @@ pub async fn create(State(state): State<AppState>, user: AuthUser, Json(req): Js
         .log("auth", "info", None, Some(&user.username), crate::text!("Jeton d'accès « {0} » créé", "Access token “{0}” created", "Token de acceso «{0}» creado", name), None)
         .await;
     Ok((StatusCode::CREATED, Json(CreatedToken { token, view })))
+}
+
+#[derive(Deserialize)]
+pub struct CertificateQuery {
+    /// The address given to the MCP clients.
+    pub url: String,
+}
+
+#[derive(Serialize)]
+pub struct Certificate {
+    /// It passes the usual HTTPS checks: nothing to allow.
+    pub trusted: bool,
+    /// Its public key, as `curl --pinnedpubkey` takes it.
+    pub pin: String,
+    pub certificate: tls::CertificateInfo,
+}
+
+/// The certificate the MCP clients are shown, for an administrator to allow it although it fails
+/// the usual checks. Administrators only: the server reaches the address given.
+pub async fn certificate(AdminUser(_): AdminUser, Query(q): Query<CertificateQuery>) -> ApiResult<Json<Certificate>> {
+    if !q.url.starts_with("https://") {
+        return Err(ApiError::bad_request("url: an https:// address"));
+    }
+    let unreadable =
+        || ApiError::bad_gateway(crate::text!("impossible de lire le certificat de {0}", "cannot read the certificate of {0}", "no se puede leer el certificado de {0}", q.url));
+    let der = tls::fetch_der(&q.url).await.ok_or_else(unreadable)?;
+    let pin = tls::public_key_pin(&der).ok_or_else(unreadable)?;
+    let trusted = tls::node_http_client(None).get(format!("{}/health", q.url.trim_end_matches('/'))).send().await.is_ok();
+    Ok(Json(Certificate { trusted, pin, certificate: tls::describe_certificate(&der) }))
 }
 
 /// Revokes a token: the tool using it is cut off at once.

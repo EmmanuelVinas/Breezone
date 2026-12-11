@@ -1,11 +1,13 @@
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Bot, Copy, KeyRound, Plus, Trash2 } from "lucide-react"
+import { Bot, Copy, KeyRound, Plus, ShieldAlert, Trash2 } from "lucide-react"
 import { toast } from "sonner"
-import { api } from "@/lib/api"
+import { api, currentUser, type CertificateInfo } from "@/lib/api"
 import { appOrigin } from "@/lib/base"
 import { dateTime, errorText, relativeTime } from "@/lib/format"
 import { t } from "@/lib/i18n"
+import { relayCommand, relayConfig } from "@/lib/mcp-relay"
+import { CertificateReview } from "@/components/certificate-review"
 import { Confirm } from "@/components/confirm"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -68,6 +70,12 @@ export function AccessTokens() {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState("")
   const [created, setCreated] = useState<string | null>(null)
+  const [review, setReview] = useState<{
+    pin: string
+    certificate: CertificateInfo
+  } | null>(null)
+  const [pin, setPin] = useState<string | null>(null)
+  const user = currentUser()
   const refresh = () => qc.invalidateQueries({ queryKey: ["tokens"] })
   const create = useMutation({
     mutationFn: () => api.createToken(name.trim()),
@@ -85,13 +93,24 @@ export function AccessTokens() {
     },
     onError: (e) => toast.error(errorText(e)),
   })
-  const server = (identity.data?.public_url ?? appOrigin()).replace(
-    /\/+$/,
-    ""
-  )
+  const server = (identity.data?.public_url ?? appOrigin()).replace(/\/+$/, "")
   const endpoint = `${server}/mcp`
+  const check = useMutation({
+    mutationFn: () => api.mcpCertificate(server),
+    onSuccess: (r) => {
+      if (r.trusted)
+        toast.success(
+          t("Ce certificat est valide : il n'y a rien à autoriser.")
+        )
+      else setReview(r)
+    },
+    onError: (e) => toast.error(errorText(e)),
+  })
+  const relay = pin && created ? { endpoint, token: created, pin } : null
   const close = () => {
     setOpen(false)
+    setReview(null)
+    setPin(null)
     setCreated(null)
     setName("")
   }
@@ -170,24 +189,61 @@ export function AccessTokens() {
               <CopyBlock label={t("Adresse du serveur MCP")} text={endpoint} />
               <CopyBlock
                 label={t("Claude Code")}
-                text={`claude mcp add --transport http breezone ${endpoint} --header "Authorization: Bearer ${created}"`}
+                text={
+                  relay
+                    ? relayCommand(relay)
+                    : `claude mcp add --transport http breezone ${endpoint} --header "Authorization: Bearer ${created}"`
+                }
               />
               <CopyBlock
                 label={t("Autres clients MCP (configuration JSON)")}
                 text={JSON.stringify(
-                  {
-                    mcpServers: {
-                      breezone: {
-                        type: "http",
-                        url: endpoint,
-                        headers: { Authorization: `Bearer ${created}` },
+                  relay
+                    ? relayConfig(relay)
+                    : {
+                        mcpServers: {
+                          breezone: {
+                            type: "http",
+                            url: endpoint,
+                            headers: { Authorization: `Bearer ${created}` },
+                          },
+                        },
                       },
-                    },
-                  },
                   null,
                   2
                 )}
               />
+              {relay ? (
+                <p className="text-sm text-muted-foreground">
+                  {t(
+                    "Certificat autorisé : ces commandes passent par un relais (sh et curl, sur macOS ou Linux) qui n'accepte que lui. S'il est renouvelé avec une autre clé, autorisez-le de nouveau."
+                  )}
+                </p>
+              ) : review ? (
+                <CertificateReview
+                  certificate={review.certificate}
+                  host={server}
+                  note={t(
+                    "Autorisez ce certificat seulement si vous savez pourquoi il n'est pas valide. Pour en être sûr, comparez l'empreinte avec celle affichée par votre navigateur sur cette adresse. L'assistant n'acceptera que sa clé ; rien d'autre ne change sur votre ordinateur."
+                  )}
+                  pending={false}
+                  onTrust={() => setPin(review.pin)}
+                  onCancel={() => setReview(null)}
+                />
+              ) : (
+                user?.role === "admin" &&
+                server.startsWith("https://") && (
+                  <Button
+                    variant="outline"
+                    className="justify-self-start"
+                    disabled={check.isPending}
+                    onClick={() => check.mutate()}
+                  >
+                    <ShieldAlert />
+                    {t("Certificat refusé ? L'autoriser quand même")}
+                  </Button>
+                )
+              )}
               <Alert>
                 <Bot />
                 <AlertDescription>

@@ -2017,15 +2017,15 @@ const en: Record<string, string> = {
   "Replier la playlist": "Fold the playlist",
   "Aucun favori.": "No favourite.",
   "Ou sans adresse": "Or without an address",
-  "Aucun matériel : la table pilote les enceintes des autres modules (Sonos…)":
-    "No hardware: the table drives the speakers of other modules (Sonos…)",
+  "Aucun matériel nécessaire : la table joue sur cet appareil (le navigateur) ou sur les enceintes des autres modules (Sonos…)":
+    "No hardware needed: the table plays on this device (the browser) or on the speakers of the other modules (Sonos…)",
   "toutes les 3 s": "every 3 s",
   "ce que joue chaque platine (par la première de ses enceintes), ses enceintes, le crossfader et le volume général":
     "what each deck plays (through the first of its speakers), its speakers, the crossfader and the main volume",
   "lecture, volume et favori de chaque platine, regroupement de ses enceintes, crossfader avec ou sans fondu, noms et couleurs des pads":
     "play, volume and favourite of each deck, grouping of its speakers, crossfader with or without a fade, names and colours of the pads",
-  "Ajoutez la table : la page « Ambiance » apparaît dans le menu, où chaque platine reçoit ses enceintes. Les pads sont des boutons que les automatisations écoutent.":
-    "Add the table: the « Ambience » page shows in the menu, where each deck gets its speakers. The pads are buttons the automations listen to.",
+  "Ajoutez la table : la page « Ambiance » apparaît dans le menu, même sans enceinte. Chaque platine y reçoit ses enceintes, ou joue sur cet appareil. Les pads sont des boutons que les automatisations écoutent.":
+    "Add the table: the « Ambience » page shows in the menu, even without a speaker. Each deck gets its speakers there, or plays on this device. The pads are buttons the automations listen to.",
   "Pad {n}": "Pad {n}",
   "Cette partie de la page demande une version plus récente de Breezone.":
     "This part of the page needs a newer version of Breezone.",
@@ -2809,6 +2809,14 @@ const en: Record<string, string> = {
   "Cette lumière met environ {d} à réagir : elle ne sait pas faire plus court. Les lumières Hue, elles, descendent à 50 ms.":
     "This light takes about {d} to react: it cannot do shorter. Hue lights go down to 50 ms.",
   "Revenir comme avant": "Back as before",
+  "Ce certificat est valide : il n'y a rien à autoriser.":
+    "This certificate is valid: there is nothing to allow.",
+  "Certificat autorisé : ces commandes passent par un relais (sh et curl, sur macOS ou Linux) qui n'accepte que lui. S'il est renouvelé avec une autre clé, autorisez-le de nouveau.":
+    "Certificate allowed: these commands go through a relay (sh and curl, on macOS or Linux) that accepts only this one. If it is renewed with another key, allow it again.",
+  "Autorisez ce certificat seulement si vous savez pourquoi il n'est pas valide. Pour en être sûr, comparez l'empreinte avec celle affichée par votre navigateur sur cette adresse. L'assistant n'acceptera que sa clé ; rien d'autre ne change sur votre ordinateur.":
+    "Allow this certificate only if you know why it is not valid. To be sure, compare the fingerprint with the one your browser shows at this address. The assistant will accept only its key; nothing else changes on your computer.",
+  "Certificat refusé ? L'autoriser quand même":
+    "Certificate refused? Allow it anyway",
 }
 
 export default en
