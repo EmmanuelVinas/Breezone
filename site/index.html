@@ -158,8 +158,8 @@
     </div>
     <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
       <div class="reveal rounded-2xl bg-darkmode p-7">
-        <h3 class="mb-4 text-lg font-medium text-white/90" data-i18n="i_climate">Climatisation et air</h3>
-        <ul class="space-y-2.5 text-sm text-white/70"><li class="flex items-center justify-between gap-3"><span>Airzone (WebServer)</span><span class="rounded-full border px-2 py-0.5 text-xs border-primary/40 text-primary" data-i18n="tag_local">local</span></li><li class="flex items-center justify-between gap-3"><span>Airzone Cloud</span><span class="rounded-full border px-2 py-0.5 text-xs border-white/15 text-white/50" data-i18n="tag_cloud">cloud</span></li><li class="flex items-center justify-between gap-3"><span>Renson Healthbox</span><span class="rounded-full border px-2 py-0.5 text-xs border-primary/40 text-primary" data-i18n="tag_local">local</span></li></ul>
+        <h3 class="mb-4 text-lg font-medium text-white/90" data-i18n="i_climate">Confort thermique</h3>
+        <ul class="space-y-2.5 text-sm text-white/70"><li class="flex items-center justify-between gap-3"><span>Airzone (WebServer)</span><span class="rounded-full border px-2 py-0.5 text-xs border-primary/40 text-primary" data-i18n="tag_local">local</span></li><li class="flex items-center justify-between gap-3"><span>Airzone Cloud</span><span class="rounded-full border px-2 py-0.5 text-xs border-white/15 text-white/50" data-i18n="tag_cloud">cloud</span></li><li class="flex items-center justify-between gap-3"><span>Renson Healthbox</span><span class="rounded-full border px-2 py-0.5 text-xs border-primary/40 text-primary" data-i18n="tag_local">local</span></li><li class="flex items-center justify-between gap-3"><span>Hoben · Fondis (MyHoben)</span><span class="rounded-full border px-2 py-0.5 text-xs border-white/15 text-white/50" data-i18n="tag_cloud">cloud</span></li></ul>
       </div>
       <div class="reveal rounded-2xl bg-darkmode p-7">
         <h3 class="mb-4 text-lg font-medium text-white/90" data-i18n="i_energy">Énergie</h3>
@@ -171,10 +171,10 @@
       </div>
       <div class="reveal rounded-2xl bg-darkmode p-7">
         <h3 class="mb-4 text-lg font-medium text-white/90" data-i18n="i_cameras">Caméras, musique et services</h3>
-        <ul class="space-y-2.5 text-sm text-white/70"><li class="flex items-center justify-between gap-3"><span>Sonos</span><span class="rounded-full border px-2 py-0.5 text-xs border-primary/40 text-primary" data-i18n="tag_local">local</span></li><li class="flex items-center justify-between gap-3"><span>Reolink</span><span class="rounded-full border px-2 py-0.5 text-xs border-primary/40 text-primary" data-i18n="tag_local">local</span></li><li class="flex items-center justify-between gap-3"><span>EZVIZ</span><span class="rounded-full border px-2 py-0.5 text-xs border-white/15 text-white/50" data-i18n="tag_cloud">cloud</span></li><li class="flex items-center justify-between gap-3"><span>Open-Meteo, MeteoAlarm</span><span class="rounded-full border px-2 py-0.5 text-xs border-white/15 text-white/50" data-i18n="tag_cloud">cloud</span></li></ul>
+        <ul class="space-y-2.5 text-sm text-white/70"><li class="flex items-center justify-between gap-3"><span>Sonos</span><span class="rounded-full border px-2 py-0.5 text-xs border-primary/40 text-primary" data-i18n="tag_local">local</span></li><li class="flex items-center justify-between gap-3"><span>Reolink</span><span class="rounded-full border px-2 py-0.5 text-xs border-primary/40 text-primary" data-i18n="tag_local">local</span></li><li class="flex items-center justify-between gap-3"><span>Hikvision, Dahua, Axis (RTSP)</span><span class="rounded-full border px-2 py-0.5 text-xs border-primary/40 text-primary" data-i18n="tag_local">local</span></li><li class="flex items-center justify-between gap-3"><span>EZVIZ</span><span class="rounded-full border px-2 py-0.5 text-xs border-white/15 text-white/50" data-i18n="tag_cloud">cloud</span></li><li class="flex items-center justify-between gap-3"><span>Open-Meteo, MeteoAlarm</span><span class="rounded-full border px-2 py-0.5 text-xs border-white/15 text-white/50" data-i18n="tag_cloud">cloud</span></li></ul>
       </div>
     </div>
-    <p class="reveal mt-10 text-center text-lightblue" data-i18n="integrations_more">Et d'autres arrivent : caméras Tapo et Hikvision, MQTT…</p>
+    <p class="reveal mt-10 text-center text-lightblue" data-i18n="integrations_more">Et d'autres arrivent : caméras Tapo, MQTT…</p>
   </div>
 </section>
 
@@ -338,13 +338,13 @@ const T = {
     f_music_t: "Your Sonos speakers in the same app, and lights that follow the music.",
     integrations_title: "Your devices, without new hardware",
     integrations_sub: "Local first: Breezone talks to the device directly on your network. A maker's cloud is used only for what the device gives no other way.",
-    i_climate: "Air conditioning and air",
+    i_climate: "Heating & cooling",
     i_energy: "Energy",
     i_home: "Home",
     i_cameras: "Cameras, music and services",
     tag_local: "local",
     tag_cloud: "cloud",
-    integrations_more: "And more are coming: Tapo and Hikvision cameras, MQTT…",
+    integrations_more: "And more are coming: Tapo cameras, MQTT…",
     q7: "My device is not on the list…",
     a7: "New integrations come with every version. Tell us which one you use by <a class=\"text-primary underline\" href=\"https://github.com/EmmanuelVinas/Breezone/issues\">opening a request on GitHub</a>.",
   },
@@ -397,13 +397,13 @@ const T = {
     f_music_t: "Sus altavoces Sonos en la misma aplicación, y luces que siguen la música.",
     integrations_title: "Sus aparatos, sin cambiar de equipo",
     integrations_sub: "En local primero: Breezone habla directamente con el aparato en su red. La nube de un fabricante solo sirve para lo que el aparato no da de otra forma.",
-    i_climate: "Climatización y aire",
+    i_climate: "Climatización",
     i_energy: "Energía",
     i_home: "Casa",
     i_cameras: "Cámaras, música y servicios",
     tag_local: "local",
     tag_cloud: "nube",
-    integrations_more: "Y llegan más: cámaras Tapo y Hikvision, MQTT…",
+    integrations_more: "Y llegan más: cámaras Tapo, MQTT…",
     q7: "Mi aparato no está en la lista…",
     a7: "Llegan nuevas integraciones con cada versión. Díganos cuál usa <a class=\"text-primary underline\" href=\"https://github.com/EmmanuelVinas/Breezone/issues\">abriendo una solicitud en GitHub</a>.",
   },
