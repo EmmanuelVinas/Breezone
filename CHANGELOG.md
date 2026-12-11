@@ -9,6 +9,13 @@ All notable changes are documented here. The format follows
 ### Changed
 
 - Energy: the cost of several days says how many days it adds up.
+- Ambience: on a wide screen, the lights stand out in the margins of the page; the page has no
+  title any more, and in full screen its light scenes are hidden.
+- Routines: the zones are chosen with the devices (« Appareil »), all the zones at once too; a
+  group (« Volets · toute la maison ») adds the same action for each of its devices, where it was
+  ignored.
+- Routines: choosing a group (« Volets · toute la maison ») adds the same action for each of its
+  devices; it was ignored.
 
 ## [0.17.1-beta.7] - 2026-12-11
 

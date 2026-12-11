@@ -64,6 +64,7 @@ import {
 } from "@/lib/web-player"
 import { cn } from "@/lib/utils"
 import { LIGHT_COLORS, LIGHT_EFFECTS, LIGHT_SPEEDS } from "@/lib/ambiance-looks"
+import { usePresenting } from "@/components/app-shell"
 import { Confirm } from "@/components/confirm"
 import {
   ScenarioBar,
@@ -794,6 +795,7 @@ function Spot({
 
 /** The lights as spots on both sides of a wide page (a row of spots on a narrow one), and the scenes. */
 export function LightSpots({ lights: all }: { lights: DeviceView[] }) {
+  const presenting = usePresenting()
   const devices = useQuery({ queryKey: ["devices"], queryFn: api.devices })
   // An entertainment area is no lamp: its lamps are the spots.
   const isArea = (d: DeviceView) => d.traits.includes("light.show@1")
@@ -857,7 +859,8 @@ export function LightSpots({ lights: all }: { lights: DeviceView[] }) {
   }))
   return (
     <>
-      <div className="pointer-events-none absolute inset-0 z-10 hidden overflow-hidden xl:block">
+      {/* Out into the margins of the page when the screen is wider than the page. */}
+      <div className="pointer-events-none absolute inset-0 z-10 hidden overflow-hidden min-[2150px]:-inset-x-12 min-[2350px]:-inset-x-28 min-[2550px]:-inset-x-44 xl:block">
         {sides.map(({ d, side, top }) => (
           <Spot
             key={d.id}
@@ -883,7 +886,8 @@ export function LightSpots({ lights: all }: { lights: DeviceView[] }) {
             />
           ))}
         </div>
-        {!!scenes.data?.length && (
+        {/* In full screen the page is the show: no scenes to pick. */}
+        {!!scenes.data?.length && !presenting && (
           <div className="relative z-20 flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
               {t("Lumières")}
