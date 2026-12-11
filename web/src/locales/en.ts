@@ -1609,6 +1609,8 @@ const en: Record<string, string> = {
     "Tap a slot for its name and price, drag a limit to move it (by half hour).",
   Électricité: "Electricity",
   Coût: "Cost",
+  "sur {n} jour": "over {n} day",
+  "sur {n} jours": "over {n} days",
   "dont {price} d'abonnement": "of which {price} of subscription",
   "Gagné grâce au solaire": "Earned thanks to solar",
   "{saved} économisés · {earned} de revente":

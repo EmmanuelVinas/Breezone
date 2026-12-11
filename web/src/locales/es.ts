@@ -1631,6 +1631,8 @@ const es: Record<string, string> = {
     "Toque una franja para su nombre y precio, arrastre un límite para moverlo (por media hora).",
   Électricité: "Electricidad",
   Coût: "Coste",
+  "sur {n} jour": "en {n} día",
+  "sur {n} jours": "en {n} días",
   "dont {price} d'abonnement": "de los cuales {price} de suscripción",
   "Gagné grâce au solaire": "Ganado gracias al solar",
   "{saved} économisés · {earned} de revente":

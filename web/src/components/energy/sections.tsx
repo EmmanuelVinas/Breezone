@@ -41,13 +41,7 @@ import {
   Zap,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
-import type {
-  DayCost,
-  DayEnergy,
-  DeviceView,
-  EnergyLive,
-  MeasureRole,
-} from "@/lib/api"
+import type { DayEnergy, DeviceView, EnergyLive, MeasureRole } from "@/lib/api"
 import { api, currentUser } from "@/lib/api"
 import { kwh, number, percent, time, watts } from "@/lib/format"
 import { inverterCounting, isInverter } from "@/lib/solar"
@@ -191,7 +185,8 @@ export function total(days: DayEnergy[]): DayEnergy {
     } else devices.push({ ...d })
   }
   const costs = days.flatMap((d) => (d.cost ? [d.cost] : []))
-  const add = (k: keyof DayCost) => costs.reduce((a, c) => a + c[k], 0)
+  const add = (k: "energy" | "subscription" | "saved" | "earned") =>
+    costs.reduce((a, c) => a + c[k], 0)
   return {
     cost: costs.length
       ? {
@@ -199,6 +194,7 @@ export function total(days: DayEnergy[]): DayEnergy {
           subscription: add("subscription"),
           saved: add("saved"),
           earned: add("earned"),
+          days: costs.length,
         }
       : null,
     day: days[days.length - 1]?.day ?? "",
@@ -433,9 +429,14 @@ export function Kpis({
         icon={Euro}
         label={t("Coût")}
         value={euros(cost.energy + cost.subscription)}
-        sub={t("dont {price} d'abonnement", {
-          price: euros(cost.subscription),
-        })}
+        sub={[
+          cost.days && cost.days > 1
+            ? tn(cost.days, "sur {n} jour", "sur {n} jours")
+            : null,
+          t("dont {price} d'abonnement", { price: euros(cost.subscription) }),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         color={COLOR.grid}
         curve={curves?.cost && { ...curves.cost, format: euros }}
       />
