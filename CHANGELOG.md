@@ -17,6 +17,11 @@ All notable changes are documented here. The format follows
 - Routines: choosing a group (« Volets · toute la maison ») adds the same action for each of its
   devices; it was ignored.
 
+### Fixed
+
+- Devices: a device keeps the last name its source gave it while that source does not answer (a
+  linked Breezone offline, after a restart), instead of showing its reference (« 14/25 »).
+
 ## [0.17.1-beta.7] - 2026-12-11
 
 ### Changed

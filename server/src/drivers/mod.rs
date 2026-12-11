@@ -910,7 +910,7 @@ impl Runtime {
         for d in new_devices {
             let source = self.sources.read().await.get(&id).map(|r| r.source.driver.clone());
             if let Some(driver) = source {
-                if let Err(e) = db::ensure_source_device(&self.db, id, &driver, &d.reference, &d.kind).await {
+                if let Err(e) = db::ensure_source_device(&self.db, id, &driver, &d.reference, &d.kind, &d.name).await {
                     tracing::error!("cannot record device {} of source {id}: {e}", d.reference);
                 }
             }

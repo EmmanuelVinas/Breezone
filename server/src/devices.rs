@@ -98,7 +98,7 @@ fn climate_state(z: &ZoneView) -> Value {
 fn view(d: db::Device, zone: Option<&ZoneView>, from_source: Option<&SourceDevice>) -> DeviceView {
     let mut v = DeviceView {
         traits: vec![format!("{}@1", d.kind)],
-        name: d.name.clone().unwrap_or_else(|| d.source_ref.clone()),
+        name: d.name.clone().or_else(|| d.source_name.clone()).unwrap_or_else(|| d.source_ref.clone()),
         reference: json!(d.source_ref),
         available: false,
         state: Value::Null,
@@ -394,6 +394,31 @@ mod tests {
 
     fn params(v: Value) -> Map<String, Value> {
         v.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn a_device_its_source_does_not_list_keeps_its_last_name() {
+        let row = |name: Option<&str>, source_name: Option<&str>| db::Device {
+            id: 7,
+            source: "hue".into(),
+            source_ref: "14/25".into(),
+            installation_id: None,
+            kind: "light".into(),
+            name: name.map(Into::into),
+            room_id: None,
+            position: 0,
+            created_at: 0,
+            source_id: Some(14),
+            role: None,
+            measures_device_id: None,
+            measures_room_id: None,
+            energy_label: None,
+            source_name: source_name.map(Into::into),
+        };
+        let unanswered = view(row(None, Some("Hue color spot 1")), None, None);
+        assert_eq!((unanswered.name.as_str(), unanswered.available), ("Hue color spot 1", false));
+        assert_eq!(view(row(Some("Spot"), Some("Hue color spot 1")), None, None).name, "Spot", "the name given here comes first");
+        assert_eq!(view(row(None, None), None, None).name, "14/25", "never read: its reference");
     }
 
     #[test]
