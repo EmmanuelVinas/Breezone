@@ -8,6 +8,18 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- Hoymiles DTUs on recent firmware, which encrypt their messages, are now read: the key the DTU
+  gives is used to decrypt, with nothing to set (Hoymiles module 1.2.0).
+- Enphase IQ Gateway (Envoy) on the local network: the production, each micro-inverter, the grid
+  with its imported and exported energy and the consumption (with the clamps of a Metered
+  gateway), the IQ Batteries (charge, power, capacity) or the older AC Batteries, and the backup
+  reserve, which can be set. From firmware 7 the gateway wants a token: the Enlighten account gives
+  it once and it is kept, asked again when refused; an account with two-factor authentication
+  pastes a token instead.
+- Modbus SunSpec: inverters, meters and batteries that speak SunSpec over Modbus TCP (SolarEdge,
+  Fronius, SMA, Huawei, Kostal, Victron…): the production and the energy of the day, each panel
+  input, the meter (on its own unit id when separate), the charge and power of the battery, and
+  its reserve, which can be set.
 - Netatmo through the account already used for Legrand: the thermostat and valves by room
   (setpoint for the home's usual time, off, back to the schedule, heating demand, battery), the
   weather station with its outdoor, wind and rain modules, the Home Coach, the indoor and outdoor

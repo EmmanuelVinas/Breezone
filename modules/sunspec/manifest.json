@@ -1,0 +1,25 @@
+{
+  "id": "sunspec",
+  "version": "1.0.0-beta.1",
+  "name": {"fr": "Modbus SunSpec", "en": "Modbus SunSpec", "es": "Modbus SunSpec"},
+  "description": {
+    "fr": "Onduleurs, compteurs et batteries qui parlent SunSpec en Modbus TCP (SolarEdge, Fronius, SMA, Huawei, Kostal, Victron…) : production, entrées des panneaux, réseau, charge et puissance de la batterie, réserve réglable",
+    "en": "Inverters, meters and batteries that speak SunSpec over Modbus TCP (SolarEdge, Fronius, SMA, Huawei, Kostal, Victron…): production, panel inputs, grid, battery charge and power, adjustable reserve",
+    "es": "Inversores, contadores y baterías que hablan SunSpec en Modbus TCP (SolarEdge, Fronius, SMA, Huawei, Kostal, Victron…): producción, entradas de los paneles, red, carga y potencia de la batería, reserva ajustable"
+  },
+  "roles": ["driver"],
+  "requires": {"api": "^1.1"},
+  "provides": {"traits": ["energy.power@1.0", "solar.inverter@1.0", "solar.panel@1.0", "energy.meter@1.0", "energy.battery@1.0", "generic.number@1.0"]},
+  "models": ["Onduleurs SunSpec (modèles 101 à 103, 160)", "Compteurs SunSpec (modèles 201 à 204)", "Batteries SunSpec (modèle 124)"],
+  "config": [
+    {"name": "host", "type": "string", "label": {"fr": "Adresse IP de l'onduleur", "en": "IP address of the inverter", "es": "Dirección IP del inversor"}},
+    {"name": "port", "type": "string", "optional": true, "label": {"fr": "Port Modbus TCP (502 sinon)", "en": "Modbus TCP port (502 otherwise)", "es": "Puerto Modbus TCP (502 si no)"}},
+    {"name": "unit", "type": "string", "optional": true, "label": {"fr": "Numéro d'esclave Modbus (1 sinon ; SMA : 126)", "en": "Modbus unit id (1 otherwise; SMA: 126)", "es": "Número de esclavo Modbus (1 si no; SMA: 126)"}},
+    {"name": "meter_unit", "type": "string", "optional": true, "label": {"fr": "Numéro du compteur, s'il en a un à part (Fronius : 200)", "en": "Unit id of the meter, when separate (Fronius: 200)", "es": "Número del contador, si está aparte (Fronius: 200)"}}
+  ],
+  "fills": {"timezone": "server.timezone"},
+  "discovery": {"tcp": [502]},
+  "permissions": {"network": {"lan": true}},
+  "read_every_s": 15,
+  "optional_calls": ["identify", "diagnostic"]
+}

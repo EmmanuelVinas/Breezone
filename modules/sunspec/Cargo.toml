@@ -1,0 +1,13 @@
+[package]
+name = "breezone-module-sunspec"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "Inverters, meters and batteries speaking SunSpec over Modbus TCP"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+chrono-tz = { version = "0.10", default-features = false, features = ["std"] }

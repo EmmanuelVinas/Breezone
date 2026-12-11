@@ -44,7 +44,9 @@ conditioning.
 | Shutters, awnings, gates, garage doors, lights, plugs | **Somfy** TaHoma, TaHoma Switch and Connexoon (io devices), **Rexel** Energeasy Connect | Local API of the box (developer mode); the local token made once from the Somfy account, or typed for Energeasy Connect |
 | Plugs, relays, energy meters | **Shelly** of every generation: Plus, Pro, Gen3, Gen4 (Pro 3EM, Pro EM, relays, plugs…) and first generation (1, 1PM, 2.5 as relays or roller, Plug S, EM, 3EM, Dimmer, RGBW2, Duo, Bulb) | Local API (RPC, or HTTP for the first generation), no Shelly Cloud; not yet the battery models of the first generation |
 | Plugs, IR and RF remotes | **Broadlink**: SP plugs (with their power when they measure it), MP1 power strips, RM mini 3, RM pro and RM4 remotes (IR codes learned in Breezone, RF too on the pro models, or imported; temperature and humidity), A1 sensors | Local, encrypted UDP, no Broadlink account |
-| Solar panels | **Hoymiles** micro-inverters (Wi-Fi DTU) | Local API of the DTU: production per inverter and per panel |
+| Solar panels | **Hoymiles** micro-inverters (Wi-Fi DTU, encrypted firmware included) | Local API of the DTU: production per inverter and per panel |
+| Solar panels and batteries | **Enphase** IQ Gateway (Envoy): production, each micro-inverter, grid, consumption, IQ Batteries and their backup reserve | Local API of the gateway; from firmware 7, with the token the Enlighten account gives once (or a pasted token) |
+| Inverters, meters, batteries | **Modbus SunSpec** (SolarEdge, Fronius, SMA, Huawei, Kostal, Victron…): production, panel inputs, meter, battery charge and power, adjustable reserve | Modbus TCP on the local network, no account |
 | EV charging | **V2C Trydan** | Local API of the charger: start, stop, current, dynamic mode, lock |
 | Speakers | **Sonos** (S1 and S2): playback, volume, favourites and groups of the whole Sonos household | Local API of the speakers, no Sonos account |
 | TVs | **LG webOS** (2014 and later) and **Samsung** Tizen (2016 and later): power on (Wake-on-LAN) and off, volume, inputs, apps and remote | Local API of the TV, accepted once on its screen; no LG or Samsung account |
@@ -89,8 +91,8 @@ conditioning.
 | Ventilation | **Renson Healthbox 3.0** | Local API: air flow per room, boost, profiles; humidity, CO₂ and VOC per room with Renson's API key |
 
 **More are coming**, chosen for how common, how local and how simple to add they are: Matter, IKEA
-DIRIGERA, TP-Link Tapo / Kasa, Somfy TaHoma, Enphase, Linky, OCPP chargers,
-Modbus SunSpec inverters, EZVIZ cameras, garden watering… A common device is missing? Open an issue.
+DIRIGERA, TP-Link Tapo / Kasa, Somfy TaHoma, Linky, OCPP chargers,
+EZVIZ cameras, garden watering… A common device is missing? Open an issue.
 
 > Breezone is an independent project, **not affiliated with, endorsed by or supported by** any of the
 > manufacturers above. Their names and trademarks (Airzone, Philips Hue, Legrand, Netatmo, VELUX,

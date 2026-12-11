@@ -45,6 +45,8 @@ export const BRAND: Record<string, string> = {
   roku: "Roku",
   yeelight: "Yeelight",
   fronius: "Fronius",
+  enphase: "Enphase",
+  sunspec: "Modbus SunSpec",
   lifx: "LIFX",
   twinkly: "Twinkly",
   nanoleaf: "Nanoleaf",

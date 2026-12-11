@@ -1,0 +1,33 @@
+{
+  "id": "enphase",
+  "version": "1.0.0-beta.1",
+  "name": {"fr": "Enphase", "en": "Enphase", "es": "Enphase"},
+  "description": {
+    "fr": "Passerelle Enphase IQ Gateway (Envoy) sur le réseau local, avec le jeton que le compte Enlighten donne une fois : production, micro-onduleurs, réseau, consommation, batteries IQ et leur réserve de secours",
+    "en": "Enphase IQ Gateway (Envoy) on the local network, with the token the Enlighten account gives once: production, micro-inverters, grid, consumption, IQ Batteries and their backup reserve",
+    "es": "Pasarela Enphase IQ Gateway (Envoy) en la red local, con el token que da una vez la cuenta Enlighten: producción, microinversores, red, consumo, baterías IQ y su reserva de respaldo"
+  },
+  "roles": ["driver"],
+  "requires": {"api": "^1.1"},
+  "provides": {"traits": ["energy.power@1.0", "solar.inverter@1.0", "energy.meter@1.0", "energy.battery@1.0", "generic.number@1.0"]},
+  "models": ["IQ Gateway / Envoy-S Metered et Standard (micrologiciels 5 à 8)", "Micro-onduleurs IQ7, IQ8", "Batteries IQ (Encharge) et AC Battery"],
+  "config": [
+    {"name": "host", "type": "string", "label": {"fr": "Adresse IP de la passerelle", "en": "IP address of the gateway", "es": "Dirección IP de la pasarela"}},
+    {"name": "email", "type": "string", "optional": true, "label": {"fr": "E-mail du compte Enlighten (micrologiciel 7 et suivants)", "en": "Enlighten account e-mail (firmware 7 and later)", "es": "Correo de la cuenta Enlighten (firmware 7 y posteriores)"}},
+    {"name": "password", "type": "password", "optional": true, "label": {"fr": "Mot de passe du compte Enlighten", "en": "Enlighten account password", "es": "Contraseña de la cuenta Enlighten"}},
+    {"name": "token", "type": "password", "optional": true, "label": {"fr": "Ou un jeton déjà obtenu (compte avec double authentification)", "en": "Or a token already obtained (account with two-factor authentication)", "es": "O un token ya obtenido (cuenta con doble autenticación)"}}
+  ],
+  "discovery": {
+    "tcp": [80],
+    "http": [{"port": 80, "path": "/info", "contains": "<envoy_info>"}],
+    "mdns": [{"service": "_enphase-envoy._tcp"}]
+  },
+  "permissions": {
+    "network": {
+      "lan": true,
+      "hosts": ["enlighten.enphaseenergy.com", "entrez.enphaseenergy.com"]
+    }
+  },
+  "read_every_s": 15,
+  "optional_calls": ["identify", "diagnostic"]
+}

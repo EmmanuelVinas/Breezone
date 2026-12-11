@@ -807,6 +807,9 @@ const DRIVER: Record<
       "puissance, tension, fréquence, température et production de chaque micro-onduleur ; puissance et production de chaque panneau"
     ),
     writes: t("rien : lecture seule"),
+    note: t(
+      "Les clés au micrologiciel récent chiffrent leurs messages : Breezone lit la clé de chiffrement qu'elles donnent et déchiffre, sans réglage."
+    ),
   },
   deye: {
     icon: Sun,
@@ -1245,6 +1248,36 @@ const DRIVER: Record<
     writes: t("rien : lecture seule"),
     note: t(
       "Sur un GEN24 ou un Tauro, la Solar API doit être activée dans l'interface web de l'onduleur (Communication › Solar API)."
+    ),
+  },
+  enphase: {
+    icon: Sun,
+    tone: "bg-warning/15 text-warning",
+    connection: t(
+      "Passerelle IQ Gateway (Envoy) sur le réseau local ; à partir du micrologiciel 7, avec le jeton que le compte Enlighten donne une fois"
+    ),
+    every: t("toutes les 15 s"),
+    reads: t(
+      "production, puissance de chaque micro-onduleur, puissance et énergie échangées avec le réseau, consommation, charge et puissance des batteries IQ"
+    ),
+    writes: t("réserve de secours des batteries"),
+    note: t(
+      "Un compte avec double authentification ne peut pas donner de jeton à Breezone : collez un jeton obtenu sur entrez.enphaseenergy.com. Le réseau et la consommation demandent les pinces de mesure de la passerelle Metered."
+    ),
+  },
+  sunspec: {
+    icon: Sun,
+    tone: "bg-warning/15 text-warning",
+    connection: t(
+      "Modbus TCP sur le réseau local (port 502), registres SunSpec : aucun compte"
+    ),
+    every: t("toutes les 15 s"),
+    reads: t(
+      "production et énergie de l'onduleur, chaque entrée de panneaux, puissance et énergies du compteur, charge et puissance de la batterie"
+    ),
+    writes: t("réserve de la batterie"),
+    note: t(
+      "Activez Modbus TCP (SunSpec) dans l'onduleur : Fronius › Communication › Modbus, SolarEdge par SetApp, SMA par son interface (numéro d'esclave 126). Le compteur Fronius répond sur le numéro 200."
     ),
   },
   lifx: {
