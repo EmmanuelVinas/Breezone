@@ -2349,6 +2349,12 @@ export const api = {
     request<BreezoneNode>("PUT", `/api/nodes/${id}/installations`, {
       included,
     }),
+  /** The certificate the MCP clients are shown at an address. */
+  mcpCertificate: (url: string) =>
+    request<{ trusted: boolean; pin: string; certificate: CertificateInfo }>(
+      "GET",
+      `/api/tokens/certificate?url=${encodeURIComponent(url)}`
+    ),
   untrustNodeCertificate: (id: number) =>
     request<BreezoneNode>("DELETE", `/api/nodes/${id}/certificate`),
   updateNode: (id: number, url: string) =>

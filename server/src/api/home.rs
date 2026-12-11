@@ -36,26 +36,43 @@ pub struct PageView {
 }
 
 /// The pages of the modules switched on, those whose devices the user sees (`when.kind`); a driver's
-/// once one of its sources is switched on (a table of ambience added).
+/// once one of its sources is switched on (a table of ambience added), and, for a page without
+/// `when`, if the user sees one of its devices.
 pub async fn pages(State(state): State<AppState>, user: AuthUser) -> ApiResult<Json<Vec<PageView>>> {
     let rows = db::list_modules(&state.db).await?;
     let sources = db::list_sources(&state.db).await?;
     let access = Access::of(&state.db, &user).await?;
     let seen = devices::for_user(devices::list(&state).await?, &access);
     let kinds: std::collections::HashSet<&str> = seen.iter().map(|d| devices::type_of(&d.kind, &d.traits)).collect();
+    let drivers: std::collections::HashSet<&str> = seen.iter().map(|d| d.source.as_str()).collect();
     let mut out = vec![];
     for m in crate::modules::manifests() {
         if !rows.iter().any(|r| r.id == m.id && r.enabled && r.state == "installed") {
             continue;
         }
-        if m.has(crate::modules::manifest::Role::Driver) && !sources.iter().any(|s| s.driver == m.id && s.enabled) {
+        let driver = m.has(crate::modules::manifest::Role::Driver);
+        if driver && !sources.iter().any(|s| s.driver == m.id && s.enabled) {
             continue;
         }
-        for p in m.pages.iter().filter(|p| p.when.as_ref().is_none_or(|w| kinds.contains(w.kind.as_str()))) {
+        for p in m.pages.iter().filter(|p| page_shown(p.when.as_ref(), driver, &m.id, &kinds, &drivers)) {
             out.push(PageView { module: m.id.clone(), id: p.id.clone(), label: p.label.clone(), icon: p.icon.clone(), blocks: &p.blocks });
         }
     }
     Ok(Json(out))
+}
+
+/// Whether the devices a user sees (their kinds, the drivers they come from) open a page.
+fn page_shown(
+    when: Option<&crate::modules::manifest::PageWhen>,
+    driver: bool,
+    module: &str,
+    kinds: &std::collections::HashSet<&str>,
+    drivers: &std::collections::HashSet<&str>,
+) -> bool {
+    match when {
+        Some(w) => kinds.contains(w.kind.as_str()),
+        None => !driver || drivers.contains(module),
+    }
 }
 
 /// The catalog of service contracts (`contracts/services`).
@@ -301,5 +318,24 @@ pub async fn picture(State(state): State<AppState>, user: AuthUser, Path(id): Pa
         Ok((bytes, kind)) => Ok(([(axum::http::header::CONTENT_TYPE, kind), (axum::http::header::CACHE_CONTROL, "private, no-store")], bytes).into_response()),
         Err(crate::drivers::DriverError::Unsupported(m)) => Err(ApiError::conflict(m)),
         Err(e) => Err(ApiError::bad_gateway(e.to_string())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::modules::manifest::PageWhen;
+    use std::collections::HashSet;
+
+    #[test]
+    fn a_page_without_condition_needs_a_device_of_its_driver() {
+        let none = HashSet::new();
+        assert!(page_shown(None, true, "ambiance", &none, &HashSet::from(["ambiance"])), "no speaker needed");
+        assert!(!page_shown(None, true, "ambiance", &none, &none), "nothing for a user who does not see the table");
+        assert!(!page_shown(None, true, "ambiance", &none, &HashSet::from(["breezone.node"])), "nor for the table of another server");
+        assert!(page_shown(None, false, "weather", &none, &none), "a service has no device");
+        let when = PageWhen { kind: "speaker".into() };
+        assert!(page_shown(Some(&when), true, "x", &HashSet::from(["speaker"]), &none));
+        assert!(!page_shown(Some(&when), true, "x", &none, &HashSet::from(["x"])));
     }
 }

@@ -680,7 +680,7 @@ const DRIVER: Record<
     icon: Speaker,
     tone: "bg-primary/15 text-primary",
     connection: t(
-      "Aucun matériel : la table pilote les enceintes des autres modules (Sonos…)"
+      "Aucun matériel nécessaire : la table joue sur cet appareil (le navigateur) ou sur les enceintes des autres modules (Sonos…)"
     ),
     every: t("toutes les 3 s"),
     reads: t(
@@ -690,7 +690,7 @@ const DRIVER: Record<
       "lecture, volume et favori de chaque platine, regroupement de ses enceintes, crossfader avec ou sans fondu, noms et couleurs des pads"
     ),
     note: t(
-      "Ajoutez la table : la page « Ambiance » apparaît dans le menu, où chaque platine reçoit ses enceintes. Les pads sont des boutons que les automatisations écoutent."
+      "Ajoutez la table : la page « Ambiance » apparaît dans le menu, même sans enceinte. Chaque platine y reçoit ses enceintes, ou joue sur cet appareil. Les pads sont des boutons que les automatisations écoutent."
     ),
   },
   sonos: {

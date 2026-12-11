@@ -1,15 +1,15 @@
 {
   "id": "ambiance",
-  "version": "1.12.0",
+  "version": "1.12.1",
   "name": {
     "en": "Table of ambience",
     "es": "Mesa de ambiente",
     "fr": "Table d'ambiance"
   },
   "description": {
-    "en": "Drives the speakers like a mixing desk: two decks each playing on its own speakers, a crossfader between them, and pads the automations listen to. Plays the albums of a folder of the server, read only, named by the variable BREEZONE_AMBIANCE_MUSIC. Adds the « Ambience » page.",
-    "es": "Maneja los altavoces como una mesa de mezclas: dos platos que suenan cada uno en sus altavoces, un crossfader entre ellos y pads que escuchan las automatizaciones. Reproduce los álbumes de una carpeta del servidor, en solo lectura, indicada por la variable BREEZONE_AMBIANCE_MUSIC. Añade la página «Ambiente».",
-    "fr": "Pilote les enceintes comme une table de mixage : deux platines qui jouent chacune sur leurs enceintes, un crossfader entre les deux, et des pads que les automatisations écoutent. Joue les albums d'un dossier du serveur, en lecture seule, désigné par la variable BREEZONE_AMBIANCE_MUSIC. Ajoute la page « Ambiance »."
+    "en": "Drives the speakers like a mixing desk: two decks each playing on its own speakers or on this device (the browser), a crossfader between them, and pads the automations listen to. Plays the albums of a folder of the server, read only, named by the variable BREEZONE_AMBIANCE_MUSIC. Adds the « Ambience » page.",
+    "es": "Maneja los altavoces como una mesa de mezclas: dos platos que suenan cada uno en sus altavoces o en este dispositivo (el navegador), un crossfader entre ellos y pads que escuchan las automatizaciones. Reproduce los álbumes de una carpeta del servidor, en solo lectura, indicada por la variable BREEZONE_AMBIANCE_MUSIC. Añade la página «Ambiente».",
+    "fr": "Pilote les enceintes comme une table de mixage : deux platines qui jouent chacune sur leurs enceintes ou sur cet appareil (le navigateur), un crossfader entre les deux, et des pads que les automatisations écoutent. Joue les albums d'un dossier du serveur, en lecture seule, désigné par la variable BREEZONE_AMBIANCE_MUSIC. Ajoute la page « Ambiance »."
   },
   "roles": [
     "driver"
@@ -47,9 +47,6 @@
         "fr": "Ambiance"
       },
       "icon": "speaker",
-      "when": {
-        "kind": "speaker"
-      },
       "blocks": [
         {
           "block": "devices",

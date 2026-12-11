@@ -63,6 +63,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/sessions/{id}", axum::routing::delete(account::delete_session))
         // Access tokens of a user, for tools (MCP, scripts)
         .route("/api/tokens", get(tokens::list).post(tokens::create))
+        .route("/api/tokens/certificate", get(tokens::certificate))
         .route("/api/tokens/{id}", axum::routing::delete(tokens::delete))
         // MCP server (Model Context Protocol) for assistants
         .route("/mcp", post(mcp::handle).get(mcp::no_stream).delete(mcp::no_stream))

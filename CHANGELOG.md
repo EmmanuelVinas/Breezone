@@ -6,6 +6,18 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1-beta.5] - 2026-12-11
+
+### Added
+
+- Access tokens (MCP): when the certificate of the server is refused, an administrator can allow it
+  anyway: the commands given then accept the key of that certificate only.
+
+### Changed
+
+- Ambience: the page shows as soon as the table is added, even without any speaker: its decks can
+  play on this device (Table of ambience 1.12.1).
+
 ## [0.17.1-beta.4] - 2026-12-11
 
 ### Added
@@ -2571,7 +2583,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.4...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.5...HEAD
+[0.17.1-beta.5]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.4...v0.17.1-beta.5
 [0.17.1-beta.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.3...v0.17.1-beta.4
 [0.17.1-beta.3]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.2...v0.17.1-beta.3
 [0.17.1-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.1...v0.17.1-beta.2

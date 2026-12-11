@@ -7,6 +7,7 @@
 //! and any other certificate is refused, so that trusting it does not open the door to someone
 //! impersonating the node.
 
+use base64::Engine;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::CryptoProvider;
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
@@ -165,8 +166,19 @@ pub fn node_http_client(pinned: Option<&str>) -> reqwest::Client {
     }
 }
 
+/// The public key of a certificate as curl pins it (`--pinnedpubkey`).
+pub fn public_key_pin(der: &[u8]) -> Option<String> {
+    let (_, cert) = x509_parser::parse_x509_certificate(der).ok()?;
+    Some(format!("sha256//{}", base64::engine::general_purpose::STANDARD.encode(Sha256::digest(cert.public_key().raw))))
+}
+
 /// Reads the certificate an HTTPS address presents (nothing is sent to it).
 pub async fn fetch_certificate(url: &str) -> Option<CertificateInfo> {
+    fetch_der(url).await.map(|der| describe_certificate(&der))
+}
+
+/// The same, as the server presents it (DER).
+pub async fn fetch_der(url: &str) -> Option<Vec<u8>> {
     if !url.starts_with("https://") {
         return None;
     }
@@ -174,8 +186,8 @@ pub async fn fetch_certificate(url: &str) -> Option<CertificateInfo> {
     let tls = custom_tls(Arc::new(Recorder { seen: seen.clone(), provider: provider() }))?;
     let client = builder().use_preconfigured_tls(tls).build().ok()?;
     let _ = client.get(format!("{}/health", url.trim_end_matches('/'))).send().await;
-    let der = seen.lock().unwrap_or_else(|e| e.into_inner()).take()?;
-    Some(describe_certificate(&der))
+    let der = seen.lock().unwrap_or_else(|e| e.into_inner()).take();
+    der
 }
 
 #[cfg(test)]
@@ -187,6 +199,14 @@ mod tests {
         let fp = "AB:".repeat(31) + "AB";
         assert_eq!(normalize_fingerprint(&fp), Some("ab".repeat(32)));
         assert_eq!(normalize_fingerprint("abc"), None);
+    }
+
+    #[test]
+    fn a_public_key_is_pinned_as_curl_does() {
+        // openssl x509 -pubkey | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64
+        let der = include_bytes!("testdata/rsa1024.der");
+        assert_eq!(public_key_pin(der).as_deref(), Some("sha256//baqSUJVV8gPtnms7MW8GFk4Qhw5RORsEaFFLQ2SvmFM="));
+        assert_eq!(public_key_pin(b"not a certificate"), None);
     }
 }
 

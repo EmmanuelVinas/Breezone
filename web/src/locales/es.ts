@@ -2041,15 +2041,15 @@ const es: Record<string, string> = {
   "Replier la playlist": "Plegar la lista",
   "Aucun favori.": "Ningún favorito.",
   "Ou sans adresse": "O sin dirección",
-  "Aucun matériel : la table pilote les enceintes des autres modules (Sonos…)":
-    "Sin hardware: la mesa maneja los altavoces de otros módulos (Sonos…)",
+  "Aucun matériel nécessaire : la table joue sur cet appareil (le navigateur) ou sur les enceintes des autres modules (Sonos…)":
+    "No se necesita hardware: la mesa suena en este dispositivo (el navegador) o en los altavoces de los otros módulos (Sonos…)",
   "toutes les 3 s": "cada 3 s",
   "ce que joue chaque platine (par la première de ses enceintes), ses enceintes, le crossfader et le volume général":
     "lo que suena en cada plato (a través del primero de sus altavoces), sus altavoces, el crossfader y el volumen general",
   "lecture, volume et favori de chaque platine, regroupement de ses enceintes, crossfader avec ou sans fondu, noms et couleurs des pads":
     "reproducción, volumen y favorito de cada plato, agrupación de sus altavoces, crossfader con o sin fundido, nombres y colores de los pads",
-  "Ajoutez la table : la page « Ambiance » apparaît dans le menu, où chaque platine reçoit ses enceintes. Les pads sont des boutons que les automatisations écoutent.":
-    "Añada la mesa: la página «Ambiente» aparece en el menú, donde cada plato recibe sus altavoces. Los pads son botones que escuchan las automatizaciones.",
+  "Ajoutez la table : la page « Ambiance » apparaît dans le menu, même sans enceinte. Chaque platine y reçoit ses enceintes, ou joue sur cet appareil. Les pads sont des boutons que les automatisations écoutent.":
+    "Añada la mesa: la página «Ambiente» aparece en el menú, incluso sin altavoces. Cada plato recibe allí sus altavoces, o suena en este dispositivo. Los pads son botones que escuchan las automatizaciones.",
   "Pad {n}": "Pad {n}",
   "Cette partie de la page demande une version plus récente de Breezone.":
     "Esta parte de la página necesita una versión más reciente de Breezone.",
@@ -2840,6 +2840,14 @@ const es: Record<string, string> = {
   "Cette lumière met environ {d} à réagir : elle ne sait pas faire plus court. Les lumières Hue, elles, descendent à 50 ms.":
     "Esta luz tarda unos {d} en reaccionar: no puede ir más rápido. Las luces Hue bajan a 50 ms.",
   "Revenir comme avant": "Volver como antes",
+  "Ce certificat est valide : il n'y a rien à autoriser.":
+    "Este certificado es válido: no hay nada que autorizar.",
+  "Certificat autorisé : ces commandes passent par un relais (sh et curl, sur macOS ou Linux) qui n'accepte que lui. S'il est renouvelé avec une autre clé, autorisez-le de nouveau.":
+    "Certificado autorizado: estos comandos pasan por un relé (sh y curl, en macOS o Linux) que solo acepta este. Si se renueva con otra clave, autorícelo de nuevo.",
+  "Autorisez ce certificat seulement si vous savez pourquoi il n'est pas valide. Pour en être sûr, comparez l'empreinte avec celle affichée par votre navigateur sur cette adresse. L'assistant n'acceptera que sa clé ; rien d'autre ne change sur votre ordinateur.":
+    "Autorice este certificado solo si sabe por qué no es válido. Para estar seguro, compare la huella con la que muestra su navegador en esta dirección. El asistente solo aceptará su clave; nada más cambia en su ordenador.",
+  "Certificat refusé ? L'autoriser quand même":
+    "¿Certificado rechazado? Autorizarlo igualmente",
 }
 
 export default es
