@@ -42,6 +42,7 @@ pub mod mock_devices;
 pub mod modules;
 pub mod node_devices;
 pub mod price;
+pub mod pulse;
 pub mod retention;
 pub mod rollup;
 pub mod routines;
@@ -91,6 +92,8 @@ pub struct AppState {
     pub library: Arc<modules::library::Library>,
     /// The live views of the cameras open now.
     pub live: Arc<live::Live>,
+    /// The lights set for a moment (a flash, « pendant 10 min »).
+    pub pulses: Arc<pulse::Pulses>,
 }
 
 /// Opens the database, applies migrations, bootstraps accounts/installations from the
@@ -133,7 +136,7 @@ pub async fn init_state(cfg: Config) -> anyhow::Result<AppState> {
     let automations = Arc::new(automations::Runs::default());
     let surplus = Arc::new(surplus::Surplus::default());
     let library = Arc::new(modules::library::Library::new(&cfg));
-    let state = AppState { db, cfg, hub, auth, data_key, updater, drivers, weather, automations, surplus, library, live: live::Live::new() };
+    let state = AppState { db, cfg, hub, auth, data_key, updater, drivers, weather, automations, surplus, library, live: live::Live::new(), pulses: pulse::Pulses::new() };
     #[cfg(feature = "wasm")]
     modules::wasm::set_app(state.clone());
     bootstrap(&state).await?;

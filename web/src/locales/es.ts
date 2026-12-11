@@ -2818,6 +2818,28 @@ const es: Record<string, string> = {
   "Raccourcir l'historique ?": "¿Acortar el historial?",
   "Ce qui est plus ancien sera supprimé dans l'heure. Les moyennes par jour sont gardées.":
     "Lo más antiguo se borrará en la próxima hora. Las medias por día se conservan.",
+  vert: "verde",
+  cyan: "cian",
+  bleu: "azul",
+  violet: "violeta",
+  rose: "rosa",
+  "{n} ms": "{n} ms",
+  "{n} s": "{n} s",
+  "{n} h": "{n} h",
+  "blanc {k} K": "blanco {k} K",
+  "puis s'éteindre": "luego apagar",
+  "puis comme avant": "luego como antes",
+  "Autre couleur": "Otro color",
+  inchangée: "sin cambios",
+  Durée: "Duración",
+  "Un moment": "Un momento",
+  "Sans fin": "Sin fin",
+  "Autre…": "Otro…",
+  "Durée en secondes": "Duración en segundos",
+  s: "s",
+  "Cette lumière met environ {d} à réagir : elle ne sait pas faire plus court. Les lumières Hue, elles, descendent à 50 ms.":
+    "Esta luz tarda unos {d} en reaccionar: no puede ir más rápido. Las luces Hue bajan a 50 ms.",
+  "Revenir comme avant": "Volver como antes",
 }
 
 export default es

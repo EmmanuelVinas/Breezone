@@ -1456,6 +1456,7 @@ mod tests {
             keys: vec!["on".into(), "setpoint".into()],
             before: obj(json!({"on": false, "setpoint": 19.0})),
             set: obj(json!({"on": true, "setpoint": 21})),
+            acted: None,
         };
         assert!(changed_since(&t, &obj(json!({"on": true, "setpoint": 21.0}))).is_empty(), "as the run left it");
         assert!(changed_since(&t, &obj(json!({"on": true, "setpoint": 21.2}))).is_empty(), "rounded by the device");

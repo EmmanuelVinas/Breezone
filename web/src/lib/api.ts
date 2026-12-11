@@ -95,6 +95,10 @@ export type DeviceAction = {
   action: string
   params: Record<string, unknown>
   delay_minutes?: number | null
+  /** A light set for that many milliseconds only (50 … 3 600 000), then put back. */
+  for_ms?: number | null
+  /** After `for_ms`: back as it was (default) or off. */
+  then?: "restore" | "off" | null
 }
 
 /** One action of a routine: a zone command, or an action of a device. */

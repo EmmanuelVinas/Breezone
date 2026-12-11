@@ -147,6 +147,9 @@ data class Action(
     val trait: String? = null,
     val action: String? = null,
     val params: JsonObject? = null,
+    /** A light set for a moment, then put back or off: kept as it is here, like the device. */
+    val forMs: Long? = null,
+    val then: String? = null,
 ) {
     val isDevice get() = deviceId != null
 }

@@ -2,7 +2,10 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   CalendarClock,
+  ChevronDown,
+  ChevronUp,
   Hourglass,
+  Lightbulb,
   ListPlus,
   Pencil,
   Play,
@@ -26,7 +29,13 @@ import type {
 } from "@/lib/api"
 import { api, currentUser, isDeviceAction } from "@/lib/api"
 import { MODE_LABEL, relativeTime } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import { PageHeader } from "@/components/app-shell"
+import {
+  describeLight,
+  isLightSet,
+  LightSetting,
+} from "@/components/light-action"
 import {
   useChosenInstallations,
   useGoesWithChosen,
@@ -321,32 +330,95 @@ function RemoveAction({ onClick }: { onClick: () => void }) {
   )
 }
 
-/** An action of a scene on a device of a module: the device, its action, when. */
+/** An action of a scene on a device of a module: the device, its action, when. A light shows its
+ * whole setting while open, a line saying it otherwise. */
 function DeviceActionRow({
   action,
   home,
+  open,
+  onOpen,
   onChange,
   onRemove,
 }: {
   action: DeviceAction
   home: Home
+  open: boolean
+  onOpen: (open: boolean) => void
   onChange: (a: DeviceAction) => void
   onRemove: () => void
 }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-muted/30 p-3">
-      <DeviceActionEditor
-        home={{ devices: moduleDevices(home), traits: home.traits }}
-        action={action}
-        onChange={onChange}
+  const light = isLightSet(action)
+  const device = home.devices.find((d) => d.id === action.device_id)
+  const tail = (
+    <div className="ml-auto flex items-center gap-2">
+      <DelayPick
+        value={action.delay_minutes}
+        onChange={(delay_minutes) => onChange({ ...action, delay_minutes })}
       />
-      <div className="ml-auto flex items-center gap-2">
-        <DelayPick
-          value={action.delay_minutes}
-          onChange={(delay_minutes) => onChange({ ...action, delay_minutes })}
-        />
-        <RemoveAction onClick={onRemove} />
+      {light && (
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => onOpen(!open)}
+          aria-expanded={open}
+          aria-label={open ? t("Replier") : t("Régler")}
+        >
+          {open ? <ChevronUp /> : <ChevronDown />}
+        </Button>
+      )}
+      <RemoveAction onClick={onRemove} />
+    </div>
+  )
+  if (light && !open)
+    return (
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-muted/30 p-3">
+        <button
+          type="button"
+          onClick={() => onOpen(true)}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left text-sm"
+        >
+          <Lightbulb
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden
+          />
+          {typeof action.params.color === "string" &&
+            action.params.on !== false && (
+              <span
+                className="size-3.5 shrink-0 rounded-full"
+                style={{ background: action.params.color }}
+                aria-hidden
+              />
+            )}
+          <span className="truncate">
+            <b>{device?.name ?? t("Appareil indisponible")}</b>
+            <span className="text-muted-foreground">
+              {" "}
+              · {describeLight(action)}
+            </span>
+          </span>
+        </button>
+        {tail}
       </div>
+    )
+  return (
+    <div
+      className={cn(
+        "grid gap-3 rounded-2xl border bg-muted/30 p-3",
+        light && "border-primary/50"
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <DeviceActionEditor
+          home={{ devices: moduleDevices(home), traits: home.traits }}
+          action={action}
+          onChange={onChange}
+          bare={light}
+        />
+        {tail}
+      </div>
+      {light && (
+        <LightSetting device={device} action={action} onChange={onChange} />
+      )}
     </div>
   )
 }
@@ -368,12 +440,16 @@ function RoutineEditor({
   const home = useHome()
   const devices = moduleDevices(home)
   const [draft, setDraft] = useState<Draft>(() => toDraft(routine))
+  // The light whose setting is open (one at a time).
+  const [opened, setOpened] = useState<number | null>(null)
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
   const addDevice = () => {
     const first =
       devices[0] &&
       newDeviceAction({ devices, traits: home.traits }, devices[0])
-    if (first) set({ actions: [...draft.actions, first] })
+    if (!first) return
+    setOpened(draft.actions.length)
+    set({ actions: [...draft.actions, first] })
   }
 
   const save = useMutation({
@@ -492,13 +568,19 @@ function RoutineEditor({
                 set({
                   actions: draft.actions.map((x, j) => (j === i ? next : x)),
                 })
-              const remove = () =>
+              const remove = () => {
+                setOpened((o) =>
+                  o === i ? null : o !== null && o > i ? o - 1 : o
+                )
                 set({ actions: draft.actions.filter((_, j) => j !== i) })
+              }
               return isDeviceAction(a) ? (
                 <DeviceActionRow
                   key={i}
                   action={a}
                   home={home}
+                  open={opened === i}
+                  onOpen={(o) => setOpened(o ? i : null)}
                   onChange={change}
                   onRemove={remove}
                 />

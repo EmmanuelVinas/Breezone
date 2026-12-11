@@ -40,6 +40,12 @@ pub struct DeviceAction {
     pub params: Map<String, Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delay_minutes: Option<i64>,
+    /// A light set for that many milliseconds only (50 … 3 600 000), then put back (see `pulse`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub for_ms: Option<i64>,
+    /// What the light does after `for_ms`: back as it was (default) or off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub then: Option<crate::pulse::Then>,
 }
 
 impl DeviceAction {
@@ -163,6 +169,11 @@ pub fn validate(input: &RoutineInput) -> ApiResult<(String, String)> {
     if input.actions.iter().any(|a| a.delay_minutes().is_some_and(|d| !(0..=crate::timers::MAX_DELAY_MINUTES).contains(&d))) {
         return Err(ApiError::bad_request("délai entre 0 minute et 7 jours"));
     }
+    for a in &input.actions {
+        if let RoutineAction::Device(d) = a {
+            crate::pulse::check(&d.trait_name, &d.action, d.for_ms, d.then)?;
+        }
+    }
     let actions = serde_json::to_string(&input.actions).map_err(|e| ApiError::internal(e.to_string()))?;
     Ok((name, actions))
 }
@@ -232,7 +243,10 @@ pub async fn run_routine(state: &AppState, row: &RoutineRow, actor: &str) -> Api
     for a in &now {
         let r = match a {
             RoutineAction::Zone(z) => hub.control(z.installation_id, z.system_id, z.zone_id, &z.command, &who).await.map(|_| ()),
-            RoutineAction::Device(d) => devices::act(state, d.device_id, &d.input(), &who).await,
+            RoutineAction::Device(d) => match d.for_ms {
+                Some(ms) => crate::pulse::act(state, d.device_id, &d.input(), ms, d.then.unwrap_or_default(), &who).await,
+                None => devices::act(state, d.device_id, &d.input(), &who).await,
+            },
         };
         results.push(ActionResult::of(r));
     }
@@ -255,7 +269,7 @@ pub async fn run_routine(state: &AppState, row: &RoutineRow, actor: &str) -> Api
                     Some(ctx) => ctx.describe_device_action(d.device_id, &d.trait_name, &d.action, &d.params),
                     None => Text::plain(format!("{}.{}", d.trait_name, d.action)),
                 };
-                let target = crate::timers::Target::Device { device_id: d.device_id, trait_name: d.trait_name, action: d.action, params: d.params };
+                let target = crate::timers::Target::Device { device_id: d.device_id, trait_name: d.trait_name, action: d.action, params: d.params, for_ms: d.for_ms, then: d.then };
                 (target, ZoneCommand::default(), what)
             }
         };
@@ -324,7 +338,15 @@ mod tests {
     fn a_routine_goes_with_its_installation_in_the_feed() {
         let other =
             RoutineAction::Zone(Action { installation_id: 2, system_id: 1, zone_id: 1, command: ZoneCommand { on: Some(true), ..Default::default() }, delay_minutes: None });
-        let device = RoutineAction::Device(DeviceAction { device_id: 7, trait_name: "light".into(), action: "set".into(), params: Map::new(), delay_minutes: None });
+        let device = RoutineAction::Device(DeviceAction {
+            device_id: 7,
+            trait_name: "light".into(),
+            action: "set".into(),
+            params: Map::new(),
+            delay_minutes: None,
+            for_ms: None,
+            then: None,
+        });
         assert_eq!(installation_of(&[zone(None), zone(Some(30))]), Some(1));
         assert_eq!(installation_of(&[zone(None), other]), None, "across installations");
         assert_eq!(installation_of(&[zone(None), device]), None, "with a device of a module");
@@ -335,7 +357,17 @@ mod tests {
     fn a_device_of_a_module_needs_the_right_to_drive_it() {
         let lamp = crate::access::ModuleDevice { id: 7, room_id: Some(2), kind: "light" };
         let scopes = DeviceScopes(HashMap::from([(7, Scope::Module(lamp)), (8, Scope::Installation(3))]));
-        let device = |id| RoutineAction::Device(DeviceAction { device_id: id, trait_name: "light".into(), action: "set".into(), params: Map::new(), delay_minutes: None });
+        let device = |id| {
+            RoutineAction::Device(DeviceAction {
+                device_id: id,
+                trait_name: "light".into(),
+                action: "set".into(),
+                params: Map::new(),
+                delay_minutes: None,
+                for_ms: None,
+                then: None,
+            })
+        };
         assert_eq!(scopes.of(&[zone(None), device(7), device(8), device(99)]), vec![Scope::Installation(1), Scope::Module(lamp), Scope::Installation(3), Scope::Gone]);
     }
 }

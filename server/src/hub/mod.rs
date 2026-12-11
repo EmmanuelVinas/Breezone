@@ -611,12 +611,38 @@ pub struct Hub {
     /// The devices the nodes share with this one (read by their sources, see `node_devices`).
     node_devices: Arc<crate::node_devices::NodeDevices>,
     tx: broadcast::Sender<HubMessage>,
+    /// The number of the last action Breezone sent each device (`devices::action_key`), whoever
+    /// sent it: an automation puts back only what no one changed since.
+    actions: std::sync::Mutex<(u64, HashMap<String, u64>)>,
 }
 
 impl Hub {
     pub fn new(db: Db, cfg: Arc<Config>, secret: Arc<[u8; 32]>) -> Arc<Self> {
         let (tx, _) = broadcast::channel(256);
-        Arc::new(Self { db, cfg, secret, state: RwLock::new(HashMap::new()), nodes: RwLock::new(HashMap::new()), node_devices: Arc::default(), tx })
+        Arc::new(Self {
+            db,
+            cfg,
+            secret,
+            state: RwLock::new(HashMap::new()),
+            nodes: RwLock::new(HashMap::new()),
+            node_devices: Arc::default(),
+            tx,
+            actions: std::sync::Mutex::default(),
+        })
+    }
+
+    /// An action is sent to a device: its number.
+    pub fn note_action(&self, key: &str) -> u64 {
+        let mut actions = self.actions.lock().unwrap_or_else(|e| e.into_inner());
+        actions.0 += 1;
+        let n = actions.0;
+        actions.1.insert(key.to_string(), n);
+        n
+    }
+
+    /// The number of the last action sent to a device (`None`: none since the server started).
+    pub fn last_action(&self, key: &str) -> Option<u64> {
+        self.actions.lock().unwrap_or_else(|e| e.into_inner()).1.get(key).copied()
     }
 
     pub fn node_devices(&self) -> Arc<crate::node_devices::NodeDevices> {
@@ -944,6 +970,7 @@ impl Hub {
         if cmd.is_empty() {
             return Err(ApiError::bad_request("empty command"));
         }
+        self.note_action(&crate::devices::zone_key(id, system_id, zone_id));
         let remote = {
             let mut state = self.state.write().await;
             let s = state.get_mut(&id).ok_or_else(|| ApiError::not_found("installation not found"))?;

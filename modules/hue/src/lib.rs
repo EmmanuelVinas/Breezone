@@ -145,8 +145,13 @@ pub fn state_of(light: &Value) -> State {
     if let Some(r) = st["reachable"].as_bool() {
         s.insert("reachable".into(), json!(r));
     }
+    // A command without its fade (`transitiontime` 0) reaches the lamp at once: a flash holds.
+    s.insert("flash_min_ms".into(), json!(FLASH_MIN_MS));
     s
 }
+
+/// The shortest moment a lamp of the bridge holds (`flash_min_ms` of `light@1.2`).
+pub const FLASH_MIN_MS: i64 = 50;
 
 /// The command for `set`: only what is given.
 pub fn command(params: &State) -> Result<Value> {
@@ -501,6 +506,7 @@ mod tests {
         let s = state_of(&dimmable);
         assert_eq!((s["brightness"].clone(), s["reachable"].clone()), (json!(100), json!(false)));
         assert!(!s.contains_key("color") && !s.contains_key("color_temp"));
+        assert_eq!(s["flash_min_ms"], json!(FLASH_MIN_MS), "a lamp of the bridge flashes");
     }
 
     #[test]

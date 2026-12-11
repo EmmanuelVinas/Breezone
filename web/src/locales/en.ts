@@ -2787,6 +2787,28 @@ const en: Record<string, string> = {
   "Raccourcir l'historique ?": "Shorten the history?",
   "Ce qui est plus ancien sera supprimé dans l'heure. Les moyennes par jour sont gardées.":
     "Anything older will be deleted within the hour. Daily averages are kept.",
+  vert: "green",
+  cyan: "cyan",
+  bleu: "blue",
+  violet: "purple",
+  rose: "pink",
+  "{n} ms": "{n} ms",
+  "{n} s": "{n} s",
+  "{n} h": "{n} h",
+  "blanc {k} K": "white {k} K",
+  "puis s'éteindre": "then off",
+  "puis comme avant": "then as before",
+  "Autre couleur": "Other colour",
+  inchangée: "unchanged",
+  Durée: "Length",
+  "Un moment": "A moment",
+  "Sans fin": "For good",
+  "Autre…": "Other…",
+  "Durée en secondes": "Length in seconds",
+  s: "s",
+  "Cette lumière met environ {d} à réagir : elle ne sait pas faire plus court. Les lumières Hue, elles, descendent à 50 ms.":
+    "This light takes about {d} to react: it cannot do shorter. Hue lights go down to 50 ms.",
+  "Revenir comme avant": "Back as before",
 }
 
 export default en

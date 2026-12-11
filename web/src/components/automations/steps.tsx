@@ -13,6 +13,7 @@ import { fieldOf } from "@/lib/generic-device"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { describeLight, isLightSet } from "@/components/light-action"
 import { ConditionEditor, newCondition } from "./conditions"
 import type { Home, Option } from "./fields"
 import {
@@ -236,10 +237,13 @@ export function TargetEditor({
   home,
   step,
   onChange,
+  bare = false,
 }: {
   home: Home
   step: Extract<AutomationStep, { kind: "device" | "group" | "scene" }>
   onChange: (s: AutomationStep) => void
+  /** The device alone: its action and parameters are set elsewhere. */
+  bare?: boolean
 }) {
   const devices = home.devices.filter(
     (d) => home.drivable.has(d.id) && actionsOf(home, d).length > 0
@@ -293,7 +297,9 @@ export function TargetEditor({
         options={targets}
         className="w-full lg:w-64"
       />
-      <StepActionEditor home={home} step={step} onChange={onChange} />
+      {!bare && (
+        <StepActionEditor home={home} step={step} onChange={onChange} />
+      )}
     </>
   )
 }
@@ -413,6 +419,11 @@ export function describeDeviceAction(home: DeviceHome, a: DeviceAction) {
     (x) => x.key === `${a.trait}.${a.action}`
   )
   if (!found) return device.name
+  if (isLightSet(a))
+    return t("{zone} : {actions}", {
+      zone: device.name,
+      actions: describeLight(a),
+    })
   const on = a.params.on
   if (
     a.trait === "switch.relay" &&
@@ -462,13 +473,17 @@ export function DeviceActionEditor({
   home,
   action,
   onChange,
+  bare,
 }: {
   home: DeviceHome
   action: DeviceAction
   onChange: (a: DeviceAction) => void
+  /** The device alone (a light, set by `LightSetting`). */
+  bare?: boolean
 }) {
   return (
     <TargetEditor
+      bare={bare}
       home={homeOf(home)}
       step={{
         kind: "device",
@@ -484,7 +499,13 @@ export function DeviceActionEditor({
           device_id: s.device_id,
           trait: s.trait,
           action: s.action,
-          params: s.params,
+          params:
+            s.device_id !== action.device_id &&
+            isLightSet(s) &&
+            isLightSet(action)
+              ? action.params
+              : s.params,
+          ...(isLightSet(s) ? {} : { for_ms: null, then: null }),
         })
       }
     />

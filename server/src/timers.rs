@@ -41,6 +41,11 @@ pub enum Target {
         action: String,
         #[serde(default)]
         params: Map<String, Value>,
+        /// A light set for a moment, then put back (see `pulse`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        for_ms: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        then: Option<crate::pulse::Then>,
     },
     /// The same action on every device of a type, in a room or anywhere ("les volets du salon"):
     /// found when the timer runs, as a group of an automation (its command is empty).
@@ -185,7 +190,8 @@ pub async fn create(state: &AppState, input: &TimerInput, actor: &str) -> ApiRes
         return Err(ApiError::bad_request("délai entre 1 minute et 7 jours"));
     }
     let (generated, command) = match &input.target {
-        Target::Device { device_id, trait_name, action, params } => {
+        Target::Device { device_id, trait_name, action, params, for_ms, then } => {
+            crate::pulse::check(trait_name, action, *for_ms, *then)?;
             let views = crate::devices::list(state).await?;
             let view = views.iter().find(|v| v.id == *device_id).ok_or_else(|| ApiError::bad_request("appareil introuvable"))?;
             crate::devices::check_action(view, &crate::devices::ActionInput { trait_name: trait_name.clone(), action: action.clone(), params: params.clone() })?;
@@ -301,9 +307,12 @@ pub async fn run_due(state: &AppState) {
         let Some(t) = view(row) else { continue };
         let who = format!("{actor} · minuterie");
         let results = match &t.target {
-            Target::Device { device_id, trait_name, action, params } => {
+            Target::Device { device_id, trait_name, action, params, for_ms, then } => {
                 let input = crate::devices::ActionInput { trait_name: trait_name.clone(), action: action.clone(), params: params.clone() };
-                let r = crate::devices::act(state, *device_id, &input, &who).await;
+                let r = match for_ms {
+                    Some(ms) => crate::pulse::act(state, *device_id, &input, *ms, then.unwrap_or_default(), &who).await,
+                    None => crate::devices::act(state, *device_id, &input, &who).await,
+                };
                 vec![ActionResult { ok: r.is_ok(), error: r.err().map(|e| e.message) }]
             }
             Target::Devices { device_type, room_id, trait_name, action, params } => {

@@ -216,6 +216,20 @@ struct Memory {
     waiting: bool,
     /// A charger told to charge: since when it draws nothing.
     idle_since: Option<i64>,
+    /// A charger: what of Breezone started the charge going on (`None`: not Breezone, or it
+    /// started by itself when the car was plugged in). Each only stops what it started.
+    started_by: Option<Starter>,
+}
+
+/// What of Breezone started a charge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Starter {
+    /// The solar surplus (and its guarantee).
+    Surplus,
+    /// A charge asked now.
+    Now,
+    /// A charging profile (an automation that says to charge).
+    Profile,
 }
 
 /// Decides, look after look, what each load does.
@@ -439,10 +453,12 @@ impl Regulator {
                             } else {
                                 // Charging by its plan: a pause now is one by hand.
                                 m.ours = true;
-                                if !own && r.amps != Some(amps) && m.changed_at.is_none_or(|t| now - t >= ADJUST_EVERY) {
-                                    commands.push((load.device_id, Command::Amps(amps)));
-                                    m.changed_at = Some(now);
-                                }
+                            }
+                            // What keeps it charging now takes the charge over: it stops it when it is over.
+                            m.started_by = Some(if asked_now { Starter::Now } else { Starter::Profile });
+                            if r.running && !own && r.amps != Some(amps) && m.changed_at.is_none_or(|t| now - t >= ADJUST_EVERY) {
+                                commands.push((load.device_id, Command::Amps(amps)));
+                                m.changed_at = Some(now);
                             }
                             m.amps = (!own).then_some(amps);
                             m.short_since = None;
@@ -493,6 +509,7 @@ impl Regulator {
                             m.changed_at = Some(now);
                             m.ours = true;
                             m.waiting = false;
+                            m.started_by = Some(Starter::Surplus);
                         } else if !own && r.amps != Some(amps) && m.changed_at.is_none_or(|t| now - t >= ADJUST_EVERY) {
                             commands.push((load.device_id, Command::Amps(amps)));
                             m.changed_at = Some(now);
@@ -527,6 +544,27 @@ impl Regulator {
                     };
                     let fits = fits.max(load.min_amps);
                     let wait_w = start_w.unwrap_or(load.min_amps as f64 * per_amp);
+                    // The surplus only stops (and sets) what it started: a charge asked now that
+                    // is over stops its own charge, one a profile started is left as it is.
+                    match m.started_by.filter(|_| r.running) {
+                        Some(Starter::Now) => {
+                            commands.push((load.device_id, Command::Stop));
+                            *m = Memory { changed_at: Some(now), ..Memory::default() };
+                            statuses.insert(load.device_id, status("now_over", None, wait_text(wait_w)));
+                            continue;
+                        }
+                        Some(Starter::Profile) => {
+                            budget -= r.power.max(0.0);
+                            let text = crate::text!(
+                                "Charge démarrée par son profil de recharge : le surplus ne l'arrête pas",
+                                "Charge started by its charging profile: the surplus does not stop it",
+                                "Carga iniciada por su perfil de carga: el excedente no la detiene"
+                            );
+                            statuses.insert(load.device_id, status("kept", None, text));
+                            continue;
+                        }
+                        _ => {}
+                    }
                     if r.running {
                         let amps = if enough {
                             m.short_since = None;
@@ -564,13 +602,13 @@ impl Regulator {
                             if now - since >= START_DELAY && rested {
                                 if own {
                                     commands.push((load.device_id, Command::Resume));
-                                    *m = Memory { changed_at: Some(now), on_since: Some(now), ours: true, ..Memory::default() };
+                                    *m = Memory { changed_at: Some(now), on_since: Some(now), ours: true, started_by: Some(Starter::Surplus), ..Memory::default() };
                                     budget -= fits as f64 * per_amp;
                                     statuses.insert(load.device_id, status("solar", None, own_solar_text()));
                                     continue;
                                 }
                                 commands.push((load.device_id, Command::Start(fits)));
-                                *m = Memory { changed_at: Some(now), on_since: Some(now), amps: Some(fits), ours: true, ..Memory::default() };
+                                *m = Memory { changed_at: Some(now), on_since: Some(now), amps: Some(fits), ours: true, started_by: Some(Starter::Surplus), ..Memory::default() };
                                 budget -= fits as f64 * per_amp;
                                 statuses.insert(
                                     load.device_id,
@@ -901,6 +939,7 @@ async fn send(state: &AppState, d: &DeviceView, c: Command) -> Result<(), String
         Command::Off => ("switch.relay", "set", params(json!({ "on": false }))),
         Command::ClimateOn(_) | Command::ClimateOff(_) => return Ok(()),
     };
+    state.hub.note_action(&devices::action_key(d));
     state.drivers.act(source, reference, trait_name, action, &p).await.map_err(|e| e.to_string())
 }
 
@@ -1027,10 +1066,22 @@ pub async fn tick(state: &AppState, now: i64) {
                     name
                 )
             }
+            Command::Resume if statuses.get(&id).is_some_and(|s| s.state == "solar") => crate::text!(
+                "{0} : charge solaire, courant réglé par la borne",
+                "{0}: solar charging, current set by the charger",
+                "{0}: carga solar, corriente regulada por el cargador",
+                name
+            ),
             Command::Resume => crate::text!(
                 "{0} : charge selon son réglage de recharge, courant réglé par la borne",
                 "{0}: charging by its charging setting, current set by the charger",
                 "{0}: carga según su ajuste de carga, corriente regulada por el cargador",
+                name
+            ),
+            Command::Stop if statuses.get(&id).is_some_and(|s| s.state == "now_over") => crate::text!(
+                "{0} : fin de la charge immédiate, charge arrêtée",
+                "{0}: the charge now is over, charging stopped",
+                "{0}: fin de la carga inmediata, carga detenida",
                 name
             ),
             Command::Stop if statuses.get(&id).is_some_and(|s| s.state == "no_charge") => {
@@ -1367,6 +1418,42 @@ mod tests {
 
     fn planned(plan: Plan) -> Load {
         Load { plan: Some(plan), profile: Some("Nuit bleue".into()), ..charger(None) }
+    }
+
+    /// The surplus only stops what it started (2026-12-10): a charge asked now stops its own
+    /// charge once it is over, one a profile started is left to run, one the surplus started stops
+    /// when the surplus is short.
+    #[test]
+    fn the_surplus_only_stops_what_it_started() {
+        let solar = || planned(Plan::Solar { min_amps: 6, max_amps: 32, start_w: None });
+        let now = planned(Plan::Max { amps: 32, until: None, now: true, left_kwh: None });
+        let profile = planned(Plan::Max { amps: 32, until: None, now: false, left_kwh: None });
+        let night = -1000.0;
+
+        // Asked now, then over at 06:00 (back to the surplus, at night): stopped at once.
+        let mut r = Regulator::default();
+        r.step(at(22, 0), PARIS, night, &[(now.clone(), car(true, 32, 0.0))]);
+        let (c, s) = r.step(at(6, 0) + 86400, PARIS, night, &[(solar(), car(true, 32, 5.0))]);
+        assert_eq!(c, vec![(1, Command::Stop)]);
+        assert_eq!(s[&1].state, "now_over");
+
+        // Started by its profile, then the surplus: left to run, whatever the sun.
+        let mut r = Regulator::default();
+        r.step(at(22, 0), PARIS, night, &[(profile.clone(), car(true, 32, 0.0))]);
+        for t in [at(6, 0), at(6, 4), at(6, 10)] {
+            let (c, s) = r.step(t + 86400, PARIS, night, &[(solar(), car(true, 32, 5.0))]);
+            assert!(c.is_empty(), "{c:?}");
+            assert_eq!(s[&1].state, "kept");
+        }
+
+        // Started by the surplus: stopped after 3 minutes short.
+        let mut r = Regulator::default();
+        r.step(at(12, 0), PARIS, 3000.0, &[(solar(), car(false, 0, 0.0))]);
+        let (c, _) = r.step(at(12, 1), PARIS, 3000.0, &[(solar(), car(false, 0, 0.0))]);
+        assert!(matches!(c[..], [(1, Command::Start(_))]), "{c:?}");
+        r.step(at(12, 2), PARIS, -2000.0, &[(solar(), car(true, 13, 0.0))]);
+        let (c, _) = r.step(at(12, 6), PARIS, -2000.0, &[(solar(), car(true, 13, 0.0))]);
+        assert_eq!(c, vec![(1, Command::Stop)]);
     }
 
     /// A charger that sheds its own load keeps its current on the surplus (2026-12-10): it is

@@ -1,7 +1,8 @@
 {
   "trait": "light",
   "version": 1,
-  "revision": 1,
+  "revision": 2,
+  "since": {"flash_min_ms": 2},
   "label": { "fr": "Lumière", "en": "Light", "es": "Luz" },
   "state": [
     { "name": "on", "type": "bool", "label": { "fr": "Allumée", "en": "On", "es": "Encendida" } },
@@ -11,7 +12,8 @@
     { "name": "color_temp_max", "type": "integer", "history": false, "unit": "K", "optional": true, "label": { "fr": "Blanc le plus froid", "en": "Coolest white", "es": "Blanco más frío" } },
     { "name": "color", "type": "string", "optional": true, "label": { "fr": "Couleur", "en": "Color", "es": "Color" } },
     { "name": "mode", "type": "enum", "values": ["white", "color"], "value_labels": { "white": { "fr": "Blanc", "en": "White", "es": "Blanco" }, "color": { "fr": "Couleur", "en": "Colour", "es": "Color" } }, "optional": true, "label": { "fr": "Mode", "en": "Mode", "es": "Modo" } },
-    { "name": "reachable", "type": "bool", "history": false, "optional": true, "label": { "fr": "Joignable", "en": "Reachable", "es": "Accesible" } }
+    { "name": "reachable", "type": "bool", "history": false, "optional": true, "label": { "fr": "Joignable", "en": "Reachable", "es": "Accesible" } },
+    { "name": "flash_min_ms", "type": "integer", "history": false, "unit": "ms", "min": 50, "optional": true, "label": { "fr": "Durée la plus courte d'un moment", "en": "Shortest moment", "es": "Momento más corto" } }
   ],
   "actions": [
     {

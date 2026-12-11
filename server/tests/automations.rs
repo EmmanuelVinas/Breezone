@@ -94,8 +94,9 @@ async fn a_rule_drives_a_zone_when_its_measure_crosses_the_threshold() {
     assert!(list[0]["last_run_at"].is_i64());
     assert!(list[0]["last_reason"].as_str().unwrap().contains("Température"), "{}", list[0]["last_reason"]);
     let (_, events) = call(Method::GET, "/api/events", None).await;
-    let event = events.as_array().unwrap().iter().find(|e| e["kind"] == "automation" && e["actor"] == "Breezone").unwrap();
-    assert!(event["message"].as_str().unwrap().starts_with("Automatisme « Trop chaud » : "), "{event}");
+    let said: Vec<&str> = events.as_array().unwrap().iter().filter(|e| e["kind"] == "automation" && e["actor"] == "Breezone").filter_map(|e| e["message"].as_str()).collect();
+    assert!(said.iter().any(|m| m.starts_with("Automatisme « Trop chaud » démarré : ") && m.contains("Température")), "{said:?}");
+    assert!(said.iter().any(|m| m.starts_with("Automatisme « Trop chaud » terminé : ")), "{said:?}");
 
     // Once per episode: switched back on by hand, the zone stays on.
     call(Method::PATCH, &format!("/api/installations/{id}/zones/1/3"), Some(json!({"on": true}))).await;
@@ -365,6 +366,50 @@ async fn while_a_trigger_holds_then_as_before() {
     let steps = runs[0]["steps"].as_array().unwrap();
     assert_eq!(runs[0]["ended"], "done", "{runs}");
     assert!(steps[1]["what"].as_str().unwrap().starts_with("ce n'est plus vrai : "), "{runs}");
+
+    // Another action on zone 2 while the rule holds it, even one that leaves it as the rule set it
+    // (off): the rule has lost it and leaves it at the end, put back or driven.
+    let episode = |over: Value| {
+        let (state, call, maison, actions, one) = (state.clone(), &call, maison.clone(), switch_off_2.clone(), device(1)["id"].clone());
+        let is_on = move |z: i64| maison.lock().unwrap().iter().find(|x| x.zone_id == z).unwrap().is_on();
+        async move {
+            let (s, _) = call(
+                Method::PUT,
+                &format!("/api/automations/{rule_id}"),
+                Some(json!({"name": "Ensemble", "when": {"kind": "state", "device_id": one, "field": "on", "value": false}, "actions": actions, "over": over})),
+            )
+            .await;
+            assert_eq!(s, StatusCode::OK);
+            sqlx::query("UPDATE automations SET last_run_at = 0").execute(&state.db).await.unwrap();
+            let mut engine = Engine::new(breezone_server::db::now());
+            automations::tick(&state, &mut engine).await;
+            call(Method::PATCH, &format!("/api/installations/{id}/zones/1/1"), Some(json!({"on": false}))).await;
+            automations::tick(&state, &mut engine).await;
+            for _ in 0..40 {
+                if !is_on(2) {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            }
+            assert!(!is_on(2), "the rule ran");
+            call(Method::PATCH, &format!("/api/installations/{id}/zones/1/2"), Some(json!({"on": false}))).await;
+            call(Method::PATCH, &format!("/api/installations/{id}/zones/1/1"), Some(json!({"on": true}))).await;
+            for _ in 0..300 {
+                if !state.automations.is_running(rule_id) {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            }
+            assert!(!is_on(2), "left as the other action set it");
+            let (_, runs) = call(Method::GET, &format!("/api/automations/{rule_id}/runs"), None).await;
+            let last = runs[0]["steps"].as_array().unwrap().last().unwrap()["what"].as_str().unwrap().to_string();
+            assert!(last.ends_with("laissé tel quel : une autre action l'a changé entre-temps"), "{runs}");
+        }
+    };
+    call(Method::PATCH, &format!("/api/installations/{id}/zones/1/2"), Some(json!({"on": true}))).await;
+    episode(json!([{"kind": "restore"}])).await;
+    call(Method::PATCH, &format!("/api/installations/{id}/zones/1/2"), Some(json!({"on": true}))).await;
+    episode(json!([{"kind": "device", "device_id": device(2)["id"], "trait": "climate.zone", "action": "set", "params": {"on": true}}])).await;
 }
 
 #[tokio::test]

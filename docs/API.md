@@ -527,7 +527,12 @@ plus bas). Une action peut attendre (`delay_minutes`) : elle devient une minuter
 `RoutineAction` : une commande de zone `{installation_id, system_id, zone_id, …ZoneCommand,
 delay_minutes?}`, ou une action d'appareil de n'importe quel module `{device_id, trait, action,
 params, delay_minutes?}` (comme `POST /api/devices/{id}/actions`, vérifiée contre le catalogue à
-l'enregistrement : 400 / 422 sinon). Droits : une zone demande le pilotage de son installation (et
+l'enregistrement : 400 / 422 sinon). Le réglage d'une lumière (`trait: "light", action: "set"`)
+peut durer un moment : `for_ms` (50 … 3 600 000 ms), puis `then: "restore"` (par défaut : la
+lumière revient comme elle était juste avant) ou `"off"` (elle s'éteint). Une lumière tient au
+plus court `flash_min_ms` de son état (1 s quand elle ne le dit pas) : une durée plus courte dure
+ce minimum. Relancée pendant son moment, la durée repart et la lumière revient toujours à son état
+d'avant le premier. Avec `delay_minutes`, le moment commence à la fin du délai. Droits : une zone demande le pilotage de son installation (et
 le droit « routines » pour modifier la scène) ; un appareil de module, un administrateur. Les
 scènes qui pilotent des appareils de modules sont visibles de tous, comme `/api/devices`.
 
@@ -655,7 +660,10 @@ Fonction `automations@1`. Une règle : 1 à 3 déclencheurs (un seul suffit), ju
 `over` (« quand ce n'est plus vrai ») : les étapes lancées quand le déclencheur qui dure (mesure, état,
 façade, présence) et qui a démarré « alors » ne tient plus — repassé de l'autre côté du seuil avec la
 marge, aussi longtemps que `for_minutes`. Les étapes de « alors » encore en cours s'arrêtent alors ;
-`restore` y remet ce que « alors » a changé. Refusé (`400`) sans déclencheur qui dure ; rien pour
+`restore` y remet ce que « alors » a changé. Un appareil que « alors » a piloté et qu'une autre
+action a touché depuis (à la main, un autre automatisme, une routine, une minuterie, le surplus),
+même pour le laisser comme « alors » l'avait mis, est laissé tel quel par ces étapes, et
+l'historique le dit. Refusé (`400`) sans déclencheur qui dure ; rien pour
 « Essayer » ni pour « sinon ».
 `when: Trigger` (un seul déclencheur, forme de 0.11.0-beta.18) est encore accepté à la place de `triggers`.
 
@@ -715,8 +723,9 @@ appareil ; un appareil en échec n'empêche pas les autres) |
 condition, for_seconds?, timeout_seconds, on_timeout?: "continue"|"stop"}` (attend que la condition
 soit vraie, `for_seconds` d'affilée, au plus `timeout_seconds`) | `{kind:"restore"}` (remet les
 appareils pilotés plus haut dans la même exécution comme ils étaient : réglages changés, charge,
-boost ; vient après une action sur un appareil ; un appareil dont quelqu'un a changé un de ces
-réglages entre-temps est laissé tel quel, et l'historique le dit) | `{kind:"notify", message}` (1 à 200 caractères : écrit dans
+boost ; vient après une action sur un appareil ; un appareil qu'une autre action de Breezone a
+touché depuis, ou dont un de ces réglages a changé hors de Breezone, est laissé tel quel, et
+l'historique le dit) | `{kind:"notify", message}` (1 à 200 caractères : écrit dans
 le journal, `kind: "notification"`, que les applis ouvertes affichent aussitôt ; envoyé aussi au
 sujet ntfy réglé, avec le titre « Breezone · nom de la règle ») |
 `{kind:"surplus", device_id, enabled, power?, min_on_minutes?, tolerance?, mode?, setpoint?}` (une

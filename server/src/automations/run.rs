@@ -113,6 +113,14 @@ pub async fn start(state: &AppState, row: &AutomationRow, rule: &Automation, due
                 if let Err(e) = db::insert_automation_run(&state.db, row.id, "busy", &busy.store(), true).await {
                     tracing::error!("automation {}: {e}", row.id);
                 }
+                let text = crate::text!(
+                    "Automatisme « {0} » déjà en cours : {1} ignoré",
+                    "Automation “{0}” already running: {1} ignored",
+                    "Automatismo «{0}» ya en curso: {1} ignorado",
+                    row.name,
+                    reason.arg()
+                );
+                state.hub.log("automation", "info", None, Some(actor), text, Some(json!({ "automation_id": row.id }))).await;
                 return None;
             }
             RunMode::Restart => {
@@ -136,6 +144,8 @@ pub async fn start(state: &AppState, row: &AutomationRow, rule: &Automation, due
     if let Err(e) = db::set_automation_run(&state.db, row.id, db::now(), &reason.store()).await {
         tracing::error!("automation {}: {e}", row.id);
     }
+    let started = crate::text!("Automatisme « {0} » démarré : {1}", "Automation “{0}” started: {1}", "Automatismo «{0}» iniciado: {1}", row.name, why(branch, &reason).arg());
+    state.hub.log("automation", "info", None, Some(actor), started, Some(json!({ "automation_id": row.id, "run_id": run_id }))).await;
     let place = rule.place(&ctx);
     let steps = if branch == Branch::Else { rule.otherwise.clone() } else { rule.actions.clone() };
     // Only a lasting trigger that started the "then" steps tells when it is over.
@@ -146,7 +156,7 @@ pub async fn start(state: &AppState, row: &AutomationRow, rule: &Automation, due
     // Registered before it starts, so that a run that ends at once removes itself.
     let mut running = runs.running.lock().unwrap_or_else(|e| e.into_inner());
     let task = tokio::spawn(async move {
-        let mut p = Progress { run_id, place, out: vec![], touched: vec![] };
+        let mut p = Progress { run_id, place, out: vec![], touched: vec![], ending: false };
         let here = ctx.at(place);
         let ended = match until {
             None => execute(&state2, &row2, &steps, here, &actor2, &mut p).await,
@@ -176,6 +186,7 @@ pub async fn start(state: &AppState, row: &AutomationRow, rule: &Automation, due
                         };
                         p.out.push(StepDone { what, ok: true, error: None });
                         let now = Context::load(&state2).await.map(|c| c.at(place)).unwrap_or(here);
+                        p.ending = true;
                         execute(&state2, &row2, &over, now, &actor2, &mut p).await
                     }
                 }
@@ -203,36 +214,75 @@ pub async fn start(state: &AppState, row: &AutomationRow, rule: &Automation, due
     Some(task)
 }
 
-pub(super) async fn log_run(state: &AppState, row: &AutomationRow, branch: Branch, reason: &Text, done: &[StepDone], ended: &str, actor: &str) {
-    let failed = done.iter().filter(|s| !s.ok).count();
-    let what = match branch {
+/// Why a run started, with its branch.
+fn why(branch: Branch, reason: &Text) -> Text {
+    match branch {
         Branch::Else => crate::text!("{0} (sinon)", "{0} (else)", "{0} (si no)", reason.arg()),
         _ => reason.clone(),
-    };
+    }
+}
+
+/// What a run did, step by step (a failed step with its error), in a few words.
+fn steps_text(done: &[StepDone]) -> Text {
+    const SHOWN: usize = 4;
+    Text::build(|lang| {
+        let mut parts: Vec<String> = done
+            .iter()
+            .take(SHOWN)
+            .map(|s| match &s.error {
+                Some(e) if !s.ok => format!("{} ✗ {}", s.what.get(lang), e.get(lang)),
+                _ => s.what.get(lang).to_string(),
+            })
+            .collect();
+        if done.len() > SHOWN {
+            parts.push("…".into());
+        }
+        parts.join(" ; ")
+    })
+}
+
+/// The end of a run in the activity feed: why it started, how it ended, and what each step did
+/// (an error said in full, to find a problem from the feed).
+pub(super) async fn log_run(state: &AppState, row: &AutomationRow, branch: Branch, reason: &Text, done: &[StepDone], ended: &str, actor: &str) {
+    let failed = done.iter().filter(|s| !s.ok).count();
+    let what = why(branch, reason);
+    let steps = steps_text(done);
     let (level, message) = if failed == 0 && ended == "done" {
-        ("info", crate::text!("Automatisme « {0} » : {1}", "Automation “{0}”: {1}", "Automatismo «{0}»: {1}", row.name, what.arg()))
+        (
+            "info",
+            crate::text!(
+                "Automatisme « {0} » terminé : {1} — {2}",
+                "Automation “{0}” done: {1} — {2}",
+                "Automatismo «{0}» terminado: {1} — {2}",
+                row.name,
+                what.arg(),
+                steps.arg()
+            ),
+        )
     } else if failed == 0 {
         (
             "info",
             crate::text!(
-                "Automatisme « {0} » : {1} — arrêté après une attente",
-                "Automation “{0}”: {1} — stopped after a wait",
-                "Automatismo «{0}»: {1} — detenido tras una espera",
+                "Automatisme « {0} » arrêté après une attente : {1} — {2}",
+                "Automation “{0}” stopped after a wait: {1} — {2}",
+                "Automatismo «{0}» detenido tras una espera: {1} — {2}",
                 row.name,
-                what.arg()
+                what.arg(),
+                steps.arg()
             ),
         )
     } else {
         (
             "warn",
             crate::text!(
-                "Automatisme « {0} » : {1} — {2} échec(s) sur {3}",
-                "Automation “{0}”: {1} — {2} failure(s) out of {3}",
-                "Automatismo «{0}»: {1} — {2} fallo(s) de {3}",
+                "Automatisme « {0} » : {1} échec(s) sur {2} — {3} — {4}",
+                "Automation “{0}”: {1} failure(s) out of {2} — {3} — {4}",
+                "Automatismo «{0}»: {1} fallo(s) de {2} — {3} — {4}",
                 row.name,
-                what.arg(),
                 failed,
-                done.len()
+                done.len(),
+                what.arg(),
+                steps.arg()
             ),
         )
     };
@@ -250,6 +300,9 @@ pub(super) struct Touched {
     pub(super) before: Map<String, Value>,
     /// The last value the run gave to each setting.
     pub(super) set: Map<String, Value>,
+    /// The number of the last action the run sent it (`Hub::note_action`): another one since, from
+    /// anyone, and it is not put back.
+    pub(super) acted: Option<u64>,
 }
 
 /// Settings someone changed since the run set them: neither what the run gave nor what was there
@@ -312,10 +365,16 @@ async fn drive(state: &AppState, ctx: &Context, p: &mut Progress, device_id: i64
             keys,
             before: ctx.device(device_id).and_then(|d| d.state.as_object().cloned()).unwrap_or_default(),
             set: params.clone(),
+            acted: None,
         }),
     }
     let input = ActionInput { trait_name: trait_name.to_string(), action: action.to_string(), params: params.clone() };
-    apply(state, ctx, device_id, &input, who).await
+    apply(state, ctx, device_id, &input, who).await?;
+    let acted = ctx.device(device_id).and_then(|d| state.hub.last_action(&devices::action_key(d)));
+    if let Some(t) = p.touched.iter_mut().find(|t| t.device_id == device_id && t.trait_name == trait_name) {
+        t.acted = acted;
+    }
+    Ok(())
 }
 
 /// When a time of day ("06:00") next comes after `now`.
@@ -356,6 +415,29 @@ pub(super) struct Progress {
     place: Option<i64>,
     out: Vec<StepDone>,
     touched: Vec<Touched>,
+    /// The steps of when it is no longer true: what someone else changed since the run is left.
+    ending: bool,
+}
+
+impl Progress {
+    /// Another action reached a device since the run last drove it (by hand, another automation, a
+    /// routine, the surplus…): the run has lost it, as if it had locked it and the lock was taken.
+    fn lost(&self, state: &AppState, ctx: &Context, device_id: i64) -> bool {
+        let Some(acted) = self.touched.iter().filter(|t| t.device_id == device_id).filter_map(|t| t.acted).max() else { return false };
+        ctx.device(device_id).and_then(|d| state.hub.last_action(&devices::action_key(d))) != Some(acted)
+    }
+}
+
+/// A device left as it is at the end of a run: someone changed it in the meantime.
+fn left_as_it_is(ctx: &Context, device_id: i64) -> StepDone {
+    let name = ctx.device_name(device_id);
+    let what = crate::text!(
+        "{0} laissé tel quel : une autre action l'a changé entre-temps",
+        "{0} left as it is: another action changed it in the meantime",
+        "{0} se deja como está: otra acción lo cambió mientras tanto",
+        name.arg()
+    );
+    StepDone { what, ok: true, error: None }
 }
 
 /// Why a device is left to another automation, of a higher priority, which holds it now: a run of
@@ -398,6 +480,10 @@ pub(super) async fn execute(state: &AppState, row: &AutomationRow, steps: &[Step
         let what = ctx.describe_step(step);
         match step {
             Step::Device { device_id, trait_name, action, params } => {
+                if p.ending && p.lost(state, &ctx, *device_id) {
+                    p.out.push(left_as_it_is(&ctx, *device_id));
+                    continue;
+                }
                 if let Some(to) = yields_to(state, row, *device_id).await {
                     p.out.push(yielded(&ctx, *device_id, &to));
                     continue;
@@ -415,6 +501,10 @@ pub(super) async fn execute(state: &AppState, row: &AutomationRow, steps: &[Step
                 };
                 // Every device is driven, even after one fails; the first failure is told.
                 for id in members {
+                    if p.ending && p.lost(state, &ctx, id) {
+                        p.out.push(left_as_it_is(&ctx, id));
+                        continue;
+                    }
                     if let Some(to) = yields_to(state, row, id).await {
                         p.out.push(yielded(&ctx, id, &to));
                         continue;
@@ -564,6 +654,12 @@ pub(super) async fn execute(state: &AppState, row: &AutomationRow, steps: &[Step
                     let Some((action, params)) = undo(&t.trait_name, &t.action, &t.keys, &t.before) else { continue };
                     let name = ctx.device_name(t.device_id);
                     let now = ctx.device(t.device_id).and_then(|d| d.state.as_object().cloned()).unwrap_or_default();
+                    // Another action since (by hand, another automation, a routine, the surplus…).
+                    let last = ctx.device(t.device_id).and_then(|d| state.hub.last_action(&devices::action_key(d)));
+                    if t.acted.is_some() && last != t.acted {
+                        p.out.push(left_as_it_is(&ctx, t.device_id));
+                        continue;
+                    }
                     if !changed_since(&t, &now).is_empty() {
                         let what = crate::text!(
                             "{0} laissé tel quel : changé entre-temps",

@@ -344,6 +344,18 @@ pub fn check_action(view: &DeviceView, input: &ActionInput) -> ApiResult<()> {
 
 /// Applies a checked action to a device, whatever its source. The rights of `actor` were checked
 /// by the caller.
+/// What names a device among the actions Breezone sent (`Hub::note_action`).
+pub fn action_key(view: &DeviceView) -> String {
+    match (view.installation_id, view.reference["system_id"].as_i64(), view.reference["zone_id"].as_i64()) {
+        (Some(inst), Some(system_id), Some(zone_id)) => zone_key(inst, system_id, zone_id),
+        _ => format!("device:{}", view.id),
+    }
+}
+
+pub fn zone_key(installation_id: i64, system_id: i64, zone_id: i64) -> String {
+    format!("zone:{installation_id}:{system_id}:{zone_id}")
+}
+
 pub async fn apply(state: &AppState, view: &DeviceView, input: &ActionInput, actor: &str) -> ApiResult<()> {
     match (view.installation_id, view.source_id) {
         (Some(inst), _) => {
@@ -356,6 +368,7 @@ pub async fn apply(state: &AppState, view: &DeviceView, input: &ActionInput, act
         }
         (None, Some(source_id)) => {
             let reference = view.reference.as_str().unwrap_or_default();
+            state.hub.note_action(&action_key(view));
             state.drivers.act(source_id, reference, &input.trait_name, &input.action, &input.params).await.map_err(|e| match e {
                 DriverError::Unreachable(m) => ApiError::bad_gateway(m),
                 DriverError::Unsupported(m) => ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, m).with_detail("code", "unsupported"),

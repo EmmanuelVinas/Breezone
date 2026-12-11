@@ -714,8 +714,8 @@ async fn fake_hue(bridge: HueBridge) -> u16 {
                 let mut lights = b.lights.lock().unwrap();
                 for (k, v) in cmd.as_object().unwrap() {
                     lights[&id]["state"][k] = v.clone();
-                    if k == "xy" {
-                        lights[&id]["state"]["colormode"] = json!("xy");
+                    if k == "xy" || k == "ct" {
+                        lights[&id]["state"]["colormode"] = json!(k);
                     }
                 }
                 Json(json!([{"success": cmd}]))
@@ -792,6 +792,48 @@ async fn a_hue_bridge_is_added_with_its_button_and_drives_its_lights() {
     assert_eq!(*bridge.recalled.lock().unwrap(), vec![("1".into(), "abc-1".into()), ("0".into(), "abc-2".into())]);
     let (s, _) = server.call("POST", &format!("/api/scenes/{}/..%2Fx", source["id"]), t, None).await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_scene_flashes_a_light_then_puts_it_back_as_it_was() {
+    let bridge = HueBridge::default();
+    let port = fake_hue(bridge.clone()).await;
+    let (server, token) = Server::start().await;
+    let t = Some(token.as_str());
+    *bridge.pressed.lock().unwrap() = true;
+    let (s, source) =
+        server.call("POST", "/api/modules/hue/pairing", t, Some(json!({"step": "link", "input": {"host": format!("127.0.0.1:{port}")}, "name": "Philips Hue"}))).await;
+    assert_eq!(s, StatusCode::CREATED, "{source}");
+    let (_, devices) = server.call("GET", "/api/devices", t, None).await;
+    let ceiling = devices.as_array().unwrap().iter().find(|d| d["name"] == "Plafonnier").unwrap().clone();
+    assert_eq!(ceiling["state"]["flash_min_ms"], 50, "a lamp of the bridge flashes");
+
+    // Only the setting of a light lasts a moment, within 50 ms … 1 h.
+    let flash = |for_ms: i64| json!({"device_id": ceiling["id"], "trait": "light", "action": "set", "params": {"color": "#ff0000", "brightness": 100}, "for_ms": for_ms, "then": "restore"});
+    let (s, _) = server.call("POST", "/api/routines", t, Some(json!({"name": "Trop court", "actions": [flash(10)]}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, routine) = server.call("POST", "/api/routines", t, Some(json!({"name": "Flash rouge", "actions": [flash(50)]}))).await;
+    assert!(s.is_success(), "{routine}");
+    assert_eq!(routine["actions"][0]["for_ms"], 50);
+
+    let (s, run) = server.call("POST", &format!("/api/routines/{}/run", routine["id"]), t, None).await;
+    assert!(s.is_success(), "{run}");
+    {
+        let lights = bridge.lights.lock().unwrap();
+        assert_eq!((lights["1"]["state"]["colormode"].clone(), lights["1"]["state"]["bri"].clone()), (json!("xy"), json!(254)), "red at once: {lights}");
+    }
+    // Then back as it was: the white and the brightness of before.
+    let mut back = false;
+    for _ in 0..40 {
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        let lights = bridge.lights.lock().unwrap();
+        if lights["1"]["state"]["colormode"] == "ct" {
+            assert_eq!((lights["1"]["state"]["ct"].clone(), lights["1"]["state"]["bri"].clone(), lights["1"]["state"]["on"].clone()), (json!(366), json!(127), json!(true)));
+            back = true;
+            break;
+        }
+    }
+    assert!(back, "the light went back as it was");
 }
 
 /// A Renson Healthbox 3.0 with two rooms; the boosts asked are kept by room.

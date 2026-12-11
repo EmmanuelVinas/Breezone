@@ -149,7 +149,7 @@ export type ChargeSegment = {
 
 /** What the charger does now, as the surplus regulator says. */
 export type ChargeStatus = {
-  /** solar | guarantee | waiting | no_car | unavailable | no_meter | manual | no_charge | charging | now | stalled (told to charge, it draws nothing). */
+  /** solar | guarantee | waiting | no_car | unavailable | no_meter | manual | no_charge | charging | now | stalled (told to charge, it draws nothing) | now_over (a charge asked now is over: it stops its own charge) | kept (a charge its profile started: the surplus does not stop it). */
   state: string
   /** In words, in the language of the request. */
   reason: string
