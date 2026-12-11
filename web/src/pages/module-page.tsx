@@ -311,7 +311,10 @@ export function ModulePage() {
           found.blocks.some((b) => b.style === "spots") && "xl:px-24"
         )}
       >
-        <PageHeader title={found.label[lang()]} />
+        {/* A mixing console speaks for itself: no title above it. */}
+        {!found.blocks.some((b) => b.block === "console") && (
+          <PageHeader title={found.label[lang()]} />
+        )}
         <div className="grid gap-6">
           {found.blocks.map((b, i) => (
             <Block key={i} module={found.module} block={b} />

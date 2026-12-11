@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   CalendarClock,
@@ -6,7 +6,6 @@ import {
   ChevronUp,
   Hourglass,
   Lightbulb,
-  ListPlus,
   Pencil,
   Play,
   Plus,
@@ -29,6 +28,7 @@ import type {
 } from "@/lib/api"
 import { api, currentUser, isDeviceAction } from "@/lib/api"
 import { MODE_LABEL, relativeTime } from "@/lib/format"
+import { TYPES } from "@/lib/device-icons"
 import { cn } from "@/lib/utils"
 import { PageHeader } from "@/components/app-shell"
 import {
@@ -55,10 +55,16 @@ import {
 } from "@/components/scene-later"
 import {
   AutomationsSection,
-  DeviceActionEditor,
   describeDeviceAction,
+  deviceStep,
+  deviceTargets,
   drivableDevices,
-  newDeviceAction,
+  groupMembers,
+  groupStep,
+  homeOf,
+  Pick,
+  StepActionEditor,
+  type Option,
 } from "@/components/automations"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -110,6 +116,126 @@ function zoneOptions(installations: Installation[]): ZoneOption[] {
       system_id: z.system_id,
       zone_id: z.zone_id,
     }))
+  )
+}
+
+const CLIMATE = TYPES.find((x) => x.id === "climate")!
+
+/** What an action may drive: the zones first (all of them, then each), then the groups and the
+ * devices of the modules, by type. */
+function routineTargets(
+  zones: ZoneOption[],
+  devices: DeviceView[],
+  traits: TraitInfo[]
+): Option[] {
+  const all: Option[] =
+    zones.length > 1
+      ? [
+          [
+            "zones:all",
+            t("{type} · toutes les zones ({n})", {
+              type: CLIMATE.label,
+              n: zones.length,
+            }),
+            CLIMATE,
+          ],
+        ]
+      : []
+  return [
+    ...all,
+    ...zones.map((z): Option => [`zone:${z.key}`, z.label, CLIMATE]),
+    ...deviceTargets(homeOf({ devices, traits })),
+  ]
+}
+
+const targetKey = (a: RoutineAction) =>
+  isDeviceAction(a)
+    ? `device:${a.device_id}`
+    : `zone:${a.installation_id}-${a.system_id}-${a.zone_id}`
+
+/** The actions a target chosen gives, in place of `before` (its delay kept; a zone keeps the
+ * setting of the zone before it, a light that of the light before it). A group or all the zones
+ * give one action each. */
+function actionsFor(
+  key: string,
+  before: RoutineAction | undefined,
+  zones: ZoneOption[],
+  devices: DeviceView[],
+  traits: TraitInfo[]
+): RoutineAction[] {
+  const delay_minutes = before?.delay_minutes
+  const zone = (o: ZoneOption): Action => ({
+    ...(before && !isDeviceAction(before) ? before : { on: true }),
+    installation_id: o.installation_id,
+    system_id: o.system_id,
+    zone_id: o.zone_id,
+    delay_minutes,
+  })
+  const [kind, id, room] = key.split(":")
+  if (kind === "zones") return zones.map(zone)
+  if (kind === "zone") {
+    const o = zones.find((z) => z.key === id)
+    return o ? [zone(o)] : []
+  }
+  const home = homeOf({ devices, traits })
+  if (kind === "group") {
+    const g = groupStep(home, id, room ? Number(room) : null)
+    if (g?.kind !== "group") return []
+    return groupMembers(home, g).map((d): DeviceAction => ({
+      device_id: d.id,
+      trait: g.trait,
+      action: g.action,
+      params: g.params,
+      delay_minutes,
+    }))
+  }
+  const d = devices.find((x) => x.id === Number(id))
+  const s = d && deviceStep(home, d)
+  if (s?.kind !== "device") return []
+  const light = before && isDeviceAction(before) && isLightSet(before)
+  return [
+    {
+      device_id: s.device_id,
+      trait: s.trait,
+      action: s.action,
+      params: light && isLightSet(s) ? before.params : s.params,
+      delay_minutes,
+      ...(light && isLightSet(s)
+        ? { for_ms: before.for_ms, then: before.then }
+        : {}),
+    },
+  ]
+}
+
+/** The zone or device of an action, among all it may drive. */
+function TargetPick({
+  action,
+  targets,
+  onPick,
+}: {
+  action: RoutineAction
+  targets: Option[]
+  onPick: (key: string) => void
+}) {
+  const key = targetKey(action)
+  const options: Option[] = targets.some(([k]) => k === key)
+    ? targets
+    : [
+        [
+          key,
+          isDeviceAction(action)
+            ? t("Appareil indisponible")
+            : t("Zone {id}", { id: action.zone_id }),
+        ],
+        ...targets,
+      ]
+  return (
+    <Pick
+      value={key}
+      onChange={onPick}
+      options={options}
+      className="w-full lg:w-64"
+    />
   )
 }
 
@@ -198,41 +324,18 @@ export const DELAYS: [number, string][] = [
 
 function ActionRow({
   action,
-  options,
+  picker,
   onChange,
   onRemove,
 }: {
   action: Action
-  options: ZoneOption[]
+  picker: ReactNode
   onChange: (a: Action) => void
   onRemove: () => void
 }) {
-  const key = `${action.installation_id}-${action.system_id}-${action.zone_id}`
   return (
     <div className="grid gap-2 rounded-2xl border bg-muted/30 p-3 lg:grid-cols-[minmax(12rem,1fr)_auto_auto_auto_auto_auto] lg:items-center">
-      <Select
-        value={key}
-        onValueChange={(v) => {
-          const o = options.find((x) => x.key === v)!
-          onChange({
-            ...action,
-            installation_id: o.installation_id,
-            system_id: o.system_id,
-            zone_id: o.zone_id,
-          })
-        }}
-      >
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder={t("Zone")} />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((o) => (
-            <SelectItem key={o.key} value={o.key}>
-              {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {picker}
       <Select
         value={action.on === undefined ? "keep" : action.on ? "on" : "off"}
         onValueChange={(v) =>
@@ -335,6 +438,7 @@ function RemoveAction({ onClick }: { onClick: () => void }) {
 function DeviceActionRow({
   action,
   home,
+  picker,
   open,
   onOpen,
   onChange,
@@ -342,6 +446,7 @@ function DeviceActionRow({
 }: {
   action: DeviceAction
   home: Home
+  picker: ReactNode
   open: boolean
   onOpen: (open: boolean) => void
   onChange: (a: DeviceAction) => void
@@ -408,12 +513,29 @@ function DeviceActionRow({
       )}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <DeviceActionEditor
-          home={{ devices: moduleDevices(home), traits: home.traits }}
-          action={action}
-          onChange={onChange}
-          bare={light}
-        />
+        {picker}
+        {!light && (
+          <StepActionEditor
+            home={homeOf({ devices: moduleDevices(home), traits: home.traits })}
+            step={{
+              kind: "device",
+              device_id: action.device_id,
+              trait: action.trait,
+              action: action.action,
+              params: action.params,
+            }}
+            onChange={(s) =>
+              s.kind === "device" &&
+              onChange({
+                ...action,
+                trait: s.trait,
+                action: s.action,
+                params: s.params,
+                ...(isLightSet(s) ? {} : { for_ms: null, then: null }),
+              })
+            }
+          />
+        )}
         {tail}
       </div>
       {light && (
@@ -443,13 +565,19 @@ function RoutineEditor({
   // The light whose setting is open (one at a time).
   const [opened, setOpened] = useState<number | null>(null)
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
-  const addDevice = () => {
-    const first =
-      devices[0] &&
-      newDeviceAction({ devices, traits: home.traits }, devices[0])
-    if (!first) return
-    setOpened(draft.actions.length)
-    set({ actions: [...draft.actions, first] })
+  const targets = routineTargets(options, devices, home.traits)
+  const add = () => {
+    const first = targets.find(
+      ([k]) => k.startsWith("zone:") || k.startsWith("device:")
+    )
+    const list = first
+      ? actionsFor(first[0], undefined, options, devices, home.traits)
+      : []
+    if (!list.length) return
+    const added = list[0]
+    if (isDeviceAction(added) && isLightSet(added))
+      setOpened(draft.actions.length)
+    set({ actions: [...draft.actions, ...list] })
   }
 
   const save = useMutation({
@@ -470,43 +598,6 @@ function RoutineEditor({
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : String(e)),
   })
-
-  const addZone = (o?: ZoneOption) => {
-    const target = o ?? options[0]
-    if (!target) return
-    set({
-      actions: [
-        ...draft.actions,
-        {
-          installation_id: target.installation_id,
-          system_id: target.system_id,
-          zone_id: target.zone_id,
-          on: true,
-        },
-      ],
-    })
-  }
-  const addAll = () =>
-    set({
-      actions: [
-        ...draft.actions,
-        ...options
-          .filter(
-            (o) =>
-              !draft.actions.some(
-                (a) =>
-                  !isDeviceAction(a) &&
-                  `${a.installation_id}-${a.system_id}-${a.zone_id}` === o.key
-              )
-          )
-          .map((o) => ({
-            installation_id: o.installation_id,
-            system_id: o.system_id,
-            zone_id: o.zone_id,
-            on: true,
-          })),
-      ],
-    })
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -534,33 +625,15 @@ function RoutineEditor({
           <div className="grid gap-2">
             <div className="flex items-center justify-between">
               <Label>{t("Actions")}</Label>
-              <div className="flex gap-1">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={addAll}
-                  disabled={!options.length}
-                >
-                  <ListPlus /> {t("Toutes les zones")}
+              {targets.length > 0 && (
+                <Button size="sm" variant="outline" onClick={add}>
+                  <Plus /> {t("Appareil")}
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => addZone()}
-                  disabled={!options.length}
-                >
-                  <Plus /> {t("Zone")}
-                </Button>
-                {devices.length > 0 && (
-                  <Button size="sm" variant="outline" onClick={addDevice}>
-                    <Plus /> {t("Appareil")}
-                  </Button>
-                )}
-              </div>
+              )}
             </div>
             {draft.actions.length === 0 && (
               <p className="text-sm text-muted-foreground">
-                {t("Ajoutez au moins une zone ou un appareil à piloter.")}
+                {t("Ajoutez au moins un appareil à piloter.")}
               </p>
             )}
             {draft.actions.map((a, i) => {
@@ -568,6 +641,24 @@ function RoutineEditor({
                 set({
                   actions: draft.actions.map((x, j) => (j === i ? next : x)),
                 })
+              const picker = (
+                <TargetPick
+                  action={a}
+                  targets={targets}
+                  onPick={(k) => {
+                    const list = actionsFor(k, a, options, devices, home.traits)
+                    if (!list.length) return
+                    setOpened(null)
+                    set({
+                      actions: [
+                        ...draft.actions.slice(0, i),
+                        ...list,
+                        ...draft.actions.slice(i + 1),
+                      ],
+                    })
+                  }}
+                />
+              )
               const remove = () => {
                 setOpened((o) =>
                   o === i ? null : o !== null && o > i ? o - 1 : o
@@ -579,6 +670,7 @@ function RoutineEditor({
                   key={i}
                   action={a}
                   home={home}
+                  picker={picker}
                   open={opened === i}
                   onOpen={(o) => setOpened(o ? i : null)}
                   onChange={change}
@@ -588,7 +680,7 @@ function RoutineEditor({
                 <ActionRow
                   key={i}
                   action={a}
-                  options={options}
+                  picker={picker}
                   onChange={change}
                   onRemove={remove}
                 />

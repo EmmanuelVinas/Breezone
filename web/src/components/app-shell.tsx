@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import { Link, NavLink, useLocation, useNavigate } from "react-router"
 import {
   Activity,
@@ -261,6 +268,13 @@ function useServerVersion() {
     else if (version !== loaded.current) window.location.reload()
   }, [version])
   return version
+}
+
+const Presenting = createContext(false)
+
+/** Whether the page is shown alone, in full screen (see `usePresentation`). */
+export function usePresenting() {
+  return useContext(Presenting)
 }
 
 /** A page shown alone, like a presentation: the browser in full screen, the bars of the
@@ -608,7 +622,9 @@ export function AppShell({
                 : "max-w-7xl")
           )}
         >
-          {children}
+          <Presenting.Provider value={presentation.on}>
+            {children}
+          </Presenting.Provider>
         </main>
       </div>
       {presentation.on && <LeavePresentation onLeave={presentation.leave} />}

@@ -1688,6 +1688,9 @@ const en: Record<string, string> = {
   "À gauche, votre compte Airzone ; à droite, le WebServer par lequel ce serveur joint chaque installation, sur son réseau.":
     "On the left, your Airzone account; on the right, the WebServer through which this server reaches each installation on its network.",
   "Ouvrir à {n} %": "Open to {n} %",
+  "Ajoutez au moins un appareil à piloter.":
+    "Add at least one device to drive.",
+  "{type} · toutes les zones ({n})": "{type} · all the zones ({n})",
   "{type} · toute la maison ({n})": "{type} · whole home ({n})",
   "{type} · {room} ({n})": "{type} · {room} ({n})",
   "Groupe sans appareil": "Group with no device",

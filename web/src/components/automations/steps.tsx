@@ -232,6 +232,25 @@ export function ParamInput({
   )
 }
 
+/** The groups and devices a step may drive, by type: the groups of a type first in its section,
+ * then its devices one by one. */
+export function deviceTargets(home: Home): Option[] {
+  const devices = home.devices.filter(
+    (d) => home.drivable.has(d.id) && actionsOf(home, d).length > 0
+  )
+  const groups = groupOptions(home, devices)
+  const targets: Option[] = []
+  let lastType: string | undefined
+  for (const { d, type } of byType(devices)) {
+    if (type.id !== lastType)
+      for (const g of groups.filter((g) => g.type === type.id))
+        targets.push([g.key, g.label, type])
+    lastType = type.id
+    targets.push([`device:${d.id}`, d.name, type])
+  }
+  return targets
+}
+
 /** The device of a step, or a scene. */
 export function TargetEditor({
   home,
@@ -245,25 +264,11 @@ export function TargetEditor({
   /** The device alone: its action and parameters are set elsewhere. */
   bare?: boolean
 }) {
-  const devices = home.devices.filter(
-    (d) => home.drivable.has(d.id) && actionsOf(home, d).length > 0
-  )
-  // The groups of a type come first in its section, then its devices one by one.
-  const groups = groupOptions(home, devices)
   // The scenes first: launching one is the most common action of a rule.
-  const targets: Option[] = home.scenes.map((s): Option => [
-    `scene:${s.id}`,
-    s.name,
-    SCENE_TYPE,
-  ])
-  let lastType: string | undefined
-  for (const { d, type } of byType(devices)) {
-    if (type.id !== lastType)
-      for (const g of groups.filter((g) => g.type === type.id))
-        targets.push([g.key, g.label, type])
-    lastType = type.id
-    targets.push([`device:${d.id}`, d.name, type])
-  }
+  const targets: Option[] = [
+    ...home.scenes.map((s): Option => [`scene:${s.id}`, s.name, SCENE_TYPE]),
+    ...deviceTargets(home),
+  ]
   const key =
     step.kind === "scene"
       ? `scene:${step.routine_id}`
