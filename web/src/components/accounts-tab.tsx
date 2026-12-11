@@ -18,6 +18,7 @@ import {
   Search,
   Snowflake,
   Sun,
+  WashingMachine,
   Trash2,
   type LucideIcon,
 } from "lucide-react"
@@ -166,6 +167,128 @@ const KINDS: Partial<Record<AccountKind, Kind>> = {
       "Désactivé : le module Netatmo s'arrête, les appareils locaux continuent."
     ),
   },
+  switchbot: {
+    title: "SwitchBot",
+    icon: Plug,
+    description: t(
+      "Vos appareils SwitchBot par l'API officielle : prises, Bot, rideaux, thermomètres, détecteurs, lumières et serrures, reliés à un hub SwitchBot ou en Wi-Fi."
+    ),
+    steps: [
+      t(
+        "Dans l'appli SwitchBot : Profil › Préférences › À propos, touchez dix fois la version de l'appli pour afficher « Options pour les développeurs »."
+      ),
+      t("Copiez ici le jeton (token) et la clé secrète qu'elles donnent."),
+      t(
+        "Activez le « service cloud » de chaque appareil dans l'appli : sans lui, l'appareil ne répond pas à l'API."
+      ),
+    ],
+    link: { url: "https://www.switch-bot.com", label: "switch-bot.com" },
+    fields: [
+      { name: "token", label: t("Jeton (token)"), secret: true },
+      { name: "secret", label: t("Clé secrète"), secret: true },
+    ],
+    off: t(
+      "Désactivé : le module SwitchBot s'arrête, les appareils gardent leur dernier état."
+    ),
+  },
+  roborock: {
+    title: "Roborock",
+    icon: Plug,
+    description: t(
+      "Le compte de l'application Roborock, pour la clé locale de vos aspirateurs robots et le nom que vous leur avez donné. Breezone les pilote ensuite sur le réseau local, sans le cloud."
+    ),
+    steps: [
+      t(
+        "Saisissez l'e-mail du compte Roborock et connectez : Roborock envoie un code par e-mail."
+      ),
+      t("Saisissez ce code dans « Code », puis connectez à nouveau."),
+      t(
+        "Les aspirateurs apparaissent dans Prises et télécommandes dès qu'ils s'annoncent sur le réseau local. Les laveurs de sols et les modèles Q7 et Q10 ne sont pas encore pris en charge."
+      ),
+    ],
+    link: { url: "https://www.roborock.com", label: "roborock.com" },
+    fields: [
+      { name: "email", label: t("E-mail du compte Roborock") },
+      {
+        name: "code",
+        label: t("Code reçu par e-mail (laissez vide la première fois)"),
+        optional: true,
+      },
+    ],
+    off: t(
+      "Désactivé : le module Roborock s'arrête, les aspirateurs gardent leur dernier état."
+    ),
+  },
+  ecovacs: {
+    title: "Ecovacs",
+    icon: Plug,
+    description: t(
+      "Le compte de l'application Ecovacs Home, pour piloter vos aspirateurs robots Deebot. Ils ne répondent que par le cloud d'Ecovacs ; Breezone garde le jeton du compte, pas le mot de passe."
+    ),
+    steps: [
+      t(
+        "Saisissez l'e-mail et le mot de passe du compte Ecovacs Home, et le pays du compte s'il n'est pas en France."
+      ),
+      t(
+        "Si Ecovacs demande de confirmer ce nouvel appareil, saisissez le code reçu par e-mail dans « Code », puis connectez à nouveau."
+      ),
+      t(
+        "Les aspirateurs apparaissent dans Prises et télécommandes. Les tondeuses et les plus anciens Deebot ne sont pas encore pris en charge."
+      ),
+    ],
+    link: { url: "https://www.ecovacs.com", label: "ecovacs.com" },
+    fields: [
+      { name: "email", label: t("E-mail du compte Ecovacs") },
+      { name: "password", label: t("Mot de passe"), secret: true },
+      {
+        name: "country",
+        label: t("Pays du compte (code à deux lettres, FR par défaut)"),
+        optional: true,
+      },
+      {
+        name: "code",
+        label: t("Code reçu par e-mail (s'il est demandé)"),
+        optional: true,
+      },
+    ],
+    off: t(
+      "Désactivé : le module Ecovacs s'arrête, les aspirateurs gardent leur dernier état."
+    ),
+  },
+  homeconnect: {
+    title: "Home Connect",
+    icon: WashingMachine,
+    description: t(
+      "L'électroménager Bosch, Siemens, Neff, Gaggenau et Constructa relié à l'application Home Connect : état et temps restant, porte, programmes à lancer, et la fin d'un programme pour les automatismes."
+    ),
+    steps: [
+      t(
+        "Sur developer.home-connect.com, créez un compte développeur avec l'e-mail du compte Home Connect, puis une application (« Register Application ») : type « Authorization Code Grant Flow », adresse de retour https://localhost/breezone."
+      ),
+      t(
+        "Copiez ici son ID client et son secret, puis connectez : Breezone donne l'adresse d'autorisation à ouvrir."
+      ),
+      t(
+        "Après l'autorisation, le navigateur va sur une page qui ne s'affiche pas : copiez son adresse dans « Code » et connectez à nouveau. Breezone renouvelle ensuite l'accès lui-même."
+      ),
+    ],
+    link: {
+      url: "https://developer.home-connect.com",
+      label: "developer.home-connect.com",
+    },
+    fields: [
+      { name: "client_id", label: t("ID client") },
+      { name: "client_secret", label: t("Secret client"), secret: true },
+      {
+        name: "code",
+        label: t("Code (l'adresse obtenue après l'autorisation)"),
+        optional: true,
+      },
+    ],
+    off: t(
+      "Désactivé : le module Home Connect s'arrête, les appareils gardent leur dernier état."
+    ),
+  },
   ezviz: {
     title: "EZVIZ",
     icon: Cctv,
@@ -285,6 +408,45 @@ const KINDS: Partial<Record<AccountKind, Kind>> = {
       "Désactivé : les appareils gardent la clé déjà apprise ; un appareil ajouté ensuite demande la sienne."
     ),
   },
+  xiaomi_cloud: {
+    title: "Xiaomi",
+    icon: Plug,
+    description: t(
+      "Le compte de l'application Mi Home (Xiaomi Home), seulement pour le jeton de vos prises, lumières, ventilateurs, purificateurs et rideaux Xiaomi en Wi-Fi, leur adresse et le nom que vous leur avez donné. Breezone ne garde pas le mot de passe, puis pilote les appareils en local, sans le cloud."
+    ),
+    steps: [
+      t(
+        "Connectez ici le compte de l'application Mi Home (e-mail, téléphone ou identifiant Xiaomi, et mot de passe)."
+      ),
+      t(
+        "Si Xiaomi envoie un code par e-mail, saisissez-le puis connectez à nouveau."
+      ),
+      t(
+        "Ajoutez ensuite les appareils dans Modules (Xiaomi) : la recherche sur le réseau les trouve. Les capteurs Bluetooth et Zigbee, sans adresse sur le réseau, ne sont pas encore pris en charge."
+      ),
+    ],
+    link: { url: "https://home.mi.com", label: "home.mi.com" },
+    fields: [
+      { name: "email", label: t("E-mail, téléphone ou identifiant Xiaomi") },
+      { name: "password", label: t("Mot de passe"), secret: true },
+      {
+        name: "server",
+        label: t(
+          "Serveur de l'appli (de, i2, us, ru, sg, cn, tw, in) : vide pour tous les essayer"
+        ),
+        optional: true,
+      },
+      {
+        name: "code",
+        label: t("Code reçu par e-mail (s'il est demandé)"),
+        optional: true,
+      },
+    ],
+    off: t(
+      "Désactivé : les appareils gardent le jeton déjà appris ; un appareil ajouté ensuite demande le sien."
+    ),
+  },
+
   weather: {
     title: t("Météo (Open-Meteo)"),
     icon: CloudSun,
@@ -442,7 +604,15 @@ function summary(a: AccountView): string | null {
           "{email} : ajoutez la passerelle dans Modules par son adresse, mot de passe vide",
           { email: c.email }
         )
-  if (a.kind === "meross_cloud" && c.email)
+  if (
+    (a.kind === "homeconnect" ||
+      a.kind === "switchbot" ||
+      a.kind === "roborock" ||
+      a.kind === "ecovacs") &&
+    c.devices
+  )
+    return t("{n} appareil(s)", { n: c.devices.length })
+  if ((a.kind === "meross_cloud" || a.kind === "xiaomi_cloud") && c.email)
     return t("{email} : {n} appareil(s)", {
       email: c.email,
       n: c.devices?.length ?? 0,

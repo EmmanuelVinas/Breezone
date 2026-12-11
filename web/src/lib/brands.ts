@@ -9,7 +9,7 @@ export const BRAND: Record<string, string> = {
   tydom: "Delta Dore Tydom",
   trydan: "V2C Trydan",
   hue: "Philips Hue",
-  overkiz: "Rexel Energeasy Connect",
+  overkiz: "Somfy TaHoma · Rexel Energeasy Connect",
   sonos: "Sonos",
   ambiance: "Table d'ambiance",
   homekit: "HomeKit",
@@ -29,6 +29,10 @@ export const BRAND: Record<string, string> = {
   androidtv: "Android TV",
   appletv: "Apple TV",
   lg_thinq: "LG ThinQ",
+  homeconnect: "Home Connect",
+  switchbot: "SwitchBot",
+  roborock: "Roborock",
+  ecovacs: "Ecovacs",
   wled: "WLED",
   broadlink: "Broadlink",
   tplink: "TP-Link",
@@ -55,9 +59,12 @@ export const BRAND: Record<string, string> = {
   hoben: "Hoben",
   openweathermap: "OpenWeather",
   meross: "Meross",
+  xiaomi: "Xiaomi",
   smlight: "SMLIGHT",
   heos: "Denon HEOS",
   govee: "Govee",
+  ecowitt: "Ecowitt",
+  unifiprotect: "UniFi Protect",
 }
 
 export const brand = (driver: string) => BRAND[driver] ?? driver

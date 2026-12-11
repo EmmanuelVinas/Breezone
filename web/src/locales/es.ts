@@ -2783,16 +2783,16 @@ const es: Record<string, string> = {
     "El WebServer se retira de esta casa: sus zonas y su historial se eliminan. La casa, sus habitaciones y sus dispositivos permanecen. El WebServer no se modifica.",
   "Réglages de « {name} »": "Ajustes de «{name}»",
   "sans WebServer Airzone": "sin WebServer Airzone",
-  "API locale de la box (port 8443), avec le jeton créé dans son application : sans compte ni cloud":
-    "API local de la caja (puerto 8443), con el token creado en su aplicación: sin cuenta ni nube",
+  "API locale de la box (port 8443) : jeton créé dans l'application Energeasy Connect, ou une seule fois depuis le compte Somfy pour une TaHoma ; ensuite sans cloud":
+    "API local de la caja (puerto 8443): token creado en la app Energeasy Connect, o una sola vez desde la cuenta Somfy para una TaHoma; después sin nube",
   "toutes les 3 s, par les changements que la box signale":
     "cada 3 s, por los cambios que la caja indica",
-  "position des volets, marche et arrêt des lumières (et leur intensité) et des prises, appareils injoignables":
-    "posición de las persianas, encendido y apagado de las luces (y su intensidad) y de los enchufes, dispositivos inaccesibles",
-  "position et arrêt des volets, marche, arrêt et intensité des lumières, marche et arrêt des prises":
-    "posición y parada de las persianas, encendido, apagado e intensidad de las luces, encendido y apagado de los enchufes",
-  "Le jeton se crée dans l'application Energeasy Connect : Réglages › Ma maison › Maintenance › la box › API locale (box V2, V3 et Rail DIN ; la première box n'en a pas). Les scénarios et le chauffage restent dans l'application.":
-    "El token se crea en la aplicación Energeasy Connect: Ajustes › Mi casa › Mantenimiento › la caja › API local (cajas V2, V3 y carril DIN; la primera caja no la tiene). Los escenarios y la calefacción se quedan en la aplicación.",
+  "position des volets, stores bannes, portails et portes de garage, marche et arrêt des lumières (et leur intensité) et des prises, appareils injoignables":
+    "posición de persianas, toldos, portones y puertas de garaje, encendido y apagado de luces (y su intensidad) y enchufes, dispositivos inalcanzables",
+  "position et arrêt des volets, stores bannes, portails et portes de garage, marche, arrêt et intensité des lumières, marche et arrêt des prises":
+    "posición y parada de persianas, toldos, portones y puertas de garaje, encendido, apagado e intensidad de luces, encendido y apagado de enchufes",
+  "TaHoma, TaHoma Switch, Connexoon : activez le mode développeur de la box sur somfy.com, puis donnez l'e-mail et le mot de passe du compte Somfy ; Breezone crée le jeton local une fois. Energeasy Connect : le jeton se crée dans l'application, Réglages › Ma maison › Maintenance › la box › API locale (box V2, V3 et Rail DIN ; la première box n'en a pas). Les appareils RTS, qui ne disent pas leur position, et les scénarios restent dans l'application.":
+    "TaHoma, TaHoma Switch, Connexoon: active el modo desarrollador de la caja en somfy.com y luego dé el correo y la contraseña de la cuenta Somfy; Breezone crea el token local una vez. Energeasy Connect: el token se crea en la app, Ajustes › Mi casa › Mantenimiento › la caja › API local (cajas V2, V3 y carril DIN; la primera caja no tiene). Los dispositivos RTS, que no dicen su posición, y los escenarios se quedan en la app.",
   "partage des lumières, volets, énergie…":
     "uso compartido de luces, persianas, energía…",
   "Un autre serveur Breezone affichera les parties choisies, comme si elles étaient chez lui, et pourra les piloter si vous le permettez. Ce que ce serveur reçoit d'autres serveurs n'est pas partagé.":
@@ -3282,6 +3282,134 @@ const es: Record<string, string> = {
     "encendido y apagado, intensidad, blanco o color",
   "Activez « Contrôle LAN » dans les réglages de la lumière (application Govee Home) et donnez son adresse IP, affichée dans les infos de l'appareil. La recherche sur le réseau ne la trouve pas encore. Breezone doit pouvoir recevoir sur le port UDP 4002.":
     "Activa « Control LAN » en los ajustes de la luz (app Govee Home) e indica su dirección IP, que aparece en la información del dispositivo. La búsqueda en la red aún no la encuentra. Breezone debe poder recibir en el puerto UDP 4002.",
+  "API locale de la passerelle ou de la console (HTTP), sans compte":
+    "API local de la pasarela o consola (HTTP), sin cuenta",
+  "température, humidité et pression extérieures et intérieures, point de rosée, ressenti, vent et rafales, direction du vent, pluie, rayonnement solaire, indice UV ; capteurs de pièce, humidité du sol, particules fines, CO₂, fuites et foudre reçus par la passerelle":
+    "temperatura, humedad y presión exterior e interior, punto de rocío, sensación térmica, viento y ráfagas, dirección del viento, lluvia, radiación solar, índice UV; sensores de habitación, humedad del suelo, partículas finas, CO₂, fugas y rayos recibidos por la pasarela",
+  "Passerelles GW1100, GW1200, GW2000, GW3000 et consoles récentes. Les valeurs sont converties en °C, hPa, km/h et mm, quelles que soient les unités choisies sur la passerelle. L'ancienne GW1000 n'a pas cette API.":
+    "Pasarelas GW1100, GW1200, GW2000, GW3000 y consolas recientes. Los valores se convierten a °C, hPa, km/h y mm, sean cuales sean las unidades de la pasarela. La antigua GW1000 no tiene esta API.",
+  "API d'intégration de la console UniFi sur le réseau local, avec une clé d'API ; événements reçus aussitôt":
+    "API de integración de la consola UniFi en la red local, con una clave de API; eventos recibidos al instante",
+  "toutes les 10 s, et dès qu'un événement arrive":
+    "cada 10 s, y en cuanto llega un evento",
+  "image de chaque caméra, en ligne ou non, mouvement et ce qui a été vu (personne, véhicule, animal, colis), coups de sonnette ; détecteur des projecteurs ; portes et fenêtres, mouvement, température, humidité, luminosité et fuites des capteurs":
+    "imagen de cada cámara, en línea o no, movimiento y lo detectado (persona, vehículo, animal, paquete), timbrazos; detector de los focos; puertas y ventanas, movimiento, temperatura, humedad, luminosidad y fugas de los sensores",
+  "Créez la clé dans UniFi OS › Paramètres › Control Plane › Intégrations (Protect 5.3 ou plus). Le direct vidéo viendra plus tard ; un coup de sonnette sert dans les automatismes comme l'appui d'un bouton.":
+    "Crea la clave en UniFi OS › Ajustes › Control Plane › Integraciones (Protect 5.3 o posterior). El vídeo en directo llegará más tarde; un timbrazo sirve en las automatizaciones como la pulsación de un botón.",
+  "Le compte de l'application Mi Home (Xiaomi Home), seulement pour le jeton de vos prises, lumières, ventilateurs, purificateurs et rideaux Xiaomi en Wi-Fi, leur adresse et le nom que vous leur avez donné. Breezone ne garde pas le mot de passe, puis pilote les appareils en local, sans le cloud.":
+    "La cuenta de la aplicación Mi Home (Xiaomi Home), solo para el token de tus enchufes, luces, ventiladores, purificadores y cortinas Xiaomi por Wi-Fi, su dirección y los nombres que les diste. Breezone no guarda la contraseña y luego controla los aparatos en local, sin la nube.",
+  "Connectez ici le compte de l'application Mi Home (e-mail, téléphone ou identifiant Xiaomi, et mot de passe).":
+    "Conecta aquí la cuenta de la aplicación Mi Home (correo, teléfono o ID de Xiaomi, y contraseña).",
+  "Si Xiaomi envoie un code par e-mail, saisissez-le puis connectez à nouveau.":
+    "Si Xiaomi envía un código por correo, introdúcelo y vuelve a conectar.",
+  "Ajoutez ensuite les appareils dans Modules (Xiaomi) : la recherche sur le réseau les trouve. Les capteurs Bluetooth et Zigbee, sans adresse sur le réseau, ne sont pas encore pris en charge.":
+    "Después añade los aparatos en Módulos (Xiaomi): la búsqueda en la red los encuentra. Los sensores Bluetooth y Zigbee, sin dirección en la red, aún no son compatibles.",
+  "E-mail, téléphone ou identifiant Xiaomi": "Correo, teléfono o ID de Xiaomi",
+  "Serveur de l'appli (de, i2, us, ru, sg, cn, tw, in) : vide pour tous les essayer":
+    "Servidor de la app (de, i2, us, ru, sg, cn, tw, in): vacío para probarlos todos",
+  "Code reçu par e-mail (s'il est demandé)":
+    "Código recibido por correo (si se pide)",
+  "Désactivé : les appareils gardent le jeton déjà appris ; un appareil ajouté ensuite demande le sien.":
+    "Desactivado: los aparatos conservan el token ya aprendido; un aparato añadido después pide el suyo.",
+  "Protocole local miIO (UDP 54321), chiffré avec le jeton du compte Xiaomi (Réglages › Comptes et services) ou saisi ici ; la description de chaque modèle vient de miot-spec.org, une fois":
+    "Protocolo local miIO (UDP 54321), cifrado con el token de la cuenta Xiaomi (Ajustes › Cuentas y servicios) o introducido aquí; la descripción de cada modelo viene de miot-spec.org, una vez",
+  "marche et arrêt, puissance des prises qui la mesurent, intensité, blanc et couleur des lumières, vitesse, mode et oscillation des ventilateurs et purificateurs, position des rideaux, température, humidité, CO₂ et PM2,5":
+    "encendido y apagado, potencia de los enchufes que la miden, intensidad, blanco y color de las luces, velocidad, modo y oscilación de ventiladores y purificadores, posición de las cortinas, temperatura, humedad, CO₂ y PM2,5",
+  "marche et arrêt, intensité, blanc et couleur, vitesse, mode et oscillation, position et arrêt des rideaux":
+    "encendido y apagado, intensidad, blanco y color, velocidad, modo y oscilación, posición y parada de las cortinas",
+  "Appareils Xiaomi en Wi-Fi qui suivent la spécification MIoT (la plupart depuis 2019). Les capteurs Bluetooth et Zigbee passent par une passerelle et viendront ensuite ; les lumières Yeelight ont aussi leur propre module.":
+    "Aparatos Xiaomi por Wi-Fi que siguen la especificación MIoT (la mayoría desde 2019). Los sensores Bluetooth y Zigbee pasan por una pasarela y llegarán después; las luces Yeelight también tienen su propio módulo.",
+  "L'électroménager Bosch, Siemens, Neff, Gaggenau et Constructa relié à l'application Home Connect : état et temps restant, porte, programmes à lancer, et la fin d'un programme pour les automatismes.":
+    "Los electrodomésticos Bosch, Siemens, Neff, Gaggenau y Constructa vinculados a la aplicación Home Connect: estado y tiempo restante, puerta, programas para iniciar y el fin de un programa para las automatizaciones.",
+  "Sur developer.home-connect.com, créez un compte développeur avec l'e-mail du compte Home Connect, puis une application (« Register Application ») : type « Authorization Code Grant Flow », adresse de retour https://localhost/breezone.":
+    "En developer.home-connect.com, crea una cuenta de desarrollador con el correo de la cuenta Home Connect y luego una aplicación (« Register Application »): tipo « Authorization Code Grant Flow », dirección de retorno https://localhost/breezone.",
+  "Copiez ici son ID client et son secret, puis connectez : Breezone donne l'adresse d'autorisation à ouvrir.":
+    "Copia aquí su ID de cliente y su secreto, y conecta: Breezone da la dirección de autorización que hay que abrir.",
+  "Après l'autorisation, le navigateur va sur une page qui ne s'affiche pas : copiez son adresse dans « Code » et connectez à nouveau. Breezone renouvelle ensuite l'accès lui-même.":
+    "Tras la autorización, el navegador va a una página que no se muestra: copia su dirección en « Código » y vuelve a conectar. Después Breezone renueva el acceso por sí mismo.",
+  "Code (l'adresse obtenue après l'autorisation)":
+    "Código (la dirección obtenida tras la autorización)",
+  "Désactivé : le module Home Connect s'arrête, les appareils gardent leur dernier état.":
+    "Desactivado: el módulo Home Connect se detiene, los aparatos conservan su último estado.",
+  "{n} appareil(s)": "{n} aparato(s)",
+  "API officielle de Home Connect, avec l'application du compte (Réglages › Comptes et services) ; les changements arrivent en direct par son flux d'événements":
+    "API oficial de Home Connect, con la aplicación de la cuenta (Ajustes › Cuentas y servicios); los cambios llegan en directo por su flujo de eventos",
+  "état et temps restant du programme, porte, marche et arrêt, température du four, programme en cours, fin de programme":
+    "estado y tiempo restante del programa, puerta, encendido y apagado, temperatura del horno, programa en curso, fin de programa",
+  "marche et arrêt, programme à lancer, arrêt du programme":
+    "encendido y apagado, programa para iniciar, parada del programa",
+  "Lave-linge, sèche-linge, lave-vaisselle, fours, hottes, réfrigérateurs et machines à café Bosch, Siemens, Neff, Gaggenau et Constructa. Pour lancer un programme, activez le démarrage à distance sur l'appareil. Home Connect limite à 1000 appels par jour : Breezone suit les appareils par leurs événements.":
+    "Lavadoras, secadoras, lavavajillas, hornos, campanas, frigoríficos y cafeteras Bosch, Siemens, Neff, Gaggenau y Constructa. Para iniciar un programa, activa el inicio remoto en el aparato. Home Connect limita a 1000 llamadas al día: Breezone sigue los aparatos por sus eventos.",
+  "Vos appareils SwitchBot par l'API officielle : prises, Bot, rideaux, thermomètres, détecteurs, lumières et serrures, reliés à un hub SwitchBot ou en Wi-Fi.":
+    "Tus dispositivos SwitchBot por la API oficial: enchufes, Bot, cortinas, termómetros, sensores, luces y cerraduras, con un hub SwitchBot o por Wi-Fi.",
+  "Dans l'appli SwitchBot : Profil › Préférences › À propos, touchez dix fois la version de l'appli pour afficher « Options pour les développeurs ».":
+    "En la app SwitchBot: Perfil › Preferencias › Acerca de, toca diez veces la versión de la app para mostrar « Opciones de desarrollador ».",
+  "Copiez ici le jeton (token) et la clé secrète qu'elles donnent.":
+    "Copia aquí el token y la clave secreta que dan.",
+  "Activez le « service cloud » de chaque appareil dans l'appli : sans lui, l'appareil ne répond pas à l'API.":
+    "Activa el « servicio en la nube » de cada dispositivo en la app: sin él, el dispositivo no responde a la API.",
+  "Jeton (token)": "Token",
+  "Clé secrète": "Clave secreta",
+  "Désactivé : le module SwitchBot s'arrête, les appareils gardent leur dernier état.":
+    "Desactivado: el módulo SwitchBot se detiene, los dispositivos conservan su último estado.",
+  "API officielle de SwitchBot, avec le jeton et la clé secrète du compte (Réglages › Comptes et services)":
+    "API oficial de SwitchBot, con el token y la clave secreta de la cuenta (Ajustes › Cuentas y servicios)",
+  "toutes les minutes, moins souvent au-delà de 5 appareils":
+    "cada minuto, con menos frecuencia a partir de 5 dispositivos",
+  "marche et arrêt et puissance des prises, position des rideaux et stores, température, humidité et CO₂, ouverture, mouvement, fuite d'eau, lumières, serrures":
+    "encendido, apagado y potencia de los enchufes, posición de cortinas y estores, temperatura, humedad y CO₂, apertura, movimiento, fuga de agua, luces, cerraduras",
+  "marche et arrêt, position et arrêt des rideaux, intensité, blanc et couleur, verrouillage et déverrouillage":
+    "encendido y apagado, posición y parada de las cortinas, intensidad, blanco y color, bloqueo y desbloqueo",
+  "SwitchBot limite à 10 000 appels par jour : chaque appareil est lu au rythme que cela permet. Les appareils doivent avoir leur service cloud activé dans l'appli ; la commande en Bluetooth direct viendra plus tard.":
+    "SwitchBot limita a 10 000 llamadas al día: cada dispositivo se lee con la frecuencia que eso permite. Los dispositivos deben tener activado su servicio en la nube en la app; el control directo por Bluetooth llegará más adelante.",
+  "Le compte de l'application Roborock, pour la clé locale de vos aspirateurs robots et le nom que vous leur avez donné. Breezone les pilote ensuite sur le réseau local, sans le cloud.":
+    "La cuenta de la app Roborock, para la clave local de sus robots aspiradores y el nombre que les dio. Breezone los controla luego en la red local, sin la nube.",
+  "Saisissez l'e-mail du compte Roborock et connectez : Roborock envoie un code par e-mail.":
+    "Introduzca el correo de la cuenta Roborock y conecte: Roborock envía un código por correo.",
+  "Saisissez ce code dans « Code », puis connectez à nouveau.":
+    "Introduzca este código en «Código» y vuelva a conectar.",
+  "Les aspirateurs apparaissent dans Prises et télécommandes dès qu'ils s'annoncent sur le réseau local. Les laveurs de sols et les modèles Q7 et Q10 ne sont pas encore pris en charge.":
+    "Los aspiradores aparecen en Enchufes y mandos en cuanto se anuncian en la red local. Las fregadoras y los modelos Q7 y Q10 aún no son compatibles.",
+  "E-mail du compte Roborock": "Correo de la cuenta Roborock",
+  "Code reçu par e-mail (laissez vide la première fois)":
+    "Código recibido por correo (vacío la primera vez)",
+  "Désactivé : le module Roborock s'arrête, les aspirateurs gardent leur dernier état.":
+    "Desactivado: el módulo Roborock se detiene, los aspiradores conservan su último estado.",
+  "Réseau local (TCP 58867), avec la clé que le compte Roborock donne une fois (Réglages › Comptes et services) ; les robots s'annoncent sur le port UDP 58866":
+    "Red local (TCP 58867), con la clave que da una vez la cuenta Roborock (Ajustes › Cuentas y servicios); los robots se anuncian en el puerto UDP 58866",
+  "état, batterie, puissance d'aspiration, erreur, surface et durée du dernier nettoyage":
+    "estado, batería, potencia de aspiración, error, superficie y duración de la última limpieza",
+  "lancer, mettre en pause, arrêter, renvoyer à la base, localiser, puissance d'aspiration":
+    "iniciar, pausar, detener, enviar a la base, localizar, potencia de aspiración",
+  "Aspirateurs de l'appli Roborock (S5 à S8, Q5 à Q8, Qrevo, Saros). Les laveurs de sols, les Q7 et Q10, les robots de l'appli Mi Home et le nettoyage pièce par pièce viendront plus tard.":
+    "Aspiradores de la app Roborock (S5 a S8, Q5 a Q8, Qrevo, Saros). Las fregadoras, los Q7 y Q10, los robots de la app Mi Home y la limpieza por habitaciones llegarán más adelante.",
+  "Aspirateurs robots": "Robots aspiradores",
+  "Dernier nettoyage : {what}": "Última limpieza: {what}",
+  Aspirateurs: "Aspiradores",
+  "Aspirateurs robots · lancer, mettre en pause, renvoyer à la base":
+    "Robots aspiradores · iniciar, pausar, enviar a la base",
+  "{n} aspirateur": "{n} aspirador",
+  "{n} aspirateurs": "{n} aspiradores",
+  "Le compte de l'application Ecovacs Home, pour piloter vos aspirateurs robots Deebot. Ils ne répondent que par le cloud d'Ecovacs ; Breezone garde le jeton du compte, pas le mot de passe.":
+    "La cuenta de la app Ecovacs Home, para controlar sus robots aspiradores Deebot. Solo responden por la nube de Ecovacs; Breezone guarda el token de la cuenta, no la contraseña.",
+  "Saisissez l'e-mail et le mot de passe du compte Ecovacs Home, et le pays du compte s'il n'est pas en France.":
+    "Introduzca el correo y la contraseña de la cuenta Ecovacs Home, y el país de la cuenta si no es Francia.",
+  "Si Ecovacs demande de confirmer ce nouvel appareil, saisissez le code reçu par e-mail dans « Code », puis connectez à nouveau.":
+    "Si Ecovacs pide confirmar este nuevo dispositivo, introduzca el código recibido por correo en «Código» y vuelva a conectar.",
+  "Les aspirateurs apparaissent dans Prises et télécommandes. Les tondeuses et les plus anciens Deebot ne sont pas encore pris en charge.":
+    "Los aspiradores aparecen en Enchufes y mandos. Los cortacéspedes y los Deebot más antiguos aún no son compatibles.",
+  "E-mail du compte Ecovacs":
+    "Correo de la cuenta Ecovacs",
+  "Pays du compte (code à deux lettres, FR par défaut)":
+    "País de la cuenta (código de dos letras, FR por defecto)",
+  "Désactivé : le module Ecovacs s'arrête, les aspirateurs gardent leur dernier état.":
+    "Desactivado: el módulo Ecovacs se detiene, los aspiradores conservan su último estado.",
+  "Cloud d'Ecovacs, avec le compte de l'appli Ecovacs Home (Réglages › Comptes et services)":
+    "Nube de Ecovacs, con la cuenta de la app Ecovacs Home (Ajustes › Cuentas y servicios)",
+  "état, batterie, puissance d'aspiration, erreur, surface et durée du nettoyage":
+    "estado, batería, potencia de aspiración, error, superficie y duración de la limpieza",
+  "Aspirateurs Deebot de l'appli Ecovacs Home (T8 à T30, X1 à X8, N8 à N30, OZMO, Ultra…). Les tondeuses GOAT, les plus anciens Deebot et le nettoyage pièce par pièce viendront plus tard.":
+    "Aspiradores Deebot de la app Ecovacs Home (T8 a T30, X1 a X8, N8 a N30, OZMO, Ultra…). Los cortacéspedes GOAT, los Deebot más antiguos y la limpieza por habitaciones llegarán más adelante.",
 }
 
 export default es

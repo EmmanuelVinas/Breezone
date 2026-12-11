@@ -1,0 +1,14 @@
+[package]
+name = "breezone-module-xiaomi"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "Xiaomi (Mi Home) devices on the local network: the miIO protocol and the MIoT specification of each model"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }
+aes = "0.9.4"
+cbc = "0.2.1"
+md-5 = "0.11.0"

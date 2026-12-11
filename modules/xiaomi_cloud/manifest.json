@@ -1,0 +1,23 @@
+{
+  "id": "xiaomi_cloud",
+  "version": "1.0.0-beta.1",
+  "name": {"fr": "Xiaomi", "en": "Xiaomi", "es": "Xiaomi"},
+  "description": {
+    "fr": "Le compte de l'appli Mi Home (Xiaomi Home), une seule fois : il donne le jeton, le nom et l'adresse de vos appareils Xiaomi, qui sont ensuite lus et pilotés sur le réseau local.",
+    "en": "The account of the Mi Home (Xiaomi Home) app, once: it gives the token, the name and the address of your Xiaomi devices, which are then read and driven on the local network.",
+    "es": "La cuenta de la app Mi Home (Xiaomi Home), una sola vez: da el token, el nombre y la dirección de sus dispositivos Xiaomi, que luego se leen y controlan en la red local."
+  },
+  "roles": ["account"],
+  "requires": {"api": "^1.1"},
+  "config": [
+    {"name": "email", "type": "string", "label": {"fr": "E-mail, téléphone ou identifiant Xiaomi", "en": "E-mail, phone or Xiaomi ID", "es": "Correo, teléfono o ID de Xiaomi"}},
+    {"name": "password", "type": "password", "label": {"fr": "Mot de passe", "en": "Password", "es": "Contraseña"}},
+    {"name": "server", "type": "string", "optional": true, "label": {
+      "fr": "Serveur de l'appli (de, i2, us, ru, sg, cn, tw, in) : vide pour tous les essayer",
+      "en": "Server of the app (de, i2, us, ru, sg, cn, tw, in): empty to try them all",
+      "es": "Servidor de la app (de, i2, us, ru, sg, cn, tw, in): vacío para probarlos todos"
+    }},
+    {"name": "code", "type": "string", "optional": true, "label": {"fr": "Code reçu par e-mail (s'il est demandé)", "en": "Code received by e-mail (when asked)", "es": "Código recibido por correo (si se pide)"}}
+  ],
+  "permissions": {"network": {"lan": false, "hosts": ["account.xiaomi.com", "sts.api.io.mi.com", "api.io.mi.com", "*.api.io.mi.com"]}}
+}

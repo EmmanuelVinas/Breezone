@@ -1,0 +1,28 @@
+{
+  "id": "ecovacs",
+  "version": "1.0.0-beta.1",
+  "name": {"fr": "Ecovacs", "en": "Ecovacs", "es": "Ecovacs"},
+  "description": {
+    "fr": "Les aspirateurs robots Ecovacs Deebot, par le compte de l'appli Ecovacs Home : état, batterie, puissance d'aspiration, lancer, mettre en pause, renvoyer à la base, localiser",
+    "en": "Ecovacs Deebot robot vacuums, through the account of the Ecovacs Home app: state, battery, suction power, start, pause, send back to the dock, locate",
+    "es": "Los robots aspiradores Ecovacs Deebot, con la cuenta de la app Ecovacs Home: estado, batería, potencia de aspiración, iniciar, pausar, enviar a la base, localizar"
+  },
+  "roles": ["account", "driver"],
+  "requires": {"api": "^1.1"},
+  "provides": {"traits": ["vacuum@1.0"]},
+  "models": ["Ecovacs Deebot (appli Ecovacs Home) : T8 à T30, X1 à X8, N8 à N30, OZMO, Ultra…"],
+  "permissions": {
+    "network": {
+      "lan": false,
+      "hosts": ["*.ecovacs.com", "*.ecovacs.cn", "*.ecouser.net"]
+    }
+  },
+  "read_every_s": 30,
+  "optional_calls": ["diagnostic"],
+  "config": [
+    {"name": "email", "type": "string", "label": {"fr": "E-mail du compte Ecovacs", "en": "Ecovacs account e-mail", "es": "Correo de la cuenta Ecovacs"}},
+    {"name": "password", "type": "password", "label": {"fr": "Mot de passe", "en": "Password", "es": "Contraseña"}},
+    {"name": "country", "type": "string", "optional": true, "label": {"fr": "Pays du compte (code à deux lettres, FR par défaut)", "en": "Country of the account (two-letter code, FR by default)", "es": "País de la cuenta (código de dos letras, FR por defecto)"}},
+    {"name": "code", "type": "string", "optional": true, "label": {"fr": "Code reçu par e-mail (s'il est demandé)", "en": "Code received by e-mail (when asked)", "es": "Código recibido por correo (si se pide)"}}
+  ]
+}

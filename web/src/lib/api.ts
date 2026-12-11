@@ -1687,6 +1687,11 @@ export type AccountKind =
   | "anker_cloud"
   | "deltadore"
   | "meross_cloud"
+  | "xiaomi_cloud"
+  | "homeconnect"
+  | "switchbot"
+  | "roborock"
+  | "ecovacs"
   | "weather"
   | "forecast_solar"
   | "openweathermap"
@@ -1710,8 +1715,10 @@ export type AccountView = {
     client_id?: string
     prm?: string
     homes?: { name: string; rooms: number; modules: number }[]
-    /** EZVIZ, Meross: the names of the devices of the account. */
+    /** EZVIZ, Meross, Xiaomi, Home Connect, SwitchBot: the names of the devices of the account. */
     devices?: string[]
+    /** SwitchBot: the devices of the account it does not drive. */
+    not_handled?: string[]
     /** Delta Dore: the MAC addresses of the Tydom gateways the account reaches. */
     gateways?: string[]
     /** Anker SOLIX: the SolarBanks the account reaches. */

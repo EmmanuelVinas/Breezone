@@ -223,14 +223,34 @@ async fn accounts_are_linked_used_and_removed() {
     let kinds: Vec<&str> = list.as_array().unwrap().iter().map(|a| a["kind"].as_str().unwrap()).collect();
     assert_eq!(
         kinds,
-        ["airzone", "anker_cloud", "deltadore", "ezviz", "forecast_solar", "linky", "meross_cloud", "met", "weather", "openweathermap", "netatmo", "rte"],
+        [
+            "airzone",
+            "anker_cloud",
+            "deltadore",
+            "ecovacs",
+            "ezviz",
+            "forecast_solar",
+            "homeconnect",
+            "linky",
+            "meross_cloud",
+            "met",
+            "weather",
+            "openweathermap",
+            "netatmo",
+            "roborock",
+            "rte",
+            "switchbot",
+            "xiaomi_cloud"
+        ],
         "the Airzone account, then the modules by name"
     );
     let account = |list: &Value, kind: &str| list.as_array().unwrap().iter().find(|a| a["kind"] == kind).cloned().unwrap();
-    assert!(["airzone", "deltadore", "ezviz", "linky", "meross_cloud", "netatmo", "openweathermap", "rte"].iter().all(|k| {
-        let a = account(&list, k);
-        a["connected"] == false && a["state"] == "none" && a["enabled"] == true
-    }));
+    assert!(["airzone", "deltadore", "ecovacs", "ezviz", "homeconnect", "linky", "meross_cloud", "netatmo", "openweathermap", "roborock", "rte", "switchbot", "xiaomi_cloud"]
+        .iter()
+        .all(|k| {
+            let a = account(&list, k);
+            a["connected"] == false && a["state"] == "none" && a["enabled"] == true
+        }));
     let weather = account(&list, "weather");
     assert_eq!((weather["connected"].clone(), weather["service"].clone(), weather["enabled"].clone()), (json!(true), json!(true), json!(true)));
 

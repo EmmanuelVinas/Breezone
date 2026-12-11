@@ -88,6 +88,7 @@ import { PERIOD_DAYS } from "@/components/energy/sections"
 import {
   PlugButtonsBlock,
   PlugRemotesBlock,
+  PlugVacuumsBlock,
   PlugRoomBlock,
   PlugSummaryBlock,
   FavoritesBlock,
@@ -1281,6 +1282,8 @@ export function BlockView({
       return <PlugButtonsBlock />
     case "plug_remotes":
       return <PlugRemotesBlock />
+    case "plug_vacuums":
+      return <PlugVacuumsBlock />
     case "favorites":
       return <FavoritesBlock />
     case "shutter_room":

@@ -1,0 +1,91 @@
+{
+  "trait": "vacuum",
+  "version": 1,
+  "revision": 0,
+  "label": {"fr": "Aspirateur robot", "en": "Robot vacuum", "es": "Robot aspirador"},
+  "state": [
+    {"name": "status", "type": "enum", "values": ["cleaning", "returning", "docked", "paused", "idle", "error"], "value_labels": {
+      "cleaning": {"fr": "Nettoie", "en": "Cleaning", "es": "Limpiando"},
+      "returning": {"fr": "Retourne à la base", "en": "Returning to the dock", "es": "Volviendo a la base"},
+      "docked": {"fr": "Sur sa base", "en": "Docked", "es": "En su base"},
+      "paused": {"fr": "En pause", "en": "Paused", "es": "En pausa"},
+      "idle": {"fr": "À l'arrêt", "en": "Idle", "es": "Parado"},
+      "error": {"fr": "En erreur", "en": "Error", "es": "Error"}
+    }, "history": false, "label": {"fr": "État", "en": "State", "es": "Estado"}},
+    {"name": "battery", "type": "integer", "unit": "%", "min": 0, "max": 100, "optional": true, "label": {"fr": "Batterie", "en": "Battery", "es": "Batería"}},
+    {"name": "fan_speed", "type": "enum", "values": ["gentle", "quiet", "standard", "balanced", "medium", "turbo", "max", "max_plus", "auto"], "value_labels": {
+      "gentle": {"fr": "Doux", "en": "Gentle", "es": "Suave"},
+      "quiet": {"fr": "Silencieux", "en": "Quiet", "es": "Silencioso"},
+      "standard": {"fr": "Standard", "en": "Standard", "es": "Estándar"},
+      "balanced": {"fr": "Équilibré", "en": "Balanced", "es": "Equilibrado"},
+      "medium": {"fr": "Moyen", "en": "Medium", "es": "Medio"},
+      "turbo": {"fr": "Turbo", "en": "Turbo", "es": "Turbo"},
+      "max": {"fr": "Max", "en": "Max", "es": "Máx."},
+      "max_plus": {"fr": "Max+", "en": "Max+", "es": "Máx.+"},
+      "auto": {"fr": "Auto", "en": "Auto", "es": "Auto"}
+    }, "optional": true, "history": false, "label": {"fr": "Puissance d'aspiration", "en": "Suction power", "es": "Potencia de aspiración"}},
+    {"name": "fan_speeds", "type": "list", "optional": true, "history": false, "label": {"fr": "Puissances possibles", "en": "Possible powers", "es": "Potencias posibles"}},
+    {"name": "error", "type": "enum", "values": ["lidar_blocked", "bumper_stuck", "wheels_suspended", "cliff_sensor", "main_brush_jammed", "side_brush_jammed", "wheels_jammed", "trapped", "no_dustbin", "low_battery", "charging_error", "no_water_tank", "other"], "value_labels": {
+      "lidar_blocked": {"fr": "Laser bloqué", "en": "Lidar blocked", "es": "Láser bloqueado"},
+      "bumper_stuck": {"fr": "Pare-chocs coincé", "en": "Bumper stuck", "es": "Parachoques atascado"},
+      "wheels_suspended": {"fr": "Roues soulevées", "en": "Wheels lifted", "es": "Ruedas levantadas"},
+      "cliff_sensor": {"fr": "Capteur de vide", "en": "Cliff sensor", "es": "Sensor de caída"},
+      "main_brush_jammed": {"fr": "Brosse principale bloquée", "en": "Main brush jammed", "es": "Cepillo principal bloqueado"},
+      "side_brush_jammed": {"fr": "Brosse latérale bloquée", "en": "Side brush jammed", "es": "Cepillo lateral bloqueado"},
+      "wheels_jammed": {"fr": "Roues bloquées", "en": "Wheels jammed", "es": "Ruedas bloqueadas"},
+      "trapped": {"fr": "Robot coincé", "en": "Robot trapped", "es": "Robot atrapado"},
+      "no_dustbin": {"fr": "Bac absent", "en": "No dustbin", "es": "Sin depósito"},
+      "low_battery": {"fr": "Batterie faible", "en": "Low battery", "es": "Batería baja"},
+      "charging_error": {"fr": "Erreur de charge", "en": "Charging error", "es": "Error de carga"},
+      "no_water_tank": {"fr": "Réservoir d'eau absent", "en": "No water tank", "es": "Sin depósito de agua"},
+      "other": {"fr": "Autre erreur", "en": "Other error", "es": "Otro error"}
+    }, "optional": true, "history": false, "label": {"fr": "Erreur", "en": "Error", "es": "Error"}},
+    {"name": "error_code", "type": "integer", "optional": true, "history": false, "label": {"fr": "Code d'erreur", "en": "Error code", "es": "Código de error"}},
+    {"name": "area", "type": "number", "unit": "m²", "optional": true, "history": false, "label": {"fr": "Surface nettoyée", "en": "Area cleaned", "es": "Superficie limpiada"}},
+    {"name": "duration", "type": "integer", "unit": "min", "optional": true, "history": false, "label": {"fr": "Durée du nettoyage", "en": "Cleaning time", "es": "Duración de la limpieza"}}
+  ],
+  "actions": [
+    {"name": "start", "label": {"fr": "Nettoyer", "en": "Clean", "es": "Limpiar"}, "params": []},
+    {"name": "pause", "label": {"fr": "Pause", "en": "Pause", "es": "Pausa"}, "params": []},
+    {"name": "stop", "label": {"fr": "Arrêter", "en": "Stop", "es": "Detener"}, "params": []},
+    {"name": "dock", "label": {"fr": "Retour à la base", "en": "Back to the dock", "es": "Volver a la base"}, "params": []},
+    {"name": "locate", "label": {"fr": "Localiser", "en": "Locate", "es": "Localizar"}, "params": []},
+    {"name": "set", "label": {"fr": "Régler", "en": "Set", "es": "Ajustar"}, "params": [
+      {"name": "fan_speed", "type": "enum", "values": ["gentle", "quiet", "standard", "balanced", "medium", "turbo", "max", "max_plus", "auto"], "value_labels": {
+        "gentle": {"fr": "Doux", "en": "Gentle", "es": "Suave"},
+        "quiet": {"fr": "Silencieux", "en": "Quiet", "es": "Silencioso"},
+        "standard": {"fr": "Standard", "en": "Standard", "es": "Estándar"},
+        "balanced": {"fr": "Équilibré", "en": "Balanced", "es": "Equilibrado"},
+        "medium": {"fr": "Moyen", "en": "Medium", "es": "Medio"},
+        "turbo": {"fr": "Turbo", "en": "Turbo", "es": "Turbo"},
+        "max": {"fr": "Max", "en": "Max", "es": "Máx."},
+        "max_plus": {"fr": "Max+", "en": "Max+", "es": "Máx.+"},
+        "auto": {"fr": "Auto", "en": "Auto", "es": "Auto"}
+      }, "values_from": "fan_speeds", "label": {"fr": "Puissance d'aspiration", "en": "Suction power", "es": "Potencia de aspiración"}}
+    ]}
+  ],
+  "ui": {
+    "kind": "other",
+    "primary": "status",
+    "card": [
+      {"widget": "value", "field": "status"},
+      {"widget": "value", "field": "battery"},
+      {"widget": "button", "action": "start"},
+      {"widget": "button", "action": "pause"},
+      {"widget": "button", "action": "dock"}
+    ],
+    "detail": [
+      {"widget": "value", "field": "status"},
+      {"widget": "value", "field": "battery"},
+      {"widget": "value", "field": "error"},
+      {"widget": "value", "field": "area"},
+      {"widget": "value", "field": "duration"},
+      {"widget": "button", "action": "start"},
+      {"widget": "button", "action": "pause"},
+      {"widget": "button", "action": "stop"},
+      {"widget": "button", "action": "dock"},
+      {"widget": "button", "action": "locate"},
+      {"widget": "buttons", "field": "fan_speeds", "action": "set", "param": "fan_speed"}
+    ]
+  }
+}

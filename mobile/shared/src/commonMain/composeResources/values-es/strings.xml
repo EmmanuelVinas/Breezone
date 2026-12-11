@@ -441,12 +441,14 @@
     <string name="plugs_filter_plugs">Enchufes</string>
     <string name="plugs_filter_buttons">Botones</string>
     <string name="plugs_filter_remotes">Mandos</string>
+    <string name="plugs_filter_vacuums">Aspiradores</string>
     <string name="plugs_off_all">Apagar todo</string>
     <string name="plugs_empty">Ningún enchufe ni mando: añádalos desde Ajustes › Módulos, en la web.</string>
     <string name="plugs_now">Ahora</string>
     <string name="plugs_biggest">Mayor consumo: %1$s</string>
     <string name="plugs_buttons">Botones</string>
     <string name="plugs_remotes">Mandos</string>
+    <string name="plugs_vacuums">Robots aspiradores</string>
     <string name="plugs_remote_empty">Ningún botón aprendido</string>
     <string name="plug_settings">Ajustes del enchufe</string>
     <string name="plug_usage_title">Lo que está enchufado</string>
@@ -488,6 +490,8 @@
     <string name="block_plug_buttons_hint">Los botones inalámbricos y su última pulsación</string>
     <string name="block_plug_remotes">Mandos</string>
     <string name="block_plug_remotes_hint">Los mandos y sus botones aprendidos</string>
+    <string name="block_plug_vacuums">Robots aspiradores</string>
+    <string name="block_plug_vacuums_hint">Los robots aspiradores: estado, iniciar, base</string>
     <plurals name="plugs_on_of">
         <item quantity="one">%1$d encendido de %2$d</item>
         <item quantity="other">%1$d encendidos de %2$d</item>

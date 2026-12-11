@@ -8,6 +8,40 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- Ecovacs Deebot robot vacuums through the account of the Ecovacs Home app (the password is kept
+  only as the hash Ecovacs asks for; a new device confirmed once with the code Ecovacs e-mails):
+  state, battery, suction power, error, area and time of the cleaning; start, pause, stop, back to
+  the dock, locate, suction power. Mowers and the oldest robots are listed, not driven yet.
+- Roborock robot vacuums on the local network, with the key the Roborock account gives once (its
+  e-mail, then the code Roborock e-mails): state, battery, suction power, error, area and time of
+  the last cleaning; start, pause, stop, back to the dock, locate, suction power. Found by their
+  announces on the local network, in the 1.0 and L01 protocols. Robot vacuums are a new kind of
+  device, shown for now on the Plugs and remotes page, in a section and a filter of their own.
+- Somfy TaHoma, TaHoma Switch and Connexoon boxes through their local API, in developer mode: the
+  local token is made once from the Somfy account and kept, made again if it is removed; their io
+  shutters, awnings, gates, garage doors, curtains and pergolas join the lights and plugs already
+  driven, also on Rexel Energeasy Connect boxes (Overkiz module 1.1.0).
+- SwitchBot through its official API, with the token and secret key of the app: plugs with their
+  power, Bots, curtains and roller shades, Meters with temperature, humidity and CO₂, contact,
+  motion and leak sensors, bulbs and strips, and locks; each device read as often as the 10,000
+  calls a day SwitchBot allows let it, the devices it does not drive listed with the account.
+- Home Connect: Bosch, Siemens, Neff, Gaggenau and Constructa washing machines, dryers,
+  dishwashers, ovens, hoods, fridges and coffee machines through the official API: state and time
+  left, door, on and off, the oven's temperature, programs to start and stop, and the end of a
+  program for automations; followed live by the stream of events, within the 1000 calls a day
+  Home Connect allows. The account is an application of one's own on developer.home-connect.com,
+  authorised once in the browser.
+- Xiaomi (Mi Home) Wi-Fi devices on the local network: plugs with their power, lights in white and
+  colour, fans and air purifiers with their speed, modes and oscillation, curtains, and their
+  temperature, humidity, CO₂ and PM2.5, as each model describes itself; found by the network
+  search. Their token, address and name come once from the Xiaomi account (Settings › Accounts and
+  services, with the code Xiaomi sends by e-mail when it asks), whose password is not kept.
+- UniFi Protect through the console on the local network, with an API key: the picture of each
+  camera, motion and what was seen, doorbell rings as presses, floodlight detectors, and the doors
+  and windows, motion, temperature, humidity, light and leaks of the UP Sense sensors.
+- Ecowitt weather stations on the local network: outdoor and indoor temperature, humidity and
+  pressure, wind, rain, sun and UV, and the room, soil, air quality, leak and lightning sensors of
+  the gateway, in metric whatever units it uses; found by the network search.
 - Govee Wi-Fi lights with « LAN Control » on the local network: on and off, brightness, white and
   colour, without Govee's cloud; added by their IP address.
 - Denon HEOS speakers, amplifiers and sound bars, and the Denon and Marantz receivers with HEOS, on

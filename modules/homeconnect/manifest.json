@@ -1,0 +1,30 @@
+{
+  "id": "homeconnect",
+  "version": "1.0.0-beta.1",
+  "name": {"fr": "Home Connect (Bosch, Siemens, Neff)", "en": "Home Connect (Bosch, Siemens, Neff)", "es": "Home Connect (Bosch, Siemens, Neff)"},
+  "description": {
+    "fr": "L'électroménager Bosch, Siemens, Neff, Gaggenau et Constructa par l'API officielle de Home Connect : état et temps restant, porte, marche et arrêt, programmes à lancer, fin de programme pour les automatismes",
+    "en": "Bosch, Siemens, Neff, Gaggenau and Constructa household appliances through the official API of Home Connect: state and time left, door, on and off, programs to start, end of program for automations",
+    "es": "Electrodomésticos Bosch, Siemens, Neff, Gaggenau y Constructa por la API oficial de Home Connect: estado y tiempo restante, puerta, encendido y apagado, programas para iniciar, fin de programa para las automatizaciones"
+  },
+  "roles": ["account", "driver"],
+  "requires": {"api": "^1.9"},
+  "provides": {"traits": ["generic.sensor@1.0", "generic.switch@1.0", "sensor.contact@1.0", "generic.select@1.0", "generic.button@1.0", "button@1.0"]},
+  "models": [
+    "Lave-linge, sèche-linge et lave-linge séchants",
+    "Lave-vaisselle",
+    "Fours, tables de cuisson et hottes",
+    "Réfrigérateurs et congélateurs",
+    "Machines à café"
+  ],
+  "permissions": {"network": {"lan": false, "hosts": ["api.home-connect.com"]}},
+  "read_every_s": 30,
+  "cloud": true,
+  "optional_calls": ["diagnostic"],
+  "config": [
+    {"name": "client_id", "type": "string", "label": {"fr": "ID client de l'application", "en": "Client id of the application", "es": "ID de cliente de la aplicación"}},
+    {"name": "client_secret", "type": "password", "label": {"fr": "Secret client", "en": "Client secret", "es": "Secreto de cliente"}},
+    {"name": "code", "type": "string", "optional": true, "label": {"fr": "Code (l'adresse obtenue après l'autorisation)", "en": "Code (the address reached after the authorisation)", "es": "Código (la dirección obtenida tras la autorización)"}}
+  ],
+  "oauth": {"token_url": "https://api.home-connect.com/security/oauth/token"}
+}

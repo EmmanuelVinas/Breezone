@@ -463,6 +463,21 @@ suivant à chaque appui ; l'appareil disparaît avec son dernier bouton). Codes 
 de la source. Les écrans d'apprentissage sont les blocs `settings` du manifeste (`flow`, `items`).
 Un appareil verrouillé dans l'application Broadlink refuse la session. Lecture toutes les 10 s.
 
+**Roborock** (`roborock`, compte et pilote) : les aspirateurs de l'appli Roborock, en local. Le
+compte donne la clé locale de chaque robot ; les robots s'annoncent sur le port UDP 58866 et sont
+joints sur le port TCP 58867 (protocoles `1.0` et `L01`). Un appareil par robot, référence son
+`duid` (`vacuum@1` : `status` (`cleaning`, `returning`, `docked`, `paused`, `idle`, `error`),
+`battery`, `fan_speed`, `fan_speeds`, `error`, `error_code`, `area` (m²), `duration` (min) ; actions
+`start`, `pause`, `stop`, `dock`, `locate`, `set {fan_speed}`). Lecture toutes les 15 s.
+
+**Ecovacs** (`ecovacs`, compte et pilote) : les aspirateurs Deebot de l'appli Ecovacs Home, par le
+cloud d'Ecovacs (les robots n'ont pas d'interface locale). Le compte se connecte comme l'appli ;
+Ecovacs peut demander de confirmer le nouvel appareil par un code envoyé par e-mail. Seul le jeton
+du compte est gardé, et l'empreinte MD5 du mot de passe : la session du portail (7 jours) en est
+refaite. Un appareil par robot, référence son `did`, avec le même trait `vacuum@1` que Roborock.
+Les commandes et les puissances de chaque modèle viennent d'une table par classe de modèle ; les
+tondeuses et les plus anciens robots (XML) sont listés, pas pilotés. Lecture toutes les 30 s.
+
 Pilote `homekit` (accessoires et ponts HomeKit en IP : passerelle Legrand Home + Control, VELUX App
 Control…) : Breezone est un contrôleur HomeKit. Il s'appaire avec le code de l'accessoire (SRP-6a,
 Ed25519), puis lit et pilote l'accessoire en local, par des sessions chiffrées (X25519,
@@ -550,7 +565,7 @@ sans pièce) ou `{type}` (un type d'appareil), avec `hidden` (appareils masqués
 `mobile_plugs`, `mobile_ventilation`, `mobile_climate`, les pages de l'app, que chacun arrange dans l'app à part de
 celles du web. Les pages du web ajoutent `light_room` `{room_id}` (les lumières d'une pièce, `null` :
 sans pièce), `shutter_room` `{room_id}`, `favorites` (les prises en favori, avec leur interrupteur ; aussi sur l'accueil de l'app), `plug_summary`, `plug_room` `{room_id}`, `plug_buttons`,
-`plug_remotes` (la page Prises et télécommandes), `ventilation_valves`, `solar_kpis`, `climate_zones`
+`plug_remotes`, `plug_vacuums` (la page Prises et télécommandes), `ventilation_valves`, `solar_kpis`, `climate_zones`
 `{group}` (un groupe de zones de l'installation, `null` : sans groupe), `climate_devices` `{source}`
 (les chauffages d'un module, un poêle Hoben ; l'app les montre tous sans `source`) et `light_scenes` `{wide?}`
 (les scènes sur plusieurs pièces seulement) ; l'app, `charger_page` `{device_id?}` (la borne de sa
@@ -848,7 +863,7 @@ Un compte relie Breezone à un service en ligne, toujours en plus de ce qu'il li
 secrets (mot de passe, secret client, jetons) sont chiffrés avec la clé du serveur et ne sont
 jamais renvoyés. Types : `airzone` (Airzone Cloud, connecté depuis le module Airzone, voir plus
 bas), `rte` (couleur Tempo officielle), `linky` (Conso API, ce qu'Enedis a mesuré), `netatmo`
-(Legrand Home + Control), `ezviz` (caméras et sonnettes, compte de l'application EZVIZ), `meross_cloud` (compte de l'application Meross : la clé des appareils et leurs noms, jamais le mot de passe), et les services `weather` (Open-Meteo, MeteoAlarm) et `met` (Met.no) : sans identifiants,
+(Legrand Home + Control), `ezviz` (caméras et sonnettes, compte de l'application EZVIZ), `meross_cloud` (compte de l'application Meross : la clé des appareils et leurs noms, jamais le mot de passe), `switchbot` (jeton et clé secrète de l'appli SwitchBot), `roborock` (e-mail du compte de l'appli Roborock, puis le code envoyé par e-mail : la clé locale et le nom des aspirateurs ; le jeton est gardé pour les relire), `ecovacs` (e-mail, mot de passe et pays du compte de l'appli Ecovacs Home, code envoyé par e-mail s'il est demandé : le jeton du compte et les aspirateurs, jamais le mot de passe en clair), `homeconnect` (application Home Connect du compte : ID client, secret, puis le code d'une autorisation échangé contre un refresh token), `xiaomi_cloud` (compte de l'application Mi Home : le jeton, l'adresse et le nom des appareils, jamais le mot de passe), et les services `weather` (Open-Meteo, MeteoAlarm) et `met` (Met.no) : sans identifiants,
 toujours `connected`, `service: true`. `openweathermap` (OpenWeather) donne aussi les prévisions, avec une clé d'API (`api_key`).
 
 Quand plusieurs modules donnent un même service (les prévisions météo), l'un est la source principale et les autres sont en relève :

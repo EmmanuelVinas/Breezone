@@ -1,0 +1,71 @@
+{
+  "id": "unifiprotect",
+  "version": "1.0.0-beta.1",
+  "name": {
+    "en": "UniFi Protect",
+    "es": "UniFi Protect",
+    "fr": "UniFi Protect"
+  },
+  "description": {
+    "en": "UniFi Protect cameras and doorbells (picture, motion, what was seen, rings), floodlights and sensors (doors and windows, motion, temperature, humidity, light, leaks), through the console on the local network",
+    "es": "Cámaras y timbres UniFi Protect (imagen, movimiento, lo detectado, timbrazos), focos y sensores (puertas y ventanas, movimiento, temperatura, humedad, luz, fugas), a través de la consola en la red local",
+    "fr": "Caméras et sonnettes UniFi Protect (image, mouvement, ce qui a été vu, coups de sonnette), projecteurs et capteurs (portes et fenêtres, mouvement, température, humidité, luminosité, fuites), par la console sur le réseau local"
+  },
+  "roles": [
+    "driver"
+  ],
+  "requires": {
+    "api": "^1.3"
+  },
+  "provides": {
+    "traits": [
+      "camera@1.1",
+      "button@1.0",
+      "sensor.motion@1.0",
+      "sensor.contact@1.0",
+      "sensor.leak@1.0",
+      "environment.sensor@1.0"
+    ]
+  },
+  "models": [
+    "Consoles : Cloud Key Gen2 Plus, UDM Pro, UDM SE, UDR, UNVR, UCG Max",
+    "Caméras G3, G4, G5, AI, sonnettes G4 Doorbell et G4 Doorbell Pro",
+    "Projecteurs UP Floodlight, capteurs UP Sense"
+  ],
+  "config": [
+    {
+      "name": "host",
+      "type": "string",
+      "label": {
+        "en": "Address of the UniFi console",
+        "es": "Dirección de la consola UniFi",
+        "fr": "Adresse de la console UniFi"
+      }
+    },
+    {
+      "name": "api_key",
+      "type": "password",
+      "label": {
+        "en": "API key (UniFi OS › Settings › Control Plane › Integrations)",
+        "es": "Clave de API (UniFi OS › Ajustes › Control Plane › Integraciones)",
+        "fr": "Clé d'API (UniFi OS › Paramètres › Control Plane › Intégrations)"
+      }
+    }
+  ],
+  "discovery": {
+    "tcp": [
+      443
+    ]
+  },
+  "permissions": {
+    "network": {
+      "lan": true
+    }
+  },
+  "read_every_s": 10,
+  "optional_calls": [
+    "identify",
+    "picture",
+    "diagnostic"
+  ]
+}

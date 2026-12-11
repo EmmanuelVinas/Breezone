@@ -443,12 +443,14 @@
     <string name="plugs_filter_plugs">Plugs</string>
     <string name="plugs_filter_buttons">Buttons</string>
     <string name="plugs_filter_remotes">Remotes</string>
+    <string name="plugs_filter_vacuums">Vacuums</string>
     <string name="plugs_off_all">Turn all off</string>
     <string name="plugs_empty">No plug or remote: add them from Settings › Modules, on the web.</string>
     <string name="plugs_now">Now</string>
     <string name="plugs_biggest">Biggest: %1$s</string>
     <string name="plugs_buttons">Buttons</string>
     <string name="plugs_remotes">Remotes</string>
+    <string name="plugs_vacuums">Robot vacuums</string>
     <string name="plugs_remote_empty">No button learned</string>
     <string name="plug_settings">Plug settings</string>
     <string name="plug_usage_title">What is plugged in</string>
@@ -490,6 +492,8 @@
     <string name="block_plug_buttons_hint">Wireless buttons and their last press</string>
     <string name="block_plug_remotes">Remotes</string>
     <string name="block_plug_remotes_hint">Remotes and their learned buttons</string>
+    <string name="block_plug_vacuums">Robot vacuums</string>
+    <string name="block_plug_vacuums_hint">Robot vacuums: state, start, dock</string>
     <plurals name="plugs_on_of">
         <item quantity="one">%1$d on of %2$d</item>
         <item quantity="other">%1$d on of %2$d</item>

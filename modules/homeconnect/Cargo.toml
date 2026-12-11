@@ -1,0 +1,11 @@
+[package]
+name = "breezone-module-homeconnect"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "Home Connect: the household appliances of Bosch, Siemens, Neff and Gaggenau through the official API, followed by its stream of events"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }

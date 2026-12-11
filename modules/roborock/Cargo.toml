@@ -1,0 +1,17 @@
+[package]
+name = "breezone-module-roborock"
+version = "1.0.0-beta.1"
+edition.workspace = true
+description = "Roborock robot vacuums on the local network, with the local key the Roborock account gives once"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+breezone-module-sdk = { path = "../sdk" }
+aes = "0.9.4"
+base64 = "0.23.1"
+getrandom = "0.4.3"
+hmac = "0.13.0"
+md-5 = "0.11.0"
+sha2 = "0.11.1"

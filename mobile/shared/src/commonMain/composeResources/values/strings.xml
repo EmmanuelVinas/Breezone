@@ -453,12 +453,14 @@
     <string name="plugs_filter_plugs">Prises</string>
     <string name="plugs_filter_buttons">Boutons</string>
     <string name="plugs_filter_remotes">Télécommandes</string>
+    <string name="plugs_filter_vacuums">Aspirateurs</string>
     <string name="plugs_off_all">Tout éteindre</string>
     <string name="plugs_empty">Aucune prise ni télécommande : ajoutez-les depuis Réglages › Modules, sur le web.</string>
     <string name="plugs_now">Maintenant</string>
     <string name="plugs_biggest">Plus gros poste : %1$s</string>
     <string name="plugs_buttons">Boutons</string>
     <string name="plugs_remotes">Télécommandes</string>
+    <string name="plugs_vacuums">Aspirateurs robots</string>
     <string name="plugs_remote_empty">Aucun bouton appris</string>
     <string name="plug_settings">Réglages de la prise</string>
     <string name="plug_usage_title">Ce qui est branché</string>
@@ -500,6 +502,8 @@
     <string name="block_plug_buttons_hint">Les boutons sans fil et leur dernier appui</string>
     <string name="block_plug_remotes">Télécommandes</string>
     <string name="block_plug_remotes_hint">Les télécommandes et leurs boutons appris</string>
+    <string name="block_plug_vacuums">Aspirateurs robots</string>
+    <string name="block_plug_vacuums_hint">Les aspirateurs robots : état, lancer, base</string>
     <plurals name="plugs_on_of">
         <item quantity="one">%1$d allumée sur %2$d</item>
         <item quantity="many">%1$d allumées sur %2$d</item>
