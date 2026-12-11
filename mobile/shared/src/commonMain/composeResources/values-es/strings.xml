@@ -404,7 +404,7 @@
     <string name="house_title">Casa</string>
     <string name="house_climate">Climatización</string>
     <string name="house_lights">Luces</string>
-    <string name="house_shutters">Persianas</string>
+    <string name="house_shutters">Aberturas</string>
     <string name="house_ventilation">Ventilación</string>
     <string name="room_none">Sin habitación</string>
     <string name="light_on">Encendida</string>
@@ -434,9 +434,31 @@
     <string name="shutter_kind_shutter">Persiana enrollable</string>
     <string name="shutter_kind_window">Ventana de tejado</string>
     <string name="shutter_kind_door">Puerta</string>
-    <string name="shutters_open_all">Abrir todo</string>
-    <string name="shutters_close_all">Cerrar todo</string>
-    <string name="shutters_empty">Ninguna persiana: vincule su pasarela Legrand o VELUX en Ajustes › Módulos, en la web.</string>
+    <string name="shutter_kind_blind">Estor</string>
+    <string name="shutter_kind_curtain">Cortina</string>
+    <string name="shutter_kind_awning">Toldo</string>
+    <string name="shutter_kind_pergola">Pérgola</string>
+    <string name="shutter_kind_gate">Portón</string>
+    <string name="shutter_kind_garage">Puerta de garaje</string>
+    <string name="openings_open_shutter">Abrir todas las persianas</string>
+    <string name="openings_close_shutter">Cerrar todas las persianas</string>
+    <string name="openings_open_blind">Abrir todos los estores</string>
+    <string name="openings_close_blind">Cerrar todos los estores</string>
+    <string name="openings_open_curtain">Abrir todas las cortinas</string>
+    <string name="openings_close_curtain">Cerrar todas las cortinas</string>
+    <string name="openings_open_awning">Abrir todos los toldos</string>
+    <string name="openings_close_awning">Cerrar todos los toldos</string>
+    <string name="openings_open_window">Abrir todas las ventanas</string>
+    <string name="openings_close_window">Cerrar todas las ventanas</string>
+    <string name="openings_open_door">Abrir todas las puertas</string>
+    <string name="openings_close_door">Cerrar todas las puertas</string>
+    <string name="openings_open_gate">Abrir todos los portones</string>
+    <string name="openings_close_gate">Cerrar todos los portones</string>
+    <string name="openings_open_menu">Abrir…</string>
+    <string name="openings_close_menu">Cerrar…</string>
+    <string name="opening_apart">Aparte</string>
+    <string name="opening_apart_hint">Fuera de los botones «Abrir todos los…» y de los grupos de las automatizaciones: se controla solo, o cuando una automatización lo nombra</string>
+    <string name="shutters_empty">Ninguna abertura: vincule su pasarela Legrand o VELUX en Ajustes › Módulos, en la web.</string>
     <string name="plugs_filter_all">Todo</string>
     <string name="plugs_filter_plugs">Enchufes</string>
     <string name="plugs_filter_buttons">Botones</string>
@@ -995,8 +1017,8 @@
     <string name="block_light_scenes_hint">Una escena con un gesto, y apagar todo</string>
     <string name="block_light_room">Luces de una estancia</string>
     <string name="block_light_room_hint">Cada luz de la estancia, y toda la estancia</string>
-    <string name="block_shutter_room">Persianas de una estancia</string>
-    <string name="block_shutter_room_hint">Cada persiana de la estancia, con sus botones</string>
+    <string name="block_shutter_room">Aberturas de una estancia</string>
+    <string name="block_shutter_room_hint">Cada abertura de la estancia, con sus botones</string>
     <string name="block_ventilation_valves">Bocas de ventilación</string>
     <string name="block_ventilation_valves_hint">El aire de cada estancia ventilada</string>
     <string name="block_climate_zones">Zonas de climatización</string>
@@ -1072,7 +1094,7 @@
 
     <!-- Widgets of the phone's home screen -->
     <string name="widget_all_lights">Todas las luces</string>
-    <string name="widget_all_shutters">Todas las persianas</string>
+    <string name="widget_all_shutters">Todas las aberturas</string>
     <string name="widget_zone_setpoint">Consigna %1$s</string>
     <string name="widget_off">Apagado</string>
     <string name="widget_on">Encendido</string>
@@ -1117,7 +1139,7 @@
     <string name="widget_choice_solar_days">La producción de los últimos 7 días</string>
     <string name="widget_choice_scene">Lanzarla con un toque</string>
     <string name="widget_lights_of">Luces · %1$s</string>
-    <string name="widget_shutters_of">Persianas · %1$s</string>
+    <string name="widget_shutters_of">Aberturas · %1$s</string>
     <string name="widget_price_of">Precio de la electricidad · %1$s</string>
     <string name="widget_price_title">Precio de la electricidad</string>
     <string name="widget_picker_title">Añadir un widget</string>

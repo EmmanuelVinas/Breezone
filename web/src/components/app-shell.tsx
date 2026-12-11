@@ -105,7 +105,7 @@ const NAV: { title: string | null; items: NavItem[] }[] = [
       },
       {
         to: "/volets",
-        label: t("Volets"),
+        label: t("Ouvertures"),
         icon: Blinds,
         end: false,
         when: "cover",

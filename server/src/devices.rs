@@ -55,6 +55,9 @@ pub struct DeviceView {
     pub auto_off: Option<i64>,
     /// A switch on the home.
     pub favorite: bool,
+    /// Openings: left out of « open all » and of the groups of the automations and the timers
+    /// (driven one by one, or when named); a gate or a garage door is unless told otherwise.
+    pub apart: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -69,6 +72,14 @@ impl DeviceView {
     pub fn has_trait(&self, id: &str) -> bool {
         self.traits.iter().any(|t| t == id)
     }
+}
+
+/// The kinds of openings left out of the commands of them all unless told otherwise.
+pub const APART_KINDS: &[&str] = &["gate", "garage"];
+
+/// Whether an opening is left out of the commands of them all.
+pub fn apart(kind: &str, set: Option<bool>) -> bool {
+    set.unwrap_or_else(|| APART_KINDS.contains(&kind))
 }
 
 /// What a plug may feed (its icon; « light » also shows it with the lights).
@@ -135,6 +146,7 @@ fn view(d: db::Device, zone: Option<&ZoneView>, from_source: Option<&SourceDevic
         keep_on: d.keep_on,
         auto_off: d.auto_off,
         favorite: d.favorite,
+        apart: apart(&d.kind, d.apart),
         kind: d.kind,
         source: d.source,
     };

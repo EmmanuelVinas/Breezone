@@ -177,7 +177,7 @@ private fun coverTo(position: Int) = buildJsonObject { put("position", position)
 
 /** The devices of a group: lights or shutters of a room, or of the whole home. */
 internal fun List<DeviceView>.groupOf(config: WidgetConfig, trait: String): List<DeviceView> =
-    filter { d -> d.sourceId != null && d.trait(trait) && (config.roomId == null || d.roomId == config.roomId) }.sortedBy { it.position }
+    filter { d -> d.sourceId != null && d.trait(trait) && !d.apart && (config.roomId == null || d.roomId == config.roomId) }.sortedBy { it.position }
 
 /** A device a widget can show: a light, a plug, a charger, a shutter. */
 internal fun DeviceView.widgetKind(): WidgetIcon? = when {

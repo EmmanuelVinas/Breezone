@@ -1234,14 +1234,8 @@ const es: Record<string, string> = {
     "¿Reemplazar la configuración de este servidor?",
   "Les installations, modules, appareils, pièces, automatismes et droits de ce serveur sont remplacés par ceux de « {name} ». Les utilisateurs du fichier sont ajoutés ou mis à jour, aucun n'est supprimé. Les partages entre serveurs ne changent pas.":
     "Las instalaciones, módulos, aparatos, estancias, automatismos y derechos de este servidor se reemplazan por los de «{name}». Los usuarios del archivo se añaden o actualizan, ninguno se elimina. Los usos compartidos entre servidores no cambian.",
-  "{n} ouvert": "{n} abierta",
-  "{n} ouverts": "{n} abiertas",
-  "{n} volet": "{n} persiana",
-  "{n} volets": "{n} persianas",
-  "{open} ouvert(s) sur {total}": "{open} abierta(s) de {total}",
   "Appairez votre passerelle Legrand ou VELUX dans Réglages › Modules, avec son code HomeKit.":
     "Empareje su pasarela Legrand o VELUX en Ajustes › Módulos, con su código HomeKit.",
-  "Aucun volet": "Ninguna persiana",
   "Fenêtre de toit": "Ventana de tejado",
   Fermé: "Cerrada",
   "Ouvert à {n} %": "Abierta al {n} %",
@@ -1256,8 +1250,6 @@ const es: Record<string, string> = {
   "Se ferme… {n} %": "Cerrándose… {n} %",
   "Se ferme…": "Cerrándose…",
   Stop: "Parar",
-  "Tout fermer": "Cerrar todo",
-  "Tout ouvrir": "Abrir todo",
   "Volet roulant": "Persiana enrollable",
   Volets: "Persianas",
   "Toutes les lumières ont déjà une pièce":
@@ -1975,12 +1967,8 @@ const es: Record<string, string> = {
     "Para las medias horas, active la recogida de la curva de carga en su espacio Enedis.",
   "Jeton Conso API": "Token de Conso API",
   "Numéro du compteur (PRM)": "Número del contador (PRM)",
-  "Ce que la passerelle Legrand ne donne qu'à son cloud : l'Ecometer, l'arrêt des volets en cours de route, les noms et les pièces. Les volets restent pilotés en local (HomeKit).":
-    "Lo que la pasarela Legrand solo da a su nube: el Ecometer, detener las persianas a medio camino, los nombres y las estancias. Las persianas se siguen manejando en local (HomeKit).",
   "Sur dev.netatmo.com, créez une application (« Create »).":
     "En dev.netatmo.com, cree una aplicación («Create»).",
-  "Dans son « Token generator », cochez read_magellan et write_magellan, puis « Generate Token ».":
-    "En su «Token generator», marque read_magellan y write_magellan y luego «Generate Token».",
   "Copiez ici l'ID client, le secret et le refresh token : Breezone renouvelle l'accès lui-même.":
     "Copie aquí el ID de cliente, el secreto y el refresh token: Breezone renueva el acceso él mismo.",
   "Secret client": "Secreto de cliente",
@@ -2767,7 +2755,6 @@ const es: Record<string, string> = {
   "Chaque ligne ouvre son automatisme ; l'ordre se change avec « Priorités » dans Automatismes.":
     "Cada línea abre su automatización; el orden se cambia con «Prioridades» en Automatizaciones.",
   "Lumières d'une pièce": "Luces de una estancia",
-  "Volets d'une pièce": "Persianas de una estancia",
   "Bouches de ventilation": "Bocas de ventilación",
   "Chiffres du solaire": "Cifras solares",
   "Zones de climatisation": "Zonas de climatización",
@@ -3410,6 +3397,74 @@ const es: Record<string, string> = {
     "estado, batería, potencia de aspiración, error, superficie y duración de la limpieza",
   "Aspirateurs Deebot de l'appli Ecovacs Home (T8 à T30, X1 à X8, N8 à N30, OZMO, Ultra…). Les tondeuses GOAT, les plus anciens Deebot et le nettoyage pièce par pièce viendront plus tard.":
     "Aspiradores Deebot de la app Ecovacs Home (T8 a T30, X1 a X8, N8 a N30, OZMO, Ultra…). Los cortacéspedes GOAT, los Deebot más antiguos y la limpieza por habitaciones llegarán más adelante.",
+  "Ouvertures":
+    "Aberturas",
+  "Ouvertures d'une pièce":
+    "Aberturas de una habitación",
+  "Store":
+    "Estor",
+  "Rideau":
+    "Cortina",
+  "Store banne":
+    "Toldo",
+  "Pergola":
+    "Pérgola",
+  "Portail":
+    "Portón",
+  "Porte de garage":
+    "Puerta de garaje",
+  "Ouvrir tous les stores":
+    "Abrir todos los estores",
+  "Fermer tous les stores":
+    "Cerrar todos los estores",
+  "Ouvrir tous les rideaux":
+    "Abrir todas las cortinas",
+  "Fermer tous les rideaux":
+    "Cerrar todas las cortinas",
+  "Ouvrir tous les stores bannes":
+    "Abrir todos los toldos",
+  "Fermer tous les stores bannes":
+    "Cerrar todos los toldos",
+  "Ouvrir toutes les fenêtres":
+    "Abrir todas las ventanas",
+  "Fermer toutes les fenêtres":
+    "Cerrar todas las ventanas",
+  "Ouvrir toutes les portes":
+    "Abrir todas las puertas",
+  "Fermer toutes les portes":
+    "Cerrar todas las puertas",
+  "Ouvrir tous les portails":
+    "Abrir todos los portones",
+  "Fermer tous les portails":
+    "Cerrar todos los portones",
+  "Ouvrir tous les volets":
+    "Abrir todas las persianas",
+  "Fermer tous les volets":
+    "Cerrar todas las persianas",
+  "Ouvrir…":
+    "Abrir…",
+  "Fermer…":
+    "Cerrar…",
+  "À part":
+    "Aparte",
+  "Hors des boutons « Ouvrir tous les… » et des groupes des automatismes : piloté seul, ou quand un automatisme le nomme":
+    "Fuera de los botones «Abrir todos los…» y de los grupos de las automatizaciones: se controla solo, o cuando una automatización lo nombra",
+  "Aucune ouverture":
+    "Ninguna abertura",
+  "{open} ouverte(s) sur {total}":
+    "{open} abierta(s) de {total}",
+  "{n} ouverture":
+    "{n} abertura",
+  "{n} ouvertures":
+    "{n} aberturas",
+  "{n} ouverte":
+    "{n} abierta",
+  "{n} ouvertes":
+    "{n} abiertas",
+  "Les thermostats et vannes, la station météo, le Home Coach, les caméras et la sonnette Netatmo, et ce que la passerelle Legrand ne donne qu'à son cloud : l'Ecometer, l'arrêt des volets en cours de route, les noms et les pièces. Les volets Legrand restent pilotés en local (HomeKit).":
+    "Los termostatos y válvulas, la estación meteorológica, el Home Coach, las cámaras y el timbre Netatmo, y lo que la pasarela Legrand solo da a su nube: el Ecometer, detener las persianas a medio camino, los nombres y las habitaciones. Las persianas Legrand siguen controladas en local (HomeKit).",
+  "Dans son « Token generator », cochez les droits de vos appareils, puis « Generate Token » : read_magellan et write_magellan (Legrand), read_thermostat et write_thermostat (thermostat, vannes), read_station et read_homecoach (station météo, Home Coach), read_camera, access_camera, read_presence, access_presence, read_doorbell et access_doorbell (caméras, sonnette).":
+    "En su «Token generator», marque los permisos de sus aparatos y luego «Generate Token»: read_magellan y write_magellan (Legrand), read_thermostat y write_thermostat (termostato, válvulas), read_station y read_homecoach (estación meteorológica, Home Coach), read_camera, access_camera, read_presence, access_presence, read_doorbell y access_doorbell (cámaras, timbre).",
 }
 
 export default es

@@ -107,6 +107,9 @@ pub struct DeviceInput {
     /// A switch on the home.
     #[serde(default)]
     pub favorite: Option<bool>,
+    /// Openings only: left out of « open all » and of the groups (null: as its kind says).
+    #[serde(default, deserialize_with = "present")]
+    pub apart: Option<Option<bool>>,
 }
 
 /// Names a device and puts it in a room: like renaming a zone, it needs the right to edit the zones
@@ -190,6 +193,13 @@ pub async fn update_device(State(state): State<AppState>, user: AuthUser, Path(i
             return Err(ApiError::bad_request("only a plug or a relay has a usage, a lock or a safety stop"));
         }
         db::set_plug_settings(&state.db, id, usage.as_deref(), keep_on, auto_off, favorite).await?;
+    }
+    if let Some(apart) = input.apart {
+        let cover = devices::get(&state, id).await?.is_some_and(|d| d.has_trait("cover.position@1"));
+        if !cover {
+            return Err(ApiError::bad_request("only an opening is left out of « open all »"));
+        }
+        db::set_apart(&state.db, id, apart).await?;
     }
     // One grid for the whole home: the one that was becomes what fills its gaps, Linky too.
     if role == Some("grid") {

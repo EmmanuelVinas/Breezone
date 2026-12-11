@@ -416,7 +416,7 @@
     <string name="house_title">Maison</string>
     <string name="house_climate">Confort thermique</string>
     <string name="house_lights">Lumières</string>
-    <string name="house_shutters">Volets</string>
+    <string name="house_shutters">Ouvertures</string>
     <string name="house_ventilation">Ventilation</string>
     <string name="room_none">Sans pièce</string>
     <string name="light_on">Allumée</string>
@@ -446,9 +446,31 @@
     <string name="shutter_kind_shutter">Volet roulant</string>
     <string name="shutter_kind_window">Fenêtre de toit</string>
     <string name="shutter_kind_door">Porte</string>
-    <string name="shutters_open_all">Tout ouvrir</string>
-    <string name="shutters_close_all">Tout fermer</string>
-    <string name="shutters_empty">Aucun volet : appairez votre passerelle Legrand ou VELUX dans Réglages › Modules, sur le web.</string>
+    <string name="shutter_kind_blind">Store</string>
+    <string name="shutter_kind_curtain">Rideau</string>
+    <string name="shutter_kind_awning">Store banne</string>
+    <string name="shutter_kind_pergola">Pergola</string>
+    <string name="shutter_kind_gate">Portail</string>
+    <string name="shutter_kind_garage">Porte de garage</string>
+    <string name="openings_open_shutter">Ouvrir tous les volets</string>
+    <string name="openings_close_shutter">Fermer tous les volets</string>
+    <string name="openings_open_blind">Ouvrir tous les stores</string>
+    <string name="openings_close_blind">Fermer tous les stores</string>
+    <string name="openings_open_curtain">Ouvrir tous les rideaux</string>
+    <string name="openings_close_curtain">Fermer tous les rideaux</string>
+    <string name="openings_open_awning">Ouvrir tous les stores bannes</string>
+    <string name="openings_close_awning">Fermer tous les stores bannes</string>
+    <string name="openings_open_window">Ouvrir toutes les fenêtres</string>
+    <string name="openings_close_window">Fermer toutes les fenêtres</string>
+    <string name="openings_open_door">Ouvrir toutes les portes</string>
+    <string name="openings_close_door">Fermer toutes les portes</string>
+    <string name="openings_open_gate">Ouvrir tous les portails</string>
+    <string name="openings_close_gate">Fermer tous les portails</string>
+    <string name="openings_open_menu">Ouvrir…</string>
+    <string name="openings_close_menu">Fermer…</string>
+    <string name="opening_apart">À part</string>
+    <string name="opening_apart_hint">Hors des boutons « Ouvrir tous les… » et des groupes des automatismes : piloté seul, ou quand un automatisme le nomme</string>
+    <string name="shutters_empty">Aucune ouverture : appairez votre passerelle Legrand ou VELUX dans Réglages › Modules, sur le web.</string>
     <string name="plugs_filter_all">Tout</string>
     <string name="plugs_filter_plugs">Prises</string>
     <string name="plugs_filter_buttons">Boutons</string>
@@ -551,9 +573,9 @@
         <item quantity="other">%1$d allumées sur %2$d</item>
     </plurals>
     <plurals name="shutters_open_of">
-        <item quantity="one">%1$d ouvert sur %2$d</item>
-        <item quantity="many">%1$d ouverts sur %2$d</item>
-        <item quantity="other">%1$d ouverts sur %2$d</item>
+        <item quantity="one">%1$d ouverte sur %2$d</item>
+        <item quantity="many">%1$d ouvertes sur %2$d</item>
+        <item quantity="other">%1$d ouvertes sur %2$d</item>
     </plurals>
     <plurals name="ventilation_valves">
         <item quantity="one">%1$d bouche</item>
@@ -1015,8 +1037,8 @@
     <string name="block_light_scenes_hint">Une scène d’un geste, et tout éteindre</string>
     <string name="block_light_room">Lumières d’une pièce</string>
     <string name="block_light_room_hint">Chaque lumière de la pièce, et toute la pièce</string>
-    <string name="block_shutter_room">Volets d’une pièce</string>
-    <string name="block_shutter_room_hint">Chaque volet de la pièce, avec ses boutons</string>
+    <string name="block_shutter_room">Ouvertures d’une pièce</string>
+    <string name="block_shutter_room_hint">Chaque ouverture de la pièce, avec ses boutons</string>
     <string name="block_ventilation_valves">Bouches de ventilation</string>
     <string name="block_ventilation_valves_hint">L’air de chaque pièce ventilée</string>
     <string name="block_climate_zones">Zones de climatisation</string>
@@ -1092,7 +1114,7 @@
 
     <!-- Widgets of the phone's home screen -->
     <string name="widget_all_lights">Toutes les lumières</string>
-    <string name="widget_all_shutters">Tous les volets</string>
+    <string name="widget_all_shutters">Toutes les ouvertures</string>
     <string name="widget_zone_setpoint">Consigne %1$s</string>
     <string name="widget_off">Éteint</string>
     <string name="widget_on">Allumé</string>
@@ -1137,7 +1159,7 @@
     <string name="widget_choice_solar_days">La production des 7 derniers jours</string>
     <string name="widget_choice_scene">La lancer d’un geste</string>
     <string name="widget_lights_of">Lumières · %1$s</string>
-    <string name="widget_shutters_of">Volets · %1$s</string>
+    <string name="widget_shutters_of">Ouvertures · %1$s</string>
     <string name="widget_price_of">Prix de l’électricité · %1$s</string>
     <string name="widget_price_title">Prix de l’électricité</string>
     <string name="widget_picker_title">Ajouter un widget</string>
@@ -1156,8 +1178,8 @@
         <item quantity="other">%1$d allumées sur %2$d</item>
     </plurals>
     <plurals name="widget_shutters_open">
-        <item quantity="one">%1$d ouvert sur %2$d</item>
-        <item quantity="many">%1$d ouverts sur %2$d</item>
-        <item quantity="other">%1$d ouverts sur %2$d</item>
+        <item quantity="one">%1$d ouverte sur %2$d</item>
+        <item quantity="many">%1$d ouvertes sur %2$d</item>
+        <item quantity="other">%1$d ouvertes sur %2$d</item>
     </plurals>
 </resources>

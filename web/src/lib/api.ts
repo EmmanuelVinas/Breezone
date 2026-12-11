@@ -939,6 +939,8 @@ export type DeviceInput = {
     | "fridge"
     | "other"
     | null
+  /** Openings: left out of « open all the shutters… » and of the groups (null: as its kind says). */
+  apart?: boolean | null
   /** Plugs: left on by « all off », the scenes and the automations. */
   keep_on?: boolean
   /** Plugs: minutes on before it is switched off (null: never). */

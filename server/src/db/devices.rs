@@ -68,6 +68,8 @@ pub struct Device {
     pub auto_off: Option<i64>,
     /// A switch on the home.
     pub favorite: bool,
+    /// An opening left out of the commands of them all (null: as its kind says).
+    pub apart: Option<bool>,
 }
 
 /// The home has one measure of the whole of it at the grid: the others become what fills its gaps.
@@ -83,6 +85,11 @@ pub async fn has_grid_measure(db: &Db) -> sqlx::Result<bool> {
 
 pub async fn set_device_role(db: &Db, id: i64, role: Option<&str>, device: Option<i64>, room: Option<i64>) -> sqlx::Result<()> {
     sqlx::query("UPDATE devices SET role = ?, measures_device_id = ?, measures_room_id = ? WHERE id = ?").bind(role).bind(device).bind(room).bind(id).execute(db).await?;
+    Ok(())
+}
+
+pub async fn set_apart(db: &Db, id: i64, apart: Option<bool>) -> sqlx::Result<()> {
+    sqlx::query("UPDATE devices SET apart = ? WHERE id = ?").bind(apart).bind(id).execute(db).await?;
     Ok(())
 }
 

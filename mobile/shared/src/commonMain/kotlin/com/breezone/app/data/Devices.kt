@@ -35,6 +35,8 @@ data class DeviceView(
     /** Plugs: minutes on before it is switched off. */
     val autoOff: Long? = null,
     val favorite: Boolean = false,
+    /** Openings: left out of the group commands (« open all the… », groups of the automations). */
+    val apart: Boolean = false,
 ) {
     fun has(traitId: String) = traitId in traits
 

@@ -2196,6 +2196,7 @@ mod tests {
             can_control: true,
             usage: None,
             keep_on: false,
+            apart: false,
             auto_off: None,
             favorite: false,
         };

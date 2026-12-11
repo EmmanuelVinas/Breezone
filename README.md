@@ -76,6 +76,7 @@ conditioning.
 | Zigbee, Thread and Z-Wave adapters | **SMLIGHT SLZB** (06, 07, MR, Ultima): temperature of each radio, its role, a Zigbee or Thread stack connected, Ethernet or Wi-Fi, firmware; restart, LEDs | Local API of the adapter, no account |
 | Speakers | **Denon HEOS** speakers, amplifiers and sound bars, Denon and Marantz receivers with HEOS: play and pause, volume, what plays, HEOS favourites, playing together | HEOS protocol on the local network, no account |
 | Lights | **Govee** Wi-Fi strips, bulbs and lamps with « LAN Control »: on, brightness, white, colour | Govee's local API (UDP), no account |
+| Heating, weather stations, cameras | **Netatmo**: thermostat and valves (by room: setpoint, off, back to the schedule, demand, battery), weather station and its outdoor, wind and rain modules, Home Coach, indoor and outdoor cameras and the doorbell (picture, motion and what was seen), door tags; the rooms of the Netatmo app | Netatmo's cloud, with one's own free app on dev.netatmo.com (client id, secret and refresh token) |
 | Weather stations | **Ecowitt** gateways and consoles (GW1100, GW2000, GW3000…): temperature, humidity, pressure, wind, rain, sun, UV, and their room, soil, air quality, leak and lightning sensors | Local API of the gateway, no account |
 | Plugs, lights, fans, purifiers, curtains | **Xiaomi** (Mi Home) Wi-Fi devices of the MIoT generation: plugs with their power, lights in white and colour, fans and air purifiers with their speed and modes, curtains, and their temperature, humidity, CO₂ and PM2.5 | Local miIO protocol, with the token the Xiaomi account gives once |
 | Plugs, curtains, sensors, lights, locks | **SwitchBot**: plugs with their power, Bots, curtains and roller shades, Meters (temperature, humidity, CO₂), contact, motion and leak sensors, bulbs and strips, locks | Official SwitchBot cloud API, with the token and secret key of the app |
@@ -99,7 +100,7 @@ Modbus SunSpec inverters, EZVIZ cameras, garden watering… A common device is m
 ## Features
 
 - **A page per kind of device**: climate (zones, setpoint, mode, fan speed, sleep, groups), lights
-  (brightness, white, colours, Hue scenes), shutters (open, close, position), plugs and remotes (what is plugged in, a timer,
+  (brightness, white, colours, Hue scenes), openings: shutters, blinds, curtains, awnings, gates and garage doors (open, close, position, a button per sort, gates kept out of « open all »), plugs and remotes (what is plugged in, a timer,
   a safety stop, plugs never switched off by scenes, favourites), energy (the home now,
   the day, use by use), solar (each panel), charging, ventilation.
 - **Rooms**: the same rooms for every module; those of the Hue and Renson apps can be taken as they

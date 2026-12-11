@@ -249,6 +249,8 @@ export type DeviceView = {
   auto_off: number | null
   /** A switch on the home. */
   favorite: boolean
+  /** Openings: left out of « open all » and of the groups of the automations and the timers (a gate or a garage door is unless told otherwise). */
+  apart: boolean
 }
 
 /** An Airzone installation, with its zones. */

@@ -1,22 +1,37 @@
-//! Netatmo's cloud (Legrand Home + Control, its Ecometer…), through the module's own account: one's
-//! app on dev.netatmo.com, its client id and secret, and a refresh token from its "Token generator"
-//! with the scopes `read_magellan` and `write_magellan`. Breezone renews the access itself
-//! (`host::access_token`) and keeps the new refresh token each time.
+//! Netatmo's cloud, through the module's own account: one's app on dev.netatmo.com, its client
+//! id and secret, and a refresh token from its "Token generator" with the scopes of the devices
+//! (`read_magellan` / `write_magellan` for Legrand, `read_thermostat` / `write_thermostat`,
+//! `read_station`, `read_homecoach`, `read_camera` / `access_camera`, `read_presence` /
+//! `access_presence`, `read_doorbell` / `access_doorbell`). Breezone renews the access itself
+//! (`host::access_token`) and keeps the new refresh token each time. A scope not ticked only
+//! leaves its devices out.
 //!
-//! A cloud module: what it reads also exists locally for most of it (the shutters through
+//! Legrand Home + Control: what it reads also exists locally for most of it (the shutters through
 //! HomeKit), so Breezone keeps one device per real one and uses this module for what the local
-//! one lacks (stopping a shutter midway) or does not have at all (the Ecometer).
+//! one lacks (stopping a shutter midway) or does not have at all (the Ecometer). Netatmo's own
+//! devices (thermostat and valves, weather station, Home Coach, cameras, door tags) have no local
+//! API: they come from here.
 //!
-//!   GET  /api/homesdata             → {body: {homes: [{id, name, rooms, modules: [{id, type, name, bridge}]}]}}
-//!   GET  /api/homestatus?home_id=…  → {body: {home: {modules: [{id, current_position, on, power…}]}}}
+//!   GET  /api/homesdata             → {body: {homes: [{id, name, rooms: [{id, name, module_ids}],
+//!                                       modules: [{id, type, name, bridge, room_id}], therm_setpoint_default_duration}]}}
+//!   GET  /api/homestatus?home_id=…  → {body: {home: {modules: [{id, current_position, on, power,
+//!                                       temperature, humidity, co2, noise, pressure, wind_strength,
+//!                                       sum_rain_24, battery_state, monitoring, vpn_url, status…}],
+//!                                       rooms: [{id, therm_measured_temperature, therm_setpoint_temperature,
+//!                                       therm_setpoint_mode, heating_power_request, reachable}]}}}
 //!   POST /api/setstate {home: {id, modules: [{id, bridge, target_position | on | brightness}]}}
-//!        target_position -1 stops a Legrand shutter where it is.
+//!        target_position -1 stops a Legrand shutter where it is; `rooms: [{id, therm_setpoint_mode…}]`
+//!        sets the heating of a room driven by an OpenTherm or Smarther thermostat.
+//!   POST /api/setroomthermpoint (home_id, room_id, mode=manual|home|off, temp, endtime): the
+//!        heating of a room with a Netatmo thermostat or valves.
+//!   GET  /api/getevents?home_id=…&size=… → {body: {home: {events: [{type, time, module_id, subevents}]}}}
+//!   GET  {vpn_url}/live/snapshot_720.jpg: what a camera sees now.
 //!   POST /api/getmeasure (device_id, module_id, scale=30min, type=sum_energy_elec…, date_begin, date_end)
 //!        → {body: [{beg_time, step_time, value: [[Wh…], …]}]}: what the lines of an Ecometer (NLE)
 //!        used, by half hour. Their status has no power: the power shown is the mean of the last
 //!        half hour told, a little late.
 
-use breezone_module_sdk::{host, json, module, Described, DeviceInfo, Driver, Error, Map, Result, Service, State, Value};
+use breezone_module_sdk::{host, json, module, Described, DeviceInfo, Driver, Error, HardwareRoom, Map, Picture, Result, Service, State, Value};
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -25,6 +40,37 @@ const NETATMO: &str = "https://api.netatmo.com";
 const LINES_EVERY: i64 = 600;
 /// What Legrand's Ecometer measures (its older API), all tariffs.
 const ECOMETER_TYPES: &str = "sum_energy_elec,sum_energy_elec$0,sum_energy_elec$1,sum_energy_elec$2";
+/// A camera shows a motion this long after Netatmo told it.
+const MOTION_FOR: i64 = 90;
+/// A manual setpoint lasts this long when the home does not say (minutes, Netatmo's default).
+const DEFAULT_DURATION_MIN: i64 = 180;
+/// The modules of a room's heating.
+const HEATING: &[&str] = &["NATherm1", "NRV", "OTM", "BNS"];
+
+/// One measure of a weather module, shown as a sensor of its own.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Reading {
+    Noise,
+    Wind,
+    Gust,
+    WindAngle,
+    RainHour,
+    RainDay,
+}
+
+impl Reading {
+    /// (end of the reference, field of the status, unit, end of the name).
+    fn parts(self) -> (&'static str, &'static str, &'static str, &'static str) {
+        match self {
+            Reading::Noise => ("noise", "noise", "dB", "bruit"),
+            Reading::Wind => ("wind", "wind_strength", "km/h", "vent"),
+            Reading::Gust => ("gust", "gust_strength", "km/h", "rafales"),
+            Reading::WindAngle => ("wind_angle", "wind_angle", "°", "direction du vent"),
+            Reading::RainHour => ("rain_1h", "sum_rain_1", "mm", "pluie sur une heure"),
+            Reading::RainDay => ("rain_24h", "sum_rain_24", "mm", "pluie sur 24 h"),
+        }
+    }
+}
 
 /// What a module of Netatmo is, for Breezone.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -36,24 +82,52 @@ enum Kind {
     Relay,
     /// Measures only (the lines of an Ecometer, a meter).
     Power,
+    /// The heating of a room: its thermostat or valves.
+    Climate {
+        /// Set by `setroomthermpoint` (Netatmo's thermostat and valves), else by `setstate`.
+        thermpoint: bool,
+    },
+    /// A weather station's module or a Home Coach: temperature, humidity, CO₂, pressure.
+    Weather,
+    Reading(Reading),
+    Camera {
+        doorbell: bool,
+    },
+    /// A door tag of the indoor camera.
+    DoorTag,
 }
 
 /// The kind of a module from its type; `None`: nothing to show (a gateway, a remote…) unless its
-/// status measures a power.
+/// status measures a power. The heating is shown by room, not by module.
 fn kind_of(module_type: &str) -> Option<Kind> {
     match module_type {
-        "NLV" | "NLLV" | "NLIV" | "NBR" | "NBO" | "NBS" => Some(Kind::Cover),
+        "NLV" | "NLLV" | "NLIV" | "NBR" | "NBO" | "NBS" | "Z3V" | "NLJ" => Some(Kind::Cover),
         "NLF" | "NLFN" | "NLFE" => Some(Kind::Light { dimmable: true }),
         "NLL" | "NLIS" | "NLPT" => Some(Kind::Light { dimmable: false }),
         "NLP" | "NLPM" | "NLPO" | "NLPD" | "NLC" | "NLM" | "NLAO" => Some(Kind::Relay),
         "NLE" | "NLPC" => Some(Kind::Power),
+        "NAMain" | "NAModule1" | "NAModule4" | "NHC" => Some(Kind::Weather),
+        "NACamera" | "NPC" | "NOC" | "NOC2" => Some(Kind::Camera { doorbell: false }),
+        "NDB" => Some(Kind::Camera { doorbell: true }),
+        "NACamDoorTag" => Some(Kind::DoorTag),
         _ => None,
+    }
+}
+
+/// The measures a weather module also gives, each as a sensor of its own.
+fn readings_of(module_type: &str) -> &'static [Reading] {
+    match module_type {
+        "NAMain" | "NHC" => &[Reading::Noise],
+        "NAModule2" => &[Reading::Wind, Reading::Gust, Reading::WindAngle],
+        "NAModule3" => &[Reading::RainHour, Reading::RainDay],
+        _ => &[],
     }
 }
 
 #[derive(Debug, Clone)]
 struct Module {
     home: String,
+    /// The module's id, or the room's for the heating.
     id: String,
     name: String,
     bridge: Option<String>,
@@ -62,11 +136,23 @@ struct Module {
     measures: bool,
     /// A line of an Ecometer: its power comes from its measures by half hour.
     ecometer: bool,
+    /// The heating of a room: the modules that drive it (their battery, the boiler).
+    members: Vec<String>,
+    /// The room it is in, for Netatmo.
+    room: Option<String>,
 }
 
 impl Module {
+    fn new(home: &str, id: &str, name: &str, kind: Kind) -> Self {
+        Module { home: home.into(), id: id.into(), name: name.into(), bridge: None, kind, measures: false, ecometer: false, members: vec![], room: None }
+    }
+
     fn reference(&self) -> String {
-        format!("{}/{}", self.home, self.id)
+        match self.kind {
+            Kind::Climate { .. } => format!("{}/room:{}", self.home, self.id),
+            Kind::Reading(r) => format!("{}/{}/{}", self.home, self.id, r.parts().0),
+            _ => format!("{}/{}", self.home, self.id),
+        }
     }
 
     fn info(&self) -> DeviceInfo {
@@ -75,11 +161,33 @@ impl Module {
             Kind::Light { .. } => ("light", vec!["light@1"]),
             Kind::Relay => ("switch.relay", vec!["switch.relay@1"]),
             Kind::Power => ("energy.power", vec![]),
+            Kind::Climate { .. } => ("thermostat", vec!["climate.zone@1"]),
+            Kind::Weather => ("sensor", vec!["environment.sensor@1"]),
+            Kind::Reading(_) => ("sensor", vec!["generic.sensor@1"]),
+            Kind::Camera { doorbell: true } => ("doorbell", vec!["camera@1"]),
+            Kind::Camera { doorbell: false } => ("camera", vec!["camera@1"]),
+            Kind::DoorTag => ("contact", vec!["sensor.contact@1"]),
         };
         if self.measures || self.kind == Kind::Power {
             traits.push("energy.power@1");
         }
-        DeviceInfo { reference: self.reference(), kind: kind.into(), traits: traits.into_iter().map(str::to_string).collect(), name: self.name.clone() }
+        let name = match self.kind {
+            Kind::Reading(r) => format!("{} · {}", self.name, r.parts().3),
+            _ => self.name.clone(),
+        };
+        DeviceInfo { reference: self.reference(), kind: kind.into(), traits: traits.into_iter().map(str::to_string).collect(), name }
+    }
+}
+
+/// The battery in %, from what Netatmo tells of it.
+fn battery(s: &Value) -> Option<i64> {
+    match s["battery_state"].as_str()? {
+        "max" | "full" => Some(100),
+        "high" => Some(75),
+        "medium" => Some(50),
+        "low" => Some(25),
+        "very_low" => Some(10),
+        _ => None,
     }
 }
 
@@ -103,8 +211,9 @@ fn last_power(body: &Value, now: i64) -> Option<f64> {
     last.map(|(_, w)| w)
 }
 
-/// The state of a module as its trait says it, from its status.
-fn state_of(m: &Module, s: &Value) -> State {
+/// The state of a module as its trait says it, from its status. `None`: none to show (a door
+/// tag that does not know).
+fn state_of(m: &Module, s: &Value) -> Option<State> {
     let mut out = Map::new();
     let num = |k: &str| s[k].as_f64();
     match m.kind {
@@ -136,12 +245,118 @@ fn state_of(m: &Module, s: &Value) -> State {
         Kind::Relay => {
             out.insert("on".into(), json!(s["on"].as_bool().unwrap_or(false)));
         }
-        Kind::Power => {}
+        Kind::Power | Kind::Climate { .. } => {}
+        Kind::Weather => {
+            for (field, key) in [("temperature", "temperature"), ("humidity", "humidity"), ("pressure", "pressure"), ("co2", "co2")] {
+                if let Some(v) = num(key) {
+                    out.insert(field.into(), json!(v));
+                }
+            }
+            if let Some(b) = battery(s) {
+                out.insert("battery".into(), json!(b));
+            }
+        }
+        Kind::Reading(r) => {
+            let (_, key, unit, _) = r.parts();
+            out.insert("value".into(), json!(num(key)?));
+            out.insert("unit".into(), json!(unit));
+        }
+        Kind::Camera { .. } => {
+            // A camera whose monitoring is off films nothing: it shows as offline.
+            let online = s["vpn_url"].as_str().is_some_and(|u| !u.is_empty()) && s["monitoring"].as_str() != Some("off");
+            out.insert("online".into(), json!(online));
+            out.insert("motion".into(), json!(false));
+            out.insert("live".into(), json!(false));
+        }
+        Kind::DoorTag => {
+            let open = match s["status"].as_str() {
+                Some("open") => true,
+                Some("closed") => false,
+                _ => return None,
+            };
+            out.insert("open".into(), json!(open));
+            if let Some(b) = battery(s) {
+                out.insert("battery".into(), json!(b));
+            }
+        }
     }
     if let Some(p) = num("power") {
         out.insert("power".into(), json!(p));
     }
+    Some(out)
+}
+
+/// The heating of a room, from its status and those of its modules. `None`: the room is not
+/// reached.
+fn room_state(room: &Value, members: &[&Value]) -> Option<State> {
+    if room["reachable"].as_bool() == Some(false) {
+        return None;
+    }
+    let mut out = Map::new();
+    let mode = room["therm_setpoint_mode"].as_str().unwrap_or("schedule");
+    let on = mode != "off";
+    out.insert("on".into(), json!(on));
+    out.insert("mode".into(), json!(if on { "heating" } else { "stop" }));
+    if let Some(t) = room["therm_measured_temperature"].as_f64() {
+        out.insert("room_temp".into(), json!(t));
+    }
+    if let Some(t) = room["therm_setpoint_temperature"].as_f64() {
+        out.insert("setpoint".into(), json!(t));
+    }
+    let demand = room["heating_power_request"].as_f64().is_some_and(|p| p > 0.0) || members.iter().any(|m| m["boiler_status"].as_bool() == Some(true));
+    out.insert("demand".into(), json!(demand));
+    if let Some(b) = members.iter().filter_map(|m| battery(m)).min() {
+        out.insert("battery".into(), json!(b));
+    }
+    Some(out)
+}
+
+/// What an event of a camera says, in a few words; `None`: not something seen (a connection, a
+/// restart…).
+fn event_label(e: &Value) -> Option<&'static str> {
+    let kind = match e["type"].as_str()? {
+        // An outdoor camera tells what it saw in its sub-events.
+        "outdoor" => e["subevents"].as_array().and_then(|s| s.first()).and_then(|s| s["type"].as_str()).unwrap_or("movement"),
+        t => t,
+    };
+    Some(match kind {
+        "movement" => "Mouvement",
+        "person" | "human" => "Personne",
+        "animal" => "Animal",
+        "vehicle" => "Véhicule",
+        "incoming_call" => "Sonnette",
+        "accepted_call" => "Appel décroché",
+        "missed_call" => "Appel manqué",
+        _ => return None,
+    })
+}
+
+/// The last event seen by each camera: (label, time, motion).
+fn last_events(events: &Value) -> HashMap<String, (&'static str, i64, bool)> {
+    let mut out: HashMap<String, (&'static str, i64, bool)> = HashMap::new();
+    for e in events.as_array().into_iter().flatten() {
+        let (Some(id), Some(at), Some(label)) = (e["module_id"].as_str(), e["time"].as_i64(), event_label(e)) else { continue };
+        let motion = !e["type"].as_str().is_some_and(|t| t.ends_with("_call"));
+        if out.get(id).is_none_or(|(_, t, _)| at > *t) {
+            out.insert(id.to_string(), (label, at, motion));
+        }
+    }
     out
+}
+
+/// What the diagnostic may show: the shape of the homes, without who lives there, where, nor the
+/// cameras' addresses.
+fn scrub(v: &Value) -> Value {
+    match v {
+        Value::Object(o) => Value::Object(
+            o.iter()
+                .filter(|(k, _)| !matches!(k.as_str(), "persons" | "coordinates" | "vpn_url" | "local_url" | "place" | "name" | "station_name" | "home_name"))
+                .map(|(k, v)| (k.clone(), scrub(v)))
+                .collect(),
+        ),
+        Value::Array(a) => Value::Array(a.iter().map(scrub).collect()),
+        other => other.clone(),
+    }
 }
 
 fn unreachable(e: impl std::fmt::Display) -> Error {
@@ -168,16 +383,73 @@ fn get(path: &str) -> Result<Value> {
     call("GET", path, None, None)
 }
 
+fn form(path: &str, fields: &[(&str, String)]) -> Result<Value> {
+    let body = fields.iter().map(|(k, v)| format!("{k}={}", v.replace('%', "%25").replace(':', "%3A").replace('&', "%26"))).collect::<Vec<_>>().join("&");
+    call("POST", path, Some("application/x-www-form-urlencoded"), Some(body.as_bytes()))
+}
+
+/// The modules of a home, and how long a manual setpoint lasts there (minutes).
+fn modules_of(home: &Value, status: &[Value]) -> Vec<Module> {
+    let Some(home_id) = home["id"].as_str() else { return vec![] };
+    let measures = |id: &str| status.iter().any(|m| m["id"].as_str() == Some(id) && m["power"].is_number());
+    let modules: Vec<&Value> = home["modules"].as_array().into_iter().flatten().collect();
+    let type_of = |id: &str| modules.iter().find(|m| m["id"].as_str() == Some(id)).and_then(|m| m["type"].as_str()).unwrap_or_default();
+    let room_of = |id: &str| {
+        home["rooms"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|r| r["module_ids"].as_array().is_some_and(|ids| ids.iter().any(|x| x.as_str() == Some(id))))
+            .and_then(|r| r["id"].as_str())
+    };
+    let mut out = vec![];
+    for m in &modules {
+        let (Some(id), Some(t)) = (m["id"].as_str(), m["type"].as_str()) else { continue };
+        let name = m["name"].as_str().unwrap_or(id);
+        let room = m["room_id"].as_str().or_else(|| room_of(id)).map(str::to_string);
+        // A module of a type not known here still counts when it measures a power.
+        if let Some(kind) = kind_of(t).or_else(|| measures(id).then_some(Kind::Power)) {
+            out.push(Module {
+                bridge: m["bridge"].as_str().map(str::to_string),
+                measures: measures(id),
+                ecometer: t == "NLE" && !measures(id),
+                room: room.clone(),
+                ..Module::new(home_id, id, name, kind)
+            });
+        }
+        for r in readings_of(t) {
+            out.push(Module { room: room.clone(), ..Module::new(home_id, id, name, Kind::Reading(*r)) });
+        }
+    }
+    // An OpenTherm or Smarther thermostat in the home: its rooms are set through `setstate`.
+    let other_thermostat = modules.iter().any(|m| matches!(m["type"].as_str(), Some("OTM" | "BNS")));
+    for room in home["rooms"].as_array().into_iter().flatten() {
+        let Some(room_id) = room["id"].as_str() else { continue };
+        let members: Vec<String> =
+            room["module_ids"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|id| HEATING.contains(&type_of(id))).map(str::to_string).collect();
+        if members.is_empty() {
+            continue;
+        }
+        let thermpoint = members.iter().any(|id| type_of(id) == "NATherm1") || (members.iter().any(|id| type_of(id) == "NRV") && !other_thermostat);
+        out.push(Module { members, room: Some(room_id.to_string()), ..Module::new(home_id, room_id, room["name"].as_str().unwrap_or(room_id), Kind::Climate { thermpoint }) });
+    }
+    out
+}
+
 pub struct Netatmo {
     /// The modules of every home, read again at each `describe`.
     modules: RefCell<Vec<Module>>,
+    /// How long a manual setpoint lasts in each home (minutes).
+    durations: RefCell<HashMap<String, i64>>,
     /// The power of the lines of the Ecometer, and when they were read.
     lines: RefCell<(Option<i64>, HashMap<String, f64>)>,
+    /// Where each camera answers (its `vpn_url`), from the last status.
+    cameras: RefCell<HashMap<String, String>>,
 }
 
 impl Netatmo {
-    fn status(&self, home: &str) -> Result<Vec<Value>> {
-        Ok(get(&format!("/api/homestatus?home_id={home}"))?["body"]["home"]["modules"].as_array().cloned().unwrap_or_default())
+    fn status(&self, home: &str) -> Result<Value> {
+        Ok(get(&format!("/api/homestatus?home_id={home}"))?["body"]["home"].clone())
     }
 
     fn modules(&self) -> Result<Vec<Module>> {
@@ -193,22 +465,9 @@ impl Netatmo {
         let mut out = vec![];
         for home in data["body"]["homes"].as_array().into_iter().flatten() {
             let Some(home_id) = home["id"].as_str() else { continue };
-            let status = self.status(home_id).unwrap_or_default();
-            let measures = |id: &str| status.iter().any(|m| m["id"].as_str() == Some(id) && m["power"].is_number());
-            for m in home["modules"].as_array().into_iter().flatten() {
-                let (Some(id), Some(t)) = (m["id"].as_str(), m["type"].as_str()) else { continue };
-                // A module of a type not known here still counts when it measures a power.
-                let Some(kind) = kind_of(t).or_else(|| measures(id).then_some(Kind::Power)) else { continue };
-                out.push(Module {
-                    home: home_id.to_string(),
-                    id: id.to_string(),
-                    name: m["name"].as_str().unwrap_or(id).to_string(),
-                    bridge: m["bridge"].as_str().map(str::to_string),
-                    kind,
-                    measures: measures(id),
-                    ecometer: t == "NLE" && !measures(id),
-                });
-            }
+            let status = self.status(home_id).ok().and_then(|h| h["modules"].as_array().cloned()).unwrap_or_default();
+            out.extend(modules_of(home, &status));
+            self.durations.borrow_mut().insert(home_id.to_string(), home["therm_setpoint_default_duration"].as_i64().unwrap_or(DEFAULT_DURATION_MIN));
         }
         *self.modules.borrow_mut() = out.clone();
         Ok(out)
@@ -241,11 +500,42 @@ impl Netatmo {
         *self.lines.borrow_mut() = (Some(now), out.clone());
         out
     }
+
+    /// Sets the heating of a room: a setpoint, off, or back to its schedule.
+    fn set_room(&self, m: &Module, params: &State) -> Result<()> {
+        let Kind::Climate { thermpoint } = m.kind else { return Err(Error::Unsupported("not a room".into())) };
+        let setpoint = params.get("setpoint").and_then(Value::as_f64);
+        let off = params.get("on").and_then(Value::as_bool) == Some(false) || params.get("mode").and_then(Value::as_str) == Some("stop");
+        let back = params.get("on").and_then(Value::as_bool) == Some(true) || params.get("mode").and_then(Value::as_str) == Some("heating");
+        let (mode, temp) = match (off, setpoint) {
+            (true, _) => ("off", None),
+            (false, Some(t)) => ("manual", Some(t.clamp(7.0, 30.0))),
+            (false, None) if back => ("home", None),
+            _ => return Err(Error::Invalid("nothing to set".into())),
+        };
+        let minutes = self.durations.borrow().get(&m.home).copied().unwrap_or(DEFAULT_DURATION_MIN);
+        let end = host::now() + minutes * 60;
+        if thermpoint {
+            let mut fields = vec![("home_id", m.home.clone()), ("room_id", m.id.clone()), ("mode", mode.to_string())];
+            if let Some(t) = temp {
+                fields.push(("temp", t.to_string()));
+                fields.push(("endtime", end.to_string()));
+            }
+            return form("/api/setroomthermpoint", &fields).map(|_| ());
+        }
+        let mut room = json!({"id": m.id, "therm_setpoint_mode": mode});
+        if let Some(t) = temp {
+            room["therm_setpoint_temperature"] = json!(t);
+            room["therm_setpoint_end_time"] = json!(end);
+        }
+        let body = json!({ "home": { "id": m.home, "rooms": [room] } });
+        call("POST", "/api/setstate", Some("application/json"), Some(body.to_string().as_bytes())).map(|_| ())
+    }
 }
 
 impl Driver for Netatmo {
     fn open(_config: Value, _secret: Option<Value>) -> Result<Self> {
-        Ok(Self { modules: RefCell::new(vec![]), lines: RefCell::new((None, HashMap::new())) })
+        Ok(Self { modules: RefCell::default(), durations: RefCell::default(), lines: RefCell::new((None, HashMap::new())), cameras: RefCell::default() })
     }
 
     fn describe(&self) -> Result<Described> {
@@ -258,17 +548,55 @@ impl Driver for Netatmo {
         let mut homes: Vec<&str> = modules.iter().map(|m| m.home.as_str()).collect();
         homes.dedup();
         let lines = self.lines(&modules);
+        let now = host::now();
         let mut out = vec![];
         for home in homes {
-            for s in self.status(home)? {
-                let Some(m) = modules.iter().find(|m| m.home == home && s["id"].as_str() == Some(m.id.as_str())) else { continue };
+            let status = self.status(home)?;
+            let list: Vec<Value> = status["modules"].as_array().cloned().unwrap_or_default();
+            let of = |id: &str| list.iter().find(|s| s["id"].as_str() == Some(id));
+            let has_cameras = modules.iter().any(|m| m.home == home && matches!(m.kind, Kind::Camera { .. }));
+            let events = if has_cameras {
+                match get(&format!("/api/getevents?home_id={home}&size=30")) {
+                    Ok(e) => last_events(&e["body"]["home"]["events"]),
+                    Err(e) => {
+                        host::log("debug", &format!("getevents: {e:?}"));
+                        HashMap::new()
+                    }
+                }
+            } else {
+                HashMap::new()
+            };
+            for m in modules.iter().filter(|m| m.home == home) {
+                if let Kind::Climate { .. } = m.kind {
+                    let room = status["rooms"].as_array().into_iter().flatten().find(|r| r["id"].as_str() == Some(m.id.as_str()));
+                    let members: Vec<&Value> = m.members.iter().filter_map(|id| of(id)).collect();
+                    if let Some(state) = room.and_then(|r| room_state(r, &members)) {
+                        out.push((m.reference(), state));
+                    }
+                    continue;
+                }
+                let Some(s) = of(&m.id) else { continue };
                 // A module the gateway does not reach is left without a state: unavailable.
                 if s["reachable"].as_bool() == Some(false) {
                     continue;
                 }
-                let mut state = state_of(m, &s);
+                let Some(mut state) = state_of(m, s) else { continue };
                 if let (false, Some(w)) = (state.contains_key("power"), lines.get(&m.reference())) {
                     state.insert("power".into(), json!(w.round()));
+                }
+                if let Kind::Camera { .. } = m.kind {
+                    match s["vpn_url"].as_str() {
+                        Some(url) => self.cameras.borrow_mut().insert(m.reference(), url.to_string()),
+                        None => self.cameras.borrow_mut().remove(&m.reference()),
+                    };
+                    if state["online"] == true {
+                        state.insert("image_at".into(), json!(now));
+                    }
+                    if let Some((label, at, motion)) = events.get(&m.id) {
+                        state.insert("last_event".into(), json!(label));
+                        state.insert("last_event_at".into(), json!(at));
+                        state.insert("motion".into(), json!(*motion && now - at < MOTION_FOR));
+                    }
                 }
                 out.push((m.reference(), state));
             }
@@ -285,6 +613,7 @@ impl Driver for Netatmo {
             change.insert("bridge".into(), json!(b));
         }
         match (trait_name, action) {
+            ("climate.zone", "set") => return self.set_room(m, params),
             ("cover.position", "set") => {
                 let p = params.get("position").and_then(Value::as_i64).ok_or_else(|| Error::Invalid("`position` is required".into()))?;
                 change.insert("target_position".into(), json!(p.clamp(0, 100)));
@@ -307,15 +636,42 @@ impl Driver for Netatmo {
         call("POST", "/api/setstate", Some("application/json"), Some(body.to_string().as_bytes())).map(|_| ())
     }
 
+    fn picture(&self, reference: &str) -> Result<Picture> {
+        let url = self.cameras.borrow().get(reference).cloned().ok_or_else(|| Error::Unsupported("the camera is not reached".into()))?;
+        let a = host::request("GET", &format!("{}/live/snapshot_720.jpg", url.trim_end_matches('/')), &[], None, 20_000)?;
+        if !(200..300).contains(&a.status) {
+            return Err(unreachable(format!("picture: HTTP {}", a.status)));
+        }
+        Ok(Picture { media_type: "image/jpeg".into(), data: a.body })
+    }
+
+    /// The rooms of the Netatmo app, with the devices in each.
+    fn rooms(&self) -> Result<Vec<HardwareRoom>> {
+        let data = get("/api/homesdata")?;
+        let modules = self.modules()?;
+        let mut out = vec![];
+        for home in data["body"]["homes"].as_array().into_iter().flatten() {
+            let Some(home_id) = home["id"].as_str() else { continue };
+            for room in home["rooms"].as_array().into_iter().flatten() {
+                let Some(room_id) = room["id"].as_str() else { continue };
+                let references: Vec<String> = modules.iter().filter(|m| m.home == home_id && m.room.as_deref() == Some(room_id)).map(Module::reference).collect();
+                if !references.is_empty() {
+                    out.push(HardwareRoom { name: room["name"].as_str().unwrap_or(room_id).to_string(), references });
+                }
+            }
+        }
+        Ok(out)
+    }
+
     fn diagnostic(&self) -> Result<Value> {
         let data = get("/api/homesdata")?;
         let mut status = Map::new();
         for home in data["body"]["homes"].as_array().into_iter().flatten() {
             if let Some(id) = home["id"].as_str() {
-                status.insert(id.into(), Value::Array(self.status(id).unwrap_or_default()));
+                status.insert(id.into(), scrub(&self.status(id).unwrap_or_default()));
             }
         }
-        Ok(json!({ "homes": data["body"]["homes"], "status": status }))
+        Ok(json!({ "homes": scrub(&data["body"]["homes"]), "status": status }))
     }
 }
 
@@ -350,71 +706,4 @@ impl Service for Account {
 module!(driver: Netatmo, service: Account);
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use breezone_module_sdk::testing;
-
-    const MANIFEST: &str = include_str!("../manifest.json");
-
-    fn module(kind: Kind, measures: bool) -> Module {
-        Module { home: "h".into(), id: "m".into(), name: "Volet salon".into(), bridge: Some("g".into()), kind, measures, ecometer: false }
-    }
-
-    #[test]
-    fn the_power_of_a_line_of_the_ecometer_is_its_last_whole_half_hour() {
-        let body = json!([{"beg_time": 900, "step_time": 1800, "value": [[100, null, null, null], [null, null, 200, 50], [null, null, 10, null]]}]);
-        assert_eq!(last_power(&body, 5000), Some(500.0), "250 Wh in half an hour: 500 W; the third is not over");
-        assert_eq!(last_power(&body, 5400), Some(20.0));
-        assert_eq!(last_power(&json!([]), 5000), None);
-    }
-
-    #[test]
-    fn a_shutter_moving_and_a_line_of_the_ecometer() {
-        let s = state_of(&module(Kind::Cover, false), &json!({"current_position": 20, "target_position": 100}));
-        assert_eq!((s["position"].clone(), s["moving"].clone(), s["stoppable"].clone()), (json!(20), json!("opening"), json!(true)));
-        let s = state_of(&module(Kind::Cover, false), &json!({"current_position": 40, "target_position": -1}));
-        assert_eq!(s["moving"], "stopped", "-1: stopped where it is");
-        let line = module(Kind::Power, true);
-        assert_eq!(line.info().traits, ["energy.power@1"]);
-        assert_eq!(kind_of("NLG"), None, "the gateway itself is not a device");
-    }
-
-    #[test]
-    fn a_home_is_read_and_a_shutter_stopped() {
-        testing::reset();
-        testing::access_token("t");
-        testing::answer_json(
-            "GET",
-            "/api/homesdata",
-            &json!({"body": {"homes": [{"id": "h1", "name": "Maison", "modules": [
-                {"id": "g", "type": "NLG", "name": "Passerelle"},
-                {"id": "v1", "type": "NLV", "name": "Volet salon", "bridge": "g"},
-                {"id": "e1", "type": "NLE", "name": "Ecocompteur", "bridge": "g"}
-            ]}]}}),
-        );
-        testing::answer_json(
-            "GET",
-            "/api/homestatus",
-            &json!({"body": {"home": {"modules": [{"id": "v1", "current_position": 40, "target_position": -1, "reachable": true}, {"id": "e1", "reachable": true}]}}}),
-        );
-        let now = breezone_module_sdk::host::now();
-        let beg = now - 3 * 1800;
-        testing::answer_json("POST", "/api/getmeasure", &json!({"body": [{"beg_time": beg, "step_time": 1800, "value": [[400, null, null, null]]}]}));
-        testing::answer_json("POST", "/api/setstate", &json!({"status": "ok"}));
-        let n: Netatmo = testing::open(json!({}), None);
-        let d = n.describe().unwrap();
-        assert_eq!(d.devices.iter().map(|x| x.reference.as_str()).collect::<Vec<_>>(), ["h1/v1", "h1/e1"]);
-        let state = testing::check(&n, MANIFEST);
-        assert_eq!((state["h1/v1"]["position"].clone(), state["h1/e1"]["power"].clone()), (json!(40), json!(800.0)));
-        n.act("h1/v1", "cover.position", "stop", &Map::new()).unwrap();
-        assert!(testing::requests().iter().any(|r| r == "POST https://api.netatmo.com/api/setstate"));
-        assert!(Account::check().is_ok());
-    }
-
-    #[test]
-    fn without_an_account_nothing_is_reached() {
-        testing::reset();
-        let n: Netatmo = testing::open(json!({}), None);
-        assert!(matches!(n.describe(), Err(Error::Unreachable(_))));
-    }
-}
+mod tests;

@@ -7,8 +7,10 @@ import type { DeviceView, Room } from "@/lib/api"
 import { api, currentUser } from "@/lib/api"
 import type { CoverState } from "@/lib/covers"
 import {
+  coverGroups,
   coverKind,
   coverText,
+  familyWords,
   coverView,
   isCover,
   isMoving,
@@ -29,6 +31,13 @@ import { RoomTitle } from "@/components/room-title"
 import { RoomSelect } from "@/components/room-select"
 import { Button } from "@/components/ui/button"
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Switch } from "@/components/ui/switch"
+import {
   Card,
   CardContent,
   CardDescription,
@@ -43,6 +52,74 @@ type Command = {
   device: DeviceView
   action: "set" | "stop"
   position?: number
+}
+
+/** Opens or closes all the openings of a sort at once: one pair of buttons when there is one
+ * sort, a menu of the sorts otherwise. Those set apart are not in any. */
+function GroupButtons({
+  list,
+  variant,
+}: {
+  list: DeviceView[]
+  variant: "ghost" | "outline"
+}) {
+  const command = useCommand()
+  const groups = coverGroups(list.filter((d) => d.available && d.can_control))
+  if (groups.length === 0) return null
+  const every = (devices: DeviceView[], position: number) =>
+    command.mutate(
+      devices.map((device) => ({ device, action: "set" as const, position }))
+    )
+  if (groups.length === 1) {
+    const [{ family, devices }] = groups
+    const words = familyWords(family)
+    return (
+      <div className="flex flex-wrap gap-1">
+        <Button
+          variant={variant}
+          size="sm"
+          disabled={command.isPending}
+          onClick={() => every(devices, 100)}
+        >
+          <ChevronUp /> {words.open}
+        </Button>
+        <Button
+          variant={variant}
+          size="sm"
+          disabled={command.isPending}
+          onClick={() => every(devices, 0)}
+        >
+          <ChevronDown /> {words.close}
+        </Button>
+      </div>
+    )
+  }
+  const menu = (position: number) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant={variant} size="sm" disabled={command.isPending}>
+          {position ? <ChevronUp /> : <ChevronDown />}
+          {position ? t("Ouvrir…") : t("Fermer…")}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {groups.map(({ family, devices }) => (
+          <DropdownMenuItem
+            key={family}
+            onSelect={() => every(devices, position)}
+          >
+            {position ? familyWords(family).open : familyWords(family).close}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  return (
+    <div className="flex flex-wrap gap-1">
+      {menu(100)}
+      {menu(0)}
+    </div>
+  )
 }
 
 function useCommand() {
@@ -300,53 +377,60 @@ function Detail({
             <RoomSelect deviceId={device.id} roomId={device.room_id} />
           </div>
         )}
+        {admin && <ApartSwitch device={device} />}
       </CardContent>
     </Card>
   )
 }
 
-/** The shutters of a room (`null`: without a room): all open or closed, and each one. */
+/** Leaves an opening out of the buttons that open or close them all, and of the groups of the
+ * automations and the timers: a gate or a garage door is, unless told otherwise. */
+function ApartSwitch({ device }: { device: DeviceView }) {
+  const qc = useQueryClient()
+  const save = useMutation({
+    mutationFn: (apart: boolean) => api.updateDevice(device.id, { apart }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["devices"] }),
+    onError: (e) => toast.error(errorText(e)),
+  })
+  return (
+    <label className="flex items-start justify-between gap-3">
+      <span className="grid gap-0.5">
+        <span className="text-sm font-medium">{t("À part")}</span>
+        <span className="text-xs text-muted-foreground">
+          {t(
+            "Hors des boutons « Ouvrir tous les… » et des groupes des automatismes : piloté seul, ou quand un automatisme le nomme"
+          )}
+        </span>
+      </span>
+      <Switch
+        checked={device.apart}
+        disabled={save.isPending}
+        onCheckedChange={(v) => save.mutate(v)}
+        aria-label={t("À part")}
+      />
+    </label>
+  )
+}
+
+/** The openings of a room (`null`: without a room): those of a sort opened or closed together,
+ * and each one. */
 export function ShutterRoomBlock({ room }: { room: number | null }) {
   const { devices, rooms } = useOverview()
   const { selected, select } = useSelection()
-  const command = useCommand()
   const covers = devices.filter(isCover).filter((d) => d.room_id === room)
   if (covers.length === 0) return null
   const opened = covers.filter(isOpen)
-  const every = (position: number) =>
-    command.mutate(
-      covers
-        .filter((d) => d.available && d.can_control)
-        .map((d) => ({ device: d, action: "set" as const, position }))
-    )
   return (
     <section className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
           <RoomTitle room={rooms.find((r) => r.id === room) ?? null} />
           <span className="text-sm text-muted-foreground">
-            {tn(covers.length, "{n} volet", "{n} volets")} ·{" "}
-            {tn(opened.length, "{n} ouvert", "{n} ouverts")}
+            {tn(covers.length, "{n} ouverture", "{n} ouvertures")} ·{" "}
+            {tn(opened.length, "{n} ouverte", "{n} ouvertes")}
           </span>
         </div>
-        <div className="flex gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={command.isPending || !covers.some((d) => d.can_control)}
-            onClick={() => every(100)}
-          >
-            <ChevronUp /> {t("Tout ouvrir")}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={command.isPending || !covers.some((d) => d.can_control)}
-            onClick={() => every(0)}
-          >
-            <ChevronDown /> {t("Tout fermer")}
-          </Button>
-        </div>
+        <GroupButtons list={covers} variant="ghost" />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {covers.map((d) => (
@@ -376,36 +460,29 @@ export function ShuttersPage() {
   })
   const home = useHomeData()
   const [selected, setSelected] = useState<number | null>(null)
-  const command = useCommand()
   const all = home.page.devices.filter(isCover)
   const rooms = home.page.rooms
   const open = all.filter(isOpen)
-  const usable = all.filter((d) => d.available && d.can_control)
   const shown = all.find((d) => d.id === selected) ?? all[0]
   const generated = shuttersLayout(rooms, all)
-  const every = (position: number) =>
-    command.mutate(
-      usable.map((d) => ({ device: d, action: "set" as const, position }))
-    )
-
   if (home.loading)
     return (
       <>
-        <PageHeader title={t("Volets")} />
+        <PageHeader title={t("Ouvertures")} />
         <Skeleton className="h-72 w-full rounded-3xl" />
       </>
     )
   if (all.length === 0)
     return (
       <>
-        <PageHeader title={t("Volets")} />
+        <PageHeader title={t("Ouvertures")} />
         <Card className="rounded-3xl">
           <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
             <span className="grid size-12 place-items-center rounded-2xl bg-primary/15 text-primary">
               <Blinds className="size-6" />
             </span>
             <div className="font-heading text-lg font-semibold">
-              {t("Aucun volet")}
+              {t("Aucune ouverture")}
             </div>
             <p className="max-w-md text-sm text-muted-foreground">
               {t(
@@ -429,35 +506,16 @@ export function ShuttersPage() {
     >
       <Board
         page="shutters"
-        title={t("Volets")}
+        title={t("Ouvertures")}
         description={[
-          t("{open} ouvert(s) sur {total}", {
+          t("{open} ouverte(s) sur {total}", {
             open: open.length,
             total: all.length,
           }),
         ]}
         data={home.page}
         generated={generated}
-        actions={() => (
-          <>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={command.isPending || usable.length === 0}
-              onClick={() => every(100)}
-            >
-              <ChevronUp /> {t("Tout ouvrir")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={command.isPending || usable.length === 0}
-              onClick={() => every(0)}
-            >
-              <ChevronDown /> {t("Tout fermer")}
-            </Button>
-          </>
-        )}
+        actions={() => <GroupButtons list={all} variant="outline" />}
         aside={
           shown && (
             <Detail

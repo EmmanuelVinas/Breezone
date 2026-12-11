@@ -5,6 +5,7 @@ import type {
   AutomationTrigger,
   DeviceView,
 } from "@/lib/api"
+import { coverFamily } from "@/lib/covers"
 import { t } from "@/lib/i18n"
 import {
   Dialog,
@@ -55,8 +56,9 @@ export function recipes(home: Home): Recipe[] {
     d.traits.some((x) => x.startsWith(`${trait}@`))
   const zones = mine.filter((d) => has(d, "climate.zone"))
   const charger = mine.find((d) => has(d, "ev.charger"))
+  // The shutters only, and not those set apart: a recipe never opens a gate or a garage door.
   const shutters = mine.filter(
-    (d) => has(d, "cover.position") && d.kind !== "window" && d.kind !== "door"
+    (d) => has(d, "cover.position") && !d.apart && coverFamily(d) === "shutter"
   )
   const windows = mine.filter(
     (d) => has(d, "cover.position") && d.kind === "window"

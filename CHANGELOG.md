@@ -8,6 +8,19 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- Netatmo through the account already used for Legrand: the thermostat and valves by room
+  (setpoint for the home's usual time, off, back to the schedule, heating demand, battery), the
+  weather station with its outdoor, wind and rain modules, the Home Coach, the indoor and outdoor
+  cameras and the doorbell (picture now, motion and what was seen) and the door tags; the rooms of
+  the Netatmo app are offered (Netatmo module 1.2.0). Each family needs its rights ticked in the
+  Token generator of one's Netatmo app.
+- The Shutters page becomes Openings: each opening has its sort (shutter, blind, curtain, awning,
+  pergola, roof window, door, gate, garage door), read from Somfy TaHoma and SwitchBot; « Open
+  all » gives way to a pair of buttons per sort (« Open all the shutters », « … the blinds »), in
+  a menu when several sorts are there, on the web and in the app. An opening can be set apart:
+  left out of these buttons and of the groups of the automations, timers and agenda, still driven
+  alone or by an automation that names it. Gates and garage doors are apart by default.
+
 - Ecovacs Deebot robot vacuums through the account of the Ecovacs Home app (the password is kept
   only as the hash Ecovacs asks for; a new device confirmed once with the code Ecovacs e-mails):
   state, battery, suction power, error, area and time of the cleaning; start, pause, stop, back to

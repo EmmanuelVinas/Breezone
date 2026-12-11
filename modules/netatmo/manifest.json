@@ -1,6 +1,6 @@
 {
   "id": "netatmo",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": {
     "en": "Netatmo · Legrand (cloud)",
     "es": "Netatmo · Legrand (cloud)",
@@ -18,26 +18,37 @@
       "cover.position@1.0",
       "light@1.0",
       "switch.relay@1.0",
-      "energy.power@1.0"
+      "energy.power@1.0",
+      "climate.zone@1.0",
+      "environment.sensor@1.0",
+      "generic.sensor@1.0",
+      "camera@1.0",
+      "sensor.contact@1.0"
     ]
   },
   "models": [
     "Legrand Home + Control",
-    "Legrand Ecocompteur"
+    "Legrand Ecocompteur",
+    "Netatmo Thermostat, vannes",
+    "Netatmo Station météo, Home Coach",
+    "Netatmo Caméras, sonnette, détecteurs d'ouverture"
   ],
   "pairing": "oauth",
   "permissions": {
     "network": {
       "lan": false,
       "hosts": [
-        "api.netatmo.com"
+        "api.netatmo.com",
+        "*.netatmo.net"
       ]
     }
   },
   "read_every_s": 60,
   "cloud": true,
   "optional_calls": [
-    "diagnostic"
+    "diagnostic",
+    "picture",
+    "rooms"
   ],
   "config": [
     {

@@ -406,7 +406,7 @@
     <string name="house_title">Home</string>
     <string name="house_climate">Heating &amp; cooling</string>
     <string name="house_lights">Lights</string>
-    <string name="house_shutters">Shutters</string>
+    <string name="house_shutters">Openings</string>
     <string name="house_ventilation">Ventilation</string>
     <string name="room_none">No room</string>
     <string name="light_on">On</string>
@@ -436,9 +436,31 @@
     <string name="shutter_kind_shutter">Rolling shutter</string>
     <string name="shutter_kind_window">Roof window</string>
     <string name="shutter_kind_door">Door</string>
-    <string name="shutters_open_all">Open all</string>
-    <string name="shutters_close_all">Close all</string>
-    <string name="shutters_empty">No shutter: pair your Legrand or VELUX gateway in Settings › Modules, on the web.</string>
+    <string name="shutter_kind_blind">Blind</string>
+    <string name="shutter_kind_curtain">Curtain</string>
+    <string name="shutter_kind_awning">Awning</string>
+    <string name="shutter_kind_pergola">Pergola</string>
+    <string name="shutter_kind_gate">Gate</string>
+    <string name="shutter_kind_garage">Garage door</string>
+    <string name="openings_open_shutter">Open all the shutters</string>
+    <string name="openings_close_shutter">Close all the shutters</string>
+    <string name="openings_open_blind">Open all the blinds</string>
+    <string name="openings_close_blind">Close all the blinds</string>
+    <string name="openings_open_curtain">Open all the curtains</string>
+    <string name="openings_close_curtain">Close all the curtains</string>
+    <string name="openings_open_awning">Open all the awnings</string>
+    <string name="openings_close_awning">Close all the awnings</string>
+    <string name="openings_open_window">Open all the windows</string>
+    <string name="openings_close_window">Close all the windows</string>
+    <string name="openings_open_door">Open all the doors</string>
+    <string name="openings_close_door">Close all the doors</string>
+    <string name="openings_open_gate">Open all the gates</string>
+    <string name="openings_close_gate">Close all the gates</string>
+    <string name="openings_open_menu">Open…</string>
+    <string name="openings_close_menu">Close…</string>
+    <string name="opening_apart">Apart</string>
+    <string name="opening_apart_hint">Left out of the “Open all the…” buttons and of the groups of the automations: driven alone, or when an automation names it</string>
+    <string name="shutters_empty">No opening: pair your Legrand or VELUX gateway in Settings › Modules, on the web.</string>
     <string name="plugs_filter_all">All</string>
     <string name="plugs_filter_plugs">Plugs</string>
     <string name="plugs_filter_buttons">Buttons</string>
@@ -999,8 +1021,8 @@
     <string name="block_light_scenes_hint">A scene in one tap, and all off</string>
     <string name="block_light_room">Lights of a room</string>
     <string name="block_light_room_hint">Each light of the room, and the whole room</string>
-    <string name="block_shutter_room">Shutters of a room</string>
-    <string name="block_shutter_room_hint">Each shutter of the room, with its buttons</string>
+    <string name="block_shutter_room">Openings of a room</string>
+    <string name="block_shutter_room_hint">Each opening of the room, with its buttons</string>
     <string name="block_ventilation_valves">Ventilation valves</string>
     <string name="block_ventilation_valves_hint">The air of each ventilated room</string>
     <string name="block_climate_zones">Air conditioning zones</string>
@@ -1076,7 +1098,7 @@
 
     <!-- Widgets of the phone's home screen -->
     <string name="widget_all_lights">All the lights</string>
-    <string name="widget_all_shutters">All the shutters</string>
+    <string name="widget_all_shutters">All the openings</string>
     <string name="widget_zone_setpoint">Setpoint %1$s</string>
     <string name="widget_off">Off</string>
     <string name="widget_on">On</string>
@@ -1121,7 +1143,7 @@
     <string name="widget_choice_solar_days">Production of the last 7 days</string>
     <string name="widget_choice_scene">Run it in a tap</string>
     <string name="widget_lights_of">Lights · %1$s</string>
-    <string name="widget_shutters_of">Shutters · %1$s</string>
+    <string name="widget_shutters_of">Openings · %1$s</string>
     <string name="widget_price_of">Electricity price · %1$s</string>
     <string name="widget_price_title">Electricity price</string>
     <string name="widget_picker_title">Add a widget</string>
