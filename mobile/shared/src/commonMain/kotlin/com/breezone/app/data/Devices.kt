@@ -165,6 +165,7 @@ object TraitIds {
     const val BUTTON = "button@1"
     const val REMOTE_CODES = "remote.codes@1"
     const val VACUUM = "vacuum@1"
+    const val FAN = "fan@1"
     const val COVER = "cover.position@1"
     const val VENTILATION_UNIT = "ventilation.unit@1"
     const val VENTILATION_ROOM = "ventilation.room@1"

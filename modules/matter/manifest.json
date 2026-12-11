@@ -1,10 +1,10 @@
 {
   "id": "matter",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "name": {"fr": "Matter", "en": "Matter", "es": "Matter"},
   "roles": ["driver"],
   "requires": {"api": "^1.1"},
-  "provides": {"traits": ["network.mesh@1.0", "gateway@1.0", "light@1.0", "switch.relay@1.0", "cover.position@1.0", "climate.zone@1.1", "energy.power@1.0", "energy.meter@1.0", "environment.sensor@1.0", "sensor.presence@1.0", "sensor.motion@1.0", "sensor.contact@1.0", "sensor.leak@1.0", "sensor.smoke@1.0", "button@1.0", "generic.sensor@1.1"]},
+  "provides": {"traits": ["network.mesh@1.0", "gateway@1.0", "light@1.0", "switch.relay@1.0", "cover.position@1.0", "climate.zone@1.1", "energy.power@1.0", "energy.meter@1.0", "environment.sensor@1.0", "sensor.presence@1.0", "sensor.motion@1.0", "sensor.contact@1.0", "sensor.leak@1.0", "sensor.smoke@1.0", "button@1.0", "fan@1.0", "lock@1.0", "generic.sensor@1.1"]},
   "models": ["Matter"],
   "discovery": {"tcp": [5580]},
   "config": [

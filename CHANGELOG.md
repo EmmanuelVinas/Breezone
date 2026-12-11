@@ -8,6 +8,14 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- Matter fans and air purifiers: on and off, speed, their modes (low, medium, high, auto…),
+  oscillation and direction when they have them; Matter door locks, locked and unlocked, and opened
+  for those that can unlatch the door (Matter module 1.0.0-beta.2).
+- Fans have their place on the Plugs and remotes page, with their own filter and block, on the web
+  and in the app.
+- The app shows the network of a Matter or Z-Wave controller added to a page: touching it opens each device under
+  the one it goes through with the strength of the link, a new survey, adding a device by its code,
+  testing the connection and removing one.
 - Hoymiles DTUs on recent firmware, which encrypt their messages, are now read: the key the DTU
   gives is used to decrypt, with nothing to set (Hoymiles module 1.2.0).
 - Enphase IQ Gateway (Envoy) on the local network: the production, each micro-inverter, the grid

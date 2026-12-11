@@ -90,6 +90,7 @@ import {
   PlugButtonsBlock,
   PlugRemotesBlock,
   PlugVacuumsBlock,
+  PlugFansBlock,
   PlugRoomBlock,
   PlugSummaryBlock,
   FavoritesBlock,
@@ -1287,6 +1288,8 @@ export function BlockView({
       return <PlugRemotesBlock />
     case "plug_vacuums":
       return <PlugVacuumsBlock />
+    case "plug_fans":
+      return <PlugFansBlock />
     case "favorites":
       return <FavoritesBlock />
     case "shutter_room":

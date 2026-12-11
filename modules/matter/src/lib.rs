@@ -193,6 +193,10 @@ impl Matter {
             nodes::Command::Write(cluster, attribute, value) => {
                 ("write_attribute", json!({"node_id": node, "attribute_path": format!("{endpoint}/{cluster}/{attribute}"), "value": value}))
             }
+            nodes::Command::Timed(cluster, name, payload) => (
+                "device_command",
+                json!({"node_id": node, "endpoint_id": endpoint, "cluster_id": cluster, "command_name": name, "payload": payload, "timed_request_timeout_ms": 10_000}),
+            ),
         };
         self.request(&self.sent.get().to_string(), command, args)
     }
