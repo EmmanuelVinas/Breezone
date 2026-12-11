@@ -41,9 +41,15 @@ host = lambda n: f"127.0.0.1:{first + n}"
 
 # A fresh database: the home of the demonstration, on the fake WebServer, in a city that is
 # nobody's (the screenshots must not tell where one lives).
-if not call("GET", "/api/installations"):
+home = {"name": "Maison", "host": "127.0.0.1", "port": 3000, "enabled": True, "location": "Annecy, Haute-Savoie"}
+installations = call("GET", "/api/installations") or []
+if not installations:
     print("▸ Maison (Airzone)")
-    call("POST", "/api/installations", {"name": "Maison", "host": "127.0.0.1", "port": 3000, "location": "Annecy, Haute-Savoie"})
+    call("POST", "/api/installations", home)
+elif not installations[0]["host"]:
+    # The server made the home on its own, without a WebServer nor a city.
+    print("▸ Maison (Airzone)")
+    call("PUT", f"/api/installations/{installations[0]['id']}", home)
 
 # The city is placed on the map in the background: the forecast of the solar production needs it.
 call("POST", "/api/accounts/weather/test")
@@ -62,6 +68,11 @@ modules = [
     ("tasmota", "Salon", {"host": host(4)}),
     ("esphome", "Volets et jardin", {"host": host(5)}),
     ("tasmota", "Pont Zigbee", {"host": host(7)}),
+    ("fronius", "Onduleur et batterie", {"host": host(8)}),
+    # Sonos always answers on 1400.
+    ("sonos", "Enceinte", {"host": "127.0.0.1"}),
+    # The « Ambiance » page: its decks play on the speaker (and on the browser).
+    ("ambiance", "Ambiance", {}),
 ]
 for driver, name, config in modules:
     if (driver, name) in named:
@@ -110,6 +121,10 @@ plan = {
     ("hue", "1"): (None, "Salon", None),
     ("hue", "2"): (None, "Salon", None),
     ("hue", "3"): (None, "Chambre", None),
+    ("fronius", "inverter:1"): ("Onduleur du garage", "Garage", "solar"),
+    ("fronius", "battery"): ("Batterie", "Garage", "battery"),
+    ("fronius", "grid"): ("Réseau vu par l'onduleur", "Garage", None),
+    ("sonos", "RINCON_DEMO000000001400"): ("Enceinte du salon", "Salon", None),
 }
 renson_rooms = {"Salle de bains": "Salle de bains", "Cuisine": "Cuisine"}
 

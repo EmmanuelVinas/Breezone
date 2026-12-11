@@ -10,12 +10,17 @@
 //! * a SONOFF ZBBridge Pro under Tasmota: a Zigbee sensor, a plug, a lamp, a 2-channel relay, a door sensor Breezone
 //!   does not drive, and a second sensor that joins once the pairing is opened;
 //! * ESPHome (native API, in clear): two shutters, a garden valve and an air sensor (CO₂…);
-//! * Forecast.Solar: the forecast of the day.
+//! * Forecast.Solar: the forecast of the day;
+//! * Fronius Symo GEN24 (Solar API): a second roof and a home battery, charged at midday and drawn
+//!   in the evening;
+//! * a Sonos speaker on port 1400 (the port Sonos always uses), which plays what it is given: the
+//!   speaker of the « Ambiance » page.
 //!
 //! [`spawn`] starts them on consecutive ports; [`Module::source`] is what to add in Breezone.
 
 use crate::esphome_wire::{decode, Fields, Frames, Msg};
 use axum::extract::{Path, Query, State};
+use axum::http::HeaderMap;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use chrono::{Local, Timelike};
@@ -103,7 +108,10 @@ pub async fn spawn(first_port: u16) -> std::io::Result<Vec<Module>> {
     tokio::spawn(esphome_node(esphome));
     serve(first_port + 6, forecast()).await?;
     serve(first_port + 7, zigbee_bridge()).await?;
-    Ok(vec![
+    serve(first_port + 8, fronius()).await?;
+    // Sonos answers on 1400 only: another fake (a second server) may hold it already.
+    let sonos_up = serve(SONOS_PORT, sonos()).await.is_ok();
+    let mut out = vec![
         Module { driver: "shelly", name: "Tableau électrique", host: host(0), config: json!({}) },
         Module { driver: "hue", name: "Pont Hue", host: host(1), config: json!({}) },
         Module { driver: "trydan", name: "Borne de recharge", host: host(2), config: json!({}) },
@@ -117,7 +125,12 @@ pub async fn spawn(first_port: u16) -> std::io::Result<Vec<Module>> {
             host: String::new(),
             config: json!({"kwp": 4.5, "declination": 30, "azimuth": 0, "latitude": 45.9, "longitude": 6.13, "url": format!("http://{}", host(6))}),
         },
-    ])
+        Module { driver: "fronius", name: "Onduleur et batterie", host: host(8), config: json!({}) },
+    ];
+    if sonos_up {
+        out.push(Module { driver: "sonos", name: "Enceinte", host: "127.0.0.1".into(), config: json!({}) });
+    }
+    Ok(out)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -551,4 +564,272 @@ fn forecast() -> Router {
             }))
         }),
     )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Fronius Symo GEN24 with a BYD battery (Solar API v1)
+// ---------------------------------------------------------------------------------------------
+
+/// The battery's charge (%) through the day: filled by the sun at midday, drawn in the evening.
+fn battery_soc(h: f64) -> f64 {
+    match h {
+        h if h < 10.0 => 35.0 - h * 1.5,
+        h if h < 16.0 => 20.0 + (h - 10.0) * 13.0,
+        h => (98.0 - (h - 16.0) * 8.0).max(30.0),
+    }
+}
+
+/// What the battery gives (+) or takes (−), in W, as Fronius signs it.
+fn battery_power(h: f64) -> f64 {
+    match h {
+        h if (10.0..16.0).contains(&h) => -(solar(h) * 0.35).round(),
+        h if h >= 17.0 || h < 1.0 => 650.0,
+        _ => 0.0,
+    }
+}
+
+fn fronius() -> Router {
+    let wrap = |data: Value| Json(json!({"Body": {"Data": data}, "Head": {"Status": {"Code": 0, "Reason": "", "UserMessage": ""}}}));
+    Router::new()
+        .route("/solar_api/GetAPIVersion.cgi", get(|| async { Json(json!({"APIVersion": 1, "BaseURL": "/solar_api/v1/", "CompatibilityRange": "1.8-1"})) }))
+        .route(
+            "/solar_api/v1/GetInverterInfo.cgi",
+            get(move || async move { wrap(json!({"1": {"CustomName": "Symo GEN24", "DT": 1, "PVPower": 6000, "Show": 1, "StatusCode": 7, "UniqueID": "33021"}})) }),
+        )
+        .route(
+            "/solar_api/v1/GetPowerFlowRealtimeData.fcgi",
+            get(move || async move {
+                let h = hour();
+                let pv = (solar(h) * 0.6).round();
+                let akku = battery_power(h);
+                let load = -(base(h) * 0.4).round();
+                // What the inverter gives to the house, the rest from or to the grid.
+                let inverter = pv + akku;
+                let day = (0..96).map(|q| solar(q as f64 / 4.0) * 0.6 / 4.0).take((h * 4.0) as usize).sum::<f64>().round();
+                wrap(json!({
+                    "Site": {"Mode": "bidirectional", "P_Grid": -(inverter + load), "P_Load": load, "P_Akku": akku, "P_PV": pv, "E_Day": null, "E_Total": 8_432_100.0, "Meter_Location": "grid"},
+                    "Inverters": {"1": {"DT": 1, "P": inverter, "SOC": battery_soc(h), "Battery_Mode": "normal", "E_Day": day, "E_Total": 8_432_100.0}}
+                }))
+            }),
+        )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sonos (UPnP, port 1400): one speaker, its queue, volume and favourites
+// ---------------------------------------------------------------------------------------------
+
+pub const SONOS_PORT: u16 = 1400;
+const SONOS_UID: &str = "RINCON_DEMO000000001400";
+
+#[derive(Default)]
+struct Speaker {
+    state: &'static str,
+    uri: String,
+    meta: String,
+    queue: Vec<(String, String)>,
+    track: usize,
+    volume: i64,
+    muted: bool,
+    bass: i64,
+    treble: i64,
+    loudness: bool,
+    since: Option<std::time::Instant>,
+}
+
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+fn xml_unescape(s: &str) -> String {
+    s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+}
+
+/// The text of the first `<tag>` (its entities decoded once).
+fn tag(body: &str, name: &str) -> String {
+    let open = format!("<{name}>");
+    let close = format!("</{name}>");
+    body.split_once(&open).and_then(|(_, rest)| rest.split_once(&close)).map(|(t, _)| xml_unescape(t)).unwrap_or_default()
+}
+
+/// The title of a DIDL-Lite, or the file name of the address.
+fn title_of(meta: &str, uri: &str) -> String {
+    let t = tag(meta, "dc:title");
+    if !t.is_empty() {
+        return t;
+    }
+    let file = uri.rsplit('/').next().unwrap_or(uri);
+    file.split(['?', '#']).next().unwrap_or(file).rsplit_once('.').map_or(file, |(n, _)| n).replace("%20", " ")
+}
+
+fn didl_item(id: &str, title: &str, artist: &str, uri: &str, class: &str) -> String {
+    format!(
+        r#"<item id="{id}" parentID="x" restricted="true"><dc:title>{}</dc:title><dc:creator>{}</dc:creator><upnp:album>Démonstration</upnp:album><upnp:class>{class}</upnp:class><res>{}</res></item>"#,
+        xml_escape(title),
+        xml_escape(artist),
+        xml_escape(uri)
+    )
+}
+
+fn didl(items: &str) -> String {
+    format!(
+        r#"<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">{items}</DIDL-Lite>"#
+    )
+}
+
+const RADIO_URI: &str = "x-rincon-mp3radio://radio.example/jazz";
+
+fn sonos_answer(sp: &mut Speaker, action: &str, service: &str, body: &str) -> String {
+    let inner = match action {
+        "GetZoneGroupState" => {
+            let groups = format!(
+                r#"<ZoneGroupState><ZoneGroups><ZoneGroup Coordinator="{SONOS_UID}" ID="{SONOS_UID}:1"><ZoneGroupMember UUID="{SONOS_UID}" Location="http://127.0.0.1:{SONOS_PORT}/xml/device_description.xml" ZoneName="Salon" SoftwareVersion="98.0-82170"/></ZoneGroup></ZoneGroups><VanishedDevices></VanishedDevices></ZoneGroupState>"#
+            );
+            format!("<ZoneGroupState>{}</ZoneGroupState>", xml_escape(&groups))
+        }
+        "GetHouseholdID" => "<CurrentHouseholdID>Sonos_demo</CurrentHouseholdID>".into(),
+        "GetTransportInfo" => {
+            format!("<CurrentTransportState>{}</CurrentTransportState><CurrentTransportStatus>OK</CurrentTransportStatus><CurrentSpeed>1</CurrentSpeed>", sp.state)
+        }
+        "GetMediaInfo" => {
+            format!("<NrTracks>{}</NrTracks><CurrentURI>{}</CurrentURI><CurrentURIMetaData>{}</CurrentURIMetaData>", sp.queue.len(), xml_escape(&sp.uri), xml_escape(&sp.meta))
+        }
+        "GetPositionInfo" => {
+            let (uri, title) = if sp.uri.starts_with("x-rincon-queue:") {
+                sp.queue.get(sp.track.saturating_sub(1)).cloned().unwrap_or_default()
+            } else {
+                (sp.uri.clone(), title_of(&sp.meta, &sp.uri))
+            };
+            let meta = if uri.is_empty() { String::new() } else { didl(&didl_item("-1", &title, "Breezone", &uri, "object.item.audioItem.musicTrack")) };
+            let elapsed = sp.since.map_or(0, |t| t.elapsed().as_secs() % 210);
+            format!(
+                "<Track>{}</Track><TrackDuration>0:03:30</TrackDuration><TrackMetaData>{}</TrackMetaData><TrackURI>{}</TrackURI><RelTime>0:{:02}:{:02}</RelTime>",
+                sp.track.max(1),
+                xml_escape(&meta),
+                xml_escape(&uri),
+                elapsed / 60,
+                elapsed % 60
+            )
+        }
+        "SetAVTransportURI" => {
+            sp.uri = tag(body, "CurrentURI");
+            sp.meta = tag(body, "CurrentURIMetaData");
+            sp.track = 1;
+            String::new()
+        }
+        "AddURIToQueue" => {
+            let uri = tag(body, "EnqueuedURI");
+            let title = title_of(&tag(body, "EnqueuedURIMetaData"), &uri);
+            sp.queue.push((uri, title));
+            format!("<FirstTrackNumberEnqueued>{}</FirstTrackNumberEnqueued><NumTracksAdded>1</NumTracksAdded><NewQueueLength>{}</NewQueueLength>", sp.queue.len(), sp.queue.len())
+        }
+        "RemoveAllTracksFromQueue" => {
+            sp.queue.clear();
+            String::new()
+        }
+        "RemoveTrackFromQueue" => {
+            let n: usize = tag(body, "ObjectID").rsplit('/').next().and_then(|n| n.parse().ok()).unwrap_or(0);
+            if (1..=sp.queue.len()).contains(&n) {
+                sp.queue.remove(n - 1);
+            }
+            String::new()
+        }
+        "Seek" => {
+            if tag(body, "Unit") == "TRACK_NR" {
+                sp.track = tag(body, "Target").parse().unwrap_or(1);
+            }
+            String::new()
+        }
+        "Play" => {
+            sp.state = "PLAYING";
+            sp.since = Some(std::time::Instant::now());
+            String::new()
+        }
+        "Pause" => {
+            sp.state = "PAUSED_PLAYBACK";
+            String::new()
+        }
+        "Stop" => {
+            sp.state = "STOPPED";
+            String::new()
+        }
+        "Next" | "Previous" => {
+            let n = sp.queue.len().max(1);
+            sp.track = if action == "Next" { sp.track % n + 1 } else { (sp.track + n - 2) % n + 1 };
+            String::new()
+        }
+        "GetVolume" => format!("<CurrentVolume>{}</CurrentVolume>", sp.volume),
+        "SetVolume" => {
+            sp.volume = tag(body, "DesiredVolume").parse().unwrap_or(sp.volume);
+            String::new()
+        }
+        "GetMute" => format!("<CurrentMute>{}</CurrentMute>", u8::from(sp.muted)),
+        "SetMute" => {
+            sp.muted = tag(body, "DesiredMute") == "1";
+            String::new()
+        }
+        "GetBass" => format!("<CurrentBass>{}</CurrentBass>", sp.bass),
+        "SetBass" => {
+            sp.bass = tag(body, "DesiredBass").parse().unwrap_or(0);
+            String::new()
+        }
+        "GetTreble" => format!("<CurrentTreble>{}</CurrentTreble>", sp.treble),
+        "SetTreble" => {
+            sp.treble = tag(body, "DesiredTreble").parse().unwrap_or(0);
+            String::new()
+        }
+        "GetLoudness" => format!("<CurrentLoudness>{}</CurrentLoudness>", u8::from(sp.loudness)),
+        "SetLoudness" => {
+            sp.loudness = tag(body, "DesiredLoudness") == "1";
+            String::new()
+        }
+        "Browse" => {
+            let items = match tag(body, "ObjectID").as_str() {
+                "FV:2" => {
+                    let radio = didl(&didl_item("F1", "Radio Jazz", "", RADIO_URI, "object.item.audioItem.audioBroadcast"));
+                    format!(
+                        r#"<item id="FV:2/1" parentID="FV:2" restricted="false"><dc:title>Radio Jazz</dc:title><upnp:class>object.itemobject.item.sonos-favorite</upnp:class><res protocolInfo="x-rincon-mp3radio:*:*:*">{}</res><r:type>instantPlay</r:type><r:resMD>{}</r:resMD></item>"#,
+                        xml_escape(RADIO_URI),
+                        xml_escape(&radio)
+                    )
+                }
+                "Q:0" => {
+                    sp.queue.iter().enumerate().map(|(i, (uri, title))| didl_item(&format!("Q:0/{}", i + 1), title, "Breezone", uri, "object.item.audioItem.musicTrack")).collect()
+                }
+                _ => String::new(),
+            };
+            let n = items.matches("<item ").count();
+            format!("<Result>{}</Result><NumberReturned>{n}</NumberReturned><TotalMatches>{n}</TotalMatches><UpdateID>1</UpdateID>", xml_escape(&didl(&items)))
+        }
+        _ => String::new(),
+    };
+    format!(
+        r#"<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:{action}Response xmlns:u="urn:schemas-upnp-org:service:{service}:1">{inner}</u:{action}Response></s:Body></s:Envelope>"#
+    )
+}
+
+fn sonos() -> Router {
+    let speaker = Arc::new(Mutex::new(Speaker { state: "STOPPED", volume: 25, ..Speaker::default() }));
+    let control = |service: &'static str| {
+        post(move |State(sp): State<Arc<Mutex<Speaker>>>, headers: HeaderMap, body: String| async move {
+            let action = headers.get("soapaction").and_then(|v| v.to_str().ok()).unwrap_or_default().trim_matches('"').rsplit('#').next().unwrap_or_default().to_string();
+            let xml = sonos_answer(&mut sp.lock().unwrap(), &action, service, &body);
+            ([("content-type", "text/xml; charset=\"utf-8\"")], xml)
+        })
+    };
+    Router::new()
+        .route(
+            "/xml/device_description.xml",
+            get(|| async {
+                let xml = format!(
+                    r#"<?xml version="1.0" encoding="utf-8"?><root xmlns="urn:schemas-upnp-org:device-1-0"><device><deviceType>urn:schemas-upnp-org:device:ZonePlayer:1</deviceType><friendlyName>127.0.0.1 - Sonos One</friendlyName><manufacturer>Sonos, Inc.</manufacturer><modelName>Sonos One</modelName><roomName>Salon</roomName><UDN>uuid:{SONOS_UID}</UDN></device></root>"#
+                );
+                ([("content-type", "text/xml")], xml)
+            }),
+        )
+        .route("/MediaRenderer/AVTransport/Control", control("AVTransport"))
+        .route("/MediaRenderer/RenderingControl/Control", control("RenderingControl"))
+        .route("/ZoneGroupTopology/Control", control("ZoneGroupTopology"))
+        .route("/MediaServer/ContentDirectory/Control", control("ContentDirectory"))
+        .route("/DeviceProperties/Control", control("DeviceProperties"))
+        .with_state(speaker)
 }

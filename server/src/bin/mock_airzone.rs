@@ -8,8 +8,8 @@
 //! start Breezone with BREEZONE_AIRZONE_CLOUD_URL=http://127.0.0.1:3900.
 //!
 //! With MOCK_DEVICES_PORT=3100 it also starts one fake module of each kind (Shelly, Hue, Trydan,
-//! Renson, Tasmota, ESPHome, Forecast.Solar) on ports 3100 to 3106: `scripts/demo-modules.py`
-//! adds them to a Breezone server.
+//! Renson, Tasmota, ESPHome, Forecast.Solar, a Zigbee bridge, Fronius) on ports 3100 to 3108, and a
+//! Sonos speaker on 1400: `scripts/demo-modules.py` adds them to a Breezone server.
 
 use breezone_server::mock;
 use std::sync::{Arc, Mutex};
