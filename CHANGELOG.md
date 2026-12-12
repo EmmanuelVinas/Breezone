@@ -19,6 +19,12 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- Ambience: the lights « with the music » follow the kicks of the song, found on its tempo from its
+  lows (they followed how loud it was, ten times a second, and missed most of them). Fast, each kick
+  lights the whole room in two vivid opposite colours that swap on every kick, a lamp after the
+  other turning white with it; between the kicks the room falls back low, and the drop (the song
+  bursting out after a quieter part) strobes. The colours are vivid in every speed (module
+  interface 1.10, Hue 1.7.0).
 - Servers: a linked Breezone that no longer answers is told at the top of every page of the web and
   on the home pages of the app (its certificate changed, it is offline, its share was revoked or
   expired). When its certificate changed, an administrator compares it with the one trusted so far

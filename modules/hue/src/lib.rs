@@ -656,21 +656,33 @@ mod tests {
         assert!(lowest > 8_000, "never dark: {lowest}");
         assert!(peak[0].0 > 60_000 && peak[1].0 > 60_000, "{peak:?}");
         assert!(peak[1].1 > peak[0].1, "the second lamp after the first: {peak:?}");
-        // Fast, a sudden rise is a hit: a loud one flashes white, then the colours move on.
+        // Fast, on the kicks of the song: the drop (loud after a quiet part) strobes, then each kick
+        // lights the whole room, the lamps in two opposite colours that swap on every kick; between
+        // the kicks, the room falls back low (never dark).
+        testing::kicks(url, vec![3000, 3500, 4000, 4500]);
         let at = at + 10_000;
         hue.act("area:200", "light.show", "show", &p(json!({"color": "#ff0000", "brightness": 100, "effect": "beat", "speed": "fast", "url": url, "position_ms": 0, "at_ms": at})))
             .unwrap();
-        let frames: Vec<Vec<u8>> = (0..12)
+        let frames: Vec<(i64, Vec<u8>)> = (0..70)
             .map(|k| {
-                hue.on_message(2, &(at + 2880 + 40 * k).to_be_bytes()).unwrap();
-                frame_of(&testing::sent())
+                let song = 2800 + 40 * k;
+                hue.on_message(2, &(at + song).to_be_bytes()).unwrap();
+                (song, frame_of(&testing::sent()))
             })
             .collect();
-        let white = |f: &[u8]| (0..3).all(|c| u16::from_be_bytes([f[19 + 2 * c], f[20 + 2 * c]]) > 60_000);
-        assert!(frames.iter().any(|f| white(f)), "a flash");
-        assert!(frames.iter().all(|f| lum(f, 0) > 5_000 && lum(f, 1) > 5_000), "fast too, never dark");
-        let last = frames.last().unwrap();
-        assert!(!white(last) && red(last) < 60_000, "light 1 took another colour of the palette");
+        let white = |f: &[u8]| (0..2).all(|lamp| (0..3).all(|c| u16::from_be_bytes([f[16 + 9 * lamp + 3 + 2 * c], f[17 + 9 * lamp + 3 + 2 * c]]) > 60_000));
+        let strobe: Vec<bool> = frames.iter().filter(|(song, _)| (3000..3960).contains(song)).map(|(_, f)| white(f)).collect();
+        assert!(strobe.iter().filter(|w| **w).count() >= 6 && strobe.iter().filter(|w| !**w).count() >= 10, "a strobe: {strobe:?}");
+        assert!(frames.iter().filter(|(song, _)| *song < 3000).all(|(_, f)| !white(f)), "nothing before the drop");
+        let at_song = |song: i64| &frames.iter().find(|(s, _)| *s == song).unwrap().1;
+        let rgb = |f: &[u8], lamp: usize| (0..3).map(|c| u16::from_be_bytes([f[16 + 9 * lamp + 3 + 2 * c], f[17 + 9 * lamp + 3 + 2 * c]])).collect::<Vec<_>>();
+        let (kick, after) = (at_song(4000), at_song(4520));
+        assert!(lum(kick, 0) > 55_000 && lum(kick, 1) > 55_000, "the whole room on the kick: {:?} {:?}", rgb(kick, 0), rgb(kick, 1));
+        let opposite = |f: &[u8]| (0..3).all(|c| (rgb(f, 0)[c] as i64 + rgb(f, 1)[c] as i64 - 65535).abs() < 1500);
+        assert!(opposite(kick) && rgb(kick, 0) != rgb(kick, 1), "two opposite colours: {:?} {:?}", rgb(kick, 0), rgb(kick, 1));
+        assert!(opposite(after) && rgb(after, 0) != rgb(kick, 0), "they change on the next kick: {:?} → {:?}", rgb(kick, 0), rgb(after, 0));
+        let low = at_song(4400);
+        assert!((3_000..20_000).contains(&lum(low, 0)) && (3_000..20_000).contains(&lum(low, 1)), "low between the kicks, never dark: {} {}", lum(low, 0), lum(low, 1));
         // A path of the server is a song too (a browser plays it).
         hue.act("area:200", "light.show", "show", &p(json!({"color": "#ff0000", "brightness": 100, "effect": "beat", "speed": "fast", "url": "/media/folder/abc/x.mp3"}))).unwrap();
         // Several colours: the lamps share them.
@@ -701,5 +713,13 @@ mod tests {
         assert_eq!(stream::loudness_at(&profile, 20_000), None, "past the end");
         assert_eq!(stream::loudness_at(&[], 0), None);
         assert_eq!(stream::turn([1.0, 0.0, 0.0], 120.0).map(|c| (c * 100.0).round()), [0.0, 100.0, 0.0]);
+    }
+
+    #[test]
+    fn with_the_music_the_colours_are_vivid() {
+        assert_eq!(stream::vivid([1.0, 0.71, 0.42]).map(|c| (c * 100.0).round()), [100.0, 50.0, 0.0], "a warm white turns orange");
+        assert_eq!(stream::vivid([0.4, 0.2, 0.6]).map(|c| (c * 100.0).round()), [50.0, 0.0, 100.0], "a dull purple turns bright");
+        assert_eq!(stream::vivid([1.0, 0.95, 0.9]), [1.0, 0.95, 0.9], "a white stays white");
+        assert_eq!(stream::vivid([0.0, 0.0, 0.0]), [0.0, 0.0, 0.0]);
     }
 }

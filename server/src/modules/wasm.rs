@@ -38,6 +38,7 @@ wasmtime::component::bindgen!({
         "breezone:module/host.devices": async,
         "breezone:module/host.act": async,
         "breezone:module/host.media-profile": async,
+        "breezone:module/host.media-kicks": async,
         "breezone:module/host.lan-url": async,
         default: trappable,
     },
@@ -622,6 +623,11 @@ impl breezone::module::host::Host for HostState {
     async fn media_profile(&mut self, url: String) -> Result<Vec<u8>, String> {
         let app = app().ok_or("no media here")?;
         crate::media_profile::of_song(&app, &url).await?.ok_or_else(|| "pending".into())
+    }
+
+    async fn media_kicks(&mut self, url: String) -> Result<Vec<u32>, String> {
+        let app = app().ok_or("no media here")?;
+        crate::media_profile::kicks_of_song(&app, &url).await?.ok_or_else(|| "pending".into())
     }
 
     async fn lan_url(&mut self, path: String) -> Result<String, String> {

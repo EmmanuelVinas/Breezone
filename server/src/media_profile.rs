@@ -1,6 +1,7 @@
 //! How loud a song is along its length, for the lights that follow the music (the ambience table):
-//! ten values a second, 0 (its quietest) to 255 (its loudest), worked out once from the file and
-//! kept beside the other media. A speaker does not give the sound it plays; the song does.
+//! ten values a second, 0 (its quietest) to 255 (its loudest), and its kicks (when the lows hit, to
+//! the hundredth of a second), worked out once from the file and kept beside the other media. A
+//! speaker does not give the sound it plays; the song does.
 
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -15,6 +16,49 @@ use symphonia::core::probe::Hint;
 pub const RATE: u32 = 10;
 /// The longest song worked out (an hour): beyond, the profile stops.
 const MAX_SECONDS: u32 = 3600;
+/// Values a second of the lows, to find the kicks.
+const BASS_RATE: u32 = 100;
+/// The lows: below this frequency (Hz), where the kick drum and the bass are.
+const BASS_HZ: f64 = 150.0;
+/// The tempos looked for (beats a minute), and the most likely one: the kicks of most songs that
+/// dance are around it.
+const TEMPO_RANGE: (f64, f64) = (80.0, 180.0);
+const TEMPO_LIKELY: f64 = 120.0;
+/// How firmly the beats keep to the tempo (the tightness of the beat tracking of D. Ellis).
+const TIGHTNESS: f64 = 100.0;
+/// A beat without a kick (a break, an intro): its rise is less than this share of the usual one.
+const NO_KICK: f64 = 0.35;
+
+/// What is worked out of a song: how loud it is, and its kicks (ms from its start).
+pub struct Analysis {
+    pub profile: Vec<u8>,
+    pub kicks: Vec<u32>,
+}
+
+/// A low-pass filter of the second order (Butterworth), sample by sample.
+struct LowPass {
+    b: [f64; 3],
+    a: [f64; 2],
+    x: [f64; 2],
+    y: [f64; 2],
+}
+
+impl LowPass {
+    fn new(cutoff: f64, rate: f64) -> LowPass {
+        let w = std::f64::consts::TAU * cutoff / rate;
+        let alpha = w.sin() / std::f64::consts::SQRT_2;
+        let a0 = 1.0 + alpha;
+        let c = w.cos();
+        LowPass { b: [(1.0 - c) / 2.0 / a0, (1.0 - c) / a0, (1.0 - c) / 2.0 / a0], a: [-2.0 * c / a0, (1.0 - alpha) / a0], x: [0.0; 2], y: [0.0; 2] }
+    }
+
+    fn next(&mut self, v: f64) -> f64 {
+        let y = self.b[0] * v + self.b[1] * self.x[0] + self.b[2] * self.x[1] - self.a[0] * self.y[0] - self.a[1] * self.y[1];
+        self.x = [v, self.x[0]];
+        self.y = [y, self.y[0]];
+        y
+    }
+}
 
 /// Where the profile of a file is kept: named after its path, its size and its date, so that a file
 /// changed gets a new one.
@@ -29,8 +73,9 @@ pub fn cache_path(dir: &Path, file: &Path) -> Option<PathBuf> {
     Some(dir.join(format!("{}.bin", hex::encode(&h.finalize()[..12]))))
 }
 
-/// The loudness of each tenth of a second of a song (its mean square, mixed down to one channel).
-pub fn analyze(file: &Path) -> anyhow::Result<Vec<u8>> {
+/// The loudness of each tenth of a second of a song (its mean square, mixed down to one channel),
+/// and its kicks, from the loudness of its lows each hundredth of a second.
+pub fn analyze(file: &Path) -> anyhow::Result<Analysis> {
     let src = std::fs::File::open(file)?;
     let mss = MediaSourceStream::new(Box::new(src), Default::default());
     let mut hint = Hint::new();
@@ -43,10 +88,14 @@ pub fn analyze(file: &Path) -> anyhow::Result<Vec<u8>> {
     let mut decoder = symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default())?;
     let rate = track.codec_params.sample_rate.unwrap_or(44_100);
     let window = (rate / RATE).max(1) as usize;
+    let bass_window = (rate / BASS_RATE).max(1) as usize;
+    let mut low = LowPass::new(BASS_HZ, rate as f64);
     let (mut sum, mut count) = (0f64, 0usize);
+    let (mut bass_sum, mut bass_count) = (0f64, 0usize);
     let mut energy: Vec<f64> = vec![];
+    let mut bass: Vec<f64> = vec![];
     let mut buf: Option<SampleBuffer<f32>> = None;
-    while let Ok(packet) = format.next_packet() {
+    'song: while let Ok(packet) = format.next_packet() {
         if packet.track_id() != track.id {
             continue;
         }
@@ -67,11 +116,18 @@ pub fn analyze(file: &Path) -> anyhow::Result<Vec<u8>> {
             let v = frame.iter().map(|x| *x as f64).sum::<f64>() / channels as f64;
             sum += v * v;
             count += 1;
+            let l = low.next(v);
+            bass_sum += l * l;
+            bass_count += 1;
+            if bass_count == bass_window {
+                bass.push(bass_sum / bass_count as f64);
+                (bass_sum, bass_count) = (0.0, 0);
+            }
             if count == window {
                 energy.push(sum / count as f64);
                 (sum, count) = (0.0, 0);
                 if energy.len() >= (MAX_SECONDS * RATE) as usize {
-                    return Ok(normalize(&energy));
+                    break 'song;
                 }
             }
         }
@@ -79,7 +135,73 @@ pub fn analyze(file: &Path) -> anyhow::Result<Vec<u8>> {
     if energy.is_empty() {
         anyhow::bail!("no sound decoded");
     }
-    Ok(normalize(&energy))
+    Ok(Analysis { profile: normalize(&energy), kicks: kicks(&bass) })
+}
+
+/// The kicks of a song, from the loudness of its lows ([`BASS_RATE`] values a second): its beats,
+/// on its tempo (found by autocorrelation of how fast the lows rise) and where the lows rise most
+/// (dynamic programming, as D. Ellis tracks beats), but those where no kick hits (a break, an
+/// intro). In ms from the start.
+pub fn kicks(bass: &[f64]) -> Vec<u32> {
+    let n = bass.len();
+    if n < 3 {
+        return vec![];
+    }
+    let db: Vec<f64> = bass.iter().map(|e| 10.0 * (e.max(1e-10)).log10()).collect();
+    let mut rise: Vec<f64> = (0..n).map(|i| if i < 2 { 0.0 } else { (db[i] - db[i - 2]).max(0.0) }).collect();
+    let mean = rise.iter().sum::<f64>() / n as f64;
+    let spread = (rise.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n as f64).sqrt();
+    if spread < 1e-6 {
+        return vec![];
+    }
+    rise.iter_mut().for_each(|x| *x /= spread);
+    // The tempo: the lag (in values) at which the rises repeat best, the likely tempos preferred.
+    let rate = BASS_RATE as f64;
+    let (shortest, longest) = ((60.0 * rate / TEMPO_RANGE.1) as usize, (60.0 * rate / TEMPO_RANGE.0) as usize);
+    if n <= longest * 2 {
+        return vec![];
+    }
+    let period = (shortest..=longest)
+        .map(|lag| {
+            let ac: f64 = (0..n - lag).map(|i| rise[i] * rise[i + lag]).sum::<f64>() / (n - lag) as f64;
+            let octaves = (60.0 * rate / lag as f64 / TEMPO_LIKELY).log2();
+            (lag, ac * (-0.5 * octaves * octaves).exp())
+        })
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(lag, _)| lag as f64)
+        .unwrap_or(rate / 2.0);
+    // The beats: each the best of a rise and of the beat before it, about a period earlier.
+    let mut score = vec![0.0f64; n];
+    let mut before: Vec<Option<usize>> = vec![None; n];
+    for t in 0..n {
+        let (from, to) = (t.saturating_sub((2.0 * period) as usize), t.saturating_sub((period / 2.0) as usize));
+        let best = (from..to)
+            .filter(|_| to > 0)
+            .map(|tau| {
+                let off = ((t - tau) as f64 / period).ln();
+                (tau, score[tau] - TIGHTNESS * off * off)
+            })
+            .max_by(|a, b| a.1.total_cmp(&b.1));
+        score[t] = rise[t];
+        if let Some((tau, s)) = best.filter(|(_, s)| *s > 0.0) {
+            score[t] += s;
+            before[t] = Some(tau);
+        }
+    }
+    let last = (n.saturating_sub((2.0 * period) as usize)..n).max_by(|a, b| score[*a].total_cmp(&score[*b])).unwrap_or(n - 1);
+    let mut beats = vec![last];
+    while let Some(b) = before[*beats.last().unwrap_or(&0)] {
+        beats.push(b);
+    }
+    beats.reverse();
+    // How much the lows rise at each beat (just around it), against the usual.
+    let at = |b: usize| rise[b.saturating_sub(3)..(b + 4).min(n)].iter().cloned().fold(0.0, f64::max);
+    let mut strengths: Vec<f64> = beats.iter().map(|b| at(*b)).collect();
+    strengths.sort_by(|a, b| a.total_cmp(b));
+    let usual = strengths[strengths.len() / 2];
+    let hop_ms = 1000 / BASS_RATE;
+    // The rise starts a hundredth before.
+    beats.into_iter().filter(|b| at(*b) >= NO_KICK * usual).map(|b| b.saturating_sub(1) as u32 * hop_ms).collect()
 }
 
 /// Decibels spread over 0–255 between the song's quiet parts and its loud ones (the 10th and 98th
@@ -94,26 +216,63 @@ pub fn normalize(energy: &[f64]) -> Vec<u8> {
     db.iter().map(|d| (((d - lo) / span).clamp(0.0, 1.0) * 255.0).round() as u8).collect()
 }
 
+/// Where the kicks of a file are kept, beside its profile.
+fn kicks_path(profile: &Path) -> PathBuf {
+    profile.with_extension("kicks")
+}
+
+/// Works a file out and keeps both: its profile, and its kicks.
+fn work_out(dir: &Path, file: &Path) -> anyhow::Result<Analysis> {
+    let cached = cache_path(dir, file).ok_or_else(|| anyhow::anyhow!("no such file"))?;
+    let a = analyze(file)?;
+    std::fs::create_dir_all(dir)?;
+    let kicks: Vec<u8> = a.kicks.iter().flat_map(|k| k.to_le_bytes()).collect();
+    std::fs::write(kicks_path(&cached), kicks)?;
+    std::fs::write(&cached, &a.profile)?;
+    Ok(a)
+}
+
+/// The kicks kept for a file: none until worked out (a profile kept before kicks were, too).
+fn read_kicks(dir: &Path, file: &Path) -> Option<Vec<u32>> {
+    let bytes = std::fs::read(kicks_path(&cache_path(dir, file)?)).ok()?;
+    Some(bytes.as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect())
+}
+
 /// The profile of a file, from its cache, or worked out and kept (blocking: a few seconds).
 pub fn profile(dir: &Path, file: &Path) -> anyhow::Result<Vec<u8>> {
     let cached = cache_path(dir, file).ok_or_else(|| anyhow::anyhow!("no such file"))?;
     if let Ok(bytes) = std::fs::read(&cached) {
         return Ok(bytes);
     }
-    let bytes = analyze(file)?;
-    std::fs::create_dir_all(dir)?;
-    std::fs::write(&cached, &bytes)?;
-    Ok(bytes)
+    Ok(work_out(dir, file)?.profile)
+}
+
+/// The kicks of a file, from its cache, or worked out and kept (blocking: a few seconds).
+pub fn kicks_of(dir: &Path, file: &Path) -> anyhow::Result<Vec<u32>> {
+    match read_kicks(dir, file) {
+        Some(k) => Ok(k),
+        None => Ok(work_out(dir, file)?.kicks),
+    }
 }
 
 /// The profile of a song this server serves to the speakers (its link, as a speaker plays it):
 /// `None` while it is worked out, the first time (in the background, a few seconds); an error for a
 /// link of anything else.
 pub async fn of_song(app: &crate::AppState, url: &str) -> Result<Option<Vec<u8>>, String> {
+    ready(app, url, |dir, file| std::fs::read(cache_path(dir, file)?).ok()).await
+}
+
+/// The kicks of a song this server serves to the speakers (ms from its start), as [`of_song`].
+pub async fn kicks_of_song(app: &crate::AppState, url: &str) -> Result<Option<Vec<u32>>, String> {
+    ready(app, url, read_kicks).await
+}
+
+/// What `read` finds kept of a song, or `None` while it is worked out in the background.
+async fn ready<T>(app: &crate::AppState, url: &str, read: fn(&Path, &Path) -> Option<T>) -> Result<Option<T>, String> {
     let file = crate::api::media::local_file(app, url).await.ok_or("not a song this server serves")?;
     let dir = app.cfg.data_dir.join("media-profiles");
-    if let Some(bytes) = cache_path(&dir, &file).and_then(|c| std::fs::read(c).ok()) {
-        return Ok(Some(bytes));
+    if let Some(found) = read(&dir, &file) {
+        return Ok(Some(found));
     }
     // Worked out once at a time per song.
     static WORKING: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
@@ -128,7 +287,7 @@ pub async fn of_song(app: &crate::AppState, url: &str) -> Result<Option<Vec<u8>>
         .unwrap_or(false);
     if start {
         tokio::task::spawn_blocking(move || {
-            if let Err(e) = profile(&dir, &file) {
+            if let Err(e) = work_out(&dir, &file) {
                 tracing::warn!("cannot work out how loud {} is: {e:#}", file.display());
             }
             if let Ok(mut w) = WORKING.lock() {
@@ -145,12 +304,15 @@ mod tests {
 
     /// A WAV file of `seconds`, quiet then loud.
     fn wav(path: &Path, seconds: u32) {
+        write_wav(path, 8000 * seconds, |i, n| if i < n / 2 { 0.05 } else { 0.8 } * (i as f64 * 440.0 * std::f64::consts::TAU / 8000.0).sin());
+    }
+
+    /// A WAV file of `n` samples at 8000 Hz, each sample given by `sample(i, n)`, -1 to 1.
+    fn write_wav(path: &Path, n: u32, sample: impl Fn(u32, u32) -> f64) {
         let rate = 8000u32;
-        let n = rate * seconds;
         let mut data = vec![];
         for i in 0..n {
-            let loud = if i < n / 2 { 0.05 } else { 0.8 };
-            let v = (loud * (i as f64 * 440.0 * std::f64::consts::TAU / rate as f64).sin() * i16::MAX as f64) as i16;
+            let v = (sample(i, n).clamp(-1.0, 1.0) * i16::MAX as f64) as i16;
             data.extend_from_slice(&v.to_le_bytes());
         }
         let mut f = vec![];
@@ -183,6 +345,39 @@ mod tests {
         assert_eq!(profile(&dir.join("profiles"), &song).unwrap(), p);
         assert!(profile(&dir.join("profiles"), &dir.join("none.mp3")).is_err());
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn the_kicks_are_where_the_lows_hit() {
+        let dir = std::env::temp_dir().join(format!("breezone-kicks-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let song = dir.join("kicks.wav");
+        // A hi-hat that never stops, and from the second second a kick every half second: a low
+        // tone that falls away fast.
+        let tau = std::f64::consts::TAU;
+        write_wav(&song, 8000 * 6, |i, _| {
+            let t = i as f64 / 8000.0;
+            let hat = 0.15 * (t * 3000.0 * tau).sin();
+            let since = (t - 1.0).rem_euclid(0.5);
+            let kick = if t >= 1.0 { 0.7 * (-since * 25.0).exp() * (t * 60.0 * tau).sin() } else { 0.0 };
+            hat + kick
+        });
+        let kicks = kicks_of(&dir.join("profiles"), &song).unwrap();
+        let want: Vec<u32> = (0..10).map(|k| 1000 + 500 * k).collect();
+        assert_eq!(kicks.len(), want.len(), "{kicks:?}");
+        for (got, want) in kicks.iter().zip(&want) {
+            assert!(got.abs_diff(*want) <= 30, "{kicks:?}");
+        }
+        // Kept with the profile: read back without decoding.
+        assert_eq!(read_kicks(&dir.join("profiles"), &song), Some(kicks));
+        assert_eq!(profile(&dir.join("profiles"), &song).unwrap().len(), 60);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_steady_sound_has_no_kicks() {
+        assert!(kicks(&vec![0.5; 300]).is_empty());
+        assert!(kicks(&[]).is_empty());
     }
 
     #[test]

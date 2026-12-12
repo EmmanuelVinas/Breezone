@@ -134,6 +134,8 @@ provided, types, bounds, required fields). `modules/tasmota/src/lib.rs` has exam
   `"api": "^1.6"`): `host::media_profile(url)` gives ten values a second, 0 to 255, for the link a
   speaker plays (`track_url` of a `media.player`); `None` while Breezone works it out, the first
   time. The bench gives one with `testing::profile`, and `testing::set_now` sets its clock.
+  Where its kicks are (interface 1.10: `"api": "^1.10"`): `host::media_kicks(url)` gives them in
+  milliseconds from its start (the bench: `testing::kicks`).
 - A stream of frames to a bridge of lights (interface 1.7: `"api": "^1.7"`): `host::dtls(url,
   identity, psk)` opens `dtls://host:port`, DTLS 1.2 keyed by a shared secret, each
   `host::send` one datagram; `host::ticks(ms)` gives a beat, `on_message` every `ms` (20 ms at

@@ -2,12 +2,13 @@
 //! second over DTLS (its Entertainment API, version 1: the area is a group of `/groups`, its lights
 //! addressed by their number). The frames are worked out here, at each beat of a `tick://`
 //! subscription, from what the area was asked to show: a colour, a brightness, an effect, and for
-//! « with the music » the loudness profile of the song a speaker plays, followed along its position:
-//! as in a club, the room never goes dark and the lamps do not all move at once: slow, a wave;
-//! medium, each hit runs over the lamps (a cascade); fast, each hit lights the next one (a chase)
-//! and the loudest flash white. The hits move the lamps through the colours of a palette (the
-//! colours asked, else around the colour). Several colours asked, the lamps share them in any
-//! effect.
+//! « with the music » the loudness profile of the song a speaker plays and its kicks, followed along
+//! its position: as in a club, the room never goes dark and the lamps do not all move at once:
+//! slow, a wave; medium, each hit runs over the lamps (a cascade); fast, the whole room hits on
+//! each kick, a lamp after the other flashing white over it (a chase), the loudest hits flash
+//! white and the drop (the song bursting out after a quieter part) strobes. The hits move the lamps
+//! through the vivid colours of a palette (the colours asked, else around the colour). Several
+//! colours asked, the lamps share them in any effect.
 //!
 //! The stream needs a key of its own (`clientkey`), which the bridge gives only to an app that
 //! asks for it when its button is pressed: the action `link`. It is kept in the store.
@@ -165,7 +166,7 @@ fn period_ms(speed: &str) -> f64 {
 fn beat_shape(speed: &str) -> (f64, f64) {
     match speed {
         "slow" => (0.45, 700.0),
-        "fast" => (0.22, 220.0),
+        "fast" => (0.12, 300.0),
         _ => (0.32, 380.0),
     }
 }
@@ -207,12 +208,24 @@ pub struct Live {
     seq: u8,
     last_ms: i64,
     /// « With the music »: how loud the song is of late (0 to 1), the hits heard so far (each moves
-    /// the colours on), the last ones (when, and their number), and until when a loud one flashes
-    /// white.
+    /// the colours on), the last ones, and until when a loud one flashes white.
     energy: f64,
     hits: u64,
-    recent: Vec<(i64, u64)>,
+    recent: Vec<Hit>,
     flash_until: i64,
+    /// The kicks of the song (ms), where the song was at the last frame, and when the last strobe
+    /// started.
+    kicks: Option<Vec<u32>>,
+    last_song: Option<i64>,
+    strobe_from: Option<i64>,
+}
+
+/// A hit: when (the frame's time), and how hard (0 to 1: a kick in a quiet part of the song hits
+/// less).
+#[derive(Debug, Clone, Copy)]
+struct Hit {
+    at: i64,
+    strength: f64,
 }
 
 /// A hit: the song gets that much louder within [`HIT_WINDOW_MS`], loud enough, at most every
@@ -221,16 +234,55 @@ const HIT_RISE: f64 = 0.25;
 const FLASH_RISE: f64 = 0.55;
 const HIT_WINDOW_MS: i64 = 150;
 const HIT_GAP_MS: i64 = 250;
-const FLASH_MS: i64 = 70;
+/// Two frames.
+const FLASH_MS: i64 = 80;
+/// The song jumped (a seek, a song sent ahead): the kicks passed are not hits.
+const JUMP_MS: i64 = 500;
+/// The drop: a hit where the song, loud (of its loudest), bursts out of a quieter part (by that much
+/// more than over the seconds before).
+const DROP_LOUD: f64 = 0.7;
+const DROP_RISE: f64 = 0.25;
+const DROP_BEFORE_MS: (i64, i64) = (4000, 500);
+const DROP_AFTER_MS: i64 = 500;
+/// A strobe: flashes this often (one frame on, two off), so many, and not again before that long.
+const STROBE_PERIOD_MS: i64 = 120;
+const STROBE_FLASHES: i64 = 8;
+const STROBE_REST_MS: i64 = 8000;
+/// Fast, the lamp of the chase turns that much to white with the hit.
+const CHASE_WHITE: f64 = 0.6;
 
 /// The colours the lamps take with the music: those asked, else the colour, its opposite, and the
-/// two between.
+/// two between (two pairs of opposites).
 fn palette(s: &Show) -> Vec<[f64; 3]> {
     if s.others.is_empty() {
         vec![s.rgb, turn(s.rgb, 180.0), turn(s.rgb, 90.0), turn(s.rgb, -90.0)]
     } else {
         std::iter::once(s.rgb).chain(s.others.iter().copied()).collect()
     }
+}
+
+/// A colour at its most vivid: its hue, fully saturated, at full value. A white (or nearly) stays
+/// as it is; black too.
+pub fn vivid(rgb: [f64; 3]) -> [f64; 3] {
+    let max = rgb[0].max(rgb[1]).max(rgb[2]);
+    let min = rgb[0].min(rgb[1]).min(rgb[2]);
+    if max <= 0.0 || (max - min) / max < 0.15 {
+        return rgb;
+    }
+    let stretch = |c: f64| (c - min) / (max - min);
+    [stretch(rgb[0]), stretch(rgb[1]), stretch(rgb[2])]
+}
+
+/// The mean of a profile between two moments of the song (ms), 0 to 1: none out of the song.
+fn mean_of(profile: &[u8], from_ms: i64, to_ms: i64) -> Option<f64> {
+    let (a, b) = ((from_ms.max(0) / 100) as usize, ((to_ms / 100).max(0) as usize).min(profile.len()));
+    let part = profile.get(a..b).filter(|p| !p.is_empty())?;
+    Some(part.iter().map(|v| *v as f64).sum::<f64>() / part.len() as f64 / 255.0)
+}
+
+/// A colour turned that much (0 to 1) to white.
+fn whiter(rgb: [f64; 3], by: f64) -> [f64; 3] {
+    rgb.map(|c| c + (1.0 - c) * by.clamp(0.0, 1.0))
 }
 
 impl Live {
@@ -243,7 +295,24 @@ impl Live {
             let _ = put_stream(host_, key, area, false);
         })?;
         let ticks = host::ticks(FRAME_MS).inspect_err(|_| host::unsubscribe(dtls))?;
-        Ok(Live { area: area.into(), lights, dtls, ticks, show, profile: None, asked_at: 0, seq: 0, last_ms: 0, energy: 0.0, hits: 0, recent: vec![], flash_until: 0 })
+        Ok(Live {
+            area: area.into(),
+            lights,
+            dtls,
+            ticks,
+            show,
+            profile: None,
+            asked_at: 0,
+            seq: 0,
+            last_ms: 0,
+            energy: 0.0,
+            hits: 0,
+            recent: vec![],
+            flash_until: 0,
+            kicks: None,
+            last_song: None,
+            strobe_from: None,
+        })
     }
 
     pub fn stop(self, host_: &str, key: Option<&StreamKey>) {
@@ -263,8 +332,10 @@ impl Live {
     pub fn change(&mut self, show: Show) {
         if show.url != self.show.url {
             self.profile = None;
+            self.kicks = None;
             self.asked_at = 0;
         }
+        self.last_song = None;
         self.show = show;
     }
 
@@ -284,27 +355,53 @@ impl Live {
         look
     }
 
-    /// « With the music »: how loud the song is where it plays (None without its profile, yet); a
-    /// sudden rise is a hit.
+    /// « With the music »: how loud the song is where it plays (None without its profile, yet). A
+    /// kick the song passes is a hit (without its kicks, yet: a sudden rise); a drop strobes.
     fn listen(&mut self, now_ms: i64) -> Option<f64> {
         let url = self.show.url.clone()?;
-        if self.profile.is_none() && now_ms - self.asked_at >= 1000 {
+        if (self.profile.is_none() || self.kicks.is_none()) && now_ms - self.asked_at >= 1000 {
             self.asked_at = now_ms;
-            self.profile = host::media_profile(&url);
+            if self.profile.is_none() {
+                self.profile = host::media_profile(&url);
+            }
+            if self.kicks.is_none() {
+                self.kicks = host::media_kicks(&url);
+            }
         }
         let song = self.show.song_ms(now_ms);
+        let before = self.last_song.replace(song);
         let profile = self.profile.as_deref()?;
         let loud = loudness_at(profile, song)?;
         let rise = loud - loudness_at(profile, song - HIT_WINDOW_MS).unwrap_or(loud);
-        let last = self.recent.last().map_or(i64::MIN / 2, |(t, _)| *t);
-        if rise >= HIT_RISE && loud >= 0.5 && now_ms - last >= HIT_GAP_MS {
+        let last = self.recent.last().map_or(i64::MIN / 2, |h| h.at);
+        let hit = match (&self.kicks, before) {
+            (Some(kicks), Some(before)) if !kicks.is_empty() => {
+                // A kick between the last frame and this one (the song went on, not jumped).
+                let next = kicks.partition_point(|k| (*k as i64) <= before);
+                (0..JUMP_MS).contains(&(song - before)) && kicks.get(next).is_some_and(|k| (*k as i64) <= song)
+            }
+            (Some(kicks), None) if !kicks.is_empty() => false,
+            _ => rise >= HIT_RISE && loud >= 0.5,
+        };
+        if hit && now_ms - last >= HIT_GAP_MS {
+            // As loud as the song gets with it, of its loudest: a kick of a quiet part hits less.
+            let i = (song.max(0) / 100) as usize;
+            let level = profile.get(i..(i + 3).min(profile.len())).and_then(|p| p.iter().max()).map_or(1.0, |v| *v as f64 / 255.0);
             self.hits += 1;
-            self.recent.push((now_ms, self.hits));
+            self.recent.push(Hit { at: now_ms, strength: (0.35 + 0.65 * (level * 1.25).min(1.0)).min(1.0) });
             if self.recent.len() > HITS_KEPT {
                 self.recent.remove(0);
             }
             if rise >= FLASH_RISE {
                 self.flash_until = now_ms + FLASH_MS;
+            }
+            let after = mean_of(profile, song, song + DROP_AFTER_MS);
+            let earlier = mean_of(profile, song - DROP_BEFORE_MS.0, song - DROP_BEFORE_MS.1);
+            let rested = self.strobe_from.is_none_or(|from| now_ms - from >= STROBE_PERIOD_MS * STROBE_FLASHES + STROBE_REST_MS);
+            if let (Some(after), Some(earlier), true) = (after, earlier, rested) {
+                if after >= DROP_LOUD && after - earlier >= DROP_RISE {
+                    self.strobe_from = Some(now_ms);
+                }
             }
         }
         let dt = if self.last_ms > 0 { (now_ms - self.last_ms).clamp(0, 500) as f64 } else { 0.0 };
@@ -312,13 +409,21 @@ impl Live {
         Some(loud)
     }
 
+    /// Fast, during a strobe: on (white) or off (the room only), else none.
+    fn strobe(&self, now_ms: i64) -> Option<bool> {
+        let since = now_ms - self.strobe_from?;
+        (0..STROBE_PERIOD_MS * STROBE_FLASHES).contains(&since).then(|| (since + STROBE_PERIOD_MS / 6).rem_euclid(STROBE_PERIOD_MS) < STROBE_PERIOD_MS / 3)
+    }
+
     /// What each lamp shows at `now_ms`: its brightness factor and its colour.
     ///
     /// With the music, as in a club: the room never goes dark (a light that follows how loud the
-    /// song is of late), the hits come on top, and the lamps do not all move at once. Slow, each
-    /// follows the song a little after the one before (a wave); medium, each hit runs over the lamps
-    /// one after the other (a cascade) and the colours move on every four; fast, each hit lights the
-    /// next lamp (a chase), the colours move on every hit, and the loudest flash white.
+    /// song is of late), the hits come on top, in vivid colours. Slow, each lamp follows the song a
+    /// little after the one before (a wave); medium, each hit runs over the lamps one after the
+    /// other (a cascade) and the colours move on every four; fast, each hit lights the whole room,
+    /// the lamps sharing two opposite colours that swap on every hit (another pair every four), a
+    /// lamp after the other turning white with it (a chase); the loudest hits flash white, and a
+    /// drop strobes.
     pub fn lamps(&mut self, now_ms: i64) -> Vec<(f64, [f64; 3])> {
         let n = self.lights.len();
         // Several colours asked: each lamp takes one, the effect on top; with the music, they move.
@@ -337,17 +442,33 @@ impl Live {
         self.last_ms = now_ms;
         let speed = self.show.speed.clone();
         let (floor, fall_ms) = beat_shape(&speed);
-        if speed == "fast" && now_ms < self.flash_until {
-            return vec![(1.0 / self.show.brightness.max(0.01), [1.0, 1.0, 1.0]); n];
-        }
+        let white = (1.0 / self.show.brightness.max(0.01), [1.0, 1.0, 1.0]);
         // The light of the room: from the floor, a little more as the song gets louder.
         let base = floor * (0.6 + 0.4 * self.energy);
         let fall = |since: i64| if since < 0 { 0.0 } else { (1.0 - since as f64 / fall_ms).max(0.0) };
+        let pal: Vec<[f64; 3]> = if self.show.others.is_empty() && speed == "slow" { vec![self.show.rgb] } else { palette(&self.show) }.into_iter().map(vivid).collect();
+        if speed == "fast" {
+            match self.strobe(now_ms) {
+                Some(true) => return vec![white; n],
+                Some(false) => return vec![(base, pal[0]); n],
+                None if now_ms < self.flash_until => return vec![white; n],
+                None => {}
+            }
+            let hits = self.hits as usize;
+            let hit = self.recent.last().map_or(0.0, |h| fall(now_ms - h.at) * h.strength);
+            let bar = hits / 4;
+            let pair = [pal[(2 * bar) % pal.len()], pal[(2 * bar + 1) % pal.len()]];
+            return (0..n)
+                .map(|i| {
+                    let color = pair[(i + hits) % 2];
+                    let chased = n >= 3 && i == hits % n;
+                    (base + (1.0 - base) * hit, if chased { whiter(color, CHASE_WHITE * hit) } else { color })
+                })
+                .collect();
+        }
         let profile = self.profile.clone().unwrap_or_default();
         let song = self.show.song_ms(now_ms);
-        let pal = if self.show.others.is_empty() && speed == "slow" { vec![self.show.rgb] } else { palette(&self.show) };
         let step = match speed.as_str() {
-            "fast" => self.hits,
             "slow" => self.hits / 8,
             _ => self.hits / 4,
         } as usize;
@@ -355,8 +476,7 @@ impl Live {
             .map(|i| {
                 let hit = match speed.as_str() {
                     "slow" => loudness_at(&profile, song - i as i64 * WAVE_MS).unwrap_or(0.0).powf(1.4),
-                    "fast" => self.recent.iter().filter(|(_, k)| n == 1 || (*k as usize) % n == i).map(|(t, _)| fall(now_ms - t)).fold(0.0, f64::max),
-                    _ => self.recent.iter().map(|(t, _)| fall(now_ms - t - i as i64 * CASCADE_MS)).fold(0.0, f64::max),
+                    _ => self.recent.iter().map(|h| fall(now_ms - h.at - i as i64 * CASCADE_MS) * h.strength).fold(0.0, f64::max),
                 };
                 (base + (1.0 - base) * hit, pal[(i + step) % pal.len()])
             })

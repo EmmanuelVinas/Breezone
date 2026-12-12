@@ -953,6 +953,7 @@ programmation Airzone) ; de quoi n'afficher que l'installation choisie. Seul ce 
 | PUT 👑 | `/api/media/settings` | `{lan_url}` (null : trouvée seule), vérifiée avant d'être gardée |
 | GET 🔒 | `/api/media/folder?module=…&path=…` | Le dossier qu'offre un module (`permissions.folder` de son manifeste, la variable réglée sur le serveur, ex. `BREEZONE_AMBIANCE_MUSIC`), en lecture seule : `{configured, path, folders: [nom], tracks: [{name, title, url}], truncated}`. `url` : le chemin signé du morceau sur le serveur (`/media/folder/…`) ; `configured: false` sans dossier |
 | GET 🔒 | `/api/media/profile?url=…` | Le profil sonore d'un morceau que sert ce serveur (son lien, `track_url` d'une enceinte) : dix valeurs par seconde, 0 à 255, en octets (`application/octet-stream`). `202` le temps du calcul, la première fois ; `404` pour un autre lien. La page Ambiance en anime ses spots en temps réel |
+| GET 🔒 | `/api/media/kicks?url=…` | Les kicks d'un morceau que sert ce serveur (quand ses basses frappent) : `[ms]` depuis son début, dans l'ordre. `202` le temps du calcul ; `404` pour un autre lien. Les spots de la page Ambiance s'allument dessus |
 | GET | `/media/{sig}/{fichier}`, `/media/folder/{sig}/{module}/{chemin}` | Le fichier, pour une enceinte ou un navigateur (lien signé, sans session, requêtes partielles) |
 
 ## Programmations Airzone (miroir d'Airzone Cloud)

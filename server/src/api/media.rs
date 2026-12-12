@@ -478,6 +478,17 @@ pub async fn profile(State(state): State<AppState>, _user: AuthUser, Query(q): Q
     }
 }
 
+/// Where the kicks of a song this server serves are (when its lows hit): milliseconds from its start,
+/// in order (what the web lights the spots of the « Ambience » page on). `202` while it is worked
+/// out, the first time; `404` for a link of anything else.
+pub async fn kicks(State(state): State<AppState>, _user: AuthUser, Query(q): Query<ProfileQuery>) -> Response {
+    match crate::media_profile::kicks_of_song(&state, &q.url).await {
+        Ok(Some(kicks)) => ([(axum::http::header::CACHE_CONTROL, "private, max-age=86400")], Json(kicks)).into_response(),
+        Ok(None) => StatusCode::ACCEPTED.into_response(),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 /// `%XX` back to bytes (a segment of a link written by [`encode`]).
 fn decode(segment: &str) -> Option<String> {
     let b = segment.as_bytes();
