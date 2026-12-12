@@ -304,6 +304,17 @@ async fn the_measures_have_a_history_and_make_the_energy_of_the_home() {
     assert!((92..=100).contains(&points.len()));
     assert!(points.iter().any(|p| p["grid"] == 2410.5), "{day}");
     assert_eq!(day["totals"], *today);
+    let pump = &day["lines"]["consumers"][0];
+    assert_eq!(pump["name"], "Pompe", "{day}");
+    assert_eq!(pump["power"].as_array().unwrap().len(), points.len(), "a value per point");
+    assert!(pump["power"].as_array().unwrap().iter().any(|p| p.is_number()), "the pump read: {day}");
+    assert!(day["lines"]["other"].as_array().unwrap().contains(&json!(2410.5)), "the rest of the home: {day}");
+    let (s, period) = server.call("GET", "/api/energy/period?days=7&bucket=86400", t, None).await;
+    assert_eq!(s, StatusCode::OK, "{period}");
+    assert_eq!(period["bucket"], 86_400);
+    let n = period["points"].as_array().unwrap().len();
+    assert_eq!(n, 7, "a point a day");
+    assert!(period["lines"]["consumers"].as_array().unwrap().iter().all(|c| c["power"].as_array().unwrap().len() == n), "{period}");
     let (s, _) = server.call("GET", "/api/energy/day?date=demain", t, None).await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
 }

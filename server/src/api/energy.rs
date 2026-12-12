@@ -128,6 +128,8 @@ pub struct DayView {
     /// Linky's half hours of that day (mean power, W), when it backs up the grid: shown on demand.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub linky: Vec<LinkyPoint>,
+    /// The consumption line by line, a value per point (none on a day from Linky).
+    pub lines: energy::Lines,
 }
 
 #[derive(Serialize, Clone, Copy)]
@@ -161,6 +163,7 @@ pub async fn day(State(state): State<AppState>, user: AuthUser, Query(q): Query<
     let day = date.format("%Y-%m-%d").to_string();
     let count = ((until - from) / BUCKET).max(1) as usize;
     let points = energy::curve(&measures, &spans, from, BUCKET, count);
+    let lines = energy::lines(&measures, &spans, from, BUCKET, count);
     let mut totals = energy::daily(&measures, &spans, tz, std::slice::from_ref(&day)).remove(0);
     let tariffs = crate::api::price::tariffs(&state, q.installation_id).await?;
     let known = crate::api::price::colors(&state, date - Days::new(1), date).await?;
@@ -187,9 +190,9 @@ pub async fn day(State(state): State<AppState>, user: AuthUser, Query(q): Query<
                 energy::CurvePoint { ts, flows: energy::Flows { grid, solar: solar[i], battery: None, home } }
             })
             .collect();
-        return Ok(Json(DayView { points, totals, date: day, bucket: half, source: Some("linky"), linky: vec![] }));
+        return Ok(Json(DayView { points, totals, date: day, bucket: half, source: Some("linky"), linky: vec![], lines: energy::Lines::default() }));
     }
-    Ok(Json(DayView { points, totals, date: day, bucket: BUCKET, source: None, linky: linky_half_hours }))
+    Ok(Json(DayView { points, totals, date: day, bucket: BUCKET, source: None, linky: linky_half_hours, lines }))
 }
 
 #[derive(Deserialize)]
@@ -453,6 +456,8 @@ pub struct PeriodQuery {
     pub days: u64,
     /// "YYYY-MM-DD", today by default.
     pub end: Option<String>,
+    /// Seconds per point, in whole hours; by default the step of `period_bucket`.
+    pub bucket: Option<i64>,
 }
 
 /// A point of the curve of a period: the mean power of each role over its bucket.
@@ -479,6 +484,8 @@ pub struct PeriodView {
     /// Seconds per point: 2 h up to a week, 6 h up to a month, a week beyond.
     pub bucket: i64,
     pub points: Vec<PeriodPoint>,
+    /// The consumption line by line, a value per point (none for the hours from Linky).
+    pub lines: energy::Lines,
 }
 
 /// The step of the curve of a period of `days` days: points enough to read, the rhythm of the day
@@ -520,6 +527,7 @@ pub async fn period(State(state): State<AppState>, user: AuthUser, Query(q): Que
     let spans = energy::spans(&samples, 2 * 3600);
     let hour = 3600;
     let hours = ((until - from) / hour).max(1) as usize;
+    let hourly_lines = energy::lines(&measures, &spans, from, hour, hours);
     let mut points: Vec<PeriodPoint> =
         energy::curve(&measures, &spans, from, hour, hours).into_iter().map(|p| PeriodPoint { ts: p.ts, flows: p.flows, ..Default::default() }).collect();
     // Linky by the hour: what backs up the grid, and the hours it fills.
@@ -540,9 +548,15 @@ pub async fn period(State(state): State<AppState>, user: AuthUser, Query(q): Que
             }
         }
     }
-    let bucket = period_bucket(n).max(hour);
+    let bucket = q.bucket.map_or(period_bucket(n), |b| b.clamp(hour, 31 * 86_400) / hour * hour).max(hour);
+    let per = ((bucket / hour) as usize).max(1);
+    let means = |values: &[Option<f64>]| -> Vec<Option<f64>> { values.chunks(per).map(|c| mean(c.iter().flatten().copied())).collect() };
+    let lines = energy::Lines {
+        consumers: hourly_lines.consumers.into_iter().map(|c| energy::ConsumerCurve { power: means(&c.power), consumer: c.consumer }).collect(),
+        other: means(&hourly_lines.other),
+    };
     let out: Vec<PeriodPoint> = points
-        .chunks(((bucket / hour) as usize).max(1))
+        .chunks(per)
         .map(|chunk| {
             let pick = |f: &dyn Fn(&PeriodPoint) -> Option<f64>| mean(chunk.iter().filter_map(f));
             PeriodPoint {
@@ -557,7 +571,7 @@ pub async fn period(State(state): State<AppState>, user: AuthUser, Query(q): Que
         })
         .collect();
     let label = |d: NaiveDate| d.format("%Y-%m-%d").to_string();
-    Ok(Json(PeriodView { from: label(first), until: label(end), bucket, points: out }))
+    Ok(Json(PeriodView { from: label(first), until: label(end), bucket, points: out, lines }))
 }
 
 #[derive(Deserialize)]

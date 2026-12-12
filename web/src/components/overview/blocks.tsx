@@ -78,6 +78,7 @@ import {
   EnergyBarsBlock,
   EnergyBreakdownBlock,
   EnergyCurveBlock,
+  EnergyLinesBlock,
   EnergyFlowBlock,
   EnergyKpisBlock,
   EnergyMeasuresBlock,
@@ -1229,6 +1230,8 @@ export function BlockView({
       return <EnergyFlowBlock />
     case "energy_curve":
       return <EnergyCurveBlock config={c} />
+    case "energy_lines":
+      return <EnergyLinesBlock config={c} />
     case "energy_bars":
       return <EnergyBarsBlock config={c} />
     case "energy_breakdown":

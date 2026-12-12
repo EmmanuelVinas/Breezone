@@ -225,10 +225,8 @@ pub struct CurvePoint {
     pub flows: Flows,
 }
 
-/// Mean power of each role per bucket of `bucket` seconds from `from`, `count` buckets. A bucket
-/// without any reading has no values.
-pub fn curve(measures: &[Measure], spans: &[Span], from: i64, bucket: i64, count: usize) -> Vec<CurvePoint> {
-    // Per bucket and device: (power × seconds, seconds).
+/// Per bucket and device: (power × seconds, seconds), from the spans whose middle falls in it.
+fn buckets(spans: &[Span], from: i64, bucket: i64, count: usize) -> Vec<BTreeMap<i64, (f64, f64)>> {
     let mut acc: Vec<BTreeMap<i64, (f64, f64)>> = vec![BTreeMap::new(); count];
     for s in spans {
         let i = (s.mid() - from).div_euclid(bucket);
@@ -240,10 +238,81 @@ pub fn curve(measures: &[Measure], spans: &[Span], from: i64, bucket: i64, count
         e.0 += s.power * secs;
         e.1 += secs;
     }
-    acc.into_iter()
+    acc
+}
+
+fn mean_power(devices: &BTreeMap<i64, (f64, f64)>, id: i64) -> Option<f64> {
+    devices.get(&id).filter(|(_, secs)| *secs > 0.0).map(|(ws, secs)| ws / secs)
+}
+
+/// Mean power of each role per bucket of `bucket` seconds from `from`, `count` buckets. A bucket
+/// without any reading has no values.
+pub fn curve(measures: &[Measure], spans: &[Span], from: i64, bucket: i64, count: usize) -> Vec<CurvePoint> {
+    buckets(spans, from, bucket, count)
+        .into_iter()
         .enumerate()
-        .map(|(i, devices)| CurvePoint { ts: from + i as i64 * bucket, flows: flows(measures, |id| devices.get(&id).filter(|(_, secs)| *secs > 0.0).map(|(ws, secs)| ws / secs)) })
+        .map(|(i, devices)| CurvePoint { ts: from + i as i64 * bucket, flows: flows(measures, |id| mean_power(&devices, id)) })
         .collect()
+}
+
+/// The power of one consumer along a curve, a value per point (W).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ConsumerCurve {
+    #[serde(flatten)]
+    pub consumer: Consumer,
+    pub power: Vec<Option<f64>>,
+}
+
+/// The consumption of the home line by line along a curve, a value per point.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct Lines {
+    /// The most used first over the curve.
+    pub consumers: Vec<ConsumerCurve>,
+    /// What the home used beyond its consumption measures (with a grid meter).
+    pub other: Vec<Option<f64>>,
+}
+
+/// The consumers along the curve of `curve` (same buckets): each consumer once (two measures of
+/// the same room add up), and the rest of the home.
+pub fn lines(measures: &[Measure], spans: &[Span], from: i64, bucket: i64, count: usize) -> Lines {
+    let acc = buckets(spans, from, bucket, count);
+    let mut groups: Vec<(Consumer, Vec<i64>)> = vec![];
+    for m in measures.iter().filter(|m| m.role == Role::Consumption) {
+        let Some(c) = &m.consumer else { continue };
+        match groups.iter_mut().find(|(g, _)| (g.device_id.is_some() || g.room_id.is_some()) && g.device_id == c.device_id && g.room_id == c.room_id) {
+            Some((_, ids)) => ids.push(m.device_id),
+            None => groups.push((c.clone(), vec![m.device_id])),
+        }
+    }
+    if groups.is_empty() {
+        return Lines::default();
+    }
+    let mut consumers: Vec<ConsumerCurve> = groups
+        .into_iter()
+        .map(|(consumer, ids)| {
+            let power = acc
+                .iter()
+                .map(|devices| {
+                    let values: Vec<f64> = ids.iter().filter_map(|id| mean_power(devices, *id)).collect();
+                    (!values.is_empty()).then(|| round(values.iter().map(|v| v.abs()).sum(), 1))
+                })
+                .collect();
+            ConsumerCurve { consumer, power }
+        })
+        .collect();
+    let used = |c: &ConsumerCurve| c.power.iter().flatten().sum::<f64>();
+    consumers.sort_by(|a, b| used(b).total_cmp(&used(a)));
+    let other = acc
+        .iter()
+        .enumerate()
+        .map(|(i, devices)| {
+            let f = flows(measures, |id| mean_power(devices, id));
+            let measured: f64 = consumers.iter().filter_map(|c| c.power[i]).sum();
+            // Readings a little apart can put the measures above the home: nothing else then.
+            f.grid.and(f.home).map(|h| round((h - measured).max(0.0), 1))
+        })
+        .collect();
+    Lines { consumers, other }
 }
 
 /// Energy of one consumer over a day (kWh).
@@ -571,5 +640,29 @@ mod tests {
         assert_eq!(c[0].flows.grid, Some(1500.0));
         assert_eq!(c[0].flows.home, Some(1500.0));
         assert_eq!(c[1].flows.grid, None);
+    }
+
+    #[test]
+    fn the_lines_of_a_day() {
+        let measures = vec![measure(1, Role::Grid), consumer(2, "Borne", None), consumer(3, "Cuisine", Some(7)), consumer(4, "Cuisine", Some(7)), consumer(5, "Chauffe-eau", None)];
+        let span = |device_id, start, power| Span { device_id, start, end: start + 900, power, energy_in: 0.0, energy_out: 0.0 };
+        let spans = vec![
+            span(1, DAY, 3000.0),
+            span(2, DAY, 2000.0),
+            span(3, DAY, 300.0),
+            span(4, DAY, -200.0),
+            span(1, DAY + 900, 400.0),
+            span(2, DAY + 900, 0.0),
+            span(3, DAY + 900, 300.0),
+            span(4, DAY + 900, 200.0),
+        ];
+        let l = lines(&measures, &spans, DAY, 900, 3);
+        let names: Vec<&str> = l.consumers.iter().map(|c| c.consumer.name.as_str()).collect();
+        assert_eq!(names, ["Borne", "Cuisine", "Chauffe-eau"], "the most used first, a room once");
+        assert_eq!(l.consumers[0].power, [Some(2000.0), Some(0.0), None]);
+        assert_eq!(l.consumers[1].power, [Some(500.0), Some(500.0), None], "sizes added up");
+        assert_eq!(l.consumers[2].power, [None, None, None], "no reading");
+        assert_eq!(l.other, [Some(500.0), Some(0.0), None], "never below zero, nothing without the grid");
+        assert_eq!(lines(&[measure(1, Role::Grid)], &spans, DAY, 900, 3), Lines::default(), "no consumer: no lines");
     }
 }
