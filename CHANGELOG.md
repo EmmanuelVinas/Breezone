@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1-beta.9] - 2026-12-12
+
 ### Added
 
 - Energy: a « Consommation par ligne » block, on the energy page and the overview: a curve for each
@@ -2639,7 +2641,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.8...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.9...HEAD
+[0.17.1-beta.9]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.8...v0.17.1-beta.9
 [0.17.1-beta.8]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.7...v0.17.1-beta.8
 [0.17.1-beta.7]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.6...v0.17.1-beta.7
 [0.17.1-beta.6]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.5...v0.17.1-beta.6
