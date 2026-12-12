@@ -24,6 +24,7 @@ export type BlockType =
   | "energy_kpis"
   | "energy_flow"
   | "energy_curve"
+  | "energy_lines"
   | "energy_bars"
   | "energy_breakdown"
   | "energy_measures"
@@ -64,6 +65,7 @@ export const BLOCK_LABEL: Record<BlockType, string> = {
   energy_kpis: t("Chiffres de la période"),
   energy_flow: t("Flux en direct"),
   energy_curve: t("Courbe de la journée"),
+  energy_lines: t("Consommation par ligne"),
   energy_bars: t("Énergie jour par jour"),
   energy_breakdown: t("Répartition par usage"),
   energy_measures: t("Appareils mesurés"),
@@ -104,6 +106,7 @@ export const BLOCK_GROUP: Record<BlockType, string> = {
   energy_kpis: t("Énergie"),
   energy_flow: t("Énergie"),
   energy_curve: t("Énergie"),
+  energy_lines: t("Énergie"),
   energy_bars: t("Énergie"),
   energy_breakdown: t("Énergie"),
   energy_measures: t("Énergie"),
@@ -157,6 +160,7 @@ export const DEFAULT_SIZE: Record<BlockType, DashboardSize> = {
   energy_kpis: "full",
   energy_flow: "full",
   energy_curve: "full",
+  energy_lines: "full",
   energy_bars: "half",
   energy_breakdown: "half",
   energy_measures: "full",
@@ -344,12 +348,16 @@ export function zoneOf(d: DeviceView) {
 }
 
 /** The energy page as it comes, before anyone arranges it. */
-export function energyLayout(priced: boolean): DashboardBlock[] {
+export function energyLayout(
+  priced: boolean,
+  consumers: boolean
+): DashboardBlock[] {
   return [
     block("energy_kpis"),
     ...(priced ? [block("price", {}, "full")] : []),
     block("energy_flow"),
     block("energy_curve"),
+    ...(consumers ? [block("energy_lines")] : []),
     block("energy_bars"),
     block("energy_breakdown"),
     block("energy_measures"),

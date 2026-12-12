@@ -10,6 +10,7 @@ import { t, tn } from "@/lib/i18n"
 import { Clock } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { SurplusProgramme } from "@/components/surplus"
+import { ConsumptionLines } from "@/components/energy/consumption-lines"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Breakdown,
@@ -260,6 +261,25 @@ export function EnergyCurveBlock({
       today={today}
       onDate={page.setDate ?? setOwn}
       live={e.live}
+    />
+  )
+}
+
+/** The consumption line by line, at the period of the page or its own. */
+export function EnergyLinesBlock({
+  config,
+}: {
+  config: Record<string, unknown>
+}) {
+  const page = usePeriod(config)
+  const today = isoDay(new Date())
+  const [own, setOwn] = useState(today)
+  return (
+    <ConsumptionLines
+      period={page.period}
+      date={page.date ?? own}
+      today={today}
+      onDate={page.setDate ?? setOwn}
     />
   )
 }

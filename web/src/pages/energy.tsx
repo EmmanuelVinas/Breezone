@@ -54,7 +54,6 @@ export function EnergyPage() {
     queryFn: () => api.energyDays(30, installation),
     refetchInterval: 60_000,
   })
-  const generated = useMemo(() => energyLayout(home.priced), [home.priced])
 
   const firstDay = range.data?.first_day
   const age = firstDay
@@ -68,6 +67,11 @@ export function EnergyPage() {
     queryKey: ["energy-live"],
     queryFn: api.energyLive,
   }).data
+  const consumers = !!live?.roles.consumption
+  const generated = useMemo(
+    () => energyLayout(home.priced, consumers),
+    [home.priced, consumers]
+  )
   const offered: Record<Period, boolean> = {
     day:
       (!!live && hasLiveFigure(live)) ||

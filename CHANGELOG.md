@@ -6,6 +6,14 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Energy: a « Consommation par ligne » block, on the energy page and the overview: a curve for each
+  consumption measure (as in « En ce moment », same colours) and « Autres usages », with the home
+  behind. It follows the period: a day by quarter of an hour, 7 days by 2 hours, 30 days by day,
+  a year by week. `/api/energy/day` and `/api/energy/period` give the consumption line by line
+  (`lines`), and the period takes a `bucket`.
+
 ## [0.17.1-beta.8] - 2026-12-12
 
 ### Changed

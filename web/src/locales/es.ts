@@ -2878,6 +2878,20 @@ const es: Record<string, string> = {
     "Si acaba de regenerar el certificado de «{name}» (actualización del NAS, nueva instalación), confíe en el nuevo. Si no, no lo haga: alguien podría hacerse pasar por «{name}». Compare la huella con la que muestra su navegador en la dirección de «{name}».",
   "Plus tard": "Más tarde",
   "Faire confiance au nouveau": "Confiar en el nuevo",
+  "Puissance moyenne de chaque ligne chaque semaine":
+    "Potencia media de cada línea cada semana",
+  "Puissance moyenne de chaque ligne chaque jour":
+    "Potencia media de cada línea cada día",
+  "Puissance moyenne de chaque ligne toutes les 2 heures":
+    "Potencia media de cada línea cada 2 horas",
+  "Puissance de chaque ligne toutes les 15 minutes":
+    "Potencia de cada línea cada 15 minutos",
+  "Semaine du {day}": "Semana del {day}",
+  "Consommation par ligne": "Consumo por línea",
+  "Ce jour a été relevé par Linky : il n'a que le total de la maison.":
+    "Este día lo midió Linky: solo tiene el total de la casa.",
+  "Pas de mesure de consommation : donnez le rôle « Consommation » à une prise ou une pince qui mesure.":
+    "Ninguna medida de consumo: dé el rol «Consumo» a un enchufe o una pinza que mida.",
 }
 
 export default es

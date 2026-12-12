@@ -748,6 +748,7 @@ function Settings({
       )
     }
     case "energy_kpis":
+    case "energy_lines":
     case "energy_bars":
     case "energy_breakdown":
     case "energy_measures": {

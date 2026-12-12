@@ -95,7 +95,7 @@ export function downloadCsv(name: string, rows: (string | number | null)[][]) {
   URL.revokeObjectURL(url)
 }
 
-const COLOR = {
+export const COLOR = {
   solar: "var(--warning)",
   home: "var(--foreground)",
   grid: "var(--cool)",
@@ -118,7 +118,7 @@ export function useHidden(initial: string[] = ["linky"]) {
 }
 
 /** Colors of the consumers in the breakdown. */
-const CONSUMER_COLORS = [
+export const CONSUMER_COLORS = [
   "var(--chart-1)",
   "var(--chart-2)",
   "var(--chart-3)",

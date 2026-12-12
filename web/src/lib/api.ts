@@ -1104,6 +1104,21 @@ export type EnergyDay = {
   source?: "linky"
   /** Linky's half hours of the day (W), when it backs up the grid: shown on demand. */
   linky?: { ts: number; power: number }[]
+  /** Missing from an older server. */
+  lines?: EnergyLines
+}
+
+/** The consumption of the home line by line, a value per point of the curve (W, null unread). */
+export type EnergyLines = {
+  /** The most used first. */
+  consumers: {
+    name: string
+    device_id: number | null
+    room_id: number | null
+    power: (number | null)[]
+  }[]
+  /** What the home used beyond its consumption measures (with a grid meter). */
+  other: (number | null)[]
 }
 
 /** The power of the home over several days: 2 h up to a week, 6 h up to a month, a week beyond. */
@@ -1120,6 +1135,8 @@ export type EnergyPeriod = {
     /** The grid figure comes from Linky. */
     filled?: boolean
   })[]
+  /** Missing from an older server. */
+  lines?: EnergyLines
 }
 
 export type DeviceHistory = {
@@ -2044,10 +2061,10 @@ export const api = {
     ),
   /** The energy day by day; the costs at the prices of `installationId` (the home by default). */
   /** The power of the home over the `days` days ending on `end` (today by default). */
-  energyPeriod: (days: number, end?: string) =>
+  energyPeriod: (days: number, end?: string, bucket?: number) =>
     request<EnergyPeriod>(
       "GET",
-      `/api/energy/period?days=${days}${end ? `&end=${end}` : ""}`
+      `/api/energy/period?days=${days}${end ? `&end=${end}` : ""}${bucket ? `&bucket=${bucket}` : ""}`
     ),
   /** What Linky stands for on the energy page (administrators). */
   setLinkyRole: (role: "grid" | "grid_backup" | "none") =>

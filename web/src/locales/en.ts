@@ -2846,6 +2846,20 @@ const en: Record<string, string> = {
     "If you have just regenerated the certificate of “{name}” (NAS update, new installation), trust the new one. Otherwise, do not: someone could pretend to be “{name}”. Compare the fingerprint with the one your browser shows on the address of “{name}”.",
   "Plus tard": "Later",
   "Faire confiance au nouveau": "Trust the new one",
+  "Puissance moyenne de chaque ligne chaque semaine":
+    "Mean power of each line every week",
+  "Puissance moyenne de chaque ligne chaque jour":
+    "Mean power of each line every day",
+  "Puissance moyenne de chaque ligne toutes les 2 heures":
+    "Mean power of each line every 2 hours",
+  "Puissance de chaque ligne toutes les 15 minutes":
+    "Power of each line every 15 minutes",
+  "Semaine du {day}": "Week of {day}",
+  "Consommation par ligne": "Consumption by line",
+  "Ce jour a été relevé par Linky : il n'a que le total de la maison.":
+    "This day was read by Linky: it only has the total of the home.",
+  "Pas de mesure de consommation : donnez le rôle « Consommation » à une prise ou une pince qui mesure.":
+    "No consumption measure: give the “Consumption” role to a plug or a clamp that measures.",
 }
 
 export default en
