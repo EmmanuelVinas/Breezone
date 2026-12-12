@@ -859,6 +859,21 @@ export async function mediaProfile(url: string): Promise<Uint8Array | null> {
   return new Uint8Array(await res.arrayBuffer())
 }
 
+/**
+ * Where the kicks of a song this server serves are (when its lows hit): milliseconds from its start,
+ * in order. `null` while the server works them out (ask again a little later).
+ */
+export async function mediaKicks(url: string): Promise<number[] | null> {
+  const token = await getAccessToken()
+  const res = await fetch(
+    appUrl(`/api/media/kicks?url=${encodeURIComponent(url)}`),
+    { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+  )
+  if (res.status === 202) return null
+  if (!res.ok) throw new ApiError(res.status, res.statusText, {})
+  return (await res.json()) as number[]
+}
+
 function deviceName() {
   const ua = navigator.userAgent
   const browser = /Firefox/.test(ua)

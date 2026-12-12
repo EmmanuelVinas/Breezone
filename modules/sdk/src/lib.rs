@@ -570,6 +570,13 @@ pub mod host {
         imp::media_profile(url).ok()
     }
 
+    /// Where the kicks of a song Breezone serves are (when its lows hit), in milliseconds from its
+    /// start, in order. `None` while Breezone works them out (ask again later), or for a link of
+    /// anything else. Interface 1.10: `"requires": {"api": "^1.10"}`.
+    pub fn media_kicks(url: &str) -> Option<Vec<u32>> {
+        imp::media_kicks(url).ok()
+    }
+
     /// The address at which a device of the local network (a speaker) reaches a file Breezone
     /// serves, from its path (`/media/…`, as the server lists its songs): `http://<address>:<port>`
     /// and the path. Refused while Breezone does not know its address on the local network.
@@ -672,6 +679,10 @@ pub mod host {
             h::media_profile(url)
         }
 
+        pub fn media_kicks(url: &str) -> Result<Vec<u32>, String> {
+            h::media_kicks(url)
+        }
+
         pub fn lan_url(path: &str) -> Result<String, String> {
             h::lan_url(path)
         }
@@ -720,6 +731,8 @@ pub mod testing {
         acted: Vec<(i64, String, String, Value)>,
         /// The profiles `host::media_profile` gives, by link, and the time `host::now` gives.
         profiles: HashMap<String, Vec<u8>>,
+        /// The kicks `host::media_kicks` gives, by link.
+        kicks: HashMap<String, Vec<u32>>,
         /// Where Breezone answers on the local network (`host::lan_url`), when known.
         lan_base: Option<String>,
         now: Option<i64>,
@@ -813,6 +826,11 @@ pub mod testing {
     /// How loud a song is, as `host::media_profile` gives it for this link.
     pub fn profile(url: &str, values: Vec<u8>) {
         with(|b| b.profiles.insert(url.to_string(), values));
+    }
+
+    /// Where the kicks of a song are (ms), as `host::media_kicks` gives them for this link.
+    pub fn kicks(url: &str, values: Vec<u32>) {
+        with(|b| b.kicks.insert(url.to_string(), values));
     }
 
     /// Where Breezone answers on the local network (`http://192.168.1.10:8427`), for `host::lan_url`.
@@ -933,6 +951,10 @@ pub mod testing {
 
         pub fn media_profile(url: &str) -> Result<Vec<u8>, String> {
             with(|b| b.profiles.get(url).cloned()).ok_or_else(|| "pending".to_string())
+        }
+
+        pub fn media_kicks(url: &str) -> Result<Vec<u32>, String> {
+            with(|b| b.kicks.get(url).cloned()).ok_or_else(|| "pending".to_string())
         }
 
         pub fn lan_url(path: &str) -> Result<String, String> {

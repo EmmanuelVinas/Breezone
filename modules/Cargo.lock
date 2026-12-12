@@ -221,7 +221,7 @@ dependencies = [
 
 [[package]]
 name = "breezone-module-hue"
-version = "1.6.0"
+version = "1.7.0"
 dependencies = [
  "breezone-module-sdk",
 ]

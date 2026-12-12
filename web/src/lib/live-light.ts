@@ -1,12 +1,12 @@
 import { useEffect, useRef } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { mediaProfile, type DeviceView } from "@/lib/api"
+import { mediaKicks, mediaProfile, type DeviceView } from "@/lib/api"
 
 /**
  * What a lamp of a real-time area shows at each moment, worked out in the browser as the module of
  * the area works out its frames (the Hue module, `stream.rs`: keep them alike): the deck's colour and
  * brightness, brought to life by its effect; « with the music », how loud the song is where it
- * plays, from its profile.
+ * plays, from its profile, and its kicks.
  */
 
 type State = Record<string, unknown>
@@ -21,7 +21,7 @@ function beatShape(speed: string): [number, number] {
   return speed === "slow"
     ? [0.45, 700]
     : speed === "fast"
-      ? [0.22, 220]
+      ? [0.12, 300]
       : [0.32, 380]
 }
 
@@ -31,7 +31,20 @@ const HIT_RISE = 0.25
 const FLASH_RISE = 0.55
 const HIT_WINDOW_MS = 150
 const HIT_GAP_MS = 250
-const FLASH_MS = 70
+const FLASH_MS = 80
+/** The song jumped: the kicks passed are not hits. */
+const JUMP_MS = 500
+/** The drop: a hit where the song, loud (of its loudest), bursts out of a quieter part. */
+const DROP_LOUD = 0.7
+const DROP_RISE = 0.25
+const DROP_BEFORE_MS: [number, number] = [4000, 500]
+const DROP_AFTER_MS = 500
+/** A strobe: flashes this often (one frame on, two off), so many, and not again before that long. */
+const STROBE_PERIOD_MS = 120
+const STROBE_FLASHES = 8
+const STROBE_REST_MS = 8000
+/** Fast, the lamp of the chase turns that much to white with the hit. */
+const CHASE_WHITE = 0.6
 /** Slow, each lamp follows the song that much later than the one before (a wave); medium, a hit
  * reaches each lamp that much later (a cascade). */
 const WAVE_MS = 150
@@ -103,6 +116,32 @@ function turn([r, g, b]: Rgb, degrees: number): Rgb {
   return [rr + m, gg + m, bb + m]
 }
 
+/** A colour at its most vivid: its hue, fully saturated, at full value (a white stays white). */
+function vivid([r, g, b]: Rgb): Rgb {
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  if (max <= 0 || (max - min) / max < 0.15) return [r, g, b]
+  return [
+    (r - min) / (max - min),
+    (g - min) / (max - min),
+    (b - min) / (max - min),
+  ]
+}
+
+/** A colour turned that much (0 to 1) to white. */
+const whiter = (rgb: Rgb, by: number): Rgb =>
+  rgb.map((c) => c + (1 - c) * Math.min(1, Math.max(0, by))) as Rgb
+
+/** The mean of a profile between two moments of the song (ms), 0 to 1. */
+function meanOf(profile: Uint8Array, from: number, to: number): number | null {
+  const a = Math.floor(Math.max(0, from) / 100)
+  const b = Math.min(profile.length, Math.floor(Math.max(0, to) / 100))
+  if (b <= a) return null
+  let sum = 0
+  for (let i = a; i < b; i++) sum += profile[i]
+  return sum / (b - a) / 255
+}
+
 const css = ([r, g, b]: Rgb) =>
   `rgb(${Math.round(r * 255)} ${Math.round(g * 255)} ${Math.round(b * 255)})`
 
@@ -128,7 +167,8 @@ function palette(s: State, base: Rgb): Rgb[] {
 }
 
 /** « With the music », for one deck: how loud the song is of late, the hits heard (each moves the
- * colours on) and the last ones, shared by all the spots of its area (worked out once a frame). */
+ * colours on) and the last ones (when, how hard), where the song was at the last frame, and the
+ * last strobe, shared by all the spots of its area (worked out once a frame). */
 type Beat = {
   at: number
   url: string | undefined
@@ -137,6 +177,8 @@ type Beat = {
   recent: [number, number][]
   flashUntil: number
   lastHit: number
+  lastSong: number | null
+  strobeFrom: number | null
 }
 const beats = new Map<number, Beat>()
 
@@ -144,6 +186,7 @@ function listen(
   id: number,
   url: string | undefined,
   profile: Uint8Array,
+  kicks: number[] | null | undefined,
   song: number,
   t: number
 ): Beat {
@@ -157,18 +200,51 @@ function listen(
       recent: [],
       flashUntil: 0,
       lastHit: -1e9,
+      lastSong: null,
+      strobeFrom: null,
     }
     beats.set(id, b)
   }
   if (b.at === t) return b
   const loud = loudnessAt(profile, song) ?? 0
   const rise = loud - (loudnessAt(profile, song - HIT_WINDOW_MS) ?? loud)
-  if (rise >= HIT_RISE && loud >= 0.5 && t - b.lastHit >= HIT_GAP_MS) {
+  const before = b.lastSong
+  b.lastSong = song
+  // A kick between the last frame and this one (the song went on, not jumped); without the kicks
+  // (yet), a sudden rise.
+  const hit = kicks?.length
+    ? before !== null &&
+      song - before >= 0 &&
+      song - before < JUMP_MS &&
+      kicks.some((k) => k > before && k <= song)
+    : rise >= HIT_RISE && loud >= 0.5
+  if (hit && t - b.lastHit >= HIT_GAP_MS) {
+    // As loud as the song gets with it, of its loudest: a kick of a quiet part hits less.
+    const i = Math.max(0, Math.floor(song / 100))
+    const near = profile.subarray(i, Math.min(profile.length, i + 3))
+    const level = near.length ? Math.max(...near) / 255 : 1
     b.hits += 1
     b.lastHit = t
-    b.recent.push([t, b.hits])
+    b.recent.push([t, Math.min(1, 0.35 + 0.65 * Math.min(1, level * 1.25))])
     if (b.recent.length > HITS_KEPT) b.recent.shift()
     if (rise >= FLASH_RISE) b.flashUntil = t + FLASH_MS
+    const after = meanOf(profile, song, song + DROP_AFTER_MS)
+    const earlier = meanOf(
+      profile,
+      song - DROP_BEFORE_MS[0],
+      song - DROP_BEFORE_MS[1]
+    )
+    const rested =
+      b.strobeFrom === null ||
+      t - b.strobeFrom >= STROBE_PERIOD_MS * STROBE_FLASHES + STROBE_REST_MS
+    if (
+      rested &&
+      after !== null &&
+      earlier !== null &&
+      after >= DROP_LOUD &&
+      after - earlier >= DROP_RISE
+    )
+      b.strobeFrom = t
   }
   const dt = b.at ? Math.min(500, Math.max(0, t - b.at)) : 0
   b.energy += (loud - b.energy) * Math.min(1, dt / 1500)
@@ -186,6 +262,7 @@ export function lampAt(
   s: State,
   lamp: Lamp,
   profile: Uint8Array | null | undefined,
+  kicks: number[] | null | undefined,
   song: number | null,
   t: number
 ): [number, Rgb] {
@@ -211,26 +288,43 @@ export function lampAt(
     const pal = palette(s, base)
     return i % pal.length === 0 ? look : [look[0], pal[i % pal.length]]
   }
-  const b = listen(deck.id, text(s.track_url), profile!, song!, t)
-  if (speed === "fast" && t < b.flashUntil) return [1, [1, 1, 1]]
+  const b = listen(deck.id, text(s.track_url), profile!, kicks, song!, t)
   const [floor, fallMs] = beatShape(speed)
   const room = floor * (0.6 + 0.4 * b.energy)
   const fall = (since: number) =>
     since < 0 ? 0 : Math.max(0, 1 - since / fallMs)
-  const pal = !hasOthers && speed === "slow" ? [base] : palette(s, base)
-  const step =
-    speed === "fast" ? b.hits : Math.floor(b.hits / (speed === "slow" ? 8 : 4))
+  const pal = (!hasOthers && speed === "slow" ? [base] : palette(s, base)).map(
+    vivid
+  )
+  if (speed === "fast") {
+    const since = b.strobeFrom === null ? -1 : t - b.strobeFrom
+    if (since >= 0 && since < STROBE_PERIOD_MS * STROBE_FLASHES)
+      return (since + STROBE_PERIOD_MS / 6) % STROBE_PERIOD_MS <
+        STROBE_PERIOD_MS / 3
+        ? [1, [1, 1, 1]]
+        : [room, pal[0]]
+    if (t < b.flashUntil) return [1, [1, 1, 1]]
+    const last = b.recent[b.recent.length - 1]
+    const hit = last ? fall(t - last[0]) * last[1] : 0
+    const bar = Math.floor(b.hits / 4)
+    const pair = [pal[(2 * bar) % pal.length], pal[(2 * bar + 1) % pal.length]]
+    const color = pair[(i + b.hits) % 2]
+    const chased = n >= 3 && i === b.hits % n
+    return [
+      room + (1 - room) * hit,
+      chased ? whiter(color, CHASE_WHITE * hit) : color,
+    ]
+  }
+  const step = Math.floor(b.hits / (speed === "slow" ? 8 : 4))
   const hit =
     speed === "slow"
       ? Math.pow(loudnessAt(profile!, song! - i * WAVE_MS) ?? 0, 1.4)
-      : speed === "fast"
-        ? Math.max(
-            0,
-            ...b.recent
-              .filter(([, k]) => n === 1 || k % n === i)
-              .map(([at]) => fall(t - at))
+      : Math.max(
+          0,
+          ...b.recent.map(
+            ([at, strength]) => fall(t - at - i * CASCADE_MS) * strength
           )
-        : Math.max(0, ...b.recent.map(([at]) => fall(t - at - i * CASCADE_MS)))
+        )
   return [room + (1 - room) * hit, pal[(i + step) % pal.length]]
 }
 
@@ -256,10 +350,18 @@ export function useLiveLight<T extends HTMLElement>(
     refetchInterval: (q) => (q.state.data === null ? 2_000 : false),
     retry: false,
   }).data
+  const kicks = useQuery({
+    queryKey: ["media-kicks", url],
+    queryFn: () => mediaKicks(url!),
+    enabled: on && effect === "beat" && !!url,
+    staleTime: Infinity,
+    refetchInterval: (q) => (q.state.data === null ? 2_000 : false),
+    retry: false,
+  }).data
   // What the frames read, kept fresh without starting the loop again.
-  const now = useRef({ deck, s, profile, lamp })
+  const now = useRef({ deck, s, profile, kicks, lamp })
   useEffect(() => {
-    now.current = { deck, s, profile, lamp }
+    now.current = { deck, s, profile, kicks, lamp }
   })
   // Where the song is: the position last told, and when it was first heard (the browser's clock).
   const heard = useRef<{ position: number; at: number } | null>(null)
@@ -275,13 +377,13 @@ export function useLiveLight<T extends HTMLElement>(
     const draw = () => {
       frame = requestAnimationFrame(draw)
       const node = el.current
-      const { deck, s, profile, lamp } = now.current
+      const { deck, s, profile, kicks, lamp } = now.current
       if (!node || !deck) return
       const t = performance.now()
       const h = heard.current
       const offset = num(s.light_offset) ?? 0
       const song = h ? h.position * 1000 + 500 + (t - h.at) - offset : null
-      const [factor, rgb] = lampAt(deck, s, lamp, profile, song, t)
+      const [factor, rgb] = lampAt(deck, s, lamp, profile, kicks, song, t)
       const brightness = (num(s.light_brightness) ?? 70) / 100
       node.style.opacity = String(Math.min(1, 0.62 * factor * brightness))
       ;(root.current ?? node).style.setProperty("--lamp", css(rgb))
