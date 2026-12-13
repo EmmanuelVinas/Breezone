@@ -673,6 +673,7 @@ const en: Record<string, string> = {
   "{value} injectés": "{value} returned",
   Indisponible: "Unavailable",
   Mesure: "Measures",
+  "moyenne jusqu'à {time}": "average until {time}",
   "Autres usages": "Other uses",
   "Libellé dans Énergie": "Name on the Energy page",
   "Pièce : {name}": "Room: {name}",

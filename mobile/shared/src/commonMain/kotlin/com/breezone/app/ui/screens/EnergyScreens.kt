@@ -192,12 +192,13 @@ internal fun EnergyTodayCard(day: EnergyDay) {
     }
 }
 
-internal fun EnergyLive.hasUses() = consumers.any { (it.power ?: 0.0) > 0 } || (other ?: 0.0) > 0
+internal fun EnergyLive.hasUses() = consumers.any { (it.power ?: 0.0) > 0 && it.measuredAt == null } || (other ?: 0.0) > 0
 
 /** What uses the power now, by measure, and what no measure accounts for. */
 @Composable
 internal fun EnergyUsesCard(live: EnergyLive) {
-    val consumers = live.consumers.filter { (it.power ?: 0.0) > 0 }
+    // A power told late is not a use of now: « Autres usages » already holds what it uses now.
+    val consumers = live.consumers.filter { (it.power ?: 0.0) > 0 && it.measuredAt == null }
     DeviceGroupCard(stringResource(Res.string.energy_uses), null) {
         val other = stringResource(Res.string.energy_other)
         (consumers.map { it.name to (it.power ?: 0.0) } + listOfNotNull(live.other?.takeIf { it > 0 }?.let { other to it })).forEach { (name, w) ->

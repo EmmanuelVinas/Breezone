@@ -180,7 +180,14 @@ pub struct ConsumerPower {
     #[serde(flatten)]
     pub consumer: Consumer,
     pub power: f64,
+    /// When its power was measured, when that is not now (a meter of the cloud that tells the
+    /// last half hour late): it is then left out of what the home uses now.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub measured_at: Option<i64>,
 }
+
+/// A power measured longer ago than this (seconds) is not the power of now.
+pub const LIVE_AGE: i64 = 300;
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Live {
@@ -192,27 +199,39 @@ pub struct Live {
     pub other: Option<f64>,
 }
 
-/// The consumers, each once (two measures of the same room add up).
-fn group<T>(measures: &[Measure], value: impl Fn(&Measure) -> Option<f64>, make: impl Fn(Consumer, f64) -> T) -> Vec<T> {
-    let mut groups: Vec<(Consumer, f64)> = vec![];
+/// The consumers, each once (two measures of the same room add up), with the devices that make
+/// each.
+fn group<T>(measures: &[Measure], value: impl Fn(&Measure) -> Option<f64>, make: impl Fn(Consumer, f64, &[i64]) -> T) -> Vec<T> {
+    let mut groups: Vec<(Consumer, f64, Vec<i64>)> = vec![];
     for m in measures.iter().filter(|m| m.role == Role::Consumption) {
         let (Some(c), Some(v)) = (&m.consumer, value(m)) else {
             continue;
         };
-        match groups.iter_mut().find(|(g, _)| (g.device_id.is_some() || g.room_id.is_some()) && g.device_id == c.device_id && g.room_id == c.room_id) {
-            Some((_, total)) => *total += v,
-            None => groups.push((c.clone(), v)),
+        match groups.iter_mut().find(|(g, _, _)| (g.device_id.is_some() || g.room_id.is_some()) && g.device_id == c.device_id && g.room_id == c.room_id) {
+            Some((_, total, ids)) => {
+                *total += v;
+                ids.push(m.device_id);
+            }
+            None => groups.push((c.clone(), v, vec![m.device_id])),
         }
     }
     groups.sort_by(|a, b| b.1.total_cmp(&a.1));
-    groups.into_iter().map(|(c, v)| make(c, v)).collect()
+    groups.into_iter().map(|(c, v, ids)| make(c, v, &ids)).collect()
 }
 
-/// The home now, from the current power of its measures.
-pub fn live(measures: &[Measure], power: impl Fn(i64) -> Option<f64>) -> Live {
+/// The home now, from the current power of its measures; `measured_at`: when a device measured
+/// its power, when it tells it (else now). A consumer measured more than [`LIVE_AGE`] ago is
+/// shown with its time and left out of what the rest of the home uses.
+pub fn live(measures: &[Measure], power: impl Fn(i64) -> Option<f64>, measured_at: impl Fn(i64) -> Option<i64>, now: i64) -> Live {
     let flows = flows(measures, &power);
-    let consumers = group(measures, |m| power(m.device_id).map(f64::abs), |consumer, p| ConsumerPower { consumer, power: round(p, 1) });
-    let other = flows.grid.and(flows.home).map(|h| round((h - consumers.iter().map(|c| c.power).sum::<f64>()).max(0.0), 1));
+    let old = |id: i64| measured_at(id).filter(|t| now - t > LIVE_AGE);
+    let consumers = group(
+        measures,
+        |m| power(m.device_id).map(f64::abs),
+        |consumer, p, ids| ConsumerPower { consumer, power: round(p, 1), measured_at: ids.iter().filter_map(|id| old(*id)).min() },
+    );
+    let now_used: f64 = consumers.iter().filter(|c| c.measured_at.is_none()).map(|c| c.power).sum();
+    let other = flows.grid.and(flows.home).map(|h| round((h - now_used).max(0.0), 1));
     Live { flows, consumers, other }
 }
 
@@ -390,7 +409,7 @@ pub fn daily(measures: &[Measure], spans: &[Span], tz: Tz, days: &[String]) -> V
             let production = total(Role::Solar, &|e| e.0.max(e.1));
             let charged = total(Role::Battery, &|e| e.0);
             let discharged = total(Role::Battery, &|e| e.1);
-            let consumers = group(measures, |m| devices.get(&m.device_id).map(|e| e.0.max(e.1)), |consumer, kwh| ConsumerEnergy { consumer, energy: r3(kwh) });
+            let consumers = group(measures, |m| devices.get(&m.device_id).map(|e| e.0.max(e.1)), |consumer, kwh, _| ConsumerEnergy { consumer, energy: r3(kwh) });
             let measured: f64 = consumers.iter().map(|c| c.energy).sum();
             let consumption = match imported {
                 Some(i) => Some((i - exported.unwrap_or(0.0) + production.unwrap_or(0.0) + discharged.unwrap_or(0.0) - charged.unwrap_or(0.0)).max(0.0)),
@@ -507,7 +526,8 @@ pub async fn live_of(db: &Db, devices: &[DeviceView]) -> sqlx::Result<LiveView> 
     let rooms: HashMap<i64, String> = crate::db::list_rooms(db).await?.into_iter().map(|r| (r.id, r.name)).collect();
     let measures = measures(devices, &rooms);
     let power: HashMap<i64, f64> = devices.iter().filter(|d| d.available).filter_map(|d| Some((d.id, d.state.get("power")?.as_f64()?))).collect();
-    let live = live(&measures, |id| power.get(&id).copied());
+    let measured_at: HashMap<i64, i64> = devices.iter().filter_map(|d| Some((d.id, d.state.get("measured_at")?.as_f64()? as i64))).collect();
+    let live = live(&measures, |id| power.get(&id).copied(), |id| measured_at.get(&id).copied(), crate::db::now());
     Ok(LiveView { roles: roles(&measures), linky: None, live })
 }
 
@@ -565,19 +585,34 @@ mod tests {
         let measures = vec![measure(1, Role::Grid), measure(2, Role::Solar), measure(3, Role::Battery), consumer(4, "Pompe", None)];
         // Returning 600 W, producing 4 800 W (clamp reversed), charging 1 200 W, pool pump 750 W.
         let power = |id| [(1, -600.0), (2, -4800.0), (3, 1200.0), (4, 750.0)].into_iter().find(|(d, _)| *d == id).map(|(_, p)| p);
-        let l = live(&measures, power);
+        let l = live(&measures, power, |_| None, DAY);
         assert_eq!(l.flows, Flows { grid: Some(-600.0), solar: Some(4800.0), battery: Some(1200.0), home: Some(3000.0) });
         assert_eq!(l.consumers[0].power, 750.0);
         assert_eq!(l.other, Some(2250.0));
 
         // Without a grid meter, the home is what its measures use; no "other".
         let only = vec![consumer(4, "Pompe", None), consumer(5, "Salon", Some(1)), consumer(6, "Salon 2", Some(1))];
-        let l = live(&only, |id| Some(id as f64 * 100.0));
+        let l = live(&only, |id| Some(id as f64 * 100.0), |_| None, DAY);
         assert_eq!(l.flows.home, Some(1500.0));
         assert_eq!(l.flows.grid, None);
         assert_eq!(l.other, None);
         assert_eq!(l.consumers.len(), 2, "the two measures of the room add up");
         assert_eq!((l.consumers[0].consumer.name.as_str(), l.consumers[0].power), ("Salon", 1100.0));
+    }
+
+    #[test]
+    fn a_power_measured_long_ago_is_shown_with_its_time_and_not_taken_from_the_home() {
+        let measures = vec![measure(1, Role::Grid), consumer(2, "Chauffe-eau", None), consumer(3, "Frigo", None)];
+        // The water heater told 1 332 W of an hour ago; the home uses 456 W now.
+        let power = |id| [(1, 456.0), (2, 1332.0), (3, 100.0)].into_iter().find(|(d, _)| *d == id).map(|(_, p)| p);
+        let at = |id| (id == 2).then_some(DAY - 3600);
+        let l = live(&measures, power, at, DAY);
+        assert_eq!((l.consumers[0].power, l.consumers[0].measured_at), (1332.0, Some(DAY - 3600)));
+        assert_eq!(l.consumers[1].measured_at, None);
+        assert_eq!(l.other, Some(356.0), "only the fridge is taken from the home");
+        // Measured a minute ago: that is now.
+        let l = live(&measures, power, |id| (id == 2).then_some(DAY - 60), DAY);
+        assert_eq!((l.consumers[0].measured_at, l.other), (None, Some(0.0)));
     }
 
     #[test]

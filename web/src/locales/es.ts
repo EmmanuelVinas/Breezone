@@ -680,6 +680,7 @@ const es: Record<string, string> = {
   "{value} injectés": "{value} inyectados",
   Indisponible: "No disponible",
   Mesure: "Mide",
+  "moyenne jusqu'à {time}": "media hasta las {time}",
   "Autres usages": "Otros usos",
   "Libellé dans Énergie": "Nombre en la página Energía",
   "Pièce : {name}": "Habitación: {name}",

@@ -753,6 +753,7 @@ export function FlowCard({
       key: `${c.name}-${c.device_id}-${c.room_id}`,
       label: c.name,
       power: c.power,
+      measuredAt: c.measured_at,
       color: CONSUMER_COLORS[i % CONSUMER_COLORS.length],
     })),
     ...(live.other !== null && live.consumers.length > 0
@@ -761,6 +762,7 @@ export function FlowCard({
             key: "other",
             label: t("Autres usages"),
             power: live.other,
+            measuredAt: undefined,
             color: COLOR.other,
           },
         ]
@@ -769,7 +771,8 @@ export function FlowCard({
   for (const c of consumers)
     flows.push({
       key: `use-${c.key}`,
-      power: c.power,
+      // A power told late is not what flows now.
+      power: c.measuredAt === undefined ? c.power : 0,
       toward: "right",
       color: c.color,
     })
@@ -841,6 +844,11 @@ export function FlowCard({
                   icon={Plug}
                   label={c.label}
                   value={watts(c.power)}
+                  sub={
+                    c.measuredAt === undefined
+                      ? undefined
+                      : t("moyenne jusqu'à {time}", { time: time(c.measuredAt) })
+                  }
                   color={c.color}
                 />
               </div>

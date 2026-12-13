@@ -305,6 +305,7 @@ pub fn spawn_background(state: &AppState) {
         std::time::Duration::from_secs(state.cfg.history_interval_secs.max(1) as u64),
         state.cfg.scan_subnet.clone(),
         state.cfg.scan_port,
+        state.cfg.timezone,
     ));
     tokio::spawn(cloud::run_auto_sync(state.clone()));
     tokio::spawn(airzone_schedules::run_sync(state.clone()));

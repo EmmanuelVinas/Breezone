@@ -13,8 +13,9 @@
 //!        target_position -1 stops a Legrand shutter where it is.
 //!   POST /api/getmeasure (device_id, module_id, scale=30min, type=sum_energy_elec…, date_begin, date_end)
 //!        → {body: [{beg_time, step_time, value: [[Wh…], …]}]}: what the lines of an Ecometer (NLE)
-//!        used, by half hour. Their status has no power: the power shown is the mean of the last
-//!        half hour told, a little late.
+//!        used, by half hour. Their status has no power: the power given is the mean of the last
+//!        half hours told, with their end and length (`measured_at`, `measured_over`): Legrand
+//!        tells them an hour or so late, and Breezone writes their history at their time.
 
 use breezone_module_sdk::{host, json, module, Described, DeviceInfo, Driver, Error, Map, Result, Service, State, Value};
 use std::cell::RefCell;
@@ -83,9 +84,22 @@ impl Module {
     }
 }
 
-/// The mean power (W) of the last whole slot of a `getmeasure` answer, `None` without any.
-fn last_power(body: &Value, now: i64) -> Option<f64> {
-    let mut last: Option<(i64, f64)> = None;
+/// The mean power of a line over a past period.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Told {
+    /// End of the period, and its length (s).
+    end: i64,
+    over: i64,
+    /// W.
+    power: f64,
+}
+
+/// The mean power of the last whole slots of a `getmeasure` answer, `None` without any: the last
+/// one, with those just before it that end after `given` (told together since the last answer),
+/// so that no half hour is missed.
+fn last_power(body: &Value, now: i64, given: Option<i64>) -> Option<Told> {
+    // (start, length, Wh) of each whole slot.
+    let mut slots: Vec<(i64, i64, f64)> = vec![];
     for lot in body.as_array().into_iter().flatten() {
         let (Some(beg), Some(step)) = (lot["beg_time"].as_i64(), lot["step_time"].as_i64().or(Some(1800))) else { continue };
         for (i, values) in lot["value"].as_array().into_iter().flatten().enumerate() {
@@ -94,13 +108,20 @@ fn last_power(body: &Value, now: i64) -> Option<f64> {
             if wh.is_empty() || start + step > now || step <= 0 {
                 continue;
             }
-            let w = wh.iter().sum::<f64>() * 3600.0 / step as f64;
-            if last.is_none_or(|(t, _)| start > t) {
-                last = Some((start, w));
-            }
+            slots.push((start, step, wh.iter().sum()));
         }
     }
-    last.map(|(_, w)| w)
+    slots.sort_by_key(|s| s.0);
+    let &(start, step, wh) = slots.last()?;
+    let end = start + step;
+    let (mut from, mut energy) = (start, wh);
+    for &(s, len, wh) in slots.iter().rev().skip(1) {
+        if s + len != from || given.is_none_or(|g| s + len <= g) {
+            break;
+        }
+        (from, energy) = (s, energy + wh);
+    }
+    Some(Told { end, over: end - from, power: energy * 3600.0 / (end - from) as f64 })
 }
 
 /// The state of a module as its trait says it, from its status.
@@ -172,7 +193,7 @@ pub struct Netatmo {
     /// The modules of every home, read again at each `describe`.
     modules: RefCell<Vec<Module>>,
     /// The power of the lines of the Ecometer, and when they were read.
-    lines: RefCell<(Option<i64>, HashMap<String, f64>)>,
+    lines: RefCell<(Option<i64>, HashMap<String, Told>)>,
 }
 
 impl Netatmo {
@@ -215,11 +236,12 @@ impl Netatmo {
     }
 
     /// The power of each line of the Ecometer, read again when it is old.
-    fn lines(&self, modules: &[Module]) -> HashMap<String, f64> {
+    fn lines(&self, modules: &[Module]) -> HashMap<String, Told> {
         let now = host::now();
         if self.lines.borrow().0.is_some_and(|t| now - t < LINES_EVERY) {
             return self.lines.borrow().1.clone();
         }
+        let given: HashMap<String, i64> = self.lines.borrow().1.iter().map(|(k, t)| (k.clone(), t.end)).collect();
         let mut out = HashMap::new();
         for m in modules.iter().filter(|m| m.ecometer) {
             let form = format!(
@@ -231,8 +253,8 @@ impl Netatmo {
             );
             match call("POST", "/api/getmeasure", Some("application/x-www-form-urlencoded"), Some(form.as_bytes())) {
                 Ok(body) => {
-                    if let Some(w) = last_power(&body["body"], now) {
-                        out.insert(m.reference(), w);
+                    if let Some(t) = last_power(&body["body"], now, given.get(&m.reference()).copied()) {
+                        out.insert(m.reference(), t);
                     }
                 }
                 Err(e) => host::log("debug", &format!("getmeasure of {}: {e:?}", m.name)),
@@ -267,8 +289,10 @@ impl Driver for Netatmo {
                     continue;
                 }
                 let mut state = state_of(m, &s);
-                if let (false, Some(w)) = (state.contains_key("power"), lines.get(&m.reference())) {
-                    state.insert("power".into(), json!(w.round()));
+                if let (false, Some(t)) = (state.contains_key("power"), lines.get(&m.reference())) {
+                    state.insert("power".into(), json!(t.power.round()));
+                    state.insert("measured_at".into(), json!(t.end));
+                    state.insert("measured_over".into(), json!(t.over));
                 }
                 out.push((m.reference(), state));
             }
@@ -361,11 +385,21 @@ mod tests {
     }
 
     #[test]
-    fn the_power_of_a_line_of_the_ecometer_is_its_last_whole_half_hour() {
+    fn the_power_of_a_line_of_the_ecometer_is_its_last_whole_half_hour_with_its_time() {
         let body = json!([{"beg_time": 900, "step_time": 1800, "value": [[100, null, null, null], [null, null, 200, 50], [null, null, 10, null]]}]);
-        assert_eq!(last_power(&body, 5000), Some(500.0), "250 Wh in half an hour: 500 W; the third is not over");
-        assert_eq!(last_power(&body, 5400), Some(20.0));
-        assert_eq!(last_power(&json!([]), 5000), None);
+        let told = |power, end, over| Some(Told { end, over, power });
+        assert_eq!(last_power(&body, 5000, None), told(500.0, 3600, 1800), "250 Wh in half an hour: 500 W; the third is not over");
+        assert_eq!(last_power(&body, 5400, Some(3600)), told(20.0, 5400, 1800));
+        assert_eq!(last_power(&json!([]), 5000, None), None);
+    }
+
+    #[test]
+    fn half_hours_told_together_make_one_period() {
+        let body = json!([{"beg_time": 900, "step_time": 1800, "value": [[100], [250], [10]]}]);
+        // The first half hour was given; the two after it came at once: 260 Wh in an hour.
+        assert_eq!(last_power(&body, 6000, Some(1800)), Some(Told { end: 5400, over: 3600, power: 260.0 }));
+        // At the start, only the last one.
+        assert_eq!(last_power(&body, 6000, None), Some(Told { end: 5400, over: 1800, power: 20.0 }));
     }
 
     #[test]
@@ -406,6 +440,7 @@ mod tests {
         assert_eq!(d.devices.iter().map(|x| x.reference.as_str()).collect::<Vec<_>>(), ["h1/v1", "h1/e1"]);
         let state = testing::check(&n, MANIFEST);
         assert_eq!((state["h1/v1"]["position"].clone(), state["h1/e1"]["power"].clone()), (json!(40), json!(800.0)));
+        assert_eq!((state["h1/e1"]["measured_at"].clone(), state["h1/e1"]["measured_over"].clone()), (json!(beg - 900 + 1800), json!(1800)), "the half hour it was");
         n.act("h1/v1", "cover.position", "stop", &Map::new()).unwrap();
         assert!(testing::requests().iter().any(|r| r == "POST https://api.netatmo.com/api/setstate"));
         assert!(Account::check().is_ok());

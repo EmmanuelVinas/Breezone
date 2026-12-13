@@ -1039,8 +1039,9 @@ export type EnergyLive = EnergyFlows & {
   roles: Record<Exclude<MeasureRole, "grid_backup">, boolean>
   /** What Linky stands for, if linked: the grid itself (no live figure) or its backup. */
   linky?: "grid" | "grid_backup"
-  /** Largest first. */
-  consumers: (Consumer & { power: number })[]
+  /** Largest first. `measured_at`: when its power was measured, when that is not now (a meter of
+   * the cloud that tells the last half hour late); it is then not taken from `other`. */
+  consumers: (Consumer & { power: number; measured_at?: number })[]
   /** What the home uses beyond its consumption measures (with a grid meter). */
   other: number | null
 }
