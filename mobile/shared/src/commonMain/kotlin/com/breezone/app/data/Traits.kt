@@ -554,6 +554,7 @@ data class LightState(
     val color: String? = null,
     val mode: LightMode? = null,
     val reachable: Boolean? = null,
+    val flashMinMs: Long? = null,
 )
 
 /** Light (`light@1`): action `set`. */

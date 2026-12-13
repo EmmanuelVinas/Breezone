@@ -129,10 +129,12 @@ async fn administrators_set_the_prices_everyone_reads() {
     assert_eq!(status, StatusCode::NOT_FOUND, "not an installation of this user");
 }
 
+#[cfg(feature = "wasm")]
 const TEMPO: &str = "DATE_DEBUT;DATE_FIN;P_SOUSCRITE;PART_FIXE_HT;PART_FIXE_TTC;PART_VARIABLE_HCBleu_HT;PART_VARIABLE_HCBleu_TTC;PART_VARIABLE_HPBleu_HT;PART_VARIABLE_HPBleu_TTC;PART_VARIABLE_HCBlanc_HT;PART_VARIABLE_HCBlanc_TTC;PART_VARIABLE_HPBlanc_HT;PART_VARIABLE_HPBlanc_TTC;PART_VARIABLE_HCRouge_HT;PART_VARIABLE_HCRouge_TTC;PART_VARIABLE_HPRouge_HT;PART_VARIABLE_HPRouge_TTC\r\n\
 01/02/2026;31/07/2026;9;174,36;233,44;0,0796;0,1325;0,1035;0,1612;0,0941;0,1499;0,1251;0,1871;0,1004;0,1575;0,5575;0,706\r\n\
 01/08/2026;;9;177;237,3436191;0,0824;0,1356;0,1072;0,1654;0,0974;0,1536;0,1295;0,1921;0,1040;0,1615;0,5773;0,7295\r\n";
 
+#[cfg(feature = "wasm")]
 /// The CRE's files: Tempo, and no Base (out of reach).
 fn cre() -> axum::Router {
     axum::Router::new().route("/fileadmin/Documents/Open_data/Marches_de_detail/Option_Tempo.csv", axum::routing::get(|| async { TEMPO }))
@@ -198,6 +200,7 @@ async fn an_offer_of_a_module_takes_its_prices() {
     assert_eq!(status, StatusCode::BAD_REQUEST, "off-peak hours on the half hour");
 }
 
+#[cfg(feature = "wasm")]
 /// Nord Pool: each delivery day (Central Europe), 96 quarter hours at 100 €/MWh, 40 from 12:00 to 14:00.
 fn nordpool() -> axum::Router {
     use chrono::TimeZone;

@@ -523,13 +523,19 @@ export function ElectricityTab() {
   const offer = offerOf(offers, c)
   const country = c.country ?? "FR"
   const available = offers.filter(
-    (o) => o.countries.includes(country) || keyOf(o) === keyOf(c)
+    (o) =>
+      o.countries.includes(country) ||
+      keyOf(o) === keyOf({ module: c.module, id: c.offer })
   )
   const ownSubscription = !byModule || !!offer?.dynamic
   const dirty = contract !== null || edit !== null
   // No offer stands out before a contract is set.
   const chosen =
-    contract || saved?.contract ? (byModule ? keyOf(c) : "custom") : null
+    contract || saved?.contract
+      ? byModule
+        ? keyOf({ module: c.module, id: c.offer })
+        : "custom"
+      : null
   const missing = offer?.params.find(
     (f) => !f.optional && (c.params?.[f.name] ?? "") === ""
   )
@@ -599,7 +605,7 @@ export function ElectricityTab() {
         tariff: latest ? structuredClone(latest.tariff) : template(),
       })
     } else {
-      const same = keyOf(o) === keyOf(c)
+      const same = keyOf(o) === keyOf({ module: c.module, id: c.offer })
       setContract({
         ...c,
         offer: o.id,

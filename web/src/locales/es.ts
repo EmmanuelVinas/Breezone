@@ -3057,7 +3057,6 @@ const es: Record<string, string> = {
   inchangée: "sin cambios",
   Durée: "Duración",
   "Un moment": "Un momento",
-  "Sans fin": "Sin fin",
   "Autre…": "Otro…",
   "Durée en secondes": "Duración en segundos",
   s: "s",

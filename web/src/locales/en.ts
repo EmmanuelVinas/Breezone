@@ -3024,7 +3024,6 @@ const en: Record<string, string> = {
   inchangée: "unchanged",
   Durée: "Length",
   "Un moment": "A moment",
-  "Sans fin": "For good",
   "Autre…": "Other…",
   "Durée en secondes": "Length in seconds",
   s: "s",

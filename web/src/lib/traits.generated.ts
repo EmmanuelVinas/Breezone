@@ -493,6 +493,8 @@ export type LightState = {
   mode: "white" | "color" | null
   /** Reachable */
   reachable: boolean | null
+  /** Shortest moment (ms) */
+  flash_min_ms: number | null
 }
 
 /** Light (`light@1`): action `set`. */
