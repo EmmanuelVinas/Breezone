@@ -6,6 +6,15 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Energy: the lines of the Legrand Ecocompteur, which Legrand tells by half hour and an hour or so
+  late, are written at the time they describe, no longer at the time they are read: the water
+  heater no longer heats an hour after it stopped. In « En ce moment », such a line says the time
+  of its last half hour (« moyenne jusqu'à 18:30 ») and is no longer taken from « Autres usages ».
+  A device may date what it measures (`measured_at`, `measured_over` of `energy.power`, revision 1;
+  Netatmo 1.1.1).
+
 ## [0.17.1-beta.9] - 2026-12-12
 
 ### Added

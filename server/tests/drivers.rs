@@ -81,7 +81,7 @@ impl Server {
         let state = breezone_server::init_state(cfg).await.unwrap();
         if read {
             use std::time::Duration;
-            tokio::spawn(state.drivers.clone().run(Duration::from_millis(read_every), Duration::from_secs(record_every), None, 9));
+            tokio::spawn(state.drivers.clone().run(Duration::from_millis(read_every), Duration::from_secs(record_every), None, 9, chrono_tz::Europe::Paris));
         }
         let port = serve(breezone_server::app(state.clone())).await;
         let server = Server { base: format!("http://127.0.0.1:{port}"), http: reqwest::Client::new(), state };

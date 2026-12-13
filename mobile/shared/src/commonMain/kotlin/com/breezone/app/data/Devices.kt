@@ -208,6 +208,8 @@ data class EnergyConsumer(
     val roomId: Long? = null,
     val power: Double? = null,
     val energy: Double? = null,
+    /** When its power was measured, when that is not now (a meter of the cloud, told late). */
+    val measuredAt: Long? = null,
 )
 
 /** The home now (W): grid drawn (negative: returned), solar, battery charging (negative: discharging), home. */

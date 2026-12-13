@@ -235,7 +235,7 @@ historique. Toute valeur est `null` quand la maison n'a pas de mesure de ce rôl
 
 | Méthode | Chemin | Description |
 |---------|--------|-------------|
-| GET 🔒 | `/api/energy/live` | `{roles:{grid, solar, battery, consumption}, linky?: "grid" | "grid_backup", grid, solar, battery, home, consumers:[{name, device_id, room_id, power}], other}` : puissances (W) à la dernière lecture |
+| GET 🔒 | `/api/energy/live` | `{roles:{grid, solar, battery, consumption}, linky?: "grid" | "grid_backup", grid, solar, battery, home, consumers:[{name, device_id, room_id, power, measured_at?}], other}` : puissances (W) à la dernière lecture ; `measured_at`, la fin de la mesure d'un consommateur que son appareil date de plus de 5 min (un compteur du cloud qui dit sa dernière demi-heure en retard) : il n'est alors pas retiré de `other` |
 | GET 🔒 | `/api/energy/period?days=N&end=YYYY-MM-DD&bucket=S` | La puissance de la maison sur N jours (fin incluse, aujourd'hui par défaut), depuis les résumés horaires : pas de 2 h jusqu'à 7 jours, 6 h jusqu'à 31 jours, une semaine au-delà (avec `peak`, la pointe horaire de la semaine), ou `bucket` secondes (en heures entières). `{from, until, bucket, points:[{ts, grid, solar, battery, home, peak?, linky?, filled?}], lines}` : `filled`, la valeur réseau vient de Linky (pas de mesure réseau) ; `linky`, la puissance moyenne relevée par Linky ; `lines`, la consommation ligne par ligne (voir `/day`) |
 | PUT 🔒 admin | `/api/energy/linky/role` | `{role: "grid" \| "grid_backup" \| "none"}` : ce que Linky représente sur la page Énergie. « grid » fait passer les mesures « Réseau (général) » en relève ; une mesure mise en « grid » fait passer Linky en relève |
 | GET 🔒 | `/api/energy/day?date=YYYY-MM-DD` | `{date, bucket, points:[{ts, grid, solar, battery, home}], totals, lines:{consumers:[{name, device_id, room_id, power:[…]}], other:[…]}}` : puissance moyenne par quart d'heure d'un jour local (aujourd'hui par défaut), et son énergie (`totals`, comme un élément de `/days`). `lines` donne, point par point, la puissance de chaque mesure de consommation (la plus utilisée d'abord) et `other`, le reste de la maison (avec un compteur réseau) ; `null` sans relevé, vide un jour venu de Linky |
@@ -819,7 +819,10 @@ le relais public, le module Netatmo arrêté, plus de synchronisation Airzone, p
 
 Avec un compte `netatmo`, le module `netatmo` (« Netatmo · Legrand », cloud) est ajouté seul aux
 sources. Il lit les maisons du compte toutes les minutes : volets, lumières, prises, et lignes de
-l'Écocompteur (`energy.power@1`). Un appareil qu'une source locale a déjà (même nom, même famille :
+l'Écocompteur (`energy.power@1`). Legrand ne donne ces lignes que par demi-heure, avec une heure
+de retard environ : leur puissance est la moyenne des dernières demi-heures dites, avec leur fin et
+leur durée (`measured_at`, `measured_over`), et leur historique s'écrit à l'heure qu'elles décrivent.
+Un appareil qu'une source locale a déjà (même nom, même famille :
 volet, marche-arrêt…) n'est pas ajouté une seconde fois : il reste celui de la source locale, et
 le cloud ne sert qu'aux actions que le local refuse ou quand il ne répond plus (arrêt d'un volet
 Legrand : `target_position: -1`). Un volet local qui a un tel jumeau se dit `stoppable`.

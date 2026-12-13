@@ -321,6 +321,8 @@ struct Running {
     status: SourceStatus,
     /// Numbers read since the last history point, by device then field.
     pending: HashMap<String, HashMap<String, Pending>>,
+    /// The last numbers each device dated itself (`measured_at`), by device.
+    dated: HashMap<String, Dated>,
     last_read: Option<Instant>,
     /// Readings failed in a row: an unreachable source is read less and less often.
     failures: u32,
@@ -531,6 +533,46 @@ struct Pending {
     sum: f64,
     count: u32,
     last: f64,
+}
+
+/// Numbers a device measured over a past period (`measured_at`, `measured_over`): a meter of the
+/// cloud that tells what was used late. Their history is written at the time they describe.
+#[derive(Debug, Clone, PartialEq)]
+struct Dated {
+    end: i64,
+    over: i64,
+    values: Vec<(String, f64)>,
+    /// The last history point written of the device (its time).
+    written: Option<i64>,
+}
+
+/// A period a device dates its numbers over is never longer than this (seconds).
+const MAX_DATED: i64 = 6 * 3600;
+
+/// The end and length of a dated measure, and its numbers.
+type DatedNumbers = (i64, i64, Vec<(String, f64)>);
+
+/// The numbers of a state that tells when they were measured, `None` when it does not.
+fn dated(state: &State) -> Option<DatedNumbers> {
+    let end = state.get("measured_at")?.as_f64()? as i64;
+    let over = state.get("measured_over").and_then(Value::as_f64).map_or(0, |o| o as i64).clamp(0, MAX_DATED);
+    let values = state.iter().filter(|(f, _)| crate::traits::keeps_history(f)).filter_map(|(f, v)| Some((f.clone(), number(v)?))).collect();
+    Some((end, over, values))
+}
+
+/// The times of the history points of numbers measured over `(end - over, end]`, at the pace of
+/// the history from the start of the period, after `written`: the start too when nothing was
+/// written up to it, so that the first interval counts.
+fn dated_times(end: i64, over: i64, written: Option<i64>, interval: i64) -> Vec<i64> {
+    let start = end - over.max(0);
+    let interval = interval.max(1);
+    let mut times: Vec<i64> = (1..).map(|k| start + k * interval).take_while(|t| *t < end).collect();
+    times.push(end);
+    if over > 0 && written.is_none_or(|w| w < start) {
+        times.insert(0, start);
+    }
+    times.retain(|t| written.is_none_or(|w| *t > w));
+    times
 }
 
 /// The identity of the hardware a source was configured with (`device_id`).
@@ -763,6 +805,7 @@ impl Runtime {
                         states: HashMap::new(),
                         status,
                         pending: HashMap::new(),
+                        dated: HashMap::new(),
                         last_read: None,
                         failures: 0,
                         twins: HashMap::new(),
@@ -867,6 +910,12 @@ impl Runtime {
                         }
                     }
                     for (reference, state) in &states {
+                        // Numbers of the past are written at their time, not with the readings of now.
+                        if let Some((end, over, values)) = dated(state) {
+                            let d = r.dated.entry(reference.clone()).or_insert(Dated { end, over, values: vec![], written: None });
+                            (d.end, d.over, d.values) = (end, over, values);
+                            continue;
+                        }
                         let pending = r.pending.entry(reference.clone()).or_default();
                         for (field, v) in state {
                             // Settings and fixed values of the hardware have no history.
@@ -1011,7 +1060,8 @@ impl Runtime {
 
     /// Reads the sources every `read_every`, and writes their history every `record_every`.
     /// Looks for the lost sources on `scan`: the subnet configured (else the one saved or found).
-    pub async fn run(self: Arc<Self>, read_every: Duration, record_every: Duration, scan: Option<String>, airzone_port: u16) {
+    /// `tz`: the local days of the history summed up again when a device dated its numbers.
+    pub async fn run(self: Arc<Self>, read_every: Duration, record_every: Duration, scan: Option<String>, airzone_port: u16, tz: chrono_tz::Tz) {
         let mut recorded = Instant::now();
         let mut checked = Instant::now();
         loop {
@@ -1020,6 +1070,7 @@ impl Runtime {
             if recorded.elapsed() >= record_every {
                 recorded = Instant::now();
                 self.record().await;
+                self.record_dated(record_every.as_secs() as i64, tz).await;
             }
             if checked.elapsed() >= RELOCATE_CHECK {
                 checked = Instant::now();
@@ -1181,6 +1232,53 @@ impl Runtime {
             .collect();
         if let Err(e) = db::insert_device_samples(&self.db, &samples).await {
             tracing::error!("cannot record the device history: {e}");
+        }
+    }
+
+    /// Writes the history of the numbers devices dated themselves, at their time and at the pace
+    /// of `interval`: once each (a point already there stays), and the hours and days already
+    /// summed up then summed up again.
+    pub async fn record_dated(&self, interval: i64, tz: chrono_tz::Tz) {
+        let taken: Vec<(String, Dated)> = {
+            let sources = self.sources.read().await;
+            sources
+                .values()
+                .flat_map(|r| {
+                    let id = r.source.id;
+                    r.dated.iter().filter(|(_, d)| d.written.is_none_or(|w| w < d.end)).map(move |(reference, d)| (format!("{id}/{reference}"), d.clone()))
+                })
+                .collect()
+        };
+        if taken.is_empty() {
+            return;
+        }
+        let ids = match db::source_device_ids(&self.db).await {
+            Ok(ids) => ids,
+            Err(e) => return tracing::error!("cannot record the dated history: {e}"),
+        };
+        let mut samples = vec![];
+        let mut done = vec![];
+        for (key, d) in &taken {
+            let Some(device_id) = ids.get(key).copied() else { continue };
+            for ts in dated_times(d.end, d.over, d.written, interval) {
+                samples.extend(d.values.iter().map(|(field, value)| db::DeviceSample { device_id, ts, field: field.clone(), value: *value }));
+            }
+            done.push((key.clone(), d.end));
+        }
+        if let Err(e) = db::add_device_samples(&self.db, &samples).await {
+            return tracing::error!("cannot record the dated history: {e}");
+        }
+        if let (Some(from), Some(until)) = (samples.iter().map(|s| s.ts).min(), samples.iter().map(|s| s.ts).max()) {
+            if let Err(e) = crate::rollup::redo(&self.db, tz, from, until).await {
+                tracing::error!("cannot sum up the dated history again: {e}");
+            }
+        }
+        let mut sources = self.sources.write().await;
+        for (key, end) in done {
+            let Some((id, reference)) = key.split_once('/') else { continue };
+            if let Some(d) = id.parse::<i64>().ok().and_then(|id| sources.get_mut(&id)).and_then(|r| r.dated.get_mut(reference)) {
+                d.written = Some(d.written.map_or(end, |w| w.max(end)));
+            }
         }
     }
 
@@ -1486,6 +1584,7 @@ mod tests {
                 states: HashMap::new(),
                 status: SourceStatus { state: "unknown", ..Default::default() },
                 pending: HashMap::new(),
+                dated: HashMap::new(),
                 last_read: None,
                 failures: 0,
                 twins: HashMap::new(),
@@ -1555,6 +1654,7 @@ mod tests {
             states: HashMap::new(),
             status: SourceStatus { state: "unknown", ..Default::default() },
             pending: HashMap::new(),
+            dated: HashMap::new(),
             last_read: None,
             failures: 0,
             twins: HashMap::new(),
@@ -1586,6 +1686,108 @@ mod tests {
         rt.poll(id).await;
         assert_eq!(count(), 4, "then not before the next while");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A meter of the cloud: it tells the half hour that ended at `end`, late.
+    struct LateMeter {
+        end: std::sync::Mutex<i64>,
+    }
+
+    impl Driver for LateMeter {
+        fn describe(&self) -> DriverFuture<'_, Described> {
+            Box::pin(async move {
+                let d = DeviceInfo { reference: "line".into(), kind: "energy.power".into(), traits: vec!["energy.power@1".into()], name: "Chauffe-eau".into() };
+                Ok(Described { model: "meter".into(), firmware: None, devices: vec![d], identity: None })
+            })
+        }
+        fn read(&self) -> DriverFuture<'_, HashMap<String, State>> {
+            Box::pin(async move {
+                let end = *self.end.lock().unwrap();
+                let state: State = serde_json::from_value(serde_json::json!({"power": 2000.0, "measured_at": end, "measured_over": 1800})).unwrap();
+                Ok(HashMap::from([("line".to_string(), state)]))
+            })
+        }
+        fn act<'a>(&'a self, _reference: &'a str, _trait_name: &'a str, _action: &'a str, _params: &'a State) -> DriverFuture<'a, ()> {
+            Box::pin(async move { Ok(()) })
+        }
+    }
+
+    #[tokio::test]
+    async fn the_history_of_a_late_meter_is_written_at_the_time_it_measured() {
+        let dir = std::env::temp_dir().join(format!("breezone-dated-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = db::connect(&dir.join("breezone.db")).await.unwrap();
+        let rt = Runtime::new(db.clone(), [0; 32]);
+        let id = db::insert_source(&db, "netatmo", "Écocompteur", "{}").await.unwrap();
+        let source = db::list_sources(&db).await.unwrap().into_iter().find(|s| s.id == id).unwrap();
+        let end = (db::now() - 3600).div_euclid(1800) * 1800;
+        let meter = Arc::new(LateMeter { end: std::sync::Mutex::new(end) });
+        let driver: Arc<dyn Driver> = meter.clone();
+        let running = Running {
+            source,
+            driver: Some(driver),
+            devices: vec![],
+            states: HashMap::new(),
+            status: SourceStatus { state: "unknown", ..Default::default() },
+            pending: HashMap::new(),
+            dated: HashMap::new(),
+            last_read: None,
+            failures: 0,
+            twins: HashMap::new(),
+            described: vec![],
+            undescribed: BTreeMap::new(),
+            cloud_view: vec![],
+        };
+        rt.sources.write().await.insert(id, running);
+        let device = || async { db::source_device_ids(&db).await.unwrap()[&format!("{id}/line")] };
+        let times = || async {
+            let samples = db::device_samples(&db, &[device().await], &["power"], 0, i64::MAX).await.unwrap();
+            samples.iter().map(|s| s.ts).collect::<Vec<_>>()
+        };
+
+        rt.poll(id).await;
+        rt.record().await;
+        assert!(times().await.is_empty(), "nothing with the readings of now");
+        rt.record_dated(300, chrono_tz::Europe::Paris).await;
+        let first: Vec<i64> = (0..=6).map(|k| end - 1800 + k * 300).collect();
+        assert_eq!(times().await, first, "the half hour, at its time");
+        // Read again before the next half hour is told: nothing more.
+        rt.poll(id).await;
+        rt.record_dated(300, chrono_tz::Europe::Paris).await;
+        assert_eq!(times().await.len(), 7);
+        // The next one joins it.
+        *meter.end.lock().unwrap() = end + 1800;
+        rt.poll(id).await;
+        rt.record_dated(300, chrono_tz::Europe::Paris).await;
+        assert_eq!(times().await.len(), 13);
+        assert_eq!(times().await.last(), Some(&(end + 1800)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn numbers_of_a_past_half_hour_are_written_at_its_time() {
+        // 18:00–18:30 told at 19:40, history every 5 minutes.
+        let end = 18 * 3600 + 1800;
+        let times = dated_times(end, 1800, None, 300);
+        assert_eq!(times.first(), Some(&(18 * 3600)), "the start too, so that the first 5 minutes count");
+        assert_eq!(times.last(), Some(&end));
+        assert_eq!(times.len(), 7);
+        // The next half hour joins the one written: its start is not written again.
+        let next = dated_times(end + 1800, 1800, Some(end), 300);
+        assert_eq!((next.first(), next.len()), (Some(&(end + 300)), 6));
+        // Already written: nothing more.
+        assert!(dated_times(end, 1800, Some(end), 300).is_empty());
+        // A point in time only.
+        assert_eq!(dated_times(end, 0, None, 300), [end]);
+    }
+
+    #[test]
+    fn a_state_dated_by_its_device_gives_its_numbers_and_their_period() {
+        let state: State = serde_json::from_value(serde_json::json!({"power": 1332.0, "measured_at": 7200, "measured_over": 1800})).unwrap();
+        assert_eq!(dated(&state), Some((7200, 1800, vec![("power".to_string(), 1332.0)])));
+        let now: State = serde_json::from_value(serde_json::json!({"power": 12.0})).unwrap();
+        assert_eq!(dated(&now), None);
     }
 
     #[test]

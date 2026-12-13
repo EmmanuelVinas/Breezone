@@ -1,7 +1,8 @@
 {
   "trait": "energy.power",
   "version": 1,
-  "revision": 0,
+  "revision": 1,
+  "since": { "measured_at": 1, "measured_over": 1 },
   "label": { "fr": "Puissance", "en": "Power", "es": "Potencia" },
   "state": [
     { "name": "power", "type": "number", "unit": "W", "label": { "fr": "Puissance", "en": "Power", "es": "Potencia" } },
@@ -9,7 +10,9 @@
     { "name": "power_b", "type": "number", "unit": "W", "optional": true, "label": { "fr": "Phase B", "en": "Phase B", "es": "Fase B" } },
     { "name": "power_c", "type": "number", "unit": "W", "optional": true, "label": { "fr": "Phase C", "en": "Phase C", "es": "Fase C" } },
     { "name": "voltage", "type": "number", "unit": "V", "optional": true, "label": { "fr": "Tension", "en": "Voltage", "es": "Tensión" } },
-    { "name": "current", "type": "number", "unit": "A", "optional": true, "label": { "fr": "Intensité", "en": "Current", "es": "Intensidad" } }
+    { "name": "current", "type": "number", "unit": "A", "optional": true, "label": { "fr": "Intensité", "en": "Current", "es": "Intensidad" } },
+    { "name": "measured_at", "type": "integer", "history": false, "unit": "s", "optional": true, "label": { "fr": "Fin de la mesure", "en": "End of the measure", "es": "Fin de la medida" } },
+    { "name": "measured_over", "type": "integer", "history": false, "unit": "s", "optional": true, "min": 1, "label": { "fr": "Durée de la mesure", "en": "Length of the measure", "es": "Duración de la medida" } }
   ],
   "actions": [],
   "ui": {
