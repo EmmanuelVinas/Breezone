@@ -710,3 +710,32 @@ fn a_deck_tells_which_titles_are_videos() {
     table.act("deck_a", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Salon"}))).unwrap();
     assert_eq!(testing::check(&table, MANIFEST)["deck_a"]["queue_kinds"], json!(["video", "audio"]));
 }
+
+#[test]
+fn a_scenario_run_again_waits_for_its_point_not_where_the_last_run_ended() {
+    testing::reset();
+    let idle = || json!({"playing": false, "volume": 0, "title": null});
+    // Deck A still tells where the last run left the video: past the point.
+    let ended = json!({"playing": false, "volume": 30, "title": "video", "track_position_ms": 24_474, "track_position_at": 999_000_000, "track_duration": 24});
+    testing::devices(vec![browser(ended.clone(), idle())]);
+    testing::set_now(1_000_000);
+    let table: Ambiance = testing::open(json!({}), None);
+    table.act("deck_a", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Navigateur · Mac"}))).unwrap();
+    table.act("deck_b", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Navigateur · Mac"}))).unwrap();
+    let v = json!({"name": "Mix", "steps": [
+        {"deck": "a", "songs": [song("video")], "color": "#ff0000", "fade_s": 2, "next": "at", "at_s": 19.88},
+        {"deck": "b", "songs": [song("uptown")], "color": "#00ff00", "fade_s": 4, "next": "manual"},
+    ]});
+    table.act("table", "audio.mixer", "save_scenario", &p(json!({"definition": v.to_string()}))).unwrap();
+    table.act("table", "audio.mixer", "run_scenario", &p(json!({"scenario": "Mix"}))).unwrap();
+    testing::set_now(1_000_001);
+    assert_eq!(testing::check(&table, MANIFEST)["table"]["scenario_step"], 1, "not where the last run ended");
+    // Told again since the step began: before its point, then past it.
+    let at = |ms: i64, now: i64| json!({"playing": true, "volume": 30, "title": "video", "track_position_ms": ms, "track_position_at": now * 1000, "track_duration": 24});
+    testing::set_now(1_000_010);
+    testing::devices(vec![browser(at(9_000, 1_000_010), idle())]);
+    assert_eq!(testing::check(&table, MANIFEST)["table"]["scenario_step"], 1);
+    testing::set_now(1_000_025);
+    testing::devices(vec![browser(at(24_000, 1_000_025), idle())]);
+    assert_eq!(testing::check(&table, MANIFEST)["table"]["scenario_step"], 2, "past its point");
+}

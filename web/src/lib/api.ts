@@ -874,6 +874,18 @@ export async function mediaKicks(url: string): Promise<number[] | null> {
   return (await res.json()) as number[]
 }
 
+/** How much the browser raises a song too quiet (dB, 0 for most); null while it is worked out. */
+export async function mediaBoost(url: string): Promise<number | null> {
+  const token = await getAccessToken()
+  const res = await fetch(
+    appUrl(`/api/media/boost?url=${encodeURIComponent(url)}`),
+    { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+  )
+  if (res.status === 202) return null
+  if (!res.ok) throw new ApiError(res.status, res.statusText, {})
+  return (await res.json()) as number
+}
+
 function deviceName() {
   const ua = navigator.userAgent
   const browser = /Firefox/.test(ua)

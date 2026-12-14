@@ -6,6 +6,27 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1-beta.14] - 2026-12-14
+
+### Added
+
+- Ambience: a song or a video far quieter than the others (a recording of a talk, an old record) is
+  raised as the browser plays it, up to the loudness of the music services; a loud song is never
+  lowered, so the volumes of a scenario stay right. A limiter keeps the mix from clipping.
+
+### Changed
+
+- Ambience: the picture of a video shows whole in the stage, as high as it, its edges fading into
+  the page: the stage no longer grows and the decks stay in sight. In a presentation, the stage
+  takes the height the decks and the scenario leave, the library below them.
+
+### Fixed
+
+- Ambience: a scenario run again no longer goes on to its second step at once, as the deck still
+  told where the last run had left its track (ambiance 1.12.3).
+- Ambience: a browser gone (closed, or another browser of the computer that played once) no longer
+  stays on the stage as an unavailable speaker; it still shows while a deck plays on it.
+
 ## [0.17.1-beta.13] - 2026-12-14
 
 ### Added
