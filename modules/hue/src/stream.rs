@@ -167,7 +167,7 @@ fn beat_shape(speed: &str) -> (f64, f64) {
     match speed {
         "slow" => (0.45, 700.0),
         "fast" => (0.12, 300.0),
-        _ => (0.32, 380.0),
+        _ => (0.15, 380.0),
     }
 }
 
@@ -384,11 +384,12 @@ impl Live {
             _ => rise >= HIT_RISE && loud >= 0.5,
         };
         if hit && now_ms - last >= HIT_GAP_MS {
-            // As loud as the song gets with it, of its loudest: a kick of a quiet part hits less.
+            // As loud as the song gets with it, of its loudest: a kick of a quiet part hits a little
+            // less, yet still clearly.
             let i = (song.max(0) / 100) as usize;
             let level = profile.get(i..(i + 3).min(profile.len())).and_then(|p| p.iter().max()).map_or(1.0, |v| *v as f64 / 255.0);
             self.hits += 1;
-            self.recent.push(Hit { at: now_ms, strength: (0.35 + 0.65 * (level * 1.25).min(1.0)).min(1.0) });
+            self.recent.push(Hit { at: now_ms, strength: (0.6 + 0.4 * (level * 1.25).min(1.0)).min(1.0) });
             if self.recent.len() > HITS_KEPT {
                 self.recent.remove(0);
             }

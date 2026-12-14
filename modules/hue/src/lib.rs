@@ -653,7 +653,7 @@ mod tests {
                 }
             }
         }
-        assert!(lowest > 8_000, "never dark: {lowest}");
+        assert!((3_000..12_000).contains(&lowest), "low between the hits, never dark: {lowest}");
         assert!(peak[0].0 > 60_000 && peak[1].0 > 60_000, "{peak:?}");
         assert!(peak[1].1 > peak[0].1, "the second lamp after the first: {peak:?}");
         // Fast, on the kicks of the song: the drop (loud after a quiet part) strobes, then each kick
