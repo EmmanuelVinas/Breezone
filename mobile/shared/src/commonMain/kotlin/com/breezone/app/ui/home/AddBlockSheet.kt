@@ -381,5 +381,6 @@ private fun BlockKind.hint() = when (this) {
     BlockKind.VentilationValves -> Res.string.block_ventilation_valves_hint
     BlockKind.ClimateZones -> Res.string.block_climate_zones_hint
     BlockKind.ClimateDevices -> Res.string.block_climate_devices_hint
+    BlockKind.ClimateHeaters -> Res.string.block_climate_heaters_hint
     BlockKind.ChargerPage -> Res.string.block_charger_page_hint
 }

@@ -69,6 +69,8 @@ modules = [
     ("esphome", "Volets et jardin", {"host": host(5)}),
     ("tasmota", "Pont Zigbee", {"host": host(7)}),
     ("fronius", "Onduleur et batterie", {"host": host(8)}),
+    # Electric heaters on the pilot wire, through the relays of a Shelly and diodes.
+    ("shelly", "Radiateurs", {"host": host(9), "pilot_wire": True}),
     # Sonos always answers on 1400.
     ("sonos", "Enceinte", {"host": "127.0.0.1"}),
     # The « Ambiance » page: its decks play on the speaker (and on the browser).
@@ -125,6 +127,8 @@ plan = {
     ("fronius", "battery"): ("Batterie", "Garage", "battery"),
     ("fronius", "grid"): ("Réseau vu par l'onduleur", "Garage", None),
     ("sonos", "RINCON_DEMO000000001400"): ("Enceinte du salon", "Salon", None),
+    ("shelly", "pilot_wire:0"): ("Radiateur du salon", "Salon", None),
+    ("shelly", "pilot_wire:1"): ("Radiateur de la chambre", "Chambre", None),
 }
 # What a plug feeds: its icon, and its place among the lights when it is a lamp.
 usages = {("tasmota", "power2"): "media", ("shelly", "switch:0"): "heater"}

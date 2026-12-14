@@ -1284,4 +1284,36 @@
     <string name="mesh_add_failed_zwave">L’appareil n’a pas été ajouté. Rapprochez-le du contrôleur et réessayez ; un appareil qui appartenait à un autre réseau doit d’abord en être retiré.</string>
     <string name="mesh_add_failed_pin">Cet appareil demande son code PIN (5 chiffres sur son étiquette) : réessayez avec.</string>
     <string name="mesh_code">Code d’appairage</string>
+    <string name="heaters_title">Radiateurs</string>
+    <string name="heaters_all">Tous</string>
+    <string name="heaters_mixed">Modes différents</string>
+    <string name="heater_mode_schedule">Programme</string>
+    <string name="heater_mode_comfort">Confort</string>
+    <string name="heater_mode_comfort_1">Confort -1</string>
+    <string name="heater_mode_comfort_2">Confort -2</string>
+    <string name="heater_mode_eco">Éco</string>
+    <string name="heater_mode_frost">Hors-gel</string>
+    <string name="heater_mode_off">Arrêt</string>
+    <string name="heater_room_ambient">Ambiante</string>
+    <string name="heater_room_power">Puissance</string>
+    <string name="heater_room_humidity">Humidité</string>
+    <string name="heater_room_mode">Mode</string>
+    <string name="heater_room_mode_all">Le mode s’applique à tous les radiateurs de la pièce.</string>
+    <string name="heater_room_comfort_minus">Confort -1 et -2 : un et deux degrés sous Confort.</string>
+    <string name="heater_room_heaters">Radiateurs</string>
+    <string name="heater_room_own">Chacun peut garder son propre mode jusqu’au prochain changement de la pièce.</string>
+    <string name="heater_room_history">Historique</string>
+    <string name="heater_room_not_found">Pièce introuvable</string>
+    <string name="block_climate_heaters">Radiateurs</string>
+    <string name="block_climate_heaters_hint">Les radiateurs électriques par pièce, et leur mode</string>
+    <plurals name="heaters_rooms">
+        <item quantity="one">%1$d pièce</item>
+        <item quantity="many">%1$d pièces</item>
+        <item quantity="other">%1$d pièces</item>
+    </plurals>
+    <plurals name="heater_room_count">
+        <item quantity="one">%1$d radiateur</item>
+        <item quantity="many">%1$d radiateurs</item>
+        <item quantity="other">%1$d radiateurs</item>
+    </plurals>
 </resources>

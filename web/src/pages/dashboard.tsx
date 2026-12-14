@@ -31,6 +31,8 @@ import {
   groupZones,
   systemModePlacement,
   installationAddress,
+  stateNumber,
+  watts,
 } from "@/lib/format"
 import { useGroupPower, useZoneControl } from "@/hooks/use-zone-control"
 import { cn } from "@/lib/utils"
@@ -39,7 +41,18 @@ import { PageHeader } from "@/components/app-shell"
 import { Board } from "@/components/overview/board"
 import { useOverview } from "@/components/overview/context"
 import { useHomeData } from "@/components/overview/home-data"
-import { climateLayout, isModuleClimate } from "@/components/overview/model"
+import {
+  climateLayout,
+  isModuleClimate,
+  isThermal,
+} from "@/components/overview/model"
+import {
+  HeaterModeToggle,
+  HeaterRoomCard,
+  MAIN_HEATER_MODES,
+  useHeaterModes,
+} from "@/components/heaters"
+import { heaterModes, heaterRooms, isHeater, sharedMode } from "@/lib/heaters"
 import {
   ClimateDeviceCard,
   climateGroupName,
@@ -437,6 +450,56 @@ export function ClimateDevicesBlock({ source }: { source: string }) {
   )
 }
 
+/** The electric heaters of the page by room, with one control for all of them. */
+export function HeatersBlock() {
+  const { devices, rooms } = useOverview()
+  const setModes = useHeaterModes()
+  const list = heaterRooms(devices, rooms)
+  if (list.length === 0) return null
+  const heaters = list.flatMap((r) => r.heaters)
+  const power = heaters
+    .map((d) => stateNumber(d, "power"))
+    .filter((p): p is number => p !== null)
+  return (
+    <section className="mb-8">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-3">
+          <h2 className="text-lg font-semibold">{t("Radiateurs")}</h2>
+          <span className="text-sm text-muted-foreground">
+            {[
+              tn(list.length, "{n} pièce", "{n} pièces"),
+              ...(power.length
+                ? [watts(power.reduce((a, b) => a + b, 0))]
+                : []),
+            ].join(" · ")}
+          </span>
+        </div>
+        {list.length > 1 && (
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">{t("Tous")}</span>
+            <HeaterModeToggle
+              value={sharedMode(heaters)}
+              allowed={MAIN_HEATER_MODES.filter((m) =>
+                heaters.some((d) => heaterModes(d).includes(m))
+              )}
+              disabled={
+                setModes.isPending || !heaters.some((d) => d.can_control)
+              }
+              onChange={(mode) => setModes.mutate({ heaters, mode })}
+              label={t("Mode de tous les radiateurs")}
+            />
+          </div>
+        )}
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {list.map((r) => (
+          <HeaterRoomCard key={r.key} room={r} devices={devices} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function EmptyState() {
   const admin = currentUser()?.role === "admin"
   return (
@@ -550,7 +613,7 @@ export function DashboardPage({
             (i) =>
               i.airzone ||
               (devices.data ?? []).some(
-                (d) => isModuleClimate(d) && goesWith(d, i, all)
+                (d) => isThermal(d) && goesWith(d, i, all)
               )
           )
         : all,
@@ -685,7 +748,13 @@ export function DashboardPage({
         )}
       </div>
     )
-    if (selected.airzone && selected.zones.length === 0 && !sources.length)
+    const heated = here.some(isHeater)
+    if (
+      selected.airzone &&
+      selected.zones.length === 0 &&
+      !sources.length &&
+      !heated
+    )
       return (
         <>
           <PageHeader title={t("Confort thermique")} />
@@ -717,7 +786,8 @@ export function DashboardPage({
           data={{ ...home.page, installation: selected, devices: here }}
           generated={climateLayout(
             groups.map((g) => g.name),
-            sources
+            sources,
+            heated
           )}
           intro={intro}
         />

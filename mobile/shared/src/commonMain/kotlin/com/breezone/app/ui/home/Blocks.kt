@@ -96,6 +96,7 @@ import com.breezone.app.ui.screens.rememberSolarForecast
 import com.breezone.app.ui.screens.VentilationHouseCard
 import com.breezone.app.ui.screens.ChargerPanel
 import com.breezone.app.ui.screens.ClimateDevicesBlock
+import com.breezone.app.ui.screens.HeatersBlock
 import com.breezone.app.ui.screens.ClimateGroupCard
 import com.breezone.app.ui.screens.climateGroupName
 import com.breezone.app.ui.screens.EnergyHistoryCard
@@ -226,6 +227,7 @@ enum class BlockKind(
     VentilationValves(BlockTypes.VENTILATION_VALVES, Res.string.block_ventilation_valves, FzIcons.Fan, BlockSize.Full),
     ClimateZones(BlockTypes.CLIMATE_ZONES, Res.string.block_climate_zones, FzIcons.Thermometer, BlockSize.Full, BlockChoice.ZoneGroup),
     ClimateDevices(BlockTypes.CLIMATE_DEVICES, Res.string.block_climate_devices, FzIcons.Flame, BlockSize.Full),
+    ClimateHeaters(BlockTypes.CLIMATE_HEATERS, Res.string.block_climate_heaters, FzIcons.Heater, BlockSize.Full),
     ChargerPage(BlockTypes.CHARGER_PAGE, Res.string.block_charger_page, FzIcons.PlugZap, BlockSize.Full),
     ;
 
@@ -246,6 +248,7 @@ enum class BlockKind(
         VentilationValves -> ctx.server.withTrait(TraitIds.VENTILATION_ROOM).isNotEmpty() && AppPage.Ventilation in ctx.pages
         ClimateZones -> ctx.installation?.zones?.isNotEmpty() == true
         ClimateDevices -> ctx.server.withTrait(TraitIds.CLIMATE).isNotEmpty()
+        ClimateHeaters -> ctx.server.withTrait(TraitIds.HEATER).isNotEmpty()
         ChargerPage -> ctx.server.withTrait(TraitIds.CHARGER).isNotEmpty() && AppPage.Charging in ctx.pages
         Zones -> ctx.installation?.zones?.isNotEmpty() == true
         Room, Kind, Device -> ctx.devices.isNotEmpty()
@@ -367,6 +370,7 @@ fun BlockContent(b: DashboardBlock, ctx: HomeContext, editing: Boolean) {
         BlockKind.VentilationValves -> ValvesCard(ctx.server) { id -> openDevice(ctx, id) }
         BlockKind.ClimateZones -> ctx.installation?.let { ClimateGroupCard(ctx.serverId, it, b.string("group"), ctx.nav.openZone) }
         BlockKind.ClimateDevices -> ClimateDevicesBlock(ctx, b.string("source"))
+        BlockKind.ClimateHeaters -> HeatersBlock(ctx)
         BlockKind.ChargerPage -> charger(b, ctx)?.let { ChargerPanel(ctx.serverId, it, ctx.nav.openChargeProfiles) } ?: Gone()
         null -> if (editing) Waiting(b, ctx, true)
     }

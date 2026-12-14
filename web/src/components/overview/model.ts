@@ -49,6 +49,7 @@ export type BlockType =
   | "solar_kpis"
   | "climate_zones"
   | "climate_devices"
+  | "climate_heaters"
   | "plug_summary"
   | "plug_room"
   | "plug_buttons"
@@ -97,6 +98,7 @@ export const BLOCK_LABEL: Record<BlockType, string> = {
   solar_kpis: t("Chiffres du solaire"),
   climate_zones: t("Zones de climatisation"),
   climate_devices: t("Chauffages d'un module"),
+  climate_heaters: t("Radiateurs"),
   plug_summary: t("Prises : chiffres du jour"),
   plug_room: t("Prises d'une pièce"),
   plug_buttons: t("Boutons sans fil"),
@@ -145,6 +147,7 @@ export const BLOCK_GROUP: Record<BlockType, string> = {
   solar_kpis: t("Solaire"),
   climate_zones: t("Confort thermique"),
   climate_devices: t("Confort thermique"),
+  climate_heaters: t("Confort thermique"),
   plug_summary: t("Prises et télécommandes"),
   plug_room: t("Prises et télécommandes"),
   plug_buttons: t("Prises et télécommandes"),
@@ -206,6 +209,7 @@ export const DEFAULT_SIZE: Record<BlockType, DashboardSize> = {
   solar_kpis: "full",
   climate_zones: "full",
   climate_devices: "full",
+  climate_heaters: "full",
   plug_summary: "full",
   plug_room: "full",
   plug_buttons: "full",
@@ -491,17 +495,19 @@ export function solarLayout(
 }
 
 /**
- * The Confort thermique page as it comes: a block per group of zones of the installation, then
- * a block per module that heats or cools (the pellet stoves).
+ * The Confort thermique page as it comes: a block per group of zones of the installation, the
+ * electric heaters by room, then a block per module that heats or cools (the pellet stoves).
  */
 export function climateLayout(
   groups: (string | null)[],
-  sources: string[] = []
+  sources: string[] = [],
+  heaters = false
 ): DashboardBlock[] {
   return [
     ...groups.map((g) =>
       fixed(`group-${g ?? ""}`, "climate_zones", { group: g })
     ),
+    ...(heaters ? [fixed("heaters", "climate_heaters", {})] : []),
     ...sources.map((s) =>
       fixed(`devices-${s}`, "climate_devices", { source: s })
     ),
@@ -511,3 +517,7 @@ export function climateLayout(
 /** The heating or cooling devices of the modules (not the zones of Airzone). */
 export const isModuleClimate = (d: DeviceView) =>
   d.kind === "climate.zone" && d.source !== "airzone"
+
+/** What Confort thermique shows besides the zones of Airzone: those devices and the electric heaters. */
+export const isThermal = (d: DeviceView) =>
+  isModuleClimate(d) || d.kind === "climate.heater"

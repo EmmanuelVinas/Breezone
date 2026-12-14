@@ -19,6 +19,9 @@ import { OverviewPage } from "@/pages/overview"
 const ZonePage = lazy(() =>
   import("@/pages/zone").then((m) => ({ default: m.ZonePage }))
 )
+const HeaterRoomPage = lazy(() =>
+  import("@/pages/heater-room").then((m) => ({ default: m.HeaterRoomPage }))
+)
 const ModulePage = lazy(() =>
   import("@/pages/module-page").then((m) => ({ default: m.ModulePage }))
 )
@@ -94,6 +97,10 @@ function Protected() {
             element={<DashboardPage view="climate" />}
           />
           <Route path="/zones/:inst/:sys/:zone" element={<ZonePage />} />
+          <Route
+            path="/climatisation/radiateurs/:key"
+            element={<HeaterRoomPage />}
+          />
           <Route path="/energie" element={<EnergyPage />} />
           <Route path="/recharge" element={<ChargingPage />} />
           <Route path="/recharge/profils" element={<ChargeProfilesPage />} />

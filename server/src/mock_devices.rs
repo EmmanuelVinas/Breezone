@@ -109,6 +109,7 @@ pub async fn spawn(first_port: u16) -> std::io::Result<Vec<Module>> {
     serve(first_port + 6, forecast()).await?;
     serve(first_port + 7, zigbee_bridge()).await?;
     serve(first_port + 8, fronius()).await?;
+    serve(first_port + 9, shelly_pilot_wire()).await?;
     // Sonos answers on 1400 only: another fake (a second server) may hold it already.
     let sonos_up = serve(SONOS_PORT, sonos()).await.is_ok();
     let mut out = vec![
@@ -126,6 +127,7 @@ pub async fn spawn(first_port: u16) -> std::io::Result<Vec<Module>> {
             config: json!({"kwp": 4.5, "declination": 30, "azimuth": 0, "latitude": 45.9, "longitude": 6.13, "url": format!("http://{}", host(6))}),
         },
         Module { driver: "fronius", name: "Onduleur et batterie", host: host(8), config: json!({}) },
+        Module { driver: "shelly", name: "Radiateurs", host: host(9), config: json!({"pilot_wire": true}) },
     ];
     if sonos_up {
         out.push(Module { driver: "sonos", name: "Enceinte", host: "127.0.0.1".into(), config: json!({}) });
@@ -182,6 +184,44 @@ fn shelly() -> Router {
                 }))
             }),
         )
+        .with_state(relays)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Shelly Pro 4PM wired through diodes to the pilot wire of two electric heaters: relays 0 and 1
+// the first, 2 and 3 the second (both off: Confort, both on: Éco)
+// ---------------------------------------------------------------------------------------------
+
+fn shelly_pilot_wire() -> Router {
+    let relays = Relays::default();
+    // The second heater in Éco.
+    relays.0.lock().unwrap().extend([(2, true), (3, true)]);
+    Router::new()
+        .route("/rpc/Shelly.GetDeviceInfo", get(|| async { Json(json!({"id": "shellypro4pm-demo02", "app": "Pro4PM", "ver": "1.4.4", "gen": 2, "mac": "A0DD6C000002"})) }))
+        .route(
+            "/rpc/Shelly.GetStatus",
+            get(|State(r): State<Relays>| async move {
+                let on = r.0.lock().unwrap().clone();
+                let relay = |n: u32| *on.get(&n).unwrap_or(&false);
+                // A heater in Confort draws its power on the first relay of its pair.
+                let power = |n: u32| if !relay(n) && !relay(n + 1) { 1000.0 + 250.0 * f64::from(n) } else { 0.0 };
+                let mut status = json!({"sys": {"uptime": 86_400}});
+                for n in 0..4u32 {
+                    let apower = if n % 2 == 0 { power(n) } else { 0.0 };
+                    status[format!("switch:{n}")] = json!({"id": n, "output": relay(n), "apower": apower, "voltage": 231.2, "aenergy": {"total": 120_000.0}});
+                }
+                Json(status)
+            }),
+        )
+        .route(
+            "/rpc/Switch.Set",
+            get(|State(r): State<Relays>, Query(q): Query<HashMap<String, String>>| async move {
+                let id = q.get("id").and_then(|i| i.parse().ok()).unwrap_or(0);
+                r.0.lock().unwrap().insert(id, q.get("on").map(String::as_str) == Some("true"));
+                Json(json!({"was_on": false}))
+            }),
+        )
+        .route("/rpc/Shelly.GetConfig", get(|| async { Json(json!({})) }))
         .with_state(relays)
 }
 

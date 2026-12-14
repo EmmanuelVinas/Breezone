@@ -164,7 +164,9 @@ private fun ClimatePage(serverId: String, installationId: Long, inst: Installati
         generated = { ctx ->
             groupZones(ctx.installation?.zones.orEmpty()).map { (group, _) ->
                 fixedBlock("group-${group.orEmpty()}", BlockTypes.CLIMATE_ZONES, config = mapOf("group" to (group?.let(::JsonPrimitive) ?: JsonNull)))
-            } + ctx.server.withTrait(TraitIds.CLIMATE).map { it.source }.distinct().map { source ->
+            } + listOfNotNull(
+                fixedBlock("heaters", BlockTypes.CLIMATE_HEATERS).takeIf { ctx.server.withTrait(TraitIds.HEATER).isNotEmpty() },
+            ) + ctx.server.withTrait(TraitIds.CLIMATE).map { it.source }.distinct().map { source ->
                 fixedBlock("devices-$source", BlockTypes.CLIMATE_DEVICES, config = mapOf("source" to JsonPrimitive(source)))
             }
         },

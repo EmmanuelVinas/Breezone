@@ -3685,6 +3685,26 @@ const es: Record<string, string> = {
   "Aucun module ne donne d'offre pour ce pays : réglez vos prix ci-dessous, ou ajoutez le module de votre fournisseur dans Réglages › Modules.":
     "Ningún módulo da una oferta para este país: ajuste sus precios abajo, o añada el módulo de su proveedor en Ajustes › Módulos.",
   "Lecture des prix de l'offre…": "Leyendo los precios de la oferta…",
+  Programme: "Programa",
+  "Confort -1": "Confort -1",
+  "Confort -2": "Confort -2",
+  Éco: "Eco",
+  "Hors-gel": "Antihielo",
+  "Modes différents": "Modos distintos",
+  "Mode de {name}": "Modo de {name}",
+  Radiateurs: "Radiadores",
+  Tous: "Todos",
+  "Mode de tous les radiateurs": "Modo de todos los radiadores",
+  "Le mode s'applique à tous les radiateurs de la pièce.":
+    "El modo se aplica a todos los radiadores de la habitación.",
+  "Confort -1 et -2 : un et deux degrés sous Confort.":
+    "Confort -1 y -2: uno y dos grados por debajo de Confort.",
+  "Chacun peut garder son propre mode jusqu'au prochain changement de la pièce.":
+    "Cada uno puede mantener su propio modo hasta el próximo cambio de la habitación.",
+  Ambiante: "Ambiente",
+  "Pièce introuvable.": "Habitación no encontrada.",
+  "{n} radiateur": "{n} radiador",
+  "{n} radiateurs": "{n} radiadores",
 }
 
 export default es

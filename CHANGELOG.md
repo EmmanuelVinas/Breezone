@@ -8,6 +8,10 @@ All notable changes are documented here. The format follows
 
 ### Added
 
+- Electric heaters on the Thermal comfort page, on the web and in the app: a Heaters block with one
+  card per room (temperature from the heaters or a sensor of the room, humidity, curve of the day)
+  and its mode, all rooms at once, and a page for each room with its modes, each heater and its
+  power, and its history.
 - Matter fans and air purifiers: on and off, speed, their modes (low, medium, high, auto…),
   oscillation and direction when they have them; Matter door locks, locked and unlocked, and opened
   for those that can unlatch the door (Matter module 1.0.0-beta.2).

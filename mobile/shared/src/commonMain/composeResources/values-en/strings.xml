@@ -1266,4 +1266,34 @@
     <string name="mesh_add_failed_zwave">The device was not added. Bring it closer to the controller and try again; a device that belonged to another network must first be removed from it.</string>
     <string name="mesh_add_failed_pin">This device asks for its PIN (5 digits on its label): try again with it.</string>
     <string name="mesh_code">Pairing code</string>
+    <string name="heaters_title">Heaters</string>
+    <string name="heaters_all">All</string>
+    <string name="heaters_mixed">Different modes</string>
+    <string name="heater_mode_schedule">Schedule</string>
+    <string name="heater_mode_comfort">Comfort</string>
+    <string name="heater_mode_comfort_1">Comfort -1</string>
+    <string name="heater_mode_comfort_2">Comfort -2</string>
+    <string name="heater_mode_eco">Eco</string>
+    <string name="heater_mode_frost">Frost guard</string>
+    <string name="heater_mode_off">Off</string>
+    <string name="heater_room_ambient">Room</string>
+    <string name="heater_room_power">Power</string>
+    <string name="heater_room_humidity">Humidity</string>
+    <string name="heater_room_mode">Mode</string>
+    <string name="heater_room_mode_all">The mode applies to every heater of the room.</string>
+    <string name="heater_room_comfort_minus">Comfort -1 and -2: one and two degrees below Comfort.</string>
+    <string name="heater_room_heaters">Heaters</string>
+    <string name="heater_room_own">Each one can keep its own mode until the room changes next.</string>
+    <string name="heater_room_history">History</string>
+    <string name="heater_room_not_found">Room not found</string>
+    <string name="block_climate_heaters">Heaters</string>
+    <string name="block_climate_heaters_hint">The electric heaters by room, and their mode</string>
+    <plurals name="heaters_rooms">
+        <item quantity="one">%1$d room</item>
+        <item quantity="other">%1$d rooms</item>
+    </plurals>
+    <plurals name="heater_room_count">
+        <item quantity="one">%1$d heater</item>
+        <item quantity="other">%1$d heaters</item>
+    </plurals>
 </resources>

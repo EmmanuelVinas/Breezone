@@ -92,7 +92,10 @@ import com.breezone.app.ui.screens.ChargeProfilesScreen
 import com.breezone.app.ui.screens.ChargingScreen
 import com.breezone.app.ui.screens.EnergyScreen
 import com.breezone.app.ui.screens.LicensesScreen
+import com.breezone.app.data.TraitIds
+import com.breezone.app.ui.screens.HeaterRoomScreen
 import com.breezone.app.ui.screens.HomeScreen
+import com.breezone.app.ui.screens.heaterRoomKey
 import com.breezone.app.ui.screens.InstallationScreen
 import com.breezone.app.ui.screens.LightScreen
 import com.breezone.app.ui.screens.LightsScreen
@@ -137,6 +140,7 @@ import org.koin.compose.koinInject
 @Serializable data class CamerasRoute(val serverId: String)
 @Serializable data class CameraLiveRoute(val serverId: String, val deviceId: Long)
 @Serializable data class ModulePageRoute(val serverId: String, val installationId: Long, val module: String, val page: String)
+@Serializable data class HeaterRoomRoute(val serverId: String, val key: String)
 @Serializable data class ZoneRoute(val serverId: String, val installationId: Long, val systemId: Long, val zoneId: Long)
 
 /** The screen of a page of the bar, for the installation shown. */
@@ -240,7 +244,7 @@ fun App() {
                     DeviceKind.Switch -> nav.navigate(PlugRoute(serverId, d.id))
                     DeviceKind.RoomAir -> nav.navigate(VentilationRoomRoute(serverId, d.id))
                     DeviceKind.Camera -> if (d.stateAs(CameraState.serializer())?.live == true) nav.navigate(CameraLiveRoute(serverId, d.id)) else c?.let { switchTo(nav, AppPage.Cameras.route(it)) }
-                    DeviceKind.Climate -> d.zoneRef()?.let { (sys, zone) -> d.installationId?.let { nav.navigate(ZoneRoute(serverId, it, sys, zone)) } }
+                    DeviceKind.Climate -> if (d.has(TraitIds.HEATER)) nav.navigate(HeaterRoomRoute(serverId, heaterRoomKey(d))) else d.zoneRef()?.let { (sys, zone) -> d.installationId?.let { nav.navigate(ZoneRoute(serverId, it, sys, zone)) } }
                     else -> d.deviceKind.page?.let { page -> if (c != null) switchTo(nav, page.route(c)) }
                 }
             }
@@ -354,6 +358,10 @@ fun App() {
                     composable<CameraLiveRoute> { entry ->
                         val r = entry.toRoute<CameraLiveRoute>()
                         CameraLiveScreen(r.serverId, r.deviceId, onBack = { nav.popBackStack() })
+                    }
+                    composable<HeaterRoomRoute> { entry ->
+                        val r = entry.toRoute<HeaterRoomRoute>()
+                        HeaterRoomScreen(r.serverId, r.key, onBack = { nav.popBackStack() })
                     }
                     composable<ZoneRoute> { entry ->
                         val r = entry.toRoute<ZoneRoute>()

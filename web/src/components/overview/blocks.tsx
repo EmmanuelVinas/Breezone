@@ -63,7 +63,11 @@ import {
   SolarKpisBlock,
   TodayCurve,
 } from "@/pages/solar"
-import { ClimateDevicesBlock, ClimateZonesBlock } from "@/pages/dashboard"
+import {
+  ClimateDevicesBlock,
+  ClimateZonesBlock,
+  HeatersBlock,
+} from "@/pages/dashboard"
 import { ClimateDeviceCard } from "@/components/climate-device-card"
 import { SolarPanels } from "@/components/solar-panels"
 import { ZoneHistory } from "@/components/zone-history"
@@ -1308,6 +1312,8 @@ export function BlockView({
           group={typeof c.group === "string" ? c.group : null}
         />
       )
+    case "climate_heaters":
+      return <HeatersBlock />
     case "climate_devices":
       return typeof c.source === "string" ? (
         <ClimateDevicesBlock source={c.source} />
