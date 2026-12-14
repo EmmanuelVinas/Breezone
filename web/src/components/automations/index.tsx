@@ -3,12 +3,9 @@ import { useSearchParams } from "react-router"
 import { useQuery } from "@tanstack/react-query"
 import { usePrice, useTariff } from "@/components/electricity/hooks"
 import { ArrowUpDown, BookOpen, Plus } from "lucide-react"
-import type {
-  Automation,
-  AutomationCondition,
-  AutomationInput,
-} from "@/lib/api"
+import type { Automation, AutomationInput } from "@/lib/api"
 import { api, currentUser, isDeviceAction } from "@/lib/api"
+import { ruleDevices } from "@/lib/automation-devices"
 import { t } from "@/lib/i18n"
 import {
   useChosenInstallations,
@@ -85,8 +82,13 @@ export function AutomationsSection() {
       )
       .map((d) => d.id)
   )
+  // A device or a scene deleted since: an administrator may still change the rule, to take it out
+  // (as the server allows).
+  const known = new Set((devices.data ?? []).map((d) => d.id))
+  const knownScenes = new Set((routines.data ?? []).map((r) => r.id))
   const home: Home = {
     devices: shown,
+    known,
     drivable,
     traits: traits.data ?? [],
     rooms: rooms ?? [],
@@ -143,46 +145,28 @@ export function AutomationsSection() {
       name: p.name,
     })),
   }
-  const deviceIds = (c: AutomationCondition): number[] =>
-    c.kind === "group"
-      ? c.conditions.flatMap(deviceIds)
-      : c.kind === "state"
-        ? [c.device_id]
-        : c.kind === "measure" && c.measure.kind === "device"
-          ? [c.measure.device_id]
-          : []
   const steps = (a: Automation) => [
     ...a.actions,
     ...(a.else ?? []),
     ...(a.over ?? []),
   ]
-  const used = (a: Automation) => [
-    ...steps(a).flatMap((s) => (s.kind === "device" ? [s.device_id] : [])),
-    ...a.conditions.flatMap(deviceIds),
-    ...(a.triggers ?? []).flatMap((w) =>
-      w.kind === "state"
-        ? [w.device_id]
-        : w.kind === "measure" && w.measure.kind === "device"
-          ? [w.measure.device_id]
-          : []
-    ),
-  ]
   // The rules of the installation chosen: those that touch its devices, and those of none.
   const list = (automations.data ?? []).filter((a) => {
-    const ids = used(a)
+    const ids = ruleDevices(a)
     return ids.length === 0 || ids.some((id) => shownIds.has(id))
   })
   const canEdit = (a: Automation) =>
     steps(a).every((s) =>
       s.kind === "device"
-        ? drivable.has(s.device_id)
+        ? drivable.has(s.device_id) || (admin && !known.has(s.device_id))
         : s.kind === "group"
           ? groupMembers(home, s).every((d) => drivable.has(d.id))
           : s.kind === "scene"
-            ? home.scenes.some((r) => r.id === s.routine_id)
+            ? home.scenes.some((r) => r.id === s.routine_id) ||
+              !knownScenes.has(s.routine_id)
             : true
     )
-  const ready = devices.isSuccess && traits.isSuccess
+  const ready = devices.isSuccess && traits.isSuccess && routines.isSuccess
   const canCreate = ready && (drivable.size > 0 || home.scenes.length > 0)
   const open = (initial: AutomationInput, id?: number) =>
     setEditing((e) => ({ id, initial, nonce: (e?.nonce ?? 0) + 1 }))

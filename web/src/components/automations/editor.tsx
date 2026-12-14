@@ -10,6 +10,7 @@ import type {
   AutomationTrigger,
 } from "@/lib/api"
 import { api } from "@/lib/api"
+import { goneDevices } from "@/lib/automation-devices"
 import { t } from "@/lib/i18n"
 import {
   AlertDialog,
@@ -165,6 +166,17 @@ export function AutomationEditor({
     ...(lasting && overMode === "steps" ? draft.over : []),
   ]
   const waits = all.some((s) => s.kind === "wait" || s.kind === "wait_until")
+  // A device deleted since the rule was written: its steps and conditions have to go first.
+  const gone = home.known
+    ? goneDevices(
+        {
+          ...draft,
+          else: withElse ? draft.else : [],
+          over: lasting && overMode === "steps" ? draft.over : [],
+        },
+        home.known
+      )
+    : []
   const drivesZone = all.some(
     (s) => s.kind === "device" && s.trait === "climate.zone"
   )
@@ -393,6 +405,13 @@ export function AutomationEditor({
               />
             </div>
           )}
+          {gone.length > 0 && (
+            <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs">
+              {t(
+                "Cette règle vise un appareil supprimé (« Appareil indisponible ») : retirez ce qui le concerne pour l'enregistrer."
+              )}
+            </p>
+          )}
           {drivesZone && (
             <p className="text-xs text-muted-foreground">
               {t(
@@ -433,7 +452,7 @@ export function AutomationEditor({
           )}
           <Button
             onClick={() => save.mutate()}
-            disabled={save.isPending || !complete(draft)}
+            disabled={save.isPending || !complete(draft) || gone.length > 0}
           >
             {t("Enregistrer")}
           </Button>

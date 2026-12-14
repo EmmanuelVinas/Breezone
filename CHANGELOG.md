@@ -6,6 +6,26 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Automations: a rule with an action on a device deleted since can be changed again by an
+  administrator (it showed neither « Modifier » nor « Dupliquer »); the editor tells to remove what
+  concerns that device before saving. A scene deleted since no longer locks a rule either.
+
+## [0.17.1-beta.12] - 2026-12-14
+
+### Changed
+
+- Ambience: the lights « with the music » pulse wider at medium speed: between the hits the room
+  falls back lower, and every hit lands clearly, even in a quiet part of the song (Hue 1.7.1).
+
+### Fixed
+
+- Ambience: a second tab of the same browser takes its speaker, and the first one falls silent
+  instead of playing on, out of step and no longer driven by the table; « Jouer ici » on its deck
+  takes the speaker back. A tab that loses its link no longer takes the speaker back on its own
+  when it comes back.
+
 ## [0.17.1-beta.11] - 2026-12-14
 
 ### Fixed
@@ -2662,7 +2682,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.11...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.12...HEAD
+[0.17.1-beta.12]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.11...v0.17.1-beta.12
 [0.17.1-beta.11]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.10...v0.17.1-beta.11
 [0.17.1-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.9...v0.17.1-beta.10
 [0.17.1-beta.9]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.8...v0.17.1-beta.9
