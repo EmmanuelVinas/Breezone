@@ -114,6 +114,8 @@ export type Home = {
   devices: DeviceView[]
   /** Devices this user may drive from a rule. */
   drivable: Set<number>
+  /** Every device of the hub this user sees: one a rule names and that is not here was deleted. */
+  known?: Set<number>
   traits: TraitInfo[]
   scenes: Routine[]
   /** The rooms, to name the groups of devices. */

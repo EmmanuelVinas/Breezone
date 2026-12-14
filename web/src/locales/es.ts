@@ -1246,6 +1246,8 @@ const es: Record<string, string> = {
   "Ajouter une condition…": "Añadir una condición…",
   Alors: "Entonces",
   "Ce que Breezone fait, dans l'ordre.": "Lo que hace Breezone, en orden.",
+  "Cette règle vise un appareil supprimé (« Appareil indisponible ») : retirez ce qui le concerne pour l'enregistrer.":
+    "Esta regla apunta a un dispositivo eliminado («Dispositivo no disponible»): quita lo que le concierne para guardarla.",
   "Cette règle pilote une zone de climatisation : vérifiez qu'une programmation Airzone ne fait pas le contraire au même moment.":
     "Esta regla controla una zona de climatización: compruebe que ninguna programación de Airzone haga lo contrario al mismo tiempo.",
   "Activer « {name} »": "Activar «{name}»",
