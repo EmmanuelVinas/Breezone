@@ -513,7 +513,6 @@
     <string name="energy_self">Autoconsumo</string>
     <string name="energy_imported">Comprada</string>
     <string name="energy_uses">Por uso, ahora mismo</string>
-    <string name="energy_measured_until">media hasta las %1$s</string>
     <string name="energy_other">Otros usos</string>
     <string name="energy_period_day">Día</string>
     <string name="energy_period_week">7 días</string>

@@ -517,7 +517,6 @@
     <string name="energy_self">Self-use</string>
     <string name="energy_imported">Bought</string>
     <string name="energy_uses">By use, right now</string>
-    <string name="energy_measured_until">average until %1$s</string>
     <string name="energy_other">Other uses</string>
     <string name="energy_period_day">Day</string>
     <string name="energy_period_week">7 days</string>

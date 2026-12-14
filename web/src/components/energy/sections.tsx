@@ -748,21 +748,23 @@ export function FlowCard({
       />
     )
   }
+  // Only what is measured now: a line told late (by half hour, an hour after) is left out.
+  const now = live.consumers
+    .map((c, i) => ({ c, color: CONSUMER_COLORS[i % CONSUMER_COLORS.length] }))
+    .filter(({ c }) => c.measured_at == null)
   const consumers = [
-    ...live.consumers.slice(0, 4).map((c, i) => ({
+    ...now.slice(0, 4).map(({ c, color }) => ({
       key: `${c.name}-${c.device_id}-${c.room_id}`,
       label: c.name,
       power: c.power,
-      measuredAt: c.measured_at,
-      color: CONSUMER_COLORS[i % CONSUMER_COLORS.length],
+      color,
     })),
-    ...(live.other !== null && live.consumers.length > 0
+    ...(live.other !== null && now.length > 0
       ? [
           {
             key: "other",
             label: t("Autres usages"),
             power: live.other,
-            measuredAt: undefined,
             color: COLOR.other,
           },
         ]
@@ -771,8 +773,7 @@ export function FlowCard({
   for (const c of consumers)
     flows.push({
       key: `use-${c.key}`,
-      // A power told late is not what flows now.
-      power: c.measuredAt === undefined ? c.power : 0,
+      power: c.power,
       toward: "right",
       color: c.color,
     })
@@ -844,11 +845,6 @@ export function FlowCard({
                   icon={Plug}
                   label={c.label}
                   value={watts(c.power)}
-                  sub={
-                    c.measuredAt === undefined
-                      ? undefined
-                      : t("moyenne jusqu'à {time}", { time: time(c.measuredAt) })
-                  }
                   color={c.color}
                 />
               </div>

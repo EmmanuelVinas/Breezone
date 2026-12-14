@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.breezone.app.data.EnergyLive
 import com.breezone.app.resources.*
-import com.breezone.app.ui.clock
 import com.breezone.app.ui.icons.FzIcons
 import com.breezone.app.ui.theme.Fz
 import kotlin.math.abs
@@ -99,13 +98,12 @@ internal fun EnergyNowCard(live: EnergyLive, titled: Boolean = true) {
     }
     val palette = listOf(Fz.colors.heat, MaterialTheme.colorScheme.primary, Fz.colors.fan, Fz.colors.air)
     val consumers = buildList {
-        live.consumers.take(3).forEachIndexed { i, c ->
-            // A power told late is said with its time and does not flow now.
-            val sub = c.measuredAt?.let { stringResource(Res.string.energy_measured_until, clock(it)) }
-            val flowing = if (c.measuredAt == null) c.power else null
-            add(FlowNode("c-${c.deviceId}-${c.roomId}-${c.name}", FzIcons.Plug, c.name, formatPower(c.power), sub, palette[i % palette.size], flowing, false))
+        // A line told late (by half hour, an hour after) is not what flows now: left out.
+        val now = live.consumers.withIndex().filter { it.value.measuredAt == null }
+        now.take(3).forEach { (i, c) ->
+            add(FlowNode("c-${c.deviceId}-${c.roomId}-${c.name}", FzIcons.Plug, c.name, formatPower(c.power), null, palette[i % palette.size], c.power, false))
         }
-        if (live.other != null && live.consumers.isNotEmpty()) {
+        if (live.other != null && now.isNotEmpty()) {
             add(FlowNode("other", FzIcons.Plug, stringResource(Res.string.energy_other), formatPower(live.other), null, Fz.colors.muted, live.other, false))
         }
     }

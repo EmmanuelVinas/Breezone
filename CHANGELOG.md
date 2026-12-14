@@ -6,6 +6,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Energy: « En ce moment » shows only the lines measured now; a line told late (by half hour, an
+  hour after, like the Legrand Ecocompteur) is left out instead of showing its last average (web
+  and app).
+
 ## [0.17.1-beta.14] - 2026-12-14
 
 ### Added
