@@ -6,6 +6,16 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1-beta.11] - 2026-12-14
+
+### Fixed
+
+- Energy: the Linky block covers the days of the period, today included, like the « Coût » block:
+  over 30 days the two no longer start on a different day nor show two different amounts (Enedis
+  gives a day the next one, so the block counts one day less, said in its title).
+- Servers: the dialog of a share stays within the screen; a long line of a part is cut instead of
+  widening it.
+
 ## [0.17.1-beta.10] - 2026-12-13
 
 ### Fixed
@@ -2652,7 +2662,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.10...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.11...HEAD
+[0.17.1-beta.11]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.10...v0.17.1-beta.11
 [0.17.1-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.9...v0.17.1-beta.10
 [0.17.1-beta.9]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.8...v0.17.1-beta.9
 [0.17.1-beta.8]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.7...v0.17.1-beta.8
