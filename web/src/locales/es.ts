@@ -171,6 +171,9 @@ const es: Record<string, string> = {
     "Breezone está preparando este dispositivo…",
   "Cet appareil n'est pas relié à Breezone.":
     "Este dispositivo no está conectado a Breezone.",
+  "La lecture est passée dans un autre onglet":
+    "La reproducción pasó a otra pestaña",
+  "Jouer ici": "Reproducir aquí",
   "Touchez la page pour laisser jouer cet appareil":
     "Toque la página para dejar sonar este dispositivo",
   "Muette : poussez le crossfader vers {deck} ou montez son volume":

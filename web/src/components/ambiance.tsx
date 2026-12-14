@@ -3074,19 +3074,33 @@ function Deck({
               <div
                 className={cn(
                   "truncate text-xs",
-                  silent || (here && link.blocked)
+                  silent || (here && (link.blocked || link.replaced))
                     ? "font-medium text-warning"
                     : "text-muted-foreground"
                 )}
               >
-                {here && link.blocked
-                  ? t("Touchez la page pour laisser jouer cet appareil")
-                  : silent
-                    ? t(
-                        "Muette : poussez le crossfader vers {deck} ou montez son volume",
-                        { deck: letter }
-                      )
-                    : subtitle || " "}
+                {here && link.replaced ? (
+                  <>
+                    {t("La lecture est passée dans un autre onglet")}
+                    {" · "}
+                    <button
+                      type="button"
+                      className="underline underline-offset-2"
+                      onClick={() => webPlayer.playHere()}
+                    >
+                      {t("Jouer ici")}
+                    </button>
+                  </>
+                ) : here && link.blocked ? (
+                  t("Touchez la page pour laisser jouer cet appareil")
+                ) : silent ? (
+                  t(
+                    "Muette : poussez le crossfader vers {deck} ou montez son volume",
+                    { deck: letter }
+                  )
+                ) : (
+                  subtitle || " "
+                )}
               </div>
             </div>
             {here ? (

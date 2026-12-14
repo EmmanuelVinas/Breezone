@@ -57,6 +57,10 @@ impl WebPlayers {
             name = format!("{wanted} {k}");
             k += 1;
         }
+        // Another tab of the same browser played it: told to fall silent, its sound would go on unheld.
+        if let Some(old) = players.get(id).filter(|old| !old.tx.same_channel(&tx)) {
+            let _ = old.tx.send(json!({"type": "player_replaced", "player": id}));
+        }
         let state = players.remove(id).map(|p| p.state).unwrap_or_default();
         players.insert(id.to_string(), Player { name, streams: streams.clamp(1, MAX_STREAMS), state, tx, connection });
         connection
@@ -205,6 +209,23 @@ mod tests {
         assert!(!driver.players.leave("browser-0001", c + 1).await, "a page reloaded keeps it");
         assert!(driver.players.leave("browser-0001", c).await);
         assert!(driver.act("browser-0001", "media.player", "next", &State::new()).await.is_err(), "closed");
+    }
+
+    #[tokio::test]
+    async fn another_tab_of_the_browser_takes_the_speaker_and_the_first_is_told() {
+        let players = WebPlayers::default();
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let first = players.offer("browser-0001", "Navigateur · Mac", 2, tx.clone()).await;
+        players.offer("browser-0001", "Navigateur · Mac", 2, tx).await;
+        assert!(rx.try_recv().is_err(), "the same page offering again is not replaced");
+
+        let (tx2, mut rx2) = tokio::sync::mpsc::unbounded_channel();
+        let second = players.offer("browser-0001", "Navigateur · Mac", 2, tx2).await;
+        assert_eq!(rx.try_recv().unwrap(), json!({"type": "player_replaced", "player": "browser-0001"}));
+        assert!(rx2.try_recv().is_err());
+        assert_eq!(players.describe().await.len(), 1, "one speaker");
+        assert!(!players.told("browser-0001", first, State::new()).await, "the first tab is no longer heard");
+        assert!(players.told("browser-0001", second, State::new()).await);
     }
 
     #[test]

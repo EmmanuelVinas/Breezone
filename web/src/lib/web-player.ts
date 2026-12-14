@@ -355,6 +355,8 @@ const listeners = new Set<() => void>()
 let connected = false
 /** A command came while the browser refused to start the sound (no gesture on the page yet). */
 let blocked = false
+/** Another tab of this browser took the speaker: this one keeps quiet until asked to play here. */
+let replaced = false
 
 function emit() {
   for (const l of listeners) l()
@@ -815,7 +817,7 @@ function tell() {
   if (telling) return
   telling = setTimeout(() => {
     telling = undefined
-    if (socket?.readyState !== WebSocket.OPEN) return
+    if (replaced || socket?.readyState !== WebSocket.OPEN) return
     const streams = Array.from({ length: STREAMS }, (_, i) =>
       streamState(player(i))
     )
@@ -833,6 +835,27 @@ function tell() {
     told = text
     socket.send(JSON.stringify({ type: "player_state", id, state }))
   }, 500)
+}
+
+/** Offers this browser as a speaker on the link (a tab that offers takes it from the others). */
+function offer(ws: WebSocket) {
+  ws.send(
+    JSON.stringify({ type: "player", id, name: playerName(), streams: STREAMS })
+  )
+  connected = true
+  told = ""
+  emit()
+  tell()
+}
+
+/** Stops every stream here, the music kept: another tab plays it now. */
+function silence() {
+  players.forEach((p, i) => {
+    uncue(p)
+    p.audio.pause()
+    p.view = { ...p.view, playing: false }
+    keep(i, p.view)
+  })
 }
 
 function link() {
@@ -856,18 +879,12 @@ function link() {
       }
       if (msg.type === "hello") {
         attempt = 0
-        ws.send(
-          JSON.stringify({
-            type: "player",
-            id,
-            name: playerName(),
-            streams: STREAMS,
-          })
-        )
-        connected = true
-        told = ""
+        if (!replaced) offer(ws)
+      } else if (msg.type === "player_replaced" && msg.player === id) {
+        replaced = true
+        connected = false
+        silence()
         emit()
-        tell()
       } else if (msg.type === "player_act" && msg.player === id && msg.action)
         command(msg.action, msg.params ?? {})
     }
@@ -911,6 +928,13 @@ export const webPlayer = {
     for (let i = 0; i < STREAMS; i++) player(i)
     unlockOnGesture()
     link()
+  },
+  /** Takes the speaker back from the tab that took it. */
+  playHere() {
+    if (!replaced) return
+    replaced = false
+    if (socket?.readyState === WebSocket.OPEN) offer(socket)
+    else emit()
   },
   subscribe(l: () => void) {
     listeners.add(l)
@@ -1182,13 +1206,22 @@ export function useStream(i: number): StreamView {
   return useSyncExternalStore(webPlayer.subscribe, () => webPlayer.stream(i))
 }
 
-/** Whether this browser is offered as a speaker now, and whether a gesture is awaited to sound. */
-export function usePlayerLink(): { connected: boolean; blocked: boolean } {
+/** Whether this browser is offered as a speaker now, whether a gesture is awaited to sound, and
+ * whether another tab took the speaker. */
+export function usePlayerLink(): {
+  connected: boolean
+  blocked: boolean
+  replaced: boolean
+} {
   const key = useSyncExternalStore(
     webPlayer.subscribe,
-    () => `${connected ? 1 : 0}${blocked ? 1 : 0}`
+    () => `${connected ? 1 : 0}${blocked ? 1 : 0}${replaced ? 1 : 0}`
   )
-  return { connected: key[0] === "1", blocked: key[1] === "1" }
+  return {
+    connected: key[0] === "1",
+    blocked: key[1] === "1",
+    replaced: key[2] === "1",
+  }
 }
 
 /** The source of the browsers that play, on the server. */

@@ -168,6 +168,8 @@ const en: Record<string, string> = {
   "Breezone prépare cet appareil…": "Breezone is getting this device ready…",
   "Cet appareil n'est pas relié à Breezone.":
     "This device is not linked to Breezone.",
+  "La lecture est passée dans un autre onglet": "Playback moved to another tab",
+  "Jouer ici": "Play here",
   "Touchez la page pour laisser jouer cet appareil":
     "Touch the page to let this device play",
   "Muette : poussez le crossfader vers {deck} ou montez son volume":
