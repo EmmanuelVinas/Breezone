@@ -132,8 +132,8 @@ Une application Android et iOS (français, anglais, espagnol) pour piloter vos m
 téléphone : les mêmes pages que sur le web (climatisation, lumières, volets, énergie, solaire,
 recharge, ventilation), routines et programmations, temps réel, plusieurs serveurs.
 
-**Android : [Breezone sur Google Play](https://play.google.com/store/apps/details?id=com.breezone.app).** iOS : bientôt sur l'App Store ; en
-attendant, compilez-la depuis [`mobile/`](mobile).
+**Android : [Breezone sur Google Play](https://play.google.com/store/apps/details?id=com.breezone.app). iOS :
+[Breezone sur l'App Store](https://apps.apple.com/app/id6837482814).** Vous pouvez aussi la compiler depuis [`mobile/`](mobile).
 
 Saisissez l'adresse de votre serveur (`http://192.168.1.10:8427` à la maison, ou l'adresse `https://`
 de votre tunnel) puis vos identifiants ; ajoutez un serveur par site. La session de l'appareil est

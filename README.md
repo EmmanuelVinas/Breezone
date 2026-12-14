@@ -127,8 +127,8 @@ An Android and iOS app (English, French, Spanish) to drive your homes from your 
 as the web (climate, lights, shutters, energy, solar, charging, ventilation), routines and schedules,
 live updates, several servers.
 
-**Android: [Breezone on Google Play](https://play.google.com/store/apps/details?id=com.breezone.app).** iOS: coming soon
-on the App Store; until then, build it yourself from [`mobile/`](mobile).
+**Android: [Breezone on Google Play](https://play.google.com/store/apps/details?id=com.breezone.app). iOS:
+[Breezone on the App Store](https://apps.apple.com/app/id6837482814).** You can also build it yourself from [`mobile/`](mobile).
 
 Add your server's address (`http://192.168.1.10:8427` at home, or your tunnel's `https://` address)
 and sign in; add one server per site. The device session is kept in the Android Keystore / iOS
