@@ -396,7 +396,7 @@ function ShareDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="grid-cols-1 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {share ? t("Modifier le partage") : t("Nouveau partage")}
@@ -407,7 +407,8 @@ function ShareDialog({
             )}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
+        {/* Columns that may shrink: a long line of a part is cut instead of widening the dialog. */}
+        <div className="grid grid-cols-1 gap-4">
           <div className="grid gap-2">
             <Label htmlFor="share-label">{t("Pour qui")}</Label>
             <Input
@@ -417,7 +418,7 @@ function ShareDialog({
               onChange={(e) => setLabel(e.target.value)}
             />
           </div>
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <Label>{t("Parties partagées")}</Label>
             <SharePartsEditor value={parts} onChange={setParts} />
           </div>

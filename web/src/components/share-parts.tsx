@@ -212,7 +212,7 @@ export function SharePartsEditor({
       </p>
     )
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-1 gap-2">
       {parts.map((p) => (
         <div
           key={p.id}
