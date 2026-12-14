@@ -27,8 +27,20 @@ const LAN_SETTING: &str = "media.lan_url";
 const KEPT_FOR: Duration = Duration::from_secs(24 * 3600);
 /// The largest file taken.
 pub const MAX_BYTES: usize = 500 * 1024 * 1024;
-/// What a speaker plays.
-const KINDS: &[(&str, &str)] = &[("mp3", "audio/mpeg"), ("m4a", "audio/mp4"), ("aac", "audio/aac"), ("flac", "audio/flac"), ("wav", "audio/wav"), ("ogg", "audio/ogg")];
+/// What a speaker plays: songs, and videos (the browser shows their picture behind the ambience
+/// table, the others play their sound).
+const KINDS: &[(&str, &str)] = &[
+    ("mp3", "audio/mpeg"),
+    ("m4a", "audio/mp4"),
+    ("aac", "audio/aac"),
+    ("flac", "audio/flac"),
+    ("wav", "audio/wav"),
+    ("ogg", "audio/ogg"),
+    ("mp4", "video/mp4"),
+    ("m4v", "video/mp4"),
+    ("mov", "video/quicktime"),
+    ("webm", "video/webm"),
+];
 
 fn dir(state: &AppState) -> std::path::PathBuf {
     state.cfg.data_dir.join("media")
@@ -243,9 +255,9 @@ pub async fn upload(State(state): State<AppState>, _user: AuthUser, Query(q): Qu
     let ext = q.name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
     if !KINDS.iter().any(|(k, _)| *k == ext) {
         return Err(ApiError::bad_request(crate::text!(
-            "Fichiers audio seulement : MP3, M4A, AAC, FLAC, WAV ou OGG",
-            "Audio files only: MP3, M4A, AAC, FLAC, WAV or OGG",
-            "Solo archivos de audio: MP3, M4A, AAC, FLAC, WAV u OGG"
+            "Fichiers audio ou vidéo seulement : MP3, M4A, AAC, FLAC, WAV, OGG, MP4, M4V, MOV ou WEBM",
+            "Audio or video files only: MP3, M4A, AAC, FLAC, WAV, OGG, MP4, M4V, MOV or WEBM",
+            "Solo archivos de audio o vídeo: MP3, M4A, AAC, FLAC, WAV, OGG, MP4, M4V, MOV o WEBM"
         )));
     }
     sweep(&state).await;
@@ -329,7 +341,8 @@ fn title_of(name: &str) -> String {
     if numbered && !title.is_empty() { title } else { stem }.to_string()
 }
 
-fn audio_ext(name: &str) -> Option<&'static str> {
+/// The media type of a file a speaker plays (a song or a video), from its name.
+fn media_ext(name: &str) -> Option<&'static str> {
     let ext = name.rsplit_once('.')?.1.to_ascii_lowercase();
     KINDS.iter().find(|(k, _)| *k == ext).map(|(_, mime)| *mime)
 }
@@ -441,7 +454,7 @@ pub async fn folder(State(state): State<AppState>, _user: AuthUser, headers: Hea
         let Some(real) = tokio::fs::canonicalize(e.path()).await.ok().filter(|p| p.starts_with(&root)) else { continue };
         match tokio::fs::metadata(real).await {
             Ok(m) if m.is_dir() => folders.push(name),
-            Ok(m) if m.is_file() && audio_ext(&name).is_some() => files.push(name),
+            Ok(m) if m.is_file() && media_ext(&name).is_some() => files.push(name),
             _ => {}
         }
     }
@@ -518,7 +531,7 @@ pub async fn local_file(state: &AppState, url: &str) -> Option<std::path::PathBu
         ["folder", sig, module, rest @ ..] if !rest.is_empty() => {
             let inner: Vec<&str> = rest.to_vec();
             let joined = segments(&inner.join("/"))?.join("/");
-            if folder_signature(&state.data_key, module, &joined) != *sig || audio_ext(&joined).is_none() {
+            if folder_signature(&state.data_key, module, &joined) != *sig || media_ext(&joined).is_none() {
                 return None;
             }
             let Some(Ok(root)) = folder_root(module).await else { return None };
@@ -539,7 +552,7 @@ pub async fn serve_folder(State(state): State<AppState>, Path((sig, module, path
     if folder_signature(&state.data_key, &module, &path) != sig {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let Some(mime) = audio_ext(&path) else { return StatusCode::NOT_FOUND.into_response() };
+    let Some(mime) = media_ext(&path) else { return StatusCode::NOT_FOUND.into_response() };
     let Some(Ok(root)) = folder_root(&module).await else { return StatusCode::NOT_FOUND.into_response() };
     let Some(file) = inside(&root, &parts).await.filter(|p| p.is_file()) else { return StatusCode::NOT_FOUND.into_response() };
     let served = tower_http::services::ServeFile::new_with_mime(file, &mime.parse().expect("a media type")).oneshot(request).await;
@@ -597,8 +610,9 @@ mod tests {
         assert_eq!(title_of("99 Problems.mp3"), "99 Problems");
         assert_eq!(title_of("3 - Douce ambiance.ogg"), "Douce ambiance");
         assert_eq!(title_of("Blue Drag.m4a"), "Blue Drag");
-        assert_eq!(audio_ext("a.FLAC"), Some("audio/flac"));
-        assert_eq!(audio_ext("cover.jpg"), None);
+        assert_eq!(media_ext("a.FLAC"), Some("audio/flac"));
+        assert_eq!(media_ext("cover.jpg"), None);
+        assert_eq!(media_ext("Launch.MP4"), Some("video/mp4"), "a video plays too");
         assert_ne!(folder_signature(&[7; 32], "ambiance", "a.mp3"), folder_signature(&[7; 32], "sonos", "a.mp3"));
         assert_ne!(folder_signature(&[7; 32], "ambiance", "a.mp3"), signature(&[7; 32], "a.mp3"));
     }

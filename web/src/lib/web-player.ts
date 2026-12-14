@@ -46,6 +46,11 @@ export const STREAMS = 2
 export const RATE_MIN = 0.25
 export const RATE_MAX = 3
 
+/** A file of a video (its picture is shown behind the spectrum), from its name. */
+export const VIDEO_EXT = /\.(mp4|m4v|mov|webm)$/i
+
+export const isVideo = (url: string) => VIDEO_EXT.test(url.split(/[?#]/)[0])
+
 const KEY = "breezone.player."
 
 const EMPTY: StreamView = {
@@ -240,10 +245,11 @@ export function edit(
   }
 }
 
-/* ---------- The players: one audio element per stream, mixed here ---------- */
+/* ---------- The players: one media element per stream, mixed here ---------- */
 
 type Player = {
-  audio: HTMLAudioElement
+  /** A video element: it plays songs and videos alike (the picture of a video is drawn on the page). */
+  audio: HTMLVideoElement
   /** The title as the element plays it, silenced while the hand scratches the record. */
   dry: GainNode | null
   gain: GainNode | null
@@ -639,8 +645,9 @@ function loaded(p: Player) {
 function player(i: number): Player {
   const known = players[i]
   if (known) return known
-  const audio = new Audio()
+  const audio = document.createElement("video")
   audio.preload = "auto"
+  audio.playsInline = true
   const p: Player = {
     audio,
     gain: null,
@@ -799,6 +806,7 @@ function streamState(p: Player) {
     title: song?.title ?? null,
     track_url: song?.url ?? null,
     queue: v.queue.map((s) => s.title),
+    queue_kinds: v.queue.map((s) => (isVideo(s.url) ? "video" : "audio")),
     track: v.track,
     track_position: v.position !== null ? Math.floor(v.position) : null,
     track_duration: v.duration !== null ? Math.round(v.duration) : null,
@@ -983,6 +991,37 @@ export const webPlayer = {
     apply(p)
     update(i, {})
   },
+}
+
+/** A video playing here, its picture ready to draw: its stream and how much of the mix it makes
+ * (0 … 1, the other stream's video taking the rest). */
+export type Picture = {
+  stream: number
+  element: HTMLVideoElement
+  share: number
+}
+
+/** The videos playing here, the one heard most first (a song of the other stream takes its share). */
+export function localPictures(): Picture[] {
+  const heard = players.map((p) => {
+    if (!p.view.playing) return 0
+    if (!p.gain) return level(p)
+    return p.gain.gain.value
+  })
+  const total = heard.reduce((a, b) => a + b, 0)
+  return players
+    .map((p, stream) => {
+      const song = p.view.track ? p.view.queue[p.view.track - 1] : null
+      const share = total > 0 ? heard[stream] / total : 0
+      return song &&
+        isVideo(song.url) &&
+        p.view.playing &&
+        p.audio.videoWidth > 0
+        ? { stream, element: p.audio, share }
+        : null
+    })
+    .filter((x): x is Picture => x !== null)
+    .sort((a, b) => b.share - a.share)
 }
 
 let bins: Uint8Array<ArrayBuffer> | null = null

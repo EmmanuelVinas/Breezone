@@ -38,6 +38,9 @@ import {
   Upload,
   Volume2,
   Zap,
+  Eye,
+  EyeOff,
+  Film,
   Undo2,
   X,
 } from "lucide-react"
@@ -51,8 +54,11 @@ import { t, tn } from "@/lib/i18n"
 import { glow, type LightLook } from "@/lib/light-color"
 import { deckLook, useLiveLight, type Lamp } from "@/lib/live-light"
 import {
+  isVideo,
+  localPictures,
   localSpectrum,
   PLAYER_SOURCE,
+  VIDEO_EXT,
   scratch,
   RATE_MAX,
   RATE_MIN,
@@ -70,6 +76,7 @@ import {
   ScenarioBar,
   ScenarioList,
   scenariosOf,
+  VideoBadge,
 } from "@/components/ambiance-scenarios"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -100,9 +107,10 @@ const words = (v: unknown) =>
 const text = (v: unknown) => (typeof v === "string" && v ? v : null)
 
 /** What a speaker plays among the files dropped. */
-const AUDIO_ACCEPT = ".mp3,.m4a,.aac,.flac,.wav,.ogg,audio/*"
+const AUDIO_ACCEPT =
+  ".mp3,.m4a,.aac,.flac,.wav,.ogg,.mp4,.m4v,.mov,.webm,audio/*,video/*"
 const AUDIO_EXT = /\.(mp3|m4a|aac|flac|wav|ogg)$/i
-const isAudio = (f: File) => AUDIO_EXT.test(f.name)
+const isAudio = (f: File) => AUDIO_EXT.test(f.name) || VIDEO_EXT.test(f.name)
 
 /** What a line of the library carries when dragged on a wheel: a favourite, or songs of the folder. */
 const FAVORITE_TYPE = "text/x-breezone-favorite"
@@ -553,6 +561,175 @@ function Equalizer({ level }: { level: number }) {
   )
 }
 
+/** The part of a video's picture that is no black bar (fractions of it), found on a small copy. */
+type Crop = { x: number; y: number; w: number; h: number }
+const FULL: Crop = { x: 0, y: 0, w: 1, h: 1 }
+
+function cropOf(v: HTMLVideoElement, probe: CanvasRenderingContext2D): Crop {
+  const [w, h] = [64, 36]
+  probe.drawImage(v, 0, 0, w, h)
+  let data: Uint8ClampedArray
+  try {
+    data = probe.getImageData(0, 0, w, h).data
+  } catch {
+    return FULL
+  }
+  const lit = (x: number, y: number) => {
+    const k = (y * w + x) * 4
+    return Math.max(data[k], data[k + 1], data[k + 2]) > 24
+  }
+  const row = (y: number) => [...Array(w).keys()].some((x) => lit(x, y))
+  const col = (x: number) => [...Array(h).keys()].some((y) => lit(x, y))
+  let [top, bottom, left, right] = [0, h - 1, 0, w - 1]
+  while (top < bottom && !row(top)) top++
+  while (bottom > top && !row(bottom)) bottom--
+  while (left < right && !col(left)) left++
+  while (right > left && !col(right)) right--
+  // A dark scene is no black bar: keep the picture whole.
+  if (bottom - top < h / 3 || right - left < w / 3) return FULL
+  // One pixel more off a bar: its edge is often blurred.
+  const [x0, x1] = [left ? left + 1 : 0, right < w - 1 ? right : w]
+  const [y0, y1] = [top ? top + 1 : 0, bottom < h - 1 ? bottom : h]
+  return { x: x0 / w, y: y0 / h, w: (x1 - x0) / w, h: (y1 - y0) / h }
+}
+
+/** Its four edges fade into the page, the corners round and soft. */
+const VIDEO_MASK =
+  "linear-gradient(to right, transparent, #000 18%, #000 82%, transparent), linear-gradient(to bottom, transparent, #000 15%, #000 60%, transparent)"
+
+/** The picture of the videos played in this browser, behind the spectrum: the one heard most, the
+ * other fading in as the mix goes to it. Black bars of the file are cut away. Tells the stream
+ * shown (null when none). */
+function VideoLayer({
+  hidden,
+  onShown,
+}: {
+  hidden: boolean
+  onShown: (stream: number | null) => void
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const told = useRef(onShown)
+  useEffect(() => {
+    told.current = onShown
+  }, [onShown])
+  useEffect(() => {
+    const c = canvas.current
+    const g = c?.getContext("2d")
+    const probe = document
+      .createElement("canvas")
+      .getContext("2d", { willReadFrequently: true })
+    if (!c || !g || !probe) return
+    probe.canvas.width = 64
+    probe.canvas.height = 36
+    const crops = new WeakMap<HTMLVideoElement, { crop: Crop; at: number }>()
+    let shown: number | null = null
+    let frame = 0
+    const draw = () => {
+      frame = requestAnimationFrame(draw)
+      const pictures = localPictures()
+      const now = pictures[0]?.stream ?? null
+      if (now !== shown) {
+        shown = now
+        told.current(now)
+      }
+      const r = c.getBoundingClientRect()
+      const dpr = window.devicePixelRatio || 1
+      const [w, h] = [Math.round(r.width * dpr), Math.round(r.height * dpr)]
+      if (c.width !== w) c.width = w
+      if (c.height !== h) c.height = h
+      g.clearRect(0, 0, w, h)
+      if (hidden) return
+      pictures.forEach((p, k) => {
+        const v = p.element
+        const t0 = performance.now()
+        let known = crops.get(v)
+        if (!known || t0 - known.at > 1000) {
+          known = { crop: cropOf(v, probe), at: t0 }
+          crops.set(v, known)
+        }
+        const { crop } = known
+        const [sw, sh] = [crop.w * v.videoWidth, crop.h * v.videoHeight]
+        // Covers the stage, centred.
+        const scale = Math.max(w / sw, h / sh)
+        g.globalAlpha = k === 0 ? 1 : Math.min(1, p.share * 2)
+        g.drawImage(
+          v,
+          crop.x * v.videoWidth,
+          crop.y * v.videoHeight,
+          sw,
+          sh,
+          (w - sw * scale) / 2,
+          (h - sh * scale) / 2,
+          sw * scale,
+          sh * scale
+        )
+      })
+      g.globalAlpha = 1
+    }
+    frame = requestAnimationFrame(draw)
+    return () => cancelAnimationFrame(frame)
+  }, [hidden])
+  return (
+    <canvas
+      ref={canvas}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 size-full opacity-70"
+      style={{
+        maskImage: VIDEO_MASK,
+        WebkitMaskImage: VIDEO_MASK,
+        maskComposite: "intersect",
+        WebkitMaskComposite: "source-in",
+      }}
+    />
+  )
+}
+
+const VIDEO_KEY = "breezone.ambiance.video"
+
+/** What the video shown is (title, deck, where it is), and the button to hide its picture. */
+function VideoChip({
+  stream,
+  hidden,
+  onToggle,
+}: {
+  stream: number
+  hidden: boolean
+  onToggle: () => void
+}) {
+  const v = useStream(stream)
+  const song = v.track ? v.queue[v.track - 1] : null
+  return (
+    <>
+      <div className="absolute top-4 left-4 z-10 flex max-w-[60%] items-center gap-2 rounded-full border bg-background/70 px-3 py-1.5 text-xs font-medium backdrop-blur">
+        <Film className="size-3.5 shrink-0" />
+        <span className="truncate">
+          {song?.title ?? ""} · {stream === 0 ? "A" : "B"}
+        </span>
+        {v.position !== null && (
+          <span className="ml-1 shrink-0 text-muted-foreground tabular-nums">
+            {clock(v.position)}
+            {v.duration ? ` / ${clock(v.duration)}` : ""}
+          </span>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-pressed={!hidden}
+        title={hidden ? t("Afficher la vidéo") : t("Masquer la vidéo")}
+        className="absolute top-4 right-4 z-10 flex items-center gap-1.5 rounded-full border bg-background/70 px-3 py-1.5 text-xs font-medium backdrop-blur hover:bg-background"
+      >
+        {hidden ? (
+          <EyeOff className="size-3.5" />
+        ) : (
+          <Eye className="size-3.5" />
+        )}
+        {t("Vidéo")}
+      </button>
+    </>
+  )
+}
+
 /** The speakers of the home on a stage, each with the deck that plays on it. */
 export function SpeakerStage({
   speakers,
@@ -562,6 +739,16 @@ export function SpeakerStage({
   module: string
 }) {
   const { of } = useTable(module)
+  const presenting = usePresenting()
+  const [video, setVideo] = useState<number | null>(null)
+  const [hidden, setHidden] = useState(
+    () => localStorage.getItem(VIDEO_KEY) === "off"
+  )
+  const toggle = () => {
+    if (hidden) localStorage.removeItem(VIDEO_KEY)
+    else localStorage.setItem(VIDEO_KEY, "off")
+    setHidden(!hidden)
+  }
   const zones = [of("deck_a"), of("deck_b")].map((d) =>
     words(stateOf(d).zone_speakers)
   )
@@ -589,8 +776,20 @@ export function SpeakerStage({
       .map((d) => 0.45 + 0.55 * ((num(stateOf(d).volume) ?? 50) / 100))
   )
   return (
-    <div className="relative flex flex-wrap items-end justify-around gap-6 overflow-hidden rounded-3xl bg-[radial-gradient(ellipse_at_50%_100%,var(--color-muted),transparent_70%)] px-4 pt-6 pb-4">
+    <div
+      className={cn(
+        "relative flex flex-wrap items-end justify-around gap-6 overflow-hidden rounded-3xl bg-[radial-gradient(ellipse_at_50%_100%,var(--color-muted),transparent_70%)] px-4 pt-6 pb-4",
+        video !== null && !hidden && (presenting ? "min-h-[75vh]" : "min-h-105")
+      )}
+    >
+      <VideoLayer hidden={hidden} onShown={setVideo} />
+      {video !== null && !hidden && (
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,var(--background)_0%,color-mix(in_oklab,var(--background)_55%,transparent)_45%,color-mix(in_oklab,var(--background)_25%,transparent)_100%)]" />
+      )}
       <Equalizer level={level} />
+      {video !== null && (
+        <VideoChip stream={video} hidden={hidden} onToggle={toggle} />
+      )}
       {speakers.map((d) => {
         const s = stateOf(d)
         const deck = deckOf(d.name)
@@ -2599,12 +2798,15 @@ function Deck({
     </div>
   )
   const queue = words(s.queue)
+  const videos = words(s.queue_kinds).map((k) => k === "video")
+  const videoCount = videos.filter(Boolean).length
   const track = num(s.track)
   const queueHead = (
     <div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground">
       <ListMusic className="size-4 shrink-0" style={{ color }} />
       <span className="flex-1 truncate">
         {tn(queue.length, "{n} titre", "{n} titres")}
+        {videoCount > 0 && ` · ${tn(videoCount, "{n} vidéo", "{n} vidéos")}`}
       </span>
       {queue.length > 0 && (
         <Confirm
@@ -2713,7 +2915,7 @@ function Deck({
         onDrop={(e) => dropOn(e, 0)}
       >
         {t(
-          "Glissez des titres de la bibliothèque ici, ou déposez des fichiers audio sur la platine."
+          "Glissez des titres de la bibliothèque ici, ou déposez des fichiers audio ou vidéo sur la platine."
         )}
       </p>
     ) : (
@@ -2769,6 +2971,7 @@ function Deck({
                   <span className={cn("truncate", current && "font-semibold")}>
                     {title.replace(AUDIO_EXT, "") || t("Sans titre")}
                   </span>
+                  {videos[i] && <VideoBadge />}
                 </button>
                 {s.sync !== undefined && (
                   <TrackColor
@@ -3743,8 +3946,13 @@ function FolderBrowser({
                 title={s.name}
                 className="flex cursor-grab items-center gap-3 border-t px-1.5 py-2 text-sm first:border-t-0 hover:bg-muted/50 md:[&:nth-child(2)]:border-t-0"
               >
-                <Music className="size-4 shrink-0 text-muted-foreground" />
+                {isVideo(s.url) ? (
+                  <Film className="size-4 shrink-0 text-muted-foreground" />
+                ) : (
+                  <Music className="size-4 shrink-0 text-muted-foreground" />
+                )}
                 <span className="min-w-0 flex-1 truncate">{s.title}</span>
+                {isVideo(s.url) && <VideoBadge />}
                 <SongMenu
                   devices={devices}
                   hasSpeaker={hasSpeaker}

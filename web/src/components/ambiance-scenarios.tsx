@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  Film,
   Folder,
   Loader2,
   Music,
@@ -24,6 +25,7 @@ import { api } from "@/lib/api"
 import { LIGHT_COLORS, LIGHT_EFFECTS, LIGHT_SPEEDS } from "@/lib/ambiance-looks"
 import { errorText } from "@/lib/format"
 import { t, tn } from "@/lib/i18n"
+import { isVideo } from "@/lib/web-player"
 import { cn } from "@/lib/utils"
 import { Confirm } from "@/components/confirm"
 import { Button } from "@/components/ui/button"
@@ -50,6 +52,15 @@ import {
  * this bar starts them, shows the one playing and edits them. */
 
 type Song = { url: string; title: string }
+
+/** A video in a list of titles. */
+export function VideoBadge() {
+  return (
+    <span className="shrink-0 rounded-sm bg-muted px-1 py-px text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+      {t("Vidéo")}
+    </span>
+  )
+}
 export type ScenarioStep = {
   deck: "a" | "b" | "both"
   favorite?: string | null
@@ -999,8 +1010,13 @@ function SongPicker({
               key={`${i}-${s.url}`}
               className="flex items-center gap-2 text-sm"
             >
-              <Music className="size-3.5 shrink-0 text-muted-foreground" />
+              {isVideo(s.url) ? (
+                <Film className="size-3.5 shrink-0 text-muted-foreground" />
+              ) : (
+                <Music className="size-3.5 shrink-0 text-muted-foreground" />
+              )}
               <span className="min-w-0 flex-1 truncate">{s.title}</span>
+              {isVideo(s.url) && <VideoBadge />}
               <button
                 type="button"
                 aria-label={t("Retirer « {title} »", { title: s.title })}
@@ -1012,6 +1028,13 @@ function SongPicker({
             </li>
           ))}
         </ol>
+      )}
+      {songs.some((s) => isVideo(s.url)) && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            "Une vidéo se joue sur l'enceinte du navigateur : son son passe dans la table, son image s'affiche derrière l'histogramme. Une enceinte Sonos ne la joue pas."
+          )}
+        </p>
       )}
       <div className="rounded-xl border p-2">
         <div className="mb-1 flex flex-wrap items-center gap-1 text-xs">
@@ -1071,6 +1094,7 @@ function SongPicker({
                 className="flex items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm hover:bg-muted disabled:opacity-50"
               >
                 <Plus className="size-3.5 text-muted-foreground" /> {s.title}
+                {isVideo(s.url) && <VideoBadge />}
               </button>
             ))}
           </div>

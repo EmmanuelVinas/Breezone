@@ -1988,6 +1988,13 @@ const es: Record<string, string> = {
     "Suelte para reproducir en el plato {deck}",
   "{n} titre": "{n} pista",
   "{n} titres": "{n} pistas",
+  "{n} vidéo": "{n} vídeo",
+  "{n} vidéos": "{n} vídeos",
+  Vidéo: "Vídeo",
+  "Afficher la vidéo": "Mostrar el vídeo",
+  "Masquer la vidéo": "Ocultar el vídeo",
+  "Une vidéo se joue sur l'enceinte du navigateur : son son passe dans la table, son image s'affiche derrière l'histogramme. Une enceinte Sonos ne la joue pas.":
+    "Un vídeo se reproduce en el altavoz del navegador: su sonido pasa por la mesa, su imagen se muestra detrás del espectro. Un altavoz Sonos no lo reproduce.",
   Libre: "Libre",
   "Aucune enceinte.": "Ningún altavoz.",
   "Éteindre « {name} »": "Apagar «{name}»",
@@ -2644,8 +2651,8 @@ const es: Record<string, string> = {
   "Tous ses titres sont retirés, celui qui joue aussi. Les fichiers restent dans la bibliothèque.":
     "Se quitan todos sus títulos, también el que suena. Los archivos se quedan en la biblioteca.",
   "Vider la playlist": "Vaciar la lista",
-  "Glissez des titres de la bibliothèque ici, ou déposez des fichiers audio sur la platine.":
-    "Arrastre títulos de la biblioteca aquí, o suelte archivos de audio en el plato.",
+  "Glissez des titres de la bibliothèque ici, ou déposez des fichiers audio ou vidéo sur la platine.":
+    "Arrastre títulos de la biblioteca aquí, o suelte archivos de audio o vídeo en el plato.",
   "Retirer de la playlist": "Quitar de la lista",
   "Retirer « {title} » de la playlist": "Quitar «{title}» de la lista",
   "Ajouter à la playlist de {letter}": "Añadir a la lista de {letter}",

@@ -6,6 +6,14 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Ambience: videos (MP4, M4V, MOV, WEBM) play like songs on the browser speaker. Their sound goes
+  through the table (mix, crossfader, DJ cue, lights with the music) and their picture shows behind
+  the spectrum, its edges fading into the page and its black bars cut away; with two videos, the one
+  heard most shows. A « Vidéo » button hides the picture on this screen. The library, the playlist
+  and the scenario editor mark the videos (ambiance 1.12.2).
+
 ### Fixed
 
 - Automations: a rule with an action on a device deleted since can be changed again by an
