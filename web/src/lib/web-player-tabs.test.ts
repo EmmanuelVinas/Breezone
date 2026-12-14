@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/lib/api", () => ({ getAccessToken: async () => "token" }))
+vi.mock("@/lib/api", () => ({
+  getAccessToken: async () => "token",
+  mediaBoost: async () => 0,
+}))
 
 class FakeSocket {
   static last: FakeSocket | null = null

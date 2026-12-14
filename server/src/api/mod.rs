@@ -48,6 +48,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/media/folder", get(media::folder))
         .route("/api/media/profile", get(media::profile))
         .route("/api/media/kicks", get(media::kicks))
+        .route("/api/media/boost", get(media::boost))
         .route("/api/media", post(media::upload).layer(axum::extract::DefaultBodyLimit::max(media::MAX_BYTES + 1)))
         .route("/api/media/settings", get(media::settings).put(media::save_settings))
         .route("/api/version", get(version))

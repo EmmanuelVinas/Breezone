@@ -480,6 +480,16 @@ pub fn stop_decks(t: &Table, speakers: &[Speaker]) {
     }
 }
 
+/// Whether where a leader is in its track was told since `since` (s): not what it played before the
+/// step (a track played before to its end would bring the next step at once). Told by a browser to
+/// the millisecond and dated; else, once the step settled.
+fn told_since(leader: &Speaker, since: i64, settled: bool) -> bool {
+    match leader.state.get("track_position_at").and_then(Value::as_i64) {
+        Some(at) => at >= since * 1000,
+        None => settled,
+    }
+}
+
 /// Whether the track of a leader came to its end (or it cannot tell): a pause, else.
 fn ended(leader: &Speaker, now: i64) -> bool {
     let duration = leader.state.get("track_duration").and_then(Value::as_i64).filter(|d| *d > 0);
@@ -523,7 +533,7 @@ pub fn tick(t: &mut Table, speakers: &[Speaker], now: i64) {
         "at" => {
             let on = |deck: usize| t.decks[deck].zone.first().and_then(|id| speakers.iter().find(|s| s.id == *id)).map(|s| s.on(deck));
             let leader = on(step.decks()[0]);
-            let at = leader.as_ref().and_then(|l| l.position_at(now * 1000));
+            let at = leader.as_ref().filter(|l| told_since(l, r.started, settled)).and_then(|l| l.position_at(now * 1000));
             let stopped = settled && leader.as_ref().and_then(|l| l.state.get("playing")?.as_bool()) != Some(true);
             // Paused before its point (by hand, or from elsewhere): the scenario pauses with it.
             if stopped && leader.as_ref().is_some_and(|l| !ended(l, now)) {

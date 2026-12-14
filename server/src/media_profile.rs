@@ -1,7 +1,8 @@
 //! How loud a song is along its length, for the lights that follow the music (the ambience table):
-//! ten values a second, 0 (its quietest) to 255 (its loudest), and its kicks (when the lows hit, to
-//! the hundredth of a second), worked out once from the file and kept beside the other media. A
-//! speaker does not give the sound it plays; the song does.
+//! ten values a second, 0 (its quietest) to 255 (its loudest), its kicks (when the lows hit, to the
+//! hundredth of a second) and how loud it is as a whole (a file too quiet is raised as it plays),
+//! worked out once from the file and kept beside the other media. A speaker does not give the sound
+//! it plays; the song does.
 
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -31,10 +32,19 @@ const NO_KICK: f64 = 0.35;
 /// …or than this many dB: a steady sound (its noise only) has no kicks.
 const MIN_KICK_DB: f64 = 2.0;
 
-/// What is worked out of a song: how loud it is, and its kicks (ms from its start).
+/// How loud the songs are meant to sound (dB of the mean square, as [`loudness`] measures it): about
+/// -14 LUFS, as the music services play them. Most songs are louder; a video, a recording of a talk,
+/// an old record may be far quieter.
+const LOUD_ENOUGH_DB: f64 = -17.0;
+/// The most a song too quiet is raised (dB): beyond, its noise would be heard.
+const MAX_BOOST_DB: f64 = 12.0;
+
+/// What is worked out of a song: how loud it is along its length, its kicks (ms from its start), and
+/// how loud it is as a whole (see [`loudness`]).
 pub struct Analysis {
     pub profile: Vec<u8>,
     pub kicks: Vec<u32>,
+    pub loudness: f64,
 }
 
 /// A low-pass filter of the second order (Butterworth), sample by sample.
@@ -138,7 +148,25 @@ pub fn analyze(file: &Path) -> anyhow::Result<Analysis> {
     if energy.is_empty() {
         anyhow::bail!("no sound decoded");
     }
-    Ok(Analysis { profile: normalize(&energy), kicks: kicks(&bass) })
+    Ok(Analysis { profile: normalize(&energy), kicks: kicks(&bass), loudness: loudness(&energy) })
+}
+
+/// How loud a song is as a whole (dB of the mean square, from its tenths of a second), its silences
+/// and its quiet parts left aside as the loudness of EBU R 128 does: blocks of 400 ms, those below
+/// -70 dB, then those 10 dB below the mean of the others, out.
+pub fn loudness(energy: &[f64]) -> f64 {
+    let db = |e: f64| 10.0 * e.max(1e-10).log10();
+    let blocks: Vec<f64> = energy.windows(4.min(energy.len()).max(1)).map(|w| w.iter().sum::<f64>() / w.len() as f64).filter(|e| db(*e) > -70.0).collect();
+    let mean = |v: &[f64]| if v.is_empty() { 1e-10 } else { v.iter().sum::<f64>() / v.len() as f64 };
+    let gate = db(mean(&blocks)) - 10.0;
+    let loud: Vec<f64> = blocks.iter().cloned().filter(|e| db(*e) > gate).collect();
+    db(mean(&loud))
+}
+
+/// How much a song is raised as it plays (dB, 0 for most): up to [`LOUD_ENOUGH_DB`], never more than
+/// [`MAX_BOOST_DB`]. A song never sounds quieter than recorded: the volumes of a scenario stay right.
+pub fn boost(loudness: f64) -> f64 {
+    (LOUD_ENOUGH_DB - loudness).clamp(0.0, MAX_BOOST_DB)
 }
 
 /// The kicks of a song, from the loudness of its lows ([`BASS_RATE`] values a second): its beats,
@@ -226,15 +254,27 @@ fn kicks_path(profile: &Path) -> PathBuf {
     profile.with_extension("kicks")
 }
 
-/// Works a file out and keeps both: its profile, and its kicks.
+/// Where how loud a file is as a whole is kept, beside its profile.
+fn loudness_path(profile: &Path) -> PathBuf {
+    profile.with_extension("loudness")
+}
+
+/// Works a file out and keeps all: its profile, its kicks, and how loud it is.
 fn work_out(dir: &Path, file: &Path) -> anyhow::Result<Analysis> {
     let cached = cache_path(dir, file).ok_or_else(|| anyhow::anyhow!("no such file"))?;
     let a = analyze(file)?;
     std::fs::create_dir_all(dir)?;
     let kicks: Vec<u8> = a.kicks.iter().flat_map(|k| k.to_le_bytes()).collect();
     std::fs::write(kicks_path(&cached), kicks)?;
+    std::fs::write(loudness_path(&cached), a.loudness.to_le_bytes())?;
     std::fs::write(&cached, &a.profile)?;
     Ok(a)
+}
+
+/// How loud a file is, as kept: none until worked out (a profile kept before it was, too).
+fn read_loudness(dir: &Path, file: &Path) -> Option<f64> {
+    let bytes = std::fs::read(loudness_path(&cache_path(dir, file)?)).ok()?;
+    Some(f64::from_le_bytes(bytes.try_into().ok()?))
 }
 
 /// The kicks kept for a file: none until worked out (a profile kept before kicks were, too).
@@ -270,6 +310,11 @@ pub async fn of_song(app: &crate::AppState, url: &str) -> Result<Option<Vec<u8>>
 /// The kicks of a song this server serves to the speakers (ms from its start), as [`of_song`].
 pub async fn kicks_of_song(app: &crate::AppState, url: &str) -> Result<Option<Vec<u32>>, String> {
     ready(app, url, read_kicks).await
+}
+
+/// How much a song this server serves is raised as it plays (dB, see [`boost`]), as [`of_song`].
+pub async fn boost_of_song(app: &crate::AppState, url: &str) -> Result<Option<f64>, String> {
+    Ok(ready(app, url, read_loudness).await?.map(boost))
 }
 
 /// What `read` finds kept of a song, or `None` while it is worked out in the background.
@@ -383,6 +428,18 @@ mod tests {
     fn a_steady_sound_has_no_kicks() {
         assert!(kicks(&vec![0.5; 300]).is_empty());
         assert!(kicks(&[]).is_empty());
+    }
+
+    #[test]
+    fn a_song_too_quiet_is_raised_and_its_silences_do_not_count() {
+        // A tone at a tenth of full scale (-23 dB of mean square), with long silences between.
+        let tone = 0.1f64.powi(2) / 2.0;
+        let energy: Vec<f64> = (0..600).map(|i| if (i / 50) % 2 == 0 { tone } else { 0.0 }).collect();
+        assert!((loudness(&energy) - 10.0 * tone.log10()).abs() < 0.5, "{}", loudness(&energy));
+        assert_eq!(boost(-28.0), 11.0, "raised up to loud enough");
+        assert_eq!(boost(-60.0), MAX_BOOST_DB, "no more than this");
+        assert_eq!(boost(-8.0), 0.0, "a loud song is never lowered");
+        assert_eq!(boost(loudness(&[0.0; 10])), MAX_BOOST_DB, "silence");
     }
 
     #[test]

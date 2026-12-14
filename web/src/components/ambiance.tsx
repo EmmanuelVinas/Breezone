@@ -8,6 +8,7 @@ import {
   type DragEvent as ReactDragEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react"
 import {
   useIsFetching,
@@ -593,9 +594,32 @@ function cropOf(v: HTMLVideoElement, probe: CanvasRenderingContext2D): Crop {
   return { x: x0 / w, y: y0 / h, w: (x1 - x0) / w, h: (y1 - y0) / h }
 }
 
-/** Its four edges fade into the page, the corners round and soft. */
-const VIDEO_MASK =
-  "linear-gradient(to right, transparent, #000 18%, #000 82%, transparent), linear-gradient(to bottom, transparent, #000 15%, #000 60%, transparent)"
+/** How much of each side of the picture fades into the page: its corners round and soft. */
+const FEATHER = 0.16
+
+/** Fades the four edges of what is drawn in a rectangle. */
+function feather(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  g.globalCompositeOperation = "destination-in"
+  for (const [x1, y1] of [
+    [x + w, y],
+    [x, y + h],
+  ]) {
+    const edge = g.createLinearGradient(x, y, x1, y1)
+    edge.addColorStop(0, "transparent")
+    edge.addColorStop(FEATHER, "#000")
+    edge.addColorStop(1 - FEATHER, "#000")
+    edge.addColorStop(1, "transparent")
+    g.fillStyle = edge
+    g.fillRect(x, y, w, h)
+  }
+  g.globalCompositeOperation = "source-over"
+}
 
 /** The picture of the videos played in this browser, behind the spectrum: the one heard most, the
  * other fading in as the mix goes to it. Black bars of the file are cut away. Tells the stream
@@ -621,6 +645,9 @@ function VideoLayer({
     if (!c || !g || !probe) return
     probe.canvas.width = 64
     probe.canvas.height = 36
+    // Each picture is faded on its own, then laid on the stage.
+    const layer = document.createElement("canvas").getContext("2d")
+    if (!layer) return
     const crops = new WeakMap<HTMLVideoElement, { crop: Crop; at: number }>()
     let shown: number | null = null
     let frame = 0
@@ -639,7 +666,7 @@ function VideoLayer({
       if (c.height !== h) c.height = h
       g.clearRect(0, 0, w, h)
       if (hidden) return
-      pictures.forEach((p, k) => {
+      pictures.forEach((p) => {
         const v = p.element
         const t0 = performance.now()
         let known = crops.get(v)
@@ -649,20 +676,27 @@ function VideoLayer({
         }
         const { crop } = known
         const [sw, sh] = [crop.w * v.videoWidth, crop.h * v.videoHeight]
-        // Covers the stage, centred.
-        const scale = Math.max(w / sw, h / sh)
-        g.globalAlpha = k === 0 ? 1 : Math.min(1, p.share * 2)
-        g.drawImage(
+        // Whole, as high as the stage (narrower than it, it fills its width), centred.
+        const scale = Math.min(w / sw, h / sh)
+        const [dw, dh] = [Math.round(sw * scale), Math.round(sh * scale)]
+        if (layer.canvas.width !== dw) layer.canvas.width = dw
+        if (layer.canvas.height !== dh) layer.canvas.height = dh
+        layer.clearRect(0, 0, dw, dh)
+        layer.drawImage(
           v,
           crop.x * v.videoWidth,
           crop.y * v.videoHeight,
           sw,
           sh,
-          (w - sw * scale) / 2,
-          (h - sh * scale) / 2,
-          sw * scale,
-          sh * scale
+          0,
+          0,
+          dw,
+          dh
         )
+        feather(layer, 0, 0, dw, dh)
+        // Fades out with its sound as the mix goes to the other deck.
+        g.globalAlpha = Math.min(1, p.share * 2)
+        g.drawImage(layer.canvas, (w - dw) / 2, (h - dh) / 2)
       })
       g.globalAlpha = 1
     }
@@ -674,17 +708,45 @@ function VideoLayer({
       ref={canvas}
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 size-full opacity-70"
-      style={{
-        maskImage: VIDEO_MASK,
-        WebkitMaskImage: VIDEO_MASK,
-        maskComposite: "intersect",
-        WebkitMaskComposite: "source-in",
-      }}
     />
   )
 }
 
 const VIDEO_KEY = "breezone.ambiance.video"
+
+/** In a presentation, how high the stage is for the console (decks and scenario) to end at the
+ * bottom of the screen, the library below it: null otherwise. */
+function useFillHeight(stage: RefObject<HTMLDivElement | null>) {
+  const presenting = usePresenting()
+  const [height, setHeight] = useState<number | null>(null)
+  useEffect(() => {
+    if (!presenting) return
+    const measure = () => {
+      const s = stage.current
+      const console = document.querySelector("[data-ambiance-console]")
+      if (!s || !console) return setHeight(null)
+      const at = s.getBoundingClientRect()
+      const below = console.getBoundingClientRect().bottom - at.bottom
+      setHeight(
+        Math.round(window.innerHeight - (at.top + window.scrollY) - below - 16)
+      )
+    }
+    const first = requestAnimationFrame(measure)
+    const seen = new ResizeObserver(measure)
+    const console = document.querySelector("[data-ambiance-console]")
+    if (console) seen.observe(console)
+    window.addEventListener("resize", measure)
+    return () => {
+      cancelAnimationFrame(first)
+      seen.disconnect()
+      window.removeEventListener("resize", measure)
+    }
+  }, [presenting, stage])
+  return presenting ? height : null
+}
+
+/** The source of the browsers that offer themselves as speakers. */
+const BROWSER = "breezone.player"
 
 /** What the video shown is (title, deck, where it is), and the button to hide its picture. */
 function VideoChip({
@@ -732,14 +794,15 @@ function VideoChip({
 
 /** The speakers of the home on a stage, each with the deck that plays on it. */
 export function SpeakerStage({
-  speakers,
+  speakers: all,
   module,
 }: {
   speakers: DeviceView[]
   module: string
 }) {
   const { of } = useTable(module)
-  const presenting = usePresenting()
+  const stage = useRef<HTMLDivElement>(null)
+  const fill = useFillHeight(stage)
   const [video, setVideo] = useState<number | null>(null)
   const [hidden, setHidden] = useState(
     () => localStorage.getItem(VIDEO_KEY) === "off"
@@ -754,6 +817,11 @@ export function SpeakerStage({
   )
   const deckOf = (name: string): 0 | 1 | null =>
     zones[0].includes(name) ? 0 : zones[1].includes(name) ? 1 : null
+  // A browser gone (closed, or another browser of the same computer) is no speaker of the room;
+  // still shown while a deck plays on it, to see why the deck is silent.
+  const speakers = all.filter(
+    (d) => d.available || d.source !== BROWSER || deckOf(d.name) !== null
+  )
   if (!speakers.length)
     return (
       <p className="text-sm text-muted-foreground">{t("Aucune enceinte.")}</p>
@@ -777,14 +845,13 @@ export function SpeakerStage({
   )
   return (
     <div
-      className={cn(
-        "relative flex flex-wrap items-end justify-around gap-6 overflow-hidden rounded-3xl bg-[radial-gradient(ellipse_at_50%_100%,var(--color-muted),transparent_70%)] px-4 pt-6 pb-4",
-        video !== null && !hidden && (presenting ? "min-h-[75vh]" : "min-h-105")
-      )}
+      ref={stage}
+      className="relative flex flex-wrap items-end justify-around gap-6 overflow-hidden rounded-3xl bg-[radial-gradient(ellipse_at_50%_100%,var(--color-muted),transparent_70%)] px-4 pt-6 pb-4"
+      style={fill ? { minHeight: fill } : undefined}
     >
       <VideoLayer hidden={hidden} onShown={setVideo} />
       {video !== null && !hidden && (
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,var(--background)_0%,color-mix(in_oklab,var(--background)_55%,transparent)_45%,color-mix(in_oklab,var(--background)_25%,transparent)_100%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,var(--background)_0%,transparent_45%)]" />
       )}
       <Equalizer level={level} />
       {video !== null && (
@@ -3650,7 +3717,7 @@ export function AmbianceConsole({
     .filter(Boolean)
     .join(" ")
   return (
-    <div ref={ref}>
+    <div ref={ref} data-ambiance-console>
       <div
         className="grid items-stretch gap-3.5 rounded-[26px] border bg-background/70 p-3.5"
         style={row ? { gridTemplateColumns: columns } : undefined}

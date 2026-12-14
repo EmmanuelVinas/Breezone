@@ -502,6 +502,16 @@ pub async fn kicks(State(state): State<AppState>, _user: AuthUser, Query(q): Que
     }
 }
 
+/// How much a song this server serves is raised as it plays (dB, 0 for most: see
+/// [`crate::media_profile::boost`]): 202 while it is worked out.
+pub async fn boost(State(state): State<AppState>, _user: AuthUser, Query(q): Query<ProfileQuery>) -> Response {
+    match crate::media_profile::boost_of_song(&state, &q.url).await {
+        Ok(Some(db)) => ([(axum::http::header::CACHE_CONTROL, "private, max-age=86400")], Json((db * 10.0).round() / 10.0)).into_response(),
+        Ok(None) => StatusCode::ACCEPTED.into_response(),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 /// `%XX` back to bytes (a segment of a link written by [`encode`]).
 fn decode(segment: &str) -> Option<String> {
     let b = segment.as_bytes();

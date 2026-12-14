@@ -13,7 +13,7 @@
  * the speed; a page opened again finds them paused.
  */
 import { useEffect, useState, useSyncExternalStore } from "react"
-import { getAccessToken } from "@/lib/api"
+import { getAccessToken, mediaBoost } from "@/lib/api"
 import { appUrl } from "@/lib/base"
 import { lang } from "@/lib/i18n"
 import scratchWorklet from "@/lib/scratch-worklet.js?url&no-inline"
@@ -252,6 +252,8 @@ type Player = {
   audio: HTMLVideoElement
   /** The title as the element plays it, silenced while the hand scratches the record. */
   dry: GainNode | null
+  /** Raises a song too quiet (a video, an old recording) to the loudness of the others. */
+  boost: GainNode | null
   gain: GainNode | null
   bass: BiquadFilterNode | null
   treble: BiquadFilterNode | null
@@ -402,7 +404,14 @@ function connect(p: Player) {
     analyser = context.createAnalyser()
     analyser.fftSize = 512
     analyser.smoothingTimeConstant = 0.75
-    mix.connect(analyser).connect(context.destination)
+    // A song raised, or both decks loud at once, never clips: the peaks are held under full scale.
+    const limiter = context.createDynamicsCompressor()
+    limiter.threshold.value = -1
+    limiter.knee.value = 0
+    limiter.ratio.value = 20
+    limiter.attack.value = 0.002
+    limiter.release.value = 0.1
+    mix.connect(limiter).connect(analyser).connect(context.destination)
   }
   const node = context.createMediaElementSource(p.audio)
   p.dry = context.createGain()
@@ -412,6 +421,7 @@ function connect(p: Player) {
   p.treble = context.createBiquadFilter()
   p.treble.type = "highshelf"
   p.treble.frequency.value = 3000
+  p.boost = context.createGain()
   p.gain = context.createGain()
   p.gain.gain.value = level(p)
   // The gain alone sets the level from now on.
@@ -420,6 +430,7 @@ function connect(p: Player) {
     .connect(p.dry)
     .connect(p.bass)
     .connect(p.treble)
+    .connect(p.boost)
     .connect(p.gain)
     .connect(mix)
   apply(p)
@@ -491,12 +502,34 @@ function uncue(p: Player) {
 
 /** Plays a title of the playlist (from 1), from its start or a point of it; or loads it, paused
  * there, to start exactly when another stream reaches a point (both then run on the beat). */
+/** Raises the song a stream loads by what the server says it lacks (0 for most), once known: the
+ * first time, the server works it out in a few seconds. */
+function raise(p: Player, url: string) {
+  const set = (db: number) => {
+    if (p.boost && context)
+      p.boost.gain.setTargetAtTime(10 ** (db / 20), context.currentTime, 0.05)
+  }
+  set(0)
+  if (!url.includes("/media/")) return
+  const still = () => p.audio.src.endsWith(source(url))
+  const ask = (tries: number) =>
+    mediaBoost(url)
+      .then((db) => {
+        if (!still()) return
+        if (db !== null) set(db)
+        else if (tries > 0) setTimeout(() => ask(tries - 1), 2000)
+      })
+      .catch(() => {})
+  void ask(15)
+}
+
 function start(i: number, track: number, at: Start = {}) {
   const p = player(i)
   const song = p.view.queue[track - 1]
   if (!song) return
   uncue(p)
   p.audio.src = source(song.url)
+  raise(p, song.url)
   const from = Math.max(0, at.from ?? 0)
   p.audio.currentTime = from
   // Some browsers forget a position given before the title is known.
@@ -660,6 +693,7 @@ function player(i: number): Player {
     fadeTop: 0,
     eqEnd: 0,
     dry: null,
+    boost: null,
   }
   players[i] = p
   apply(p)
