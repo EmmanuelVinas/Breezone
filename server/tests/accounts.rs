@@ -239,6 +239,9 @@ async fn accounts_are_linked_used_and_removed() {
     assert_eq!(s, StatusCode::OK, "{view}");
     let days = view["days"].as_array().unwrap();
     assert!(days.len() >= 29, "{view}");
+    // The same days as the energy page: today included, so it starts 29 days ago.
+    let first = (chrono::Local::now() - chrono::Duration::days(29)).format("%Y-%m-%d").to_string();
+    assert_eq!(days[0]["day"], json!(first), "{view}");
     assert_eq!(days.last().unwrap()["consumption"], 10.0);
     assert_eq!(days.last().unwrap()["cost"], Value::Null, "no tariff: no cost");
 

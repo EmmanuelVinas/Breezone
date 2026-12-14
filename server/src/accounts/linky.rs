@@ -422,14 +422,15 @@ pub struct LinkyView {
     pub role: Usage,
 }
 
-/// The last `n` days (oldest first), with their cost at the tariff of `installation_id`.
+/// The `n` last days, today included as on the energy page (oldest first), with their cost at the
+/// tariff of `installation_id`. Enedis gives a day the next one: today is never among them.
 pub async fn view(state: &AppState, n: u64, installation_id: Option<i64>) -> ApiResult<LinkyView> {
     let Some(prm) = prm(state).await? else {
         return Ok(LinkyView { prm: None, days: vec![], role: Usage::None });
     };
     let tz = state.cfg.timezone;
     let today = crate::rollup::local_day(db::now(), tz);
-    let first = today - Days::new(n.clamp(1, 5 * 365 + 1));
+    let first = today - Days::new(n.clamp(1, 5 * 365 + 1) - 1);
     let label = |d: NaiveDate| d.format("%Y-%m-%d").to_string();
     let rows = db::linky_days(&state.db, &prm, &label(first), &label(today)).await?;
     let tariffs = crate::api::price::tariffs(state, installation_id).await?;
