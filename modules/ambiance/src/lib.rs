@@ -350,7 +350,7 @@ pub fn deck_state(table: &Table, deck: usize, speakers: &[Speaker], lights: &[Li
     let told = |k: &str| leader.and_then(|l| l.state.get(k)).filter(|v| !v.is_null()).cloned();
     s.insert("playing".into(), json!(told("playing").and_then(|v| v.as_bool()).unwrap_or(false)));
     s.insert("volume".into(), json!(d.volume));
-    for k in ["title", "artist", "station", "source", "favorite", "track_position", "track_duration", "bass", "treble", "loudness", "queue", "track", "track_url"] {
+    for k in ["title", "artist", "station", "source", "favorite", "track_position", "track_duration", "bass", "treble", "loudness", "queue", "queue_kinds", "track", "track_url"] {
         if let Some(v) = told(k) {
             s.insert(k.into(), v);
         }

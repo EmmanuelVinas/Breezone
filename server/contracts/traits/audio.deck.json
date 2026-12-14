@@ -1,8 +1,8 @@
 {
   "trait": "audio.deck",
   "version": 1,
-  "revision": 7,
-  "since": {"track_position": 1, "track_duration": 1, "bass": 1, "treble": 1, "loudness": 1, "seek": 1, "tone": 1, "queue": 2, "track": 2, "play_url": 2, "queue_url": 2, "play_track": 2, "insert_url": 3, "remove_track": 3, "move_track": 3, "clear_queue": 3, "deck_lights": 4, "lights": 4, "sync": 4, "light_color": 4, "light_brightness": 4, "track_colors": 4, "toggle_light": 4, "set_lights": 4, "set_track_color": 4, "track_url": 4, "light_effect": 4, "light_speed": 4, "light_offset": 5, "favorite_arts": 6, "favorite_services": 6, "light_colors": 7},
+  "revision": 8,
+  "since": {"track_position": 1, "track_duration": 1, "bass": 1, "treble": 1, "loudness": 1, "seek": 1, "tone": 1, "queue": 2, "track": 2, "play_url": 2, "queue_url": 2, "play_track": 2, "insert_url": 3, "remove_track": 3, "move_track": 3, "clear_queue": 3, "deck_lights": 4, "lights": 4, "sync": 4, "light_color": 4, "light_brightness": 4, "track_colors": 4, "toggle_light": 4, "set_lights": 4, "set_track_color": 4, "track_url": 4, "light_effect": 4, "light_speed": 4, "light_offset": 5, "favorite_arts": 6, "favorite_services": 6, "light_colors": 7, "queue_kinds": 8},
   "label": {"fr": "Platine", "en": "Deck", "es": "Plato"},
   "state": [
     {"name": "playing", "type": "bool", "label": {"fr": "En lecture", "en": "Playing", "es": "Reproduciendo"}},
@@ -25,6 +25,7 @@
     {"name": "treble", "type": "integer", "history": false, "min": -10, "max": 10, "optional": true, "label": {"fr": "Aigus", "en": "Treble", "es": "Agudos"}},
     {"name": "loudness", "type": "bool", "history": false, "optional": true, "label": {"fr": "Loudness", "en": "Loudness", "es": "Loudness"}},
     {"name": "queue", "type": "list", "history": false, "optional": true, "label": {"fr": "File d'attente", "en": "Queue", "es": "Cola"}},
+    {"name": "queue_kinds", "type": "list", "history": false, "optional": true, "label": {"fr": "Genre de chaque titre de la file (audio, vidéo)", "en": "Kind of each track of the queue (audio, video)", "es": "Tipo de cada pista de la cola (audio, vídeo)"}},
     {"name": "track", "type": "integer", "history": false, "min": 1, "optional": true, "label": {"fr": "Morceau en cours dans la file", "en": "Track playing in the queue", "es": "Pista en curso en la cola"}},
     {"name": "deck_lights", "type": "list", "history": false, "optional": true, "label": {"fr": "Lumières de la platine", "en": "Lights of the deck", "es": "Luces del plato"}},
     {"name": "lights", "type": "list", "history": false, "optional": true, "label": {"fr": "Lumières", "en": "Lights", "es": "Luces"}},

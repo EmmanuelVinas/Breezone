@@ -1,8 +1,8 @@
 {
   "trait": "media.player",
   "version": 1,
-  "revision": 8,
-  "since": {"track_position": 1, "track_duration": 1, "bass": 1, "treble": 1, "loudness": 1, "model": 1, "seek": 1, "tone": 1, "queue": 2, "track": 2, "play_url": 2, "queue_url": 2, "play_track": 2, "insert_url": 3, "remove_track": 3, "move_track": 3, "clear_queue": 3, "track_url": 4, "streams": 5, "stream_states": 5, "favorite_arts": 6, "favorite_services": 6, "track_position_ms": 7, "track_position_at": 7, "rate": 7},
+  "revision": 9,
+  "since": {"track_position": 1, "track_duration": 1, "bass": 1, "treble": 1, "loudness": 1, "model": 1, "seek": 1, "tone": 1, "queue": 2, "track": 2, "play_url": 2, "queue_url": 2, "play_track": 2, "insert_url": 3, "remove_track": 3, "move_track": 3, "clear_queue": 3, "track_url": 4, "streams": 5, "stream_states": 5, "favorite_arts": 6, "favorite_services": 6, "track_position_ms": 7, "track_position_at": 7, "rate": 7, "queue_kinds": 9},
   "label": {"fr": "Enceinte", "en": "Speaker", "es": "Altavoz"},
   "state": [
     {"name": "playing", "type": "bool", "label": {"fr": "En lecture", "en": "Playing", "es": "Reproduciendo"}},
@@ -30,6 +30,7 @@
     {"name": "loudness", "type": "bool", "history": false, "optional": true, "label": {"fr": "Loudness", "en": "Loudness", "es": "Loudness"}},
     {"name": "model", "type": "string", "history": false, "optional": true, "label": {"fr": "Modèle", "en": "Model", "es": "Modelo"}},
     {"name": "queue", "type": "list", "history": false, "optional": true, "label": {"fr": "File d'attente", "en": "Queue", "es": "Cola"}},
+    {"name": "queue_kinds", "type": "list", "history": false, "optional": true, "label": {"fr": "Genre de chaque titre de la file (audio, vidéo)", "en": "Kind of each track of the queue (audio, video)", "es": "Tipo de cada pista de la cola (audio, vídeo)"}},
     {"name": "track", "type": "integer", "history": false, "min": 1, "optional": true, "label": {"fr": "Morceau en cours dans la file", "en": "Track playing in the queue", "es": "Pista en curso en la cola"}},
     {"name": "track_url", "type": "string", "history": false, "optional": true, "label": {"fr": "Adresse du morceau en cours", "en": "Address of the track playing", "es": "Dirección de la pista en curso"}},
     {"name": "streams", "type": "integer", "history": false, "min": 1, "optional": true, "label": {"fr": "Flux joués à la fois", "en": "Streams played at once", "es": "Flujos a la vez"}},

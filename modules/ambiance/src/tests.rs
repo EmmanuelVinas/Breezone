@@ -698,3 +698,15 @@ fn a_step_mixes_its_colours_over_the_lights() {
     testing::check(&table, MANIFEST);
     assert_eq!((last(20)["color"].clone(), last(21)["color"].clone()), (json!("#00ff00"), json!("#00ff00")));
 }
+
+#[test]
+fn a_deck_tells_which_titles_are_videos() {
+    testing::reset();
+    let mut s = playing_file(10, 0);
+    s["state"]["queue"] = json!(["Windows 95 Launch", "So What"]);
+    s["state"]["queue_kinds"] = json!(["video", "audio"]);
+    testing::devices(vec![s]);
+    let table: Ambiance = testing::open(json!({}), None);
+    table.act("deck_a", "audio.deck", "toggle_speaker", &p(json!({"speaker": "Salon"}))).unwrap();
+    assert_eq!(testing::check(&table, MANIFEST)["deck_a"]["queue_kinds"], json!(["video", "audio"]));
+}

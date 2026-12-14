@@ -1963,6 +1963,13 @@ const en: Record<string, string> = {
   "Déposez pour jouer sur la platine {deck}": "Drop to play on deck {deck}",
   "{n} titre": "{n} track",
   "{n} titres": "{n} tracks",
+  "{n} vidéo": "{n} video",
+  "{n} vidéos": "{n} videos",
+  Vidéo: "Video",
+  "Afficher la vidéo": "Show the video",
+  "Masquer la vidéo": "Hide the video",
+  "Une vidéo se joue sur l'enceinte du navigateur : son son passe dans la table, son image s'affiche derrière l'histogramme. Une enceinte Sonos ne la joue pas.":
+    "A video plays on the browser speaker: its sound goes through the table, its picture shows behind the spectrum. A Sonos speaker does not play it.",
   Libre: "Free",
   "Aucune enceinte.": "No speaker.",
   "Éteindre « {name} »": "Switch off « {name} »",
@@ -2614,8 +2621,8 @@ const en: Record<string, string> = {
   "Tous ses titres sont retirés, celui qui joue aussi. Les fichiers restent dans la bibliothèque.":
     "All its titles are removed, the one playing too. The files stay in the library.",
   "Vider la playlist": "Empty the playlist",
-  "Glissez des titres de la bibliothèque ici, ou déposez des fichiers audio sur la platine.":
-    "Drag titles of the library here, or drop audio files on the deck.",
+  "Glissez des titres de la bibliothèque ici, ou déposez des fichiers audio ou vidéo sur la platine.":
+    "Drag titles of the library here, or drop audio or video files on the deck.",
   "Retirer de la playlist": "Remove from the playlist",
   "Retirer « {title} » de la playlist": "Remove “{title}” from the playlist",
   "Ajouter à la playlist de {letter}": "Add to the playlist of {letter}",

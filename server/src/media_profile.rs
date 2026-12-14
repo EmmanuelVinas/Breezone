@@ -26,8 +26,10 @@ const TEMPO_RANGE: (f64, f64) = (80.0, 180.0);
 const TEMPO_LIKELY: f64 = 120.0;
 /// How firmly the beats keep to the tempo (the tightness of the beat tracking of D. Ellis).
 const TIGHTNESS: f64 = 100.0;
-/// A beat without a kick (a break, an intro): its rise is less than this share of the usual one.
+/// A beat without a kick (a break, an intro): its rise is less than this share of the usual one…
 const NO_KICK: f64 = 0.35;
+/// …or than this many dB: a steady sound (its noise only) has no kicks.
+const MIN_KICK_DB: f64 = 2.0;
 
 /// What is worked out of a song: how loud it is, and its kicks (ms from its start).
 pub struct Analysis {
@@ -84,7 +86,8 @@ pub fn analyze(file: &Path) -> anyhow::Result<Analysis> {
     }
     let probed = symphonia::default::get_probe().format(&hint, mss, &FormatOptions::default(), &MetadataOptions::default())?;
     let mut format = probed.format;
-    let track = format.default_track().ok_or_else(|| anyhow::anyhow!("no audio track"))?.clone();
+    // The sound of the file: its first track with a sample rate (a video's picture has none).
+    let track = format.tracks().iter().find(|t| t.codec_params.sample_rate.is_some()).ok_or_else(|| anyhow::anyhow!("no audio track"))?.clone();
     let mut decoder = symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default())?;
     let rate = track.codec_params.sample_rate.unwrap_or(44_100);
     let window = (rate / RATE).max(1) as usize;
@@ -148,7 +151,8 @@ pub fn kicks(bass: &[f64]) -> Vec<u32> {
         return vec![];
     }
     let db: Vec<f64> = bass.iter().map(|e| 10.0 * (e.max(1e-10)).log10()).collect();
-    let mut rise: Vec<f64> = (0..n).map(|i| if i < 2 { 0.0 } else { (db[i] - db[i - 2]).max(0.0) }).collect();
+    let raw: Vec<f64> = (0..n).map(|i| if i < 2 { 0.0 } else { (db[i] - db[i - 2]).max(0.0) }).collect();
+    let mut rise = raw.clone();
     let mean = rise.iter().sum::<f64>() / n as f64;
     let spread = (rise.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n as f64).sqrt();
     if spread < 1e-6 {
@@ -194,14 +198,15 @@ pub fn kicks(bass: &[f64]) -> Vec<u32> {
         beats.push(b);
     }
     beats.reverse();
-    // How much the lows rise at each beat (just around it), against the usual.
-    let at = |b: usize| rise[b.saturating_sub(3)..(b + 4).min(n)].iter().cloned().fold(0.0, f64::max);
+    // How much the lows rise at each beat (just around it, in dB), against the usual.
+    let at = |b: usize| raw[b.saturating_sub(3)..(b + 4).min(n)].iter().cloned().fold(0.0, f64::max);
     let mut strengths: Vec<f64> = beats.iter().map(|b| at(*b)).collect();
     strengths.sort_by(|a, b| a.total_cmp(b));
     let usual = strengths[strengths.len() / 2];
     let hop_ms = 1000 / BASS_RATE;
     // The rise starts a hundredth before.
-    beats.into_iter().filter(|b| at(*b) >= NO_KICK * usual).map(|b| b.saturating_sub(1) as u32 * hop_ms).collect()
+    let least = (NO_KICK * usual).max(MIN_KICK_DB);
+    beats.into_iter().filter(|b| at(*b) >= least).map(|b| b.saturating_sub(1) as u32 * hop_ms).collect()
 }
 
 /// Decibels spread over 0–255 between the song's quiet parts and its loud ones (the 10th and 98th
