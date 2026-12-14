@@ -61,7 +61,7 @@ async fn with_linky(state: &AppState, days: &mut [DayEnergy], measures: &[Measur
     }
     let tz = state.cfg.timezone;
     let first = days.iter().filter_map(|d| NaiveDate::parse_from_str(&d.day, "%Y-%m-%d").ok()).min().unwrap_or_else(|| today(tz));
-    let back = (today(tz) - first).num_days().max(1) as u64;
+    let back = (today(tz) - first).num_days().max(0) as u64 + 1;
     let view = linky::view(state, back, installation_id).await?;
     let by_day: HashMap<&str, &linky::LinkyDay> = view.days.iter().map(|d| (d.day.as_str(), d)).collect();
     let grid: Vec<i64> = measures.iter().filter(|m| m.role == energy::Role::Grid).map(|m| m.device_id).collect();
