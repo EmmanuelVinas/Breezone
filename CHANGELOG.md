@@ -6,6 +6,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1-beta.13] - 2026-12-14
+
 ### Added
 
 - Ambience: videos (MP4, M4V, MOV, WEBM) play like songs on the browser speaker. Their sound goes
@@ -13,12 +15,6 @@ All notable changes are documented here. The format follows
   the spectrum, its edges fading into the page and its black bars cut away; with two videos, the one
   heard most shows. A « Vidéo » button hides the picture on this screen. The library, the playlist
   and the scenario editor mark the videos (ambiance 1.12.2).
-
-### Fixed
-
-- Automations: a rule with an action on a device deleted since can be changed again by an
-  administrator (it showed neither « Modifier » nor « Dupliquer »); the editor tells to remove what
-  concerns that device before saving. A scene deleted since no longer locks a rule either.
 
 ## [0.17.1-beta.12] - 2026-12-14
 
@@ -29,6 +25,9 @@ All notable changes are documented here. The format follows
 
 ### Fixed
 
+- Automations: a rule with an action on a device deleted since can be changed again by an
+  administrator (it showed neither « Modifier » nor « Dupliquer »); the editor tells to remove what
+  concerns that device before saving. A scene deleted since no longer locks a rule either.
 - Ambience: a second tab of the same browser takes its speaker, and the first one falls silent
   instead of playing on, out of step and no longer driven by the table; « Jouer ici » on its deck
   takes the speaker back. A tab that loses its link no longer takes the speaker back on its own
