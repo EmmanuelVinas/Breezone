@@ -6,6 +6,23 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-15
+
+The stable release of 0.17.1: everything of its betas below, above all a choice of themes for the
+web and the app, a « Consommation par ligne » block, lights that follow the beat of the music,
+routines that set a light fully (colour, brightness, a flash), linked servers told when they stop
+answering, and the history kept as long as chosen; and what follows.
+
+### Added
+
+- Themes: the web UI and the app each have their own theme, chosen among Original (the theme so
+  far), Classic (the night blue and the teal of the brand visuals, very bold headings), Breezone
+  (the original refined: a crisper light mode, a more readable cyan), Aurora (warm sand and
+  terracotta, serif headings) and Graphite (plain greys, one blue accent), each in dark, light or
+  as the system. On the web it is set in « Mon compte » and kept in the profile (`web_theme` of
+  `/api/me`, `PUT /api/me/web-theme`); in the app, in its settings, kept on the phone. Heating,
+  cooling and the states keep their colours in every theme.
+
 ### Fixed
 
 - Energy: « En ce moment » shows only the lines measured now; a line told late (by half hour, an
@@ -2716,7 +2733,10 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.12...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1...HEAD
+[0.17.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.14...v0.17.1
+[0.17.1-beta.14]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.13...v0.17.1-beta.14
+[0.17.1-beta.13]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.12...v0.17.1-beta.13
 [0.17.1-beta.12]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.11...v0.17.1-beta.12
 [0.17.1-beta.11]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.10...v0.17.1-beta.11
 [0.17.1-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.9...v0.17.1-beta.10
