@@ -1,0 +1,67 @@
+[
+  {
+    "version": "0.17.1",
+    "items": [
+      {
+        "icon": "palette",
+        "target": "account",
+        "title": { "fr": "Choisissez votre thème", "en": "Choose your theme", "es": "Elija su tema" },
+        "text": {
+          "fr": "Cinq thèmes pour le web et l'appli : Original, Classique, Breezone, Aurore et Graphite, chacun en sombre, en clair ou comme le système.",
+          "en": "Five themes for the web and the app: Original, Classic, Breezone, Aurora and Graphite, each dark, light or as the system.",
+          "es": "Cinco temas para la web y la app: Original, Clásico, Breezone, Aurora y Grafito, cada uno oscuro, claro o como el sistema."
+        }
+      },
+      {
+        "icon": "music",
+        "target": null,
+        "title": { "fr": "Les lumières suivent la musique", "en": "The lights follow the music", "es": "Las luces siguen la música" },
+        "text": {
+          "fr": "Pendant une ambiance, les lumières changent au rythme du morceau joué.",
+          "en": "During an ambience, the lights change to the beat of the song playing.",
+          "es": "Durante un ambiente, las luces cambian al ritmo de la canción."
+        }
+      },
+      {
+        "icon": "energy",
+        "target": "energy",
+        "title": { "fr": "Consommation par ligne", "en": "Consumption by line", "es": "Consumo por línea" },
+        "text": {
+          "fr": "Une nouvelle carte montre ce que consomme chaque ligne mesurée, en direct et sur la journée.",
+          "en": "A new card shows what each measured line uses, now and over the day.",
+          "es": "Una nueva tarjeta muestra lo que consume cada línea medida, ahora y durante el día."
+        }
+      },
+      {
+        "icon": "routine",
+        "target": "routines",
+        "title": { "fr": "Des routines plus précises", "en": "More precise routines", "es": "Rutinas más precisas" },
+        "text": {
+          "fr": "Une routine règle maintenant une lumière en entier : couleur, luminosité, ou un flash pour prévenir.",
+          "en": "A routine now sets a light fully: colour, brightness, or a flash to warn.",
+          "es": "Una rutina ajusta ahora una luz por completo: color, brillo o un destello para avisar."
+        }
+      },
+      {
+        "icon": "server",
+        "target": null,
+        "title": { "fr": "Serveurs reliés sous surveillance", "en": "Linked servers watched", "es": "Servidores enlazados vigilados" },
+        "text": {
+          "fr": "Un Breezone relié qui ne répond plus est signalé en haut de chaque page.",
+          "en": "A linked Breezone that no longer answers is told at the top of every page.",
+          "es": "Un Breezone enlazado que ya no responde se indica arriba de cada página."
+        }
+      },
+      {
+        "icon": "history",
+        "target": "breezone",
+        "title": { "fr": "Gardez l'historique à votre goût", "en": "Keep the history as you like", "es": "Conserve el historial a su gusto" },
+        "text": {
+          "fr": "Choisissez combien de temps garder l'historique et l'activité, dans Réglages › Breezone.",
+          "en": "Choose how long the history and the activity are kept, in Settings › Breezone.",
+          "es": "Elija cuánto tiempo conservar el historial y la actividad, en Ajustes › Breezone."
+        }
+      }
+    ]
+  }
+]

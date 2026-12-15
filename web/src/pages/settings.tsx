@@ -1306,17 +1306,6 @@ export function SettingsPage() {
   return (
     <>
       <PageHeader title={t("Réglages")} />
-      {params.get("welcome") && (
-        <Alert className="mb-6 rounded-2xl">
-          <CheckCircle2 />
-          <AlertTitle>{t("Compte créé 🎉")}</AlertTitle>
-          <AlertDescription>
-            {t(
-              "Ajoutez maintenant vos installations : le plus simple est de connecter votre compte Airzone (module Airzone, onglet « Compte Airzone »), Breezone trouvera vos WebServers sur le réseau et importera vos groupes."
-            )}
-          </AlertDescription>
-        </Alert>
-      )}
       <Tabs value={tab} onValueChange={(v) => setParams({ tab: v })}>
         <TabsList className="mb-6 flex-wrap">
           {tabs.map((x) => (

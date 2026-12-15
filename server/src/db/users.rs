@@ -14,6 +14,10 @@ pub struct User {
     pub language: Option<String>,
     /// Theme of the web UI chosen in the profile; `None` keeps the original one.
     pub web_theme: Option<String>,
+    /// Last version of Breezone whose news the user has seen (`None`: none to show).
+    pub news_seen: Option<String>,
+    /// The « Premiers pas » card is hidden.
+    pub first_steps_hidden: bool,
 }
 
 impl User {
@@ -58,6 +62,17 @@ pub async fn update_user_web_theme(db: &Db, id: i64, theme: Option<&str>) -> sql
     Ok(())
 }
 
+/// The news of the versions up to `version` have been seen.
+pub async fn update_user_news_seen(db: &Db, id: i64, version: &str) -> sqlx::Result<()> {
+    sqlx::query("UPDATE users SET news_seen = ? WHERE id = ?").bind(version).bind(id).execute(db).await?;
+    Ok(())
+}
+
+pub async fn update_user_first_steps_hidden(db: &Db, id: i64, hidden: bool) -> sqlx::Result<()> {
+    sqlx::query("UPDATE users SET first_steps_hidden = ? WHERE id = ?").bind(hidden).bind(id).execute(db).await?;
+    Ok(())
+}
+
 /// An installation given to a user (role "user").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grant {
@@ -85,11 +100,13 @@ pub async fn user_by_name(db: &Db, username: &str) -> sqlx::Result<Option<User>>
 }
 
 pub async fn insert_user(db: &Db, username: &str, password_hash: &str, role: &str) -> sqlx::Result<User> {
-    sqlx::query_as("INSERT INTO users (username, password_hash, role, created_at) VALUES (?, ?, ?, ?) RETURNING *")
+    // A new user has nothing to catch up on: the news start with the next version.
+    sqlx::query_as("INSERT INTO users (username, password_hash, role, created_at, news_seen) VALUES (?, ?, ?, ?, ?) RETURNING *")
         .bind(username)
         .bind(password_hash)
         .bind(role)
         .bind(now())
+        .bind(env!("CARGO_PKG_VERSION"))
         .fetch_one(db)
         .await
 }
@@ -103,12 +120,13 @@ pub async fn update_user_role(db: &Db, id: i64, role: &str) -> sqlx::Result<()> 
 /// simultaneous first-start requests cannot both succeed).
 pub async fn insert_first_admin(db: &Db, username: &str, password_hash: &str) -> sqlx::Result<Option<User>> {
     sqlx::query_as(
-        "INSERT INTO users (username, password_hash, role, created_at)
-         SELECT ?, ?, 'admin', ? WHERE NOT EXISTS (SELECT 1 FROM users) RETURNING *",
+        "INSERT INTO users (username, password_hash, role, created_at, news_seen)
+         SELECT ?, ?, 'admin', ?, ? WHERE NOT EXISTS (SELECT 1 FROM users) RETURNING *",
     )
     .bind(username)
     .bind(password_hash)
     .bind(now())
+    .bind(env!("CARGO_PKG_VERSION"))
     .fetch_optional(db)
     .await
 }

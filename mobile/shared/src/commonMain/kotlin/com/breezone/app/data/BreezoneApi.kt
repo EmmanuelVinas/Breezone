@@ -203,6 +203,9 @@ class BreezoneApi(
         FzJson.decodeFromString(Health.serializer(), http.request("$base/health") { header(CLIENT_API_HEADER, CLIENT_API) }.bodyAsText())
 
     suspend fun me(): User = call<User>(HttpMethod.Get, "/api/me").also { user = it }
+    /** What is new since the account last looked; [all]: every version up to the one running. */
+    suspend fun news(all: Boolean = false): News = call(HttpMethod.Get, if (all) "/api/news?all=true" else "/api/news")
+    suspend fun newsSeen() = callUnit(HttpMethod.Put, "/api/me/news-seen", "{}")
     suspend fun nodes(): List<LinkedNode> = call(HttpMethod.Get, "/api/nodes")
     suspend fun nodeCertificate(id: Long): NodeCertificate = call(HttpMethod.Get, "/api/nodes/$id/certificate")
     suspend fun trustNodeCertificate(id: Long, fingerprint: String): LinkedNode =

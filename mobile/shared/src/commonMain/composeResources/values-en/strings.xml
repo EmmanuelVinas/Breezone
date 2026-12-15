@@ -1110,4 +1110,34 @@
     <string name="appearance_mode_system">System</string>
     <string name="appearance_mode_dark">Dark</string>
     <string name="appearance_mode_light">Light</string>
+    <string name="welcome_skip">Skip</string>
+    <string name="welcome_home_title">The whole home,\nin your pocket</string>
+    <string name="welcome_home_text">Heating, lights, shutters, energy: drive everything from your Breezone server, at home or away.</string>
+    <string name="welcome_energy_title">Your energy at a glance</string>
+    <string name="welcome_energy_text">What the solar panels make, what the home uses, what the electricity costs: now and day after day.</string>
+    <string name="welcome_local_title">Local first</string>
+    <string name="welcome_local_text">Breezone talks to your devices on your network, with no subscription and no cloud required.</string>
+    <string name="welcome_connect">Connect my server</string>
+    <string name="welcome_demo">Try the demo</string>
+    <string name="welcome_qr">A sign-in code? Scan it with the phone\'s camera.</string>
+    <string name="news_title">What\'s new</string>
+    <string name="news_server_app">Breezone %1$s · app %2$s</string>
+    <string name="news_since">What is new since version %1$s</string>
+    <string name="news_this_version">What changes with this version</string>
+    <string name="news_got_it">Got it</string>
+    <string name="settings_whats_new">What\'s new</string>
+    <string name="tips_arrange_title">Make the home yours</string>
+    <string name="tips_arrange_text">The pencil moves, enlarges or removes the cards, and adds new ones.</string>
+    <string name="tips_installation_title">Switch installations</string>
+    <string name="tips_installation_text">Tap the name of the home to go to another installation or another server.</string>
+    <string name="tips_pages_title">All your pages</string>
+    <string name="tips_pages_text">The bottom bar leads to comfort, energy, lights… Swipe it when there are more.</string>
+    <string name="tips_count">%1$d of %2$d</string>
+    <string name="tips_next">Next</string>
+    <string name="tips_done">Let\'s go</string>
+    <plurals name="news_more">
+        <item quantity="one">And %1$d more</item>
+        <item quantity="many">And %1$d more</item>
+        <item quantity="other">And %1$d more</item>
+    </plurals>
 </resources>

@@ -60,9 +60,12 @@ serveur).
 | POST | `/api/auth/login` | `{username, password, device_name?}` → `TokenPair` (verrou 15 min après 5 échecs) |
 | POST | `/api/auth/refresh` | `{refresh_token}` → nouveau `TokenPair` ; l'ancien refresh token reste valable 120 s |
 | POST | `/api/auth/logout` | `{refresh_token}` → révoque l'appareil |
-| GET 🔒 | `/api/me` | Utilisateur courant, avec `access` : installations visibles (`null` pour un administrateur), `rights` : ce qu'il peut modifier sur au moins une installation (pour les applications jusqu'à 0.7.0 ; chaque `Installation` porte ses propres `rights`), `language` : langue choisie dans le profil (`"fr"`, `"en"`, `"es"` ou `null` pour suivre le navigateur), et `web_theme` : thème de l'interface web choisi dans le profil (`"classic"`, `"breezone"`, `"aurora"`, `"graphite"` ou `null` pour le thème d'origine) |
+| GET 🔒 | `/api/me` | Utilisateur courant, avec `access` : installations visibles (`null` pour un administrateur), `rights` : ce qu'il peut modifier sur au moins une installation (pour les applications jusqu'à 0.7.0 ; chaque `Installation` porte ses propres `rights`), `language` : langue choisie dans le profil (`"fr"`, `"en"`, `"es"` ou `null` pour suivre le navigateur), `web_theme` : thème de l'interface web choisi dans le profil (`"classic"`, `"breezone"`, `"aurora"`, `"graphite"` ou `null` pour le thème d'origine), `news_seen` : dernière version dont l'utilisateur a vu les nouveautés (`null` : aucune à montrer) et `first_steps_hidden` : carte « Premiers pas » masquée |
 | PUT 🔒 | `/api/me/language` | `{language: "fr"\|"en"\|"es"\|null}` — langue du profil, appliquée par l'interface web |
 | PUT 🔒 | `/api/me/web-theme` | `{theme: "original"\|"classic"\|"breezone"\|"aurora"\|"graphite"\|null}` — thème de l'interface web (l'application mobile garde le sien sur le téléphone) |
+| GET 🔒 | `/api/news` | Nouveautés (« Quoi de neuf ») des versions venues depuis `news_seen`, jusqu'à celle qui tourne, la plus récente d'abord, dans la langue de la requête : `{version, releases: [{version, items: [{icon, target, title, text}]}]}` ; `?all=true` : toutes jusqu'à la version qui tourne. `target` : écran à ouvrir (`"energy"`, `"routines"`, `"account"`, `"breezone"`… ou `null`) |
+| PUT 🔒 | `/api/me/news-seen` | Les nouveautés jusqu'à la version qui tourne ont été vues |
+| PUT 🔒 | `/api/me/first-steps` | `{hidden: bool}` — masque (ou remontre) la carte « Premiers pas » de l'utilisateur |
 | PUT 🔒 | `/api/me/password` | `{current_password, new_password}` — déconnecte les autres appareils |
 | GET 🔒 | `/api/sessions` | Appareils connectés (`current` = celui-ci) |
 | DELETE 🔒 | `/api/sessions/{id}` | Déconnecte un appareil (immédiat, WebSocket compris) |

@@ -1509,7 +1509,7 @@ function AirzoneDetail({ children }: { children: ReactNode }) {
 }
 
 /** Finds the supported products on the network; a Shelly is added in one click. */
-function AddModuleDialog({
+export function AddModuleDialog({
   open,
   onClose,
 }: {

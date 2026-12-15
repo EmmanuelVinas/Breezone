@@ -2,6 +2,7 @@ import { useMemo, useState } from "react"
 import { hasLiveFigure } from "@/lib/api"
 import { t, tn } from "@/lib/i18n"
 import { Board } from "@/components/overview/board"
+import { FirstStepsCard } from "@/components/first-steps"
 import { useHomeData } from "@/components/overview/home-data"
 import {
   generate,
@@ -41,6 +42,7 @@ export function OverviewPage() {
       data={page}
       generated={generated}
       loading={home.loading}
+      intro={<FirstStepsCard />}
       // The blocks with nothing to show here are left out.
       shows={(b) =>
         home.energyLoading ||

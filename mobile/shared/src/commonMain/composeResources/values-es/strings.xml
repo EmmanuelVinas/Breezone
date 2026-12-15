@@ -1089,4 +1089,34 @@
     <string name="appearance_mode_system">Sistema</string>
     <string name="appearance_mode_dark">Oscuro</string>
     <string name="appearance_mode_light">Claro</string>
+    <string name="welcome_skip">Saltar</string>
+    <string name="welcome_home_title">Toda la casa,\nen su bolsillo</string>
+    <string name="welcome_home_text">Calefacción, luces, persianas, energía: contrólelo todo desde su servidor Breezone, en casa o a distancia.</string>
+    <string name="welcome_energy_title">La energía de un vistazo</string>
+    <string name="welcome_energy_text">Lo que producen los paneles, lo que consume la casa, lo que cuesta la electricidad: ahora y día a día.</string>
+    <string name="welcome_local_title">En casa primero</string>
+    <string name="welcome_local_text">Breezone habla con sus aparatos en su red, sin suscripción ni nube obligatoria.</string>
+    <string name="welcome_connect">Conectar mi servidor</string>
+    <string name="welcome_demo">Probar la demo</string>
+    <string name="welcome_qr">¿Un código de conexión? Escanéelo con la cámara del teléfono.</string>
+    <string name="news_title">Novedades</string>
+    <string name="news_server_app">Breezone %1$s · app %2$s</string>
+    <string name="news_since">Las novedades desde la versión %1$s</string>
+    <string name="news_this_version">Lo que cambia con esta versión</string>
+    <string name="news_got_it">Entendido</string>
+    <string name="settings_whats_new">Novedades</string>
+    <string name="tips_arrange_title">Personalice la casa</string>
+    <string name="tips_arrange_text">El lápiz mueve, amplía o quita las tarjetas, y añade otras nuevas.</string>
+    <string name="tips_installation_title">Cambie de instalación</string>
+    <string name="tips_installation_text">Toque el nombre de la casa para pasar a otra instalación u otro servidor.</string>
+    <string name="tips_pages_title">Todas sus páginas</string>
+    <string name="tips_pages_text">La barra inferior lleva al confort, la energía, las luces… Deslícela si hay más.</string>
+    <string name="tips_count">%1$d de %2$d</string>
+    <string name="tips_next">Siguiente</string>
+    <string name="tips_done">¡Vamos!</string>
+    <plurals name="news_more">
+        <item quantity="one">Y %1$d novedad más</item>
+        <item quantity="many">Y %1$d novedades más</item>
+        <item quantity="other">Y %1$d novedades más</item>
+    </plurals>
 </resources>

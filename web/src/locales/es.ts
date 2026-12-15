@@ -211,7 +211,6 @@ const es: Record<string, string> = {
     "Cómo lo ven y lo alcanzan los otros servidores Breezone. La dirección pública es la de su túnel Cloudflare (https://…), o su dirección local si ambos servidores están en la misma red.",
   "Compte :": "Cuenta:",
   "Compte Airzone": "Cuenta de Airzone",
-  "Compte créé 🎉": "Cuenta creada 🎉",
   "Configurer l'accès local": "Configurar el acceso local",
   Confirmation: "Confirmación",
   Confirmer: "Confirmar",
@@ -838,8 +837,6 @@ const es: Record<string, string> = {
   "1 appareil": "1 aparato",
   "{n} appareils": "{n} aparatos",
   "1 installation": "1 instalación",
-  "Ajoutez maintenant vos installations : le plus simple est de connecter votre compte Airzone (module Airzone, onglet « Compte Airzone »), Breezone trouvera vos WebServers sur le réseau et importera vos groupes.":
-    "Añada ahora sus instalaciones: lo más sencillo es conectar su cuenta Airzone (módulo Airzone, pestaña «Cuenta Airzone»); Breezone encontrará sus WebServers en la red e importará sus grupos.",
   "« {name} » répond": "«{name}» responde",
   "API HTTP locale de la borne : aucun compte ni réglage dans V2C Cloud":
     "API HTTP local del cargador: ninguna cuenta ni ajuste en V2C Cloud",
@@ -2925,6 +2922,76 @@ const es: Record<string, string> = {
   Clair: "Claro",
   "Le mode reste propre à ce navigateur.":
     "El modo es propio de este navegador.",
+  "Quoi de neuf": "Novedades",
+  "Ajouter un premier appareil": "Añadir un primer aparato",
+  "Breezone cherche ce qui est branché sur votre réseau":
+    "Breezone busca lo que está conectado a su red",
+  "Ranger les appareils par pièce": "Ordenar los aparatos por estancia",
+  "Chaque appareil dans sa pièce, pour les retrouver d'un coup d'œil":
+    "Cada aparato en su estancia, para encontrarlos de un vistazo",
+  Ranger: "Ordenar",
+  "Créer une routine": "Crear una rutina",
+  "Par exemple « Je pars » : tout éteindre et baisser le chauffage":
+    "Por ejemplo «Me voy»: apagarlo todo y bajar la calefacción",
+  "Créer une automatisation": "Crear una automatización",
+  "Par exemple : allumer l'entrée au coucher du soleil":
+    "Por ejemplo: encender la entrada al atardecer",
+  "Installer l'appli sur votre téléphone": "Instalar la app en su teléfono",
+  "Scannez le code pour vous connecter sans rien taper":
+    "Escanee el código para conectarse sin teclear nada",
+  "Afficher le code": "Mostrar el código",
+  "Inviter quelqu'un de la maison": "Invitar a alguien de la casa",
+  "Chacun son compte et ses droits": "Cada uno su cuenta y sus derechos",
+  Inviter: "Invitar",
+  "Premiers pas": "Primeros pasos",
+  Masquer: "Ocultar",
+  "{done} sur {total} · encore {n} étape": "{done} de {total} · queda {n} paso",
+  "{done} sur {total} · encore {n} étapes":
+    "{done} de {total} · quedan {n} pasos",
+  Voir: "Ver",
+  "Breezone {version}": "Breezone {version}",
+  "Les nouveautés depuis la version {version}.":
+    "Las novedades desde la versión {version}.",
+  "Voici ce qui change avec cette version.":
+    "Esto es lo que cambia con esta versión.",
+  "Toutes les notes de version": "Todas las notas de versión",
+  "C'est noté": "Entendido",
+  "Et {n} autre nouveauté": "Y {n} novedad más",
+  "Et {n} autres nouveautés": "Y {n} novedades más",
+  "Votre compte": "Su cuenta",
+  "Vos appareils": "Sus aparatos",
+  "Vos pièces": "Sus estancias",
+  "Votre téléphone": "Su teléfono",
+  "C'est prêt": "Todo listo",
+  "Recherche sur votre réseau…": "Buscando en su red…",
+  "Chercher à nouveau": "Buscar de nuevo",
+  Ajouté: "Añadido",
+  "Rien trouvé pour l'instant : vos appareils sont peut-être sur un autre réseau, ou demandent un compte.":
+    "Nada encontrado por ahora: sus aparatos quizá estén en otra red, o necesiten una cuenta.",
+  "Mon appareil n'est pas dans la liste : parcourir les modules":
+    "Mi aparato no está en la lista: ver los módulos",
+  "L'appli Breezone pilote la maison depuis votre téléphone, chez vous ou à distance. Scannez le code avec l'appareil photo du téléphone : elle s'ouvre sur ce serveur, votre identifiant déjà rempli.":
+    "La app Breezone controla la casa desde su teléfono, en casa o a distancia. Escanee el código con la cámara del teléfono: se abre en este servidor, con su usuario ya rellenado.",
+  "Trouvons vos appareils": "Busquemos sus aparatos",
+  "Breezone a cherché sur votre réseau local. Ajoutez ce que vous voulez piloter, le reste pourra venir plus tard.":
+    "Breezone ha buscado en su red local. Añada lo que quiera controlar; el resto puede venir después.",
+  "Rangez-les par pièce": "Ordénelos por estancia",
+  "Créez vos pièces et mettez-y vos appareils : la maison se range d'elle-même.":
+    "Cree sus estancias y ponga en ellas sus aparatos: la casa se ordena sola.",
+  "Breezone dans votre poche": "Breezone en su bolsillo",
+  "Installez l'appli et connectez-la à ce serveur en un geste.":
+    "Instale la app y conéctela a este servidor en un gesto.",
+  "C'est prêt !": "¡Todo listo!",
+  "Votre maison vous attend. Les étapes qui restent sont rappelées dans « Premiers pas », en haut de la Vue d'ensemble.":
+    "Su casa le espera. Los pasos que quedan se recuerdan en «Primeros pasos», arriba de la Vista general.",
+  "Étape {n} sur {total}": "Paso {n} de {total}",
+  "Ajoutez ensuite une routine ou une automatisation : Breezone s'occupe du reste.":
+    "Añada luego una rutina o una automatización: Breezone se encarga del resto.",
+  "Terminer plus tard": "Terminar más tarde",
+  "Découvrir ma maison": "Descubrir mi casa",
+  Continuer: "Continuar",
+  "Recherche terminée · {n} trouvé": "Búsqueda terminada · {n} encontrado",
+  "Recherche terminée · {n} trouvés": "Búsqueda terminada · {n} encontrados",
 }
 
 export default es

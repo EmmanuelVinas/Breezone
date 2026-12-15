@@ -1127,4 +1127,34 @@
     <string name="appearance_mode_system">Système</string>
     <string name="appearance_mode_dark">Sombre</string>
     <string name="appearance_mode_light">Clair</string>
+    <string name="welcome_skip">Passer</string>
+    <string name="welcome_home_title">Toute la maison,\ndans votre poche</string>
+    <string name="welcome_home_text">Chauffage, lumières, volets, énergie : pilotez tout depuis votre serveur Breezone, chez vous ou à distance.</string>
+    <string name="welcome_energy_title">L\'énergie sous les yeux</string>
+    <string name="welcome_energy_text">Ce que produit le solaire, ce que consomme la maison, ce que coûte l\'électricité : en direct et jour après jour.</string>
+    <string name="welcome_local_title">Chez vous d\'abord</string>
+    <string name="welcome_local_text">Breezone parle à vos appareils sur votre réseau, sans abonnement ni cloud obligatoire.</string>
+    <string name="welcome_connect">Connecter mon serveur</string>
+    <string name="welcome_demo">Essayer la démo</string>
+    <string name="welcome_qr">Un code de connexion ? Scannez-le avec l\'appareil photo du téléphone.</string>
+    <string name="news_title">Quoi de neuf</string>
+    <string name="news_server_app">Breezone %1$s · appli %2$s</string>
+    <string name="news_since">Les nouveautés depuis la version %1$s</string>
+    <string name="news_this_version">Ce qui change avec cette version</string>
+    <string name="news_got_it">C\'est noté</string>
+    <string name="settings_whats_new">Quoi de neuf</string>
+    <string name="tips_arrange_title">Personnalisez la Maison</string>
+    <string name="tips_arrange_text">Le crayon déplace, agrandit ou retire les cartes, et en ajoute de nouvelles.</string>
+    <string name="tips_installation_title">Changez d\'installation</string>
+    <string name="tips_installation_text">Touchez le nom de la maison pour passer à une autre installation ou à un autre serveur.</string>
+    <string name="tips_pages_title">Toutes vos pages</string>
+    <string name="tips_pages_text">La barre du bas mène au confort, à l\'énergie, aux lumières… Faites-la glisser s\'il y en a plus.</string>
+    <string name="tips_count">%1$d sur %2$d</string>
+    <string name="tips_next">Suivant</string>
+    <string name="tips_done">C\'est parti</string>
+    <plurals name="news_more">
+        <item quantity="one">Et %1$d autre nouveauté</item>
+        <item quantity="many">Et %1$d autres nouveautés</item>
+        <item quantity="other">Et %1$d autres nouveautés</item>
+    </plurals>
 </resources>

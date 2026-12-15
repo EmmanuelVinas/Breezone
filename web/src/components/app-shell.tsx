@@ -26,6 +26,7 @@ import {
   Settings,
   SolarPanel,
   Smartphone,
+  Sparkles,
   Sun,
   Timer,
   Zap,
@@ -57,6 +58,7 @@ import { uiIcon } from "@/lib/ui-icons"
 import { isModuleClimate } from "@/components/overview/model"
 import { useProfileLanguage } from "@/hooks/use-profile-language"
 import { useProfilePalette } from "@/hooks/use-profile-palette"
+import { WhatsNew } from "@/components/whats-new"
 
 type NavItem = {
   to: string
@@ -371,6 +373,7 @@ export function AppShell({
   const energy = useEnergy()
   const modules = useModules()
   const presentation = usePresentation()
+  const [whatsNew, setWhatsNew] = useState(false)
   const pages = useQuery({
     queryKey: ["ui-pages"],
     queryFn: api.uiPages,
@@ -509,6 +512,14 @@ export function AppShell({
           ))}
         </nav>
         <div className="mt-auto flex flex-col gap-1.5 px-3">
+          <button
+            type="button"
+            onClick={() => setWhatsNew(true)}
+            className="-mx-3 mb-1 flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+          >
+            <Sparkles className="size-4" />
+            {t("Quoi de neuf")}
+          </button>
           <LiveIndicator state={live} />
           {version && (
             <span className="text-xs text-muted-foreground/70">
@@ -591,6 +602,9 @@ export function AppShell({
                 >
                   <Settings /> {t("Mon compte")}
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setWhatsNew(true)}>
+                  <Sparkles /> {t("Quoi de neuf")}
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={logout} variant="destructive">
                   <LogOut /> {t("Se déconnecter")}
                 </DropdownMenuItem>
@@ -632,6 +646,9 @@ export function AppShell({
         </main>
       </div>
       {presentation.on && <LeavePresentation onLeave={presentation.leave} />}
+      {!presentation.on && (
+        <WhatsNew asked={whatsNew} onAskedChange={setWhatsNew} />
+      )}
 
       <nav
         className={cn(

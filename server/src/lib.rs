@@ -40,6 +40,7 @@ pub mod media_profile;
 pub mod mock;
 pub mod mock_devices;
 pub mod modules;
+pub mod news;
 pub mod node_devices;
 pub mod price;
 pub mod pulse;

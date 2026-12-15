@@ -39,6 +39,8 @@ class InstallationNavigationTest {
         assertEquals(HomeRoute, startRoute(servers, CurrentInstallation("gone", 1)))
         assertEquals(HomeRoute, startRoute(servers, null))
         assertEquals(AddServerRoute(), startRoute(emptyList(), house))
+        assertEquals(WelcomeRoute, startRoute(emptyList(), null, welcomed = false))
+        assertEquals(HomeRoute, startRoute(servers, null, welcomed = false))
     }
 
     @Test

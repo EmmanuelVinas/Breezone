@@ -59,6 +59,8 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import com.breezone.app.data.News
+import com.breezone.app.resources.settings_whats_new
 
 
 @Composable
@@ -67,6 +69,11 @@ fun SettingsScreen(onAddServer: () -> Unit, onReauth: (String) -> Unit, onLicens
     val telemetry = koinInject<Telemetry>()
     val servers by hub.servers.collectAsState()
     var removing by remember { mutableStateOf<ServerState?>(null) }
+    val current by hub.current.collectAsState()
+    val scope = rememberCoroutineScope()
+    var news by remember { mutableStateOf<News?>(null) }
+    // The server shown, else the first one this user can read.
+    val newsServer = current?.serverId ?: servers.firstOrNull { !it.authRequired && !isDemo(it.account.url) }?.account?.id
 
     Column(
         Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -124,11 +131,17 @@ fun SettingsScreen(onAddServer: () -> Unit, onReauth: (String) -> Unit, onLicens
         if (telemetry.active) PrivacyCard(telemetry)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Muted(stringResource(Res.string.settings_version, APP_VERSION), Modifier.padding(start = 4.dp).weight(1f))
+            if (newsServer != null) {
+                TextButton(onClick = { scope.launch { news = runCatching { hub.api(newsServer)?.news(all = true) }.getOrNull() } }) {
+                    Text(stringResource(Res.string.settings_whats_new))
+                }
+            }
             TextButton(onClick = onLicenses) { Text(stringResource(Res.string.settings_licenses)) }
         }
         Spacer(Modifier.height(24.dp))
     }
 
+    news?.let { WhatsNewSheet(it) { news = null } }
     removing?.let { s ->
         ConfirmDialog(
             title = stringResource(Res.string.settings_remove_title, s.account.label),

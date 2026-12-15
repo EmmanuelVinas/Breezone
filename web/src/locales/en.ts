@@ -205,7 +205,6 @@ const en: Record<string, string> = {
     "How other Breezone servers see and reach it. The public address is the one of your Cloudflare tunnel (https://…), or its local address if both servers are on the same network.",
   "Compte :": "Account:",
   "Compte Airzone": "Airzone account",
-  "Compte créé 🎉": "Account created 🎉",
   "Configurer l'accès local": "Set up local access",
   Confirmation: "Confirmation",
   Confirmer: "Confirm",
@@ -828,8 +827,6 @@ const en: Record<string, string> = {
   "1 appareil": "1 device",
   "{n} appareils": "{n} devices",
   "1 installation": "1 installation",
-  "Ajoutez maintenant vos installations : le plus simple est de connecter votre compte Airzone (module Airzone, onglet « Compte Airzone »), Breezone trouvera vos WebServers sur le réseau et importera vos groupes.":
-    "Now add your installations: the easiest is to connect your Airzone account (Airzone module, “Airzone account” tab); Breezone will find your WebServers on the network and import your groups.",
   "« {name} » répond": "“{name}” answers",
   "API HTTP locale de la borne : aucun compte ni réglage dans V2C Cloud":
     "Local HTTP API of the charger: no account or setting in V2C Cloud",
@@ -2892,6 +2889,76 @@ const en: Record<string, string> = {
   Clair: "Light",
   "Le mode reste propre à ce navigateur.":
     "The mode stays specific to this browser.",
+  "Quoi de neuf": "What's new",
+  "Ajouter un premier appareil": "Add a first device",
+  "Breezone cherche ce qui est branché sur votre réseau":
+    "Breezone looks for what is plugged into your network",
+  "Ranger les appareils par pièce": "Put the devices in rooms",
+  "Chaque appareil dans sa pièce, pour les retrouver d'un coup d'œil":
+    "Each device in its room, to find them at a glance",
+  Ranger: "Arrange",
+  "Créer une routine": "Create a routine",
+  "Par exemple « Je pars » : tout éteindre et baisser le chauffage":
+    "For example “I'm leaving”: switch everything off and lower the heating",
+  "Créer une automatisation": "Create an automation",
+  "Par exemple : allumer l'entrée au coucher du soleil":
+    "For example: switch the hall on at sunset",
+  "Installer l'appli sur votre téléphone": "Install the app on your phone",
+  "Scannez le code pour vous connecter sans rien taper":
+    "Scan the code to sign in without typing anything",
+  "Afficher le code": "Show the code",
+  "Inviter quelqu'un de la maison": "Invite someone of the home",
+  "Chacun son compte et ses droits": "Each their own account and rights",
+  Inviter: "Invite",
+  "Premiers pas": "First steps",
+  Masquer: "Hide",
+  "{done} sur {total} · encore {n} étape": "{done} of {total} · {n} step left",
+  "{done} sur {total} · encore {n} étapes":
+    "{done} of {total} · {n} steps left",
+  Voir: "See",
+  "Breezone {version}": "Breezone {version}",
+  "Les nouveautés depuis la version {version}.":
+    "What is new since version {version}.",
+  "Voici ce qui change avec cette version.":
+    "Here is what changes with this version.",
+  "Toutes les notes de version": "All the release notes",
+  "C'est noté": "Got it",
+  "Et {n} autre nouveauté": "And {n} more",
+  "Et {n} autres nouveautés": "And {n} more",
+  "Votre compte": "Your account",
+  "Vos appareils": "Your devices",
+  "Vos pièces": "Your rooms",
+  "Votre téléphone": "Your phone",
+  "C'est prêt": "All set",
+  "Recherche sur votre réseau…": "Searching your network…",
+  "Chercher à nouveau": "Search again",
+  Ajouté: "Added",
+  "Rien trouvé pour l'instant : vos appareils sont peut-être sur un autre réseau, ou demandent un compte.":
+    "Nothing found yet: your devices may be on another network, or need an account.",
+  "Mon appareil n'est pas dans la liste : parcourir les modules":
+    "My device is not in the list: browse the modules",
+  "L'appli Breezone pilote la maison depuis votre téléphone, chez vous ou à distance. Scannez le code avec l'appareil photo du téléphone : elle s'ouvre sur ce serveur, votre identifiant déjà rempli.":
+    "The Breezone app drives the home from your phone, at home or away. Scan the code with the phone's camera: it opens on this server, your username already filled in.",
+  "Trouvons vos appareils": "Let's find your devices",
+  "Breezone a cherché sur votre réseau local. Ajoutez ce que vous voulez piloter, le reste pourra venir plus tard.":
+    "Breezone searched your local network. Add what you want to drive; the rest can come later.",
+  "Rangez-les par pièce": "Put them in rooms",
+  "Créez vos pièces et mettez-y vos appareils : la maison se range d'elle-même.":
+    "Create your rooms and put your devices in them: the home arranges itself.",
+  "Breezone dans votre poche": "Breezone in your pocket",
+  "Installez l'appli et connectez-la à ce serveur en un geste.":
+    "Install the app and connect it to this server in one go.",
+  "C'est prêt !": "All set!",
+  "Votre maison vous attend. Les étapes qui restent sont rappelées dans « Premiers pas », en haut de la Vue d'ensemble.":
+    "Your home is waiting. The steps left are listed in “First steps”, at the top of the Overview.",
+  "Étape {n} sur {total}": "Step {n} of {total}",
+  "Ajoutez ensuite une routine ou une automatisation : Breezone s'occupe du reste.":
+    "Then add a routine or an automation: Breezone takes care of the rest.",
+  "Terminer plus tard": "Finish later",
+  "Découvrir ma maison": "Discover my home",
+  Continuer: "Continue",
+  "Recherche terminée · {n} trouvé": "Search done · {n} found",
+  "Recherche terminée · {n} trouvés": "Search done · {n} found",
 }
 
 export default en

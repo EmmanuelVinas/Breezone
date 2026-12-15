@@ -93,7 +93,7 @@ pub async fn me(State(state): State<AppState>, user: AuthUser) -> ApiResult<Json
     // What they may change somewhere; each installation also carries its own `rights`.
     let rights = Access::of(&state.db, &user).await?.any_rights();
     let profile = db::user_by_id(&state.db, user.id).await?;
-    let (language, web_theme) = profile.map_or((None, None), |u| (u.language, u.web_theme));
+    let (language, web_theme, news_seen, first_steps_hidden) = profile.map_or((None, None, None, false), |u| (u.language, u.web_theme, u.news_seen, u.first_steps_hidden));
     Ok(Json(json!({
         "id": user.id,
         "username": user.username,
@@ -103,6 +103,8 @@ pub async fn me(State(state): State<AppState>, user: AuthUser) -> ApiResult<Json
         "rights": rights,
         "language": language,
         "web_theme": web_theme,
+        "news_seen": news_seen,
+        "first_steps_hidden": first_steps_hidden,
     })))
 }
 
@@ -429,5 +431,42 @@ pub async fn change_web_theme(State(state): State<AppState>, user: AuthUser, Jso
         }
     };
     db::update_user_web_theme(&state.db, user.id, theme).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+pub struct NewsQuery {
+    /// Every version up to the one running, not only those not seen yet.
+    #[serde(default)]
+    pub all: bool,
+}
+
+/// What is new since the user last looked (`?all=true`: everything up to now). A user who never
+/// saw any (one brought by a configuration file) has none to catch up on.
+pub async fn news(State(state): State<AppState>, user: AuthUser, axum::extract::Query(q): axum::extract::Query<NewsQuery>) -> ApiResult<Json<Value>> {
+    let current = crate::update::current_version();
+    let seen = db::user_by_id(&state.db, user.id).await?.and_then(|u| u.news_seen).map(|s| crate::update::Version::parse(&s).unwrap_or(current));
+    let releases = if q.all {
+        crate::news::between(crate::news::all(), None, &current, crate::i18n::current())
+    } else {
+        crate::news::between(crate::news::all(), Some(&seen.unwrap_or(current)), &current, crate::i18n::current())
+    };
+    Ok(Json(json!({ "version": env!("CARGO_PKG_VERSION"), "releases": releases })))
+}
+
+/// The news up to the version running have been seen.
+pub async fn news_seen(State(state): State<AppState>, user: AuthUser) -> ApiResult<StatusCode> {
+    db::update_user_news_seen(&state.db, user.id, env!("CARGO_PKG_VERSION")).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+pub struct FirstStepsChange {
+    pub hidden: bool,
+}
+
+/// Hides (or shows again) the « Premiers pas » card of the user.
+pub async fn change_first_steps(State(state): State<AppState>, user: AuthUser, Json(req): Json<FirstStepsChange>) -> ApiResult<StatusCode> {
+    db::update_user_first_steps_hidden(&state.db, user.id, req.hidden).await?;
     Ok(StatusCode::NO_CONTENT)
 }

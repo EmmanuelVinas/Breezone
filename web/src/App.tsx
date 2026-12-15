@@ -57,6 +57,9 @@ const ShuttersPage = lazy(() =>
 const CamerasPage = lazy(() =>
   import("@/pages/cameras").then((m) => ({ default: m.CamerasPage }))
 )
+const WelcomePage = lazy(() =>
+  import("@/pages/welcome").then((m) => ({ default: m.WelcomePage }))
+)
 const SettingsPage = lazy(() =>
   import("@/pages/settings").then((m) => ({ default: m.SettingsPage }))
 )
@@ -128,6 +131,18 @@ function Gate() {
       <Route
         path="/login"
         element={signedIn ? <Navigate to="/" replace /> : <LoginPage />}
+      />
+      <Route
+        path="/bienvenue"
+        element={
+          signedIn ? (
+            <Suspense fallback={null}>
+              <WelcomePage />
+            </Suspense>
+          ) : (
+            <Navigate to="/login" replace />
+          )
+        }
       />
       <Route path="/*" element={<Protected />} />
     </Routes>

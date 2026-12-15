@@ -569,6 +569,27 @@ export type Me = User & {
   language: "fr" | "en" | "es" | null
   /** Theme of the web UI chosen in the profile; null is the original one. */
   web_theme: Exclude<Palette, "original"> | null
+  /** Last version whose news (« Quoi de neuf ») were seen; null: none to show. */
+  news_seen: string | null
+  /** The « Premiers pas » card is hidden. */
+  first_steps_hidden: boolean
+}
+
+/** One point of « Quoi de neuf ». */
+export type NewsItem = {
+  /** A name drawn by the clients ("palette", "energy"…). */
+  icon: string
+  /** The screen « Voir » opens ("energy", "routines", "account"…), if any. */
+  target: string | null
+  title: string
+  text: string
+}
+
+export type News = {
+  /** The version running. */
+  version: string
+  /** Newest first. */
+  releases: { version: string; items: NewsItem[] }[]
 }
 
 export type CloudInstallation = {
@@ -2298,6 +2319,11 @@ export const api = {
     request<void>("PUT", "/api/me/language", { language }),
   setWebTheme: (theme: Palette) =>
     request<void>("PUT", "/api/me/web-theme", { theme }),
+  news: (all = false) =>
+    request<News>("GET", all ? "/api/news?all=true" : "/api/news"),
+  newsSeen: () => request<void>("PUT", "/api/me/news-seen", {}),
+  setFirstStepsHidden: (hidden: boolean) =>
+    request<void>("PUT", "/api/me/first-steps", { hidden }),
   changePassword: (current_password: string, new_password: string) =>
     request<void>("PUT", "/api/me/password", {
       current_password,

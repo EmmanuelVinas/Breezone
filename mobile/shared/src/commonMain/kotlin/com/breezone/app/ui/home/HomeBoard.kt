@@ -69,6 +69,11 @@ import com.breezone.app.ui.screens.Muted
 import com.breezone.app.ui.screens.rememberEnergy
 import com.breezone.app.ui.theme.Fz
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import com.breezone.app.data.Onboarding
+import com.breezone.app.data.News
+import com.breezone.app.ui.screens.WhatsNewSheet
+import com.breezone.app.ui.screens.HomeTips
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -174,6 +179,23 @@ fun HomeBoard(serverId: String, installationId: Long, nav: HomeNav, onInstallati
         )
     }
 
+    // What changed since this user last looked, then, once, the tips of the home.
+    val onboarding = koinInject<Onboarding>()
+    val tipsSeen by onboarding.tipsSeen.collectAsState()
+    var news by remember(serverId) { mutableStateOf<News?>(null) }
+    var newsChecked by remember(serverId) { mutableStateOf(false) }
+    LaunchedEffect(serverId) {
+        news = runCatching { hub.api(serverId)?.news() }.getOrNull()?.takeIf { it.releases.isNotEmpty() }
+        newsChecked = true
+    }
+    news?.let { n ->
+        WhatsNewSheet(n) {
+            news = null
+            scope.launch { runCatching { hub.api(serverId)?.newsSeen() } }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
     Scaffold(topBar = {
         TopAppBar(
             title = {
@@ -256,6 +278,8 @@ fun HomeBoard(serverId: String, installationId: Long, nav: HomeNav, onInstallati
                 }
             }
         }
+    }
+    if (newsChecked && news == null && !tipsSeen && loaded && inst != null && !editing) HomeTips(onDone = onboarding::tipsDone)
     }
 }
 

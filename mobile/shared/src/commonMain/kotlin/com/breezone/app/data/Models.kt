@@ -43,6 +43,16 @@ data class User(val id: Long, val username: String, val role: String) {
     val isAdmin get() = role == "admin"
 }
 
+/** « Quoi de neuf »: the news of the versions, newest first, in the phone's language. */
+@Serializable
+data class News(val version: String, val releases: List<NewsRelease> = emptyList())
+
+@Serializable
+data class NewsRelease(val version: String, val items: List<NewsItem> = emptyList())
+
+@Serializable
+data class NewsItem(val icon: String, val target: String? = null, val title: String, val text: String)
+
 @Serializable
 data class TokenPair(
     val accessToken: String,

@@ -29,6 +29,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import com.breezone.app.resources.demo_label
+import com.breezone.app.data.Onboarding
+import com.breezone.app.ui.screens.WelcomeScreen
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -108,6 +114,7 @@ import org.koin.compose.koinInject
 @Serializable object HomeRoute
 @Serializable object SettingsRoute
 @Serializable object LicensesRoute
+@Serializable object WelcomeRoute
 @Serializable data class AddServerRoute(val reauthServerId: String? = null, val url: String? = null, val username: String? = null)
 @Serializable data class HouseRoute(val serverId: String, val installationId: Long)
 @Serializable data class InstallationRoute(val serverId: String, val installationId: Long)
@@ -170,6 +177,7 @@ fun App() {
     val mode by appearance.mode.collectAsState()
     BreezoneTheme(theme, dark = mode.isDark()) {
         val hub = koinInject<Hub>()
+        val onboarding = koinInject<Onboarding>()
         val servers by hub.servers.collectAsState()
         val devices by hub.devices.collectAsState()
         val current by hub.current.collectAsState()
@@ -180,7 +188,7 @@ fun App() {
             val backStack by nav.currentBackStackEntryAsState()
             val destination = backStack?.destination
             // Computed once per installation: the saved servers are loaded synchronously by the Hub.
-            val start: Any = remember { startRoute(servers, current) }
+            val start: Any = remember { startRoute(servers, current, onboarding.welcomed.value) }
 
             // The pages of the installation shown; without one, its list and the settings.
             val items = current?.let { c ->
@@ -345,13 +353,32 @@ fun App() {
                         )
                     }
                     composable<LicensesRoute> { LicensesScreen(onBack = { nav.popBackStack() }) }
+                    composable<WelcomeRoute> {
+                        val scope = rememberCoroutineScope()
+                        WelcomeScreen(
+                            onConnect = {
+                                onboarding.welcome()
+                                nav.navigate(AddServerRoute())
+                            },
+                            onDemo = {
+                                onboarding.welcome()
+                                scope.launch {
+                                    hub.startDemo(getString(Res.string.demo_label))
+                                    nav.navigate(HomeRoute) {
+                                        popUpTo(0) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                }
+                            },
+                        )
+                    }
                     composable<AddServerRoute> { entry ->
                         val r = entry.toRoute<AddServerRoute>()
                         AddServerScreen(
                             reauthServerId = r.reauthServerId,
                             linkUrl = r.url,
                             linkUsername = r.username,
-                            canGoBack = servers.isNotEmpty(),
+                            canGoBack = servers.isNotEmpty() || nav.previousBackStackEntry != null,
                             onBack = { nav.popBackStack() },
                             onDone = {
                                 nav.navigate(HomeRoute) {
@@ -368,8 +395,8 @@ fun App() {
 }
 
 /** Where the app opens: the home of the installation shown, else the list of the installations. */
-internal fun startRoute(servers: List<ServerState>, current: CurrentInstallation?): Any = when {
-    servers.isEmpty() -> AddServerRoute()
+internal fun startRoute(servers: List<ServerState>, current: CurrentInstallation?, welcomed: Boolean = true): Any = when {
+    servers.isEmpty() -> if (welcomed) AddServerRoute() else WelcomeRoute
     current != null && servers.any { it.account.id == current.serverId } -> HouseRoute(current.serverId, current.installationId)
     else -> HomeRoute
 }
