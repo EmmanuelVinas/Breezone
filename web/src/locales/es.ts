@@ -2904,6 +2904,27 @@ const es: Record<string, string> = {
     "Este día lo midió Linky: solo tiene el total de la casa.",
   "Pas de mesure de consommation : donnez le rôle « Consommation » à une prise ou une pince qui mesure.":
     "Ninguna medida de consumo: dé el rol «Consumo» a un enchufe o una pinza que mida.",
+  Actuel: "Original",
+  Classique: "Clásico",
+  Aurore: "Aurora",
+  Graphite: "Grafito",
+  "Le thème d'origine : Geist, accent cyan.":
+    "El tema original: Geist, acento cian.",
+  "Bleu nuit et accent turquoise, titres très gras.":
+    "Azul noche y acento turquesa, títulos muy gruesos.",
+  "Le thème d'origine retouché : clair plus net, cyan plus lisible.":
+    "El tema original retocado: modo claro más nítido, cian más legible.",
+  "Chaleureux : sable, brun et terracotta.":
+    "Cálido: arena, marrón y terracota.",
+  "Sobre : gris neutres et un seul accent bleu.":
+    "Sobrio: grises neutros y un solo acento azul.",
+  Thème: "Tema",
+  "Celui de l'interface web, gardé dans votre profil. L'application mobile a son propre réglage, sur le téléphone.":
+    "El de la interfaz web, guardado en su perfil. La aplicación móvil tiene su propio ajuste, en el teléfono.",
+  Sombre: "Oscuro",
+  Clair: "Claro",
+  "Le mode reste propre à ce navigateur.":
+    "El modo es propio de este navegador.",
 }
 
 export default es

@@ -8,6 +8,9 @@ import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Toaster } from "@/components/ui/sonner"
 import { queryClient } from "@/lib/query-client"
+import { applyPalette, storedPalette } from "@/lib/palette"
+
+applyPalette(storedPalette())
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

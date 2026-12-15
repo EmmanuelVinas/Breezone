@@ -57,7 +57,9 @@ import com.breezone.app.data.CurrentInstallation
 import com.breezone.app.data.DeviceView
 import com.breezone.app.data.Hub
 import com.breezone.app.data.ServerState
+import com.breezone.app.data.Appearance
 import com.breezone.app.data.Telemetry
+import com.breezone.app.ui.theme.isDark
 import com.breezone.app.data.installation
 import com.breezone.app.data.zoneRef
 import com.breezone.app.resources.Res
@@ -163,7 +165,10 @@ private data class BarItem(val route: Any, val label: StringResource?, val icon:
 
 @Composable
 fun App() {
-    BreezoneTheme {
+    val appearance = koinInject<Appearance>()
+    val theme by appearance.theme.collectAsState()
+    val mode by appearance.mode.collectAsState()
+    BreezoneTheme(theme, dark = mode.isDark()) {
         val hub = koinInject<Hub>()
         val servers by hub.servers.collectAsState()
         val devices by hub.devices.collectAsState()

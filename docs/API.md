@@ -60,8 +60,9 @@ serveur).
 | POST | `/api/auth/login` | `{username, password, device_name?}` → `TokenPair` (verrou 15 min après 5 échecs) |
 | POST | `/api/auth/refresh` | `{refresh_token}` → nouveau `TokenPair` ; l'ancien refresh token reste valable 120 s |
 | POST | `/api/auth/logout` | `{refresh_token}` → révoque l'appareil |
-| GET 🔒 | `/api/me` | Utilisateur courant, avec `access` : installations visibles (`null` pour un administrateur), `rights` : ce qu'il peut modifier sur au moins une installation (pour les applications jusqu'à 0.7.0 ; chaque `Installation` porte ses propres `rights`), et `language` : langue choisie dans le profil (`"fr"`, `"en"`, `"es"` ou `null` pour suivre le navigateur) |
+| GET 🔒 | `/api/me` | Utilisateur courant, avec `access` : installations visibles (`null` pour un administrateur), `rights` : ce qu'il peut modifier sur au moins une installation (pour les applications jusqu'à 0.7.0 ; chaque `Installation` porte ses propres `rights`), `language` : langue choisie dans le profil (`"fr"`, `"en"`, `"es"` ou `null` pour suivre le navigateur), et `web_theme` : thème de l'interface web choisi dans le profil (`"classic"`, `"breezone"`, `"aurora"`, `"graphite"` ou `null` pour le thème d'origine) |
 | PUT 🔒 | `/api/me/language` | `{language: "fr"\|"en"\|"es"\|null}` — langue du profil, appliquée par l'interface web |
+| PUT 🔒 | `/api/me/web-theme` | `{theme: "original"\|"classic"\|"breezone"\|"aurora"\|"graphite"\|null}` — thème de l'interface web (l'application mobile garde le sien sur le téléphone) |
 | PUT 🔒 | `/api/me/password` | `{current_password, new_password}` — déconnecte les autres appareils |
 | GET 🔒 | `/api/sessions` | Appareils connectés (`current` = celui-ci) |
 | DELETE 🔒 | `/api/sessions/{id}` | Déconnecte un appareil (immédiat, WebSocket compris) |

@@ -56,6 +56,7 @@ import { lang, t } from "@/lib/i18n"
 import { uiIcon } from "@/lib/ui-icons"
 import { isModuleClimate } from "@/components/overview/model"
 import { useProfileLanguage } from "@/hooks/use-profile-language"
+import { useProfilePalette } from "@/hooks/use-profile-palette"
 
 type NavItem = {
   to: string
@@ -366,6 +367,7 @@ export function AppShell({
   const version = useServerVersion()
   const update = useAvailableUpdate(user?.role === "admin")
   useProfileLanguage()
+  useProfilePalette()
   const energy = useEnergy()
   const modules = useModules()
   const presentation = usePresentation()

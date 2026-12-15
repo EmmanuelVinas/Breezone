@@ -2,6 +2,7 @@ package com.breezone.app.di
 
 import com.breezone.app.data.FzJson
 import com.breezone.app.data.Hub
+import com.breezone.app.data.Appearance
 import com.breezone.app.data.Telemetry
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
@@ -33,6 +34,7 @@ val appModule = module {
     }
     single { Hub(get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     single { Telemetry(get()) }
+    single { Appearance(get()) }
 }
 
 fun initKoin(config: KoinAppDeclaration? = null) =

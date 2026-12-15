@@ -48,6 +48,7 @@ import com.breezone.app.data.Live
 import com.breezone.app.data.ServerState
 import com.breezone.app.data.SyncReport
 import com.breezone.app.data.isDemo
+import com.breezone.app.data.Appearance
 import com.breezone.app.data.Telemetry
 import com.breezone.app.resources.*
 import com.breezone.app.ui.components.StatusDot
@@ -111,6 +112,7 @@ fun SettingsScreen(onAddServer: () -> Unit, onReauth: (String) -> Unit, onLicens
             }
         }
 
+        AppearanceCard(koinInject<Appearance>())
         servers.filter { !it.authRequired && it.user != null && !isDemo(it.account.url) }.forEach { s -> AccountCard(hub, s, showServer = servers.size > 1) }
         servers.filter { !it.authRequired }.forEach { s -> AirzoneAccount(hub, s, showServer = servers.size > 1) }
         servers.filter { !it.authRequired && it.user?.isAdmin == true }.forEach { s -> ModulesCard(hub, s, showServer = servers.size > 1) }

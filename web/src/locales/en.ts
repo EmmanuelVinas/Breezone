@@ -2871,6 +2871,27 @@ const en: Record<string, string> = {
     "This day was read by Linky: it only has the total of the home.",
   "Pas de mesure de consommation : donnez le rôle « Consommation » à une prise ou une pince qui mesure.":
     "No consumption measure: give the “Consumption” role to a plug or a clamp that measures.",
+  Actuel: "Original",
+  Classique: "Classic",
+  Aurore: "Aurora",
+  Graphite: "Graphite",
+  "Le thème d'origine : Geist, accent cyan.":
+    "The original theme: Geist, cyan accent.",
+  "Bleu nuit et accent turquoise, titres très gras.":
+    "Night blue and a teal accent, very bold headings.",
+  "Le thème d'origine retouché : clair plus net, cyan plus lisible.":
+    "The original theme refined: a crisper light mode, a more readable cyan.",
+  "Chaleureux : sable, brun et terracotta.":
+    "Warm: sand, brown and terracotta.",
+  "Sobre : gris neutres et un seul accent bleu.":
+    "Plain: neutral greys and a single blue accent.",
+  Thème: "Theme",
+  "Celui de l'interface web, gardé dans votre profil. L'application mobile a son propre réglage, sur le téléphone.":
+    "The one of the web interface, kept in your profile. The mobile app has its own setting, on the phone.",
+  Sombre: "Dark",
+  Clair: "Light",
+  "Le mode reste propre à ce navigateur.":
+    "The mode stays specific to this browser.",
 }
 
 export default en

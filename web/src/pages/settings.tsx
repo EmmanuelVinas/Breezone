@@ -48,6 +48,7 @@ import { useChosenInstallation } from "@/lib/selected-installation"
 import { ConnectionBadge, ConnectionDot } from "@/components/connection-badge"
 import { Confirm } from "@/components/confirm"
 import { ServersTab } from "@/components/federation"
+import { ThemeCard } from "@/components/theme-card"
 import { ConnectPhoneDialog } from "@/components/connect-phone"
 import { AccessTokens } from "@/components/access-tokens"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -1154,6 +1155,7 @@ function AccountTab() {
   })
   return (
     <div className="grid gap-6">
+      <ThemeCard />
       <LanguageCard />
       <Card className="rounded-3xl sm:max-w-lg">
         <CardHeader>

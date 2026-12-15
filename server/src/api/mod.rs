@@ -61,6 +61,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/me", get(account::me))
         .route("/api/me/password", put(account::change_password))
         .route("/api/me/language", put(account::change_language))
+        .route("/api/me/web-theme", put(account::change_web_theme))
         .route("/api/sessions", get(account::list_sessions))
         .route("/api/sessions/{id}", axum::routing::delete(account::delete_session))
         // Access tokens of a user, for tools (MCP, scripts)

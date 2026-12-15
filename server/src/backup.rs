@@ -87,7 +87,7 @@ pub async fn export(db: &Db, version: &str) -> sqlx::Result<Value> {
         let cols: Vec<String> = columns(&mut conn, t.name).await?.into_iter().filter(|c| !t.without.contains(&c.as_str())).collect();
         tables.insert(t.name.into(), Value::Array(rows(&mut conn, t.name, &cols, t.filter).await?));
     }
-    let users = rows(&mut conn, "users", &["id".into(), "username".into(), "role".into(), "language".into(), "created_at".into()], "1").await?;
+    let users = rows(&mut conn, "users", &["id".into(), "username".into(), "role".into(), "language".into(), "web_theme".into(), "created_at".into()], "1").await?;
     let access_cols = columns(&mut conn, "user_installations").await?;
     let access = rows(&mut conn, "user_installations", &access_cols, LOCAL).await?;
     let device_access = rows(&mut conn, "user_device_access", &["user_id".into(), "scope".into(), "ref".into(), "permission".into()], "1").await?;
@@ -276,19 +276,21 @@ async fn replace_in(conn: &mut SqliteConnection, file: &Value, importer: i64, in
             _ => "user",
         };
         let language = u.get("language").and_then(Value::as_str);
+        let web_theme = u.get("web_theme").and_then(Value::as_str).filter(|t| db::WEB_THEMES.contains(t));
         let here: Option<i64> = sqlx::query_scalar("SELECT id FROM users WHERE username = ?").bind(name).fetch_optional(&mut *conn).await?;
         let id = match here {
             Some(id) => {
                 let role = if id == importer { "admin" } else { role };
-                sqlx::query("UPDATE users SET role = ?, language = ? WHERE id = ?").bind(role).bind(language).bind(id).execute(&mut *conn).await?;
+                sqlx::query("UPDATE users SET role = ?, language = ?, web_theme = ? WHERE id = ?").bind(role).bind(language).bind(web_theme).bind(id).execute(&mut *conn).await?;
                 id
             }
             None => {
                 without_password.push(name.to_string());
-                sqlx::query_scalar("INSERT INTO users (username, password_hash, role, language, created_at) VALUES (?, '', ?, ?, ?) RETURNING id")
+                sqlx::query_scalar("INSERT INTO users (username, password_hash, role, language, web_theme, created_at) VALUES (?, '', ?, ?, ?, ?) RETURNING id")
                     .bind(name)
                     .bind(role)
                     .bind(language)
+                    .bind(web_theme)
                     .bind(u.get("created_at").and_then(Value::as_i64).unwrap_or_else(db::now))
                     .fetch_one(&mut *conn)
                     .await?

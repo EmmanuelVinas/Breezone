@@ -1079,4 +1079,14 @@
         <item quantity="many">%1$d abiertas de %2$d</item>
         <item quantity="other">%1$d abiertas de %2$d</item>
     </plurals>
+    <string name="appearance_title">Tema de la app</string>
+    <string name="appearance_hint">Guardado en este teléfono. La interfaz web tiene su propio ajuste, en Mi cuenta.</string>
+    <string name="appearance_theme_original">Original</string>
+    <string name="appearance_theme_classic">Clásico</string>
+    <string name="appearance_theme_breezone">Breezone</string>
+    <string name="appearance_theme_aurora">Aurora</string>
+    <string name="appearance_theme_graphite">Grafito</string>
+    <string name="appearance_mode_system">Sistema</string>
+    <string name="appearance_mode_dark">Oscuro</string>
+    <string name="appearance_mode_light">Claro</string>
 </resources>

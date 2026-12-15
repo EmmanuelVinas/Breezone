@@ -63,3 +63,52 @@ async fn messages_follow_the_request_language() {
     assert_eq!(put(json!({"language": null})).await.unwrap().status(), StatusCode::NO_CONTENT);
     assert_eq!(me(http.clone()).await["language"], Value::Null);
 }
+
+/// The theme of the web UI is a choice of each user, kept in their profile.
+#[tokio::test]
+async fn each_user_keeps_their_own_web_theme() {
+    let dir = std::env::temp_dir().join(format!("breezone-theme-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let state = breezone_server::init_state(support::config(&dir)).await.unwrap();
+    let base = format!("http://127.0.0.1:{}", serve(breezone_server::app(state)).await);
+    let http = reqwest::Client::new();
+    let login = |path: &'static str, user: &'static str| {
+        let (http, base) = (http.clone(), base.clone());
+        async move {
+            let v: Value = http.post(format!("{base}{path}")).json(&json!({"username": user, "password": "motdepasse1"})).send().await.unwrap().json().await.unwrap();
+            v["access_token"].as_str().unwrap_or_else(|| panic!("{v}")).to_string()
+        }
+    };
+    let admin = login("/api/setup", "admin").await;
+    let s = http
+        .post(format!("{base}/api/users"))
+        .bearer_auth(&admin)
+        .json(&json!({"username":"camille","password":"motdepasse1","role":"user","access":[]}))
+        .send()
+        .await
+        .unwrap()
+        .status();
+    assert_eq!(s, StatusCode::CREATED);
+    let camille = login("/api/auth/login", "camille").await;
+
+    let theme = |token: String| {
+        let (http, base) = (http.clone(), base.clone());
+        async move { http.get(format!("{base}/api/me")).bearer_auth(&token).send().await.unwrap().json::<Value>().await.unwrap()["web_theme"].clone() }
+    };
+    let put = |token: String, body: Value| {
+        let (http, base) = (http.clone(), base.clone());
+        async move { http.put(format!("{base}/api/me/web-theme")).bearer_auth(&token).json(&body).send().await.unwrap().status() }
+    };
+    assert_eq!(theme(admin.clone()).await, Value::Null);
+    assert_eq!(put(admin.clone(), json!({"theme": "breezone"})).await, StatusCode::NO_CONTENT);
+    assert_eq!(theme(admin.clone()).await, "breezone");
+    // Another user keeps theirs.
+    assert_eq!(theme(camille.clone()).await, Value::Null);
+    assert_eq!(put(camille.clone(), json!({"theme": "aurora"})).await, StatusCode::NO_CONTENT);
+    assert_eq!(theme(camille.clone()).await, "aurora");
+    assert_eq!(theme(admin.clone()).await, "breezone");
+
+    assert_eq!(put(admin.clone(), json!({"theme": "rainbow"})).await, StatusCode::BAD_REQUEST);
+    assert_eq!(put(admin.clone(), json!({"theme": "original"})).await, StatusCode::NO_CONTENT);
+    assert_eq!(theme(admin.clone()).await, Value::Null);
+}

@@ -62,6 +62,7 @@ const APPLIED: &[(&str, &str)] = &[
     ("0055_one_grid_measure.sql", "d81c4b94f3957605f0bb83852822e86d09b754fe356eb42eb62fd7b7d8d84571"),
     ("0056_energy_label.sql", "596518d68e8faca51606ba2d768eca70271c2c0b419b7820b6a043aef529abb3"),
     ("0057_device_source_name.sql", "ae9647533f434a150afae30cd9d9259831c9968b6360886fbeab49139f93372e"),
+    ("0058_web_theme.sql", "099646324f65558d44a9c4c795c143695dcf53561f9ca90677b68bebac64afa8"),
 ];
 
 #[test]

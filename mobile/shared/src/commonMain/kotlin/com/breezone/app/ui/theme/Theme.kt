@@ -2,6 +2,7 @@ package com.breezone.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -13,7 +14,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.breezone.app.data.AppTheme
+import com.breezone.app.data.DarkMode
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -141,14 +145,109 @@ private val FzTypography = Typography().let { t ->
     )
 }
 
+/** Classic: very bold, tight headings, as on the brand visuals. */
+private val ClassicTypography = FzTypography.let { t ->
+    t.copy(
+        displayLarge = t.displayLarge.copy(fontWeight = FontWeight.ExtraBold),
+        displayMedium = t.displayMedium.copy(fontWeight = FontWeight.ExtraBold),
+        headlineMedium = t.headlineMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.8).sp),
+        titleLarge = t.titleLarge.copy(fontWeight = FontWeight.Bold),
+    )
+}
+
+/** Aurora: serif headings. */
+private val AuroraTypography = FzTypography.let { t ->
+    t.copy(
+        displayLarge = t.displayLarge.copy(fontFamily = FontFamily.Serif),
+        displayMedium = t.displayMedium.copy(fontFamily = FontFamily.Serif),
+        headlineMedium = t.headlineMedium.copy(fontFamily = FontFamily.Serif, letterSpacing = 0.sp),
+        titleLarge = t.titleLarge.copy(fontFamily = FontFamily.Serif),
+    )
+}
+
+/** What a theme changes: the neutrals and the accent. Heating, cooling and the states keep their colours. */
+private data class Neutrals(
+    val background: Color,
+    val card: Color,
+    val high: Color,
+    val low: Color,
+    val variant: Color,
+    val text: Color,
+    val muted: Color,
+    val outline: Color,
+    val outlineVariant: Color,
+    val primary: Color,
+    val onPrimary: Color,
+    val selected: Color,
+    val onSelected: Color,
+)
+
+private fun ColorScheme.with(n: Neutrals) = copy(
+    primary = n.primary,
+    onPrimary = n.onPrimary,
+    secondaryContainer = n.selected,
+    onSecondaryContainer = n.onSelected,
+    background = n.background,
+    onBackground = n.text,
+    surface = n.background,
+    onSurface = n.text,
+    surfaceVariant = n.variant,
+    onSurfaceVariant = n.muted,
+    surfaceContainer = n.card,
+    surfaceContainerHigh = n.high,
+    surfaceContainerLow = n.low,
+    outline = n.outline,
+    outlineVariant = n.outlineVariant,
+)
+
+private fun FzColors.with(n: Neutrals) = copy(card = n.card, muted = n.muted)
+
+/** The neutrals of each theme (web/src/palettes.css), at night then by day; none for the original one. */
+private val THEMES: Map<AppTheme, Pair<Neutrals, Neutrals>> = mapOf(
+    AppTheme.Classic to (
+        Neutrals(Color(0xFF0D1636), Color(0xFF16224C), Color(0xFF1C2A5A), Color(0xFF111C42), Color(0xFF1C2A5A), Color(0xFFEEF1FB), Color(0xFFA9B3D6), Color(0x33FFFFFF), Color(0x1AFFFFFF), Color(0xFF5FD0C3), Color(0xFF0D1636), Color(0xFF1B4A57), Color(0xFFA6EFE6)) to
+            Neutrals(Color(0xFFF4F6FC), Color.White, Color(0xFFE9EDF8), Color(0xFFEEF1F9), Color(0xFFE3E8F5), Color(0xFF0D1636), Color(0xFF5A6488), Color(0xFFD6DCEC), Color(0xFFE1E6F3), Color(0xFF0F7F78), Color.White, Color(0xFFCDEFEA), Color(0xFF064540))
+        ),
+    AppTheme.Breezone to (
+        Neutrals(Color(0xFF0E1320), Color(0xFF161C2B), Color(0xFF1E2536), Color(0xFF121827), Color(0xFF1E2536), Color(0xFFF1F4F9), Color(0xFF9AA3B5), Color(0x33FFFFFF), Color(0x1AFFFFFF), Color(0xFF40D0D8), Color(0xFF07262B), Color(0xFF15434A), Color(0xFF9BEFF3)) to
+            Neutrals(Color(0xFFEEF2F7), Color.White, Color(0xFFE6EBF2), Color(0xFFE9EEF4), Color(0xFFE1E7EF), Color(0xFF141A2A), Color(0xFF5F6779), Color(0xFFD3DAE5), Color(0xFFDDE3EC), Color(0xFF0B7C8C), Color.White, Color(0xFFCDEBEF), Color(0xFF06454A))
+        ),
+    AppTheme.Aurora to (
+        Neutrals(Color(0xFF17120F), Color(0xFF221B16), Color(0xFF2C231C), Color(0xFF1C1612), Color(0xFF2C231C), Color(0xFFF6EFE7), Color(0xFFB8A999), Color(0x33FFEBD7), Color(0x1AFFEBD7), Color(0xFFF08A6C), Color(0xFF2A150C), Color(0xFF4A2A1F), Color(0xFFFFD2C2)) to
+            Neutrals(Color(0xFFFBF7F2), Color.White, Color(0xFFF3ECE3), Color(0xFFF6F0E8), Color(0xFFEFE7DD), Color(0xFF2A1F17), Color(0xFF76655A), Color(0xFFE3D8CB), Color(0xFFECE3D8), Color(0xFFB8482C), Color.White, Color(0xFFF6DCD2), Color(0xFF5A1F10))
+        ),
+    AppTheme.Graphite to (
+        Neutrals(Color(0xFF0B0C0E), Color(0xFF15171A), Color(0xFF1F2125), Color(0xFF101114), Color(0xFF1F2125), Color(0xFFEDEDEE), Color(0xFF9A9CA3), Color(0x33FFFFFF), Color(0x1AFFFFFF), Color(0xFF7AA2F7), Color(0xFF0B0C0E), Color(0xFF1F2C48), Color(0xFFC5D6FB)) to
+            Neutrals(Color(0xFFF6F6F7), Color.White, Color(0xFFECECEF), Color(0xFFF0F0F2), Color(0xFFE4E4E7), Color(0xFF18181B), Color(0xFF62646B), Color(0xFFD9D9DE), Color(0xFFE4E4E7), Color(0xFF3B6FD9), Color.White, Color(0xFFDCE6FB), Color(0xFF142F66))
+        ),
+)
+
+/** The colours of a theme for its tile in the settings: background, card, accent, text. */
+fun themePreview(theme: AppTheme, dark: Boolean): List<Color> {
+    val n = THEMES[theme]?.let { if (dark) it.first else it.second }
+    return if (n != null) {
+        listOf(n.background, n.card, n.primary, n.text)
+    } else {
+        val s = if (dark) DarkScheme else LightScheme
+        listOf(s.background, s.surfaceContainer, s.primary, s.onSurface)
+    }
+}
+
 val TempStyle = TextStyle(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
 
 @Composable
-fun BreezoneTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalFzColors provides if (dark) DarkFz else LightFz) {
+fun BreezoneTheme(theme: AppTheme = AppTheme.Original, dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val neutrals = THEMES[theme]?.let { if (dark) it.first else it.second }
+    val baseScheme = if (dark) DarkScheme else LightScheme
+    val baseFz = if (dark) DarkFz else LightFz
+    CompositionLocalProvider(LocalFzColors provides (neutrals?.let(baseFz::with) ?: baseFz)) {
         MaterialTheme(
-            colorScheme = if (dark) DarkScheme else LightScheme,
-            typography = FzTypography,
+            colorScheme = neutrals?.let(baseScheme::with) ?: baseScheme,
+            typography = when (theme) {
+                AppTheme.Classic -> ClassicTypography
+                AppTheme.Aurora -> AuroraTypography
+                else -> FzTypography
+            },
             shapes = Shapes(
                 small = RoundedCornerShape(12.dp),
                 medium = RoundedCornerShape(18.dp),
@@ -157,4 +256,12 @@ fun BreezoneTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable ()
             content = content,
         )
     }
+}
+
+/** Whether the app shows its night colours in this mode. */
+@Composable
+fun DarkMode.isDark(): Boolean = when (this) {
+    DarkMode.Dark -> true
+    DarkMode.Light -> false
+    DarkMode.System -> isSystemInDarkTheme()
 }

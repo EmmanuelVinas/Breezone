@@ -92,7 +92,8 @@ pub async fn me(State(state): State<AppState>, user: AuthUser) -> ApiResult<Json
     let access = if user.is_admin() { None } else { Some(access_entries(&state, user.id).await?) };
     // What they may change somewhere; each installation also carries its own `rights`.
     let rights = Access::of(&state.db, &user).await?.any_rights();
-    let language = db::user_by_id(&state.db, user.id).await?.and_then(|u| u.language);
+    let profile = db::user_by_id(&state.db, user.id).await?;
+    let (language, web_theme) = profile.map_or((None, None), |u| (u.language, u.web_theme));
     Ok(Json(json!({
         "id": user.id,
         "username": user.username,
@@ -101,6 +102,7 @@ pub async fn me(State(state): State<AppState>, user: AuthUser) -> ApiResult<Json
         "access": access,
         "rights": rights,
         "language": language,
+        "web_theme": web_theme,
     })))
 }
 
@@ -405,5 +407,27 @@ pub async fn delete_user(State(state): State<AppState>, AdminUser(admin): AdminU
         .hub
         .log("auth", "info", None, Some(&admin.username), crate::text!("Utilisateur « {0} » supprimé", "User “{0}” deleted", "Usuario «{0}» eliminado", user.username), None)
         .await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+pub struct WebThemeChange {
+    /// One of [`db::WEB_THEMES`], or null for the original theme.
+    pub theme: Option<String>,
+}
+
+pub async fn change_web_theme(State(state): State<AppState>, user: AuthUser, Json(req): Json<WebThemeChange>) -> ApiResult<StatusCode> {
+    let theme = match req.theme.as_deref() {
+        None | Some("") | Some("original") => None,
+        Some(t) if db::WEB_THEMES.contains(&t) => Some(t),
+        Some(_) => {
+            return Err(ApiError::bad_request(crate::text!(
+                "thème attendu : original, classic, breezone, aurora ou graphite",
+                "theme expected: original, classic, breezone, aurora or graphite",
+                "tema esperado: original, classic, breezone, aurora o graphite"
+            )))
+        }
+    };
+    db::update_user_web_theme(&state.db, user.id, theme).await?;
     Ok(StatusCode::NO_CONTENT)
 }

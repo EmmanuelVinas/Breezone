@@ -1,5 +1,6 @@
 // Typed client for the Breezone server API (see docs/API.md).
 import type { WeatherView } from "@/lib/weather"
+import type { Palette } from "@/lib/palette"
 
 /** The Android app on Google Play. */
 export const ANDROID_APP_URL =
@@ -566,6 +567,8 @@ export type Me = User & {
   rights: UserRights
   /** Chosen in the profile; null follows the browser. */
   language: "fr" | "en" | "es" | null
+  /** Theme of the web UI chosen in the profile; null is the original one. */
+  web_theme: Exclude<Palette, "original"> | null
 }
 
 export type CloudInstallation = {
@@ -2293,6 +2296,8 @@ export const api = {
   me: () => request<Me>("GET", "/api/me"),
   setLanguage: (language: "fr" | "en" | "es" | null) =>
     request<void>("PUT", "/api/me/language", { language }),
+  setWebTheme: (theme: Palette) =>
+    request<void>("PUT", "/api/me/web-theme", { theme }),
   changePassword: (current_password: string, new_password: string) =>
     request<void>("PUT", "/api/me/password", {
       current_password,

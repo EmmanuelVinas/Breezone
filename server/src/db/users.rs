@@ -12,6 +12,8 @@ pub struct User {
     pub created_at: i64,
     /// Language chosen in the profile ("fr" | "en" | "es"); `None` follows the browser.
     pub language: Option<String>,
+    /// Theme of the web UI chosen in the profile; `None` keeps the original one.
+    pub web_theme: Option<String>,
 }
 
 impl User {
@@ -45,6 +47,14 @@ impl UserRights {
 
 pub async fn update_user_language(db: &Db, id: i64, language: Option<&str>) -> sqlx::Result<()> {
     sqlx::query("UPDATE users SET language = ? WHERE id = ?").bind(language).bind(id).execute(db).await?;
+    Ok(())
+}
+
+/// Themes of the web UI besides the original one (kept when none is chosen).
+pub const WEB_THEMES: [&str; 4] = ["classic", "breezone", "aurora", "graphite"];
+
+pub async fn update_user_web_theme(db: &Db, id: i64, theme: Option<&str>) -> sqlx::Result<()> {
+    sqlx::query("UPDATE users SET web_theme = ? WHERE id = ?").bind(theme).bind(id).execute(db).await?;
     Ok(())
 }
 

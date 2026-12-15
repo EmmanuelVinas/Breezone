@@ -1117,4 +1117,14 @@
     <string name="node_certificate_advice">Si vous venez de régénérer le certificat de « %1$s » (mise à jour du NAS, nouvelle installation), faites confiance au nouveau. Sinon, ne le faites pas : quelqu’un pourrait se faire passer pour « %1$s ».</string>
     <string name="node_later">Plus tard</string>
     <string name="node_trust">Faire confiance</string>
+    <string name="appearance_title">Thème de l’appli</string>
+    <string name="appearance_hint">Gardé sur ce téléphone. L’interface web a son propre réglage, dans Mon compte.</string>
+    <string name="appearance_theme_original">Actuel</string>
+    <string name="appearance_theme_classic">Classique</string>
+    <string name="appearance_theme_breezone">Breezone</string>
+    <string name="appearance_theme_aurora">Aurore</string>
+    <string name="appearance_theme_graphite">Graphite</string>
+    <string name="appearance_mode_system">Système</string>
+    <string name="appearance_mode_dark">Sombre</string>
+    <string name="appearance_mode_light">Clair</string>
 </resources>

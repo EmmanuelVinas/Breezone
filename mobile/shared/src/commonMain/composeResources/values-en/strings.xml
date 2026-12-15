@@ -1100,4 +1100,14 @@
     <string name="node_certificate_advice">If you have just regenerated the certificate of “%1$s” (NAS update, new installation), trust the new one. Otherwise, do not: someone could pretend to be “%1$s”.</string>
     <string name="node_later">Later</string>
     <string name="node_trust">Trust it</string>
+    <string name="appearance_title">App theme</string>
+    <string name="appearance_hint">Kept on this phone. The web interface has its own setting, in My account.</string>
+    <string name="appearance_theme_original">Original</string>
+    <string name="appearance_theme_classic">Classic</string>
+    <string name="appearance_theme_breezone">Breezone</string>
+    <string name="appearance_theme_aurora">Aurora</string>
+    <string name="appearance_theme_graphite">Graphite</string>
+    <string name="appearance_mode_system">System</string>
+    <string name="appearance_mode_dark">Dark</string>
+    <string name="appearance_mode_light">Light</string>
 </resources>
