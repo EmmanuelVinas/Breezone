@@ -509,6 +509,9 @@ const en: Record<string, string> = {
   Scènes: "Scenes",
   "Se connecter": "Sign in",
   "Se déconnecter": "Sign out",
+  Session: "Session",
+  "Ce navigateur ne pourra plus piloter la maison tant que vous ne vous reconnectez pas.":
+    "This browser will no longer drive the home until you sign in again.",
   Sécurité: "Security",
   "serveur « {name} »": "server “{name}”",
   "Serveur « {name} » ajouté : acceptez la demande sur ce serveur pour voir ses installations":

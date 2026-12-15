@@ -1140,4 +1140,8 @@
         <item quantity="many">And %1$d more</item>
         <item quantity="other">And %1$d more</item>
     </plurals>
+    <string name="account_sign_out">Sign out</string>
+    <string name="account_sign_out_title">Sign out of %1$s?</string>
+    <string name="account_sign_out_text">This phone will no longer drive the home until you sign in again. The server stays in the list.</string>
+    <string name="settings_signed_out">Signed out</string>
 </resources>

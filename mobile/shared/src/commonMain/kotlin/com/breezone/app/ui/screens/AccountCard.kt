@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.sp
 import com.breezone.app.data.Hub
 import com.breezone.app.data.ServerState
 import com.breezone.app.data.User
+import com.breezone.app.resources.account_sign_out
+import com.breezone.app.resources.account_sign_out_title
+import com.breezone.app.resources.account_sign_out_text
 import com.breezone.app.resources.*
 import com.breezone.app.ui.icons.FzIcons
 import com.breezone.app.ui.theme.Fz
@@ -43,6 +46,7 @@ internal fun AccountCard(hub: Hub, server: ServerState, showServer: Boolean) {
     val me = server.user
     val scope = rememberCoroutineScope()
     var changing by remember { mutableStateOf(false) }
+    var signingOut by remember { mutableStateOf(false) }
     var resetting by remember { mutableStateOf<User?>(null) }
     var users by remember { mutableStateOf<List<User>>(emptyList()) }
     LaunchedEffect(server.account.id, me?.isAdmin) {
@@ -61,6 +65,11 @@ internal fun AccountCard(hub: Hub, server: ServerState, showServer: Boolean) {
             Spacer(Modifier.size(6.dp))
             Text(stringResource(Res.string.account_change_password))
         }
+        OutlinedButton(onClick = { signingOut = true }, shape = Fz.shapes.button) {
+            Icon(FzIcons.LogOut, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.size(6.dp))
+            Text(stringResource(Res.string.account_sign_out), color = MaterialTheme.colorScheme.error)
+        }
         if (users.isNotEmpty()) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text(stringResource(Res.string.account_users_title), style = MaterialTheme.typography.titleSmall)
@@ -75,6 +84,19 @@ internal fun AccountCard(hub: Hub, server: ServerState, showServer: Boolean) {
                 }
             }
         }
+    }
+
+    if (signingOut) {
+        ConfirmDialog(
+            title = stringResource(Res.string.account_sign_out_title, server.account.label),
+            text = stringResource(Res.string.account_sign_out_text),
+            confirm = stringResource(Res.string.account_sign_out),
+            onConfirm = {
+                signingOut = false
+                hub.signOut(server.account.id)
+            },
+            onDismiss = { signingOut = false },
+        )
     }
 
     if (changing) {

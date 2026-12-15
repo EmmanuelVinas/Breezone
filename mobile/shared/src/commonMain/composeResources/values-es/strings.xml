@@ -1119,4 +1119,8 @@
         <item quantity="many">Y %1$d novedades más</item>
         <item quantity="other">Y %1$d novedades más</item>
     </plurals>
+    <string name="account_sign_out">Cerrar sesión</string>
+    <string name="account_sign_out_title">¿Cerrar sesión en %1$s?</string>
+    <string name="account_sign_out_text">Este teléfono ya no podrá controlar la casa hasta que vuelva a iniciar sesión. El servidor sigue en la lista.</string>
+    <string name="settings_signed_out">Sesión cerrada</string>
 </resources>

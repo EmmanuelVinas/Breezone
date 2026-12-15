@@ -32,12 +32,12 @@ import {
   Zap,
   Cctv,
 } from "lucide-react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import type { LiveState } from "@/hooks/use-live"
 import { ANDROID_APP_URL, api, currentUser, hasLiveFigure } from "@/lib/api"
 import { appUrl } from "@/lib/base"
 import { cn } from "@/lib/utils"
-import { forgetCameraPictures } from "@/components/camera-picture"
+import { useLogout } from "@/lib/use-logout"
 import {
   useGoesWithChosen,
   useSelectedInstallationId,
@@ -365,7 +365,6 @@ export function AppShell({
   const { theme, setTheme } = useTheme()
   const user = currentUser()
   const navigate = useNavigate()
-  const qc = useQueryClient()
   const version = useServerVersion()
   const update = useAvailableUpdate(user?.role === "admin")
   useProfileLanguage()
@@ -458,12 +457,7 @@ export function AppShell({
     status?.find((x) => x.id === chosenId) ??
     (status?.length ? status[0] : null)
 
-  const logout = async () => {
-    await api.logout()
-    qc.clear()
-    forgetCameraPictures()
-    navigate("/login")
-  }
+  const logout = useLogout()
 
   return (
     <div className="fz-backdrop min-h-svh">

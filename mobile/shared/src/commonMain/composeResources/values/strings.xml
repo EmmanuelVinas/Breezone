@@ -1157,4 +1157,8 @@
         <item quantity="many">Et %1$d autres nouveautés</item>
         <item quantity="other">Et %1$d autres nouveautés</item>
     </plurals>
+    <string name="account_sign_out">Se déconnecter</string>
+    <string name="account_sign_out_title">Se déconnecter de %1$s ?</string>
+    <string name="account_sign_out_text">Ce téléphone ne pourra plus piloter la maison tant que vous ne vous reconnectez pas. Le serveur reste dans la liste.</string>
+    <string name="settings_signed_out">Déconnecté</string>
 </resources>

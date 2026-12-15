@@ -517,6 +517,9 @@ const es: Record<string, string> = {
   Scènes: "Escenas",
   "Se connecter": "Iniciar sesión",
   "Se déconnecter": "Cerrar sesión",
+  Session: "Sesión",
+  "Ce navigateur ne pourra plus piloter la maison tant que vous ne vous reconnectez pas.":
+    "Este navegador ya no podrá controlar la casa hasta que vuelva a iniciar sesión.",
   Sécurité: "Seguridad",
   "serveur « {name} »": "servidor «{name}»",
   "Serveur « {name} » ajouté : acceptez la demande sur ce serveur pour voir ses installations":

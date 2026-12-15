@@ -191,7 +191,7 @@ fun HomeBoard(serverId: String, installationId: Long, nav: HomeNav, onInstallati
     news?.let { n ->
         WhatsNewSheet(n) {
             news = null
-            scope.launch { runCatching { hub.api(serverId)?.newsSeen() } }
+            scope.launch { val _ = runCatching { hub.api(serverId)?.newsSeen() } }
         }
     }
 

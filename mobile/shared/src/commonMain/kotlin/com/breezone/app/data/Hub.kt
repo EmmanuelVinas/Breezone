@@ -43,6 +43,8 @@ data class ServerState(
     val loaded: Boolean = false,
     /** The refresh token was refused or lost: the password must be typed again. */
     val authRequired: Boolean = false,
+    /** Signed out by the user, not by an expired session. */
+    val signedOut: Boolean = false,
     /** The app and this server are too far apart in version: which one must be updated. */
     val update: UpdateNeeded? = null,
     /** The app version this server asks for, when [update] is [UpdateNeeded.App] and it tells. */
@@ -189,6 +191,17 @@ class Hub(
             store.remove(CURRENT_KEY)
         }
         persist()
+        scope.launch { api?.logout() }
+    }
+
+    /** Ends the session of this phone on the server; the server stays in the list, to sign in again. */
+    fun signOut(id: String) {
+        val api = apis.remove(id)
+        jobs.remove(id)?.cancel()
+        _devices.update { it - id }
+        CameraPictures.forget(id)
+        updateAccount(id) { it.copy(refreshToken = null) }
+        updateServer(id) { it.copy(authRequired = true, signedOut = true, live = Live.Offline, user = null, installations = emptyList()) }
         scope.launch { api?.logout() }
     }
 

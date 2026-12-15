@@ -50,6 +50,7 @@ import com.breezone.app.data.SyncReport
 import com.breezone.app.data.isDemo
 import com.breezone.app.data.Appearance
 import com.breezone.app.data.Telemetry
+import com.breezone.app.resources.settings_signed_out
 import com.breezone.app.resources.*
 import com.breezone.app.ui.components.StatusDot
 import com.breezone.app.ui.icons.FzIcons
@@ -99,7 +100,7 @@ fun SettingsScreen(onAddServer: () -> Unit, onReauth: (String) -> Unit, onLicens
                             ),
                             maxLines = 1,
                         )
-                        if (s.authRequired) Caption(stringResource(Res.string.settings_session_expired), color = Fz.colors.warning)
+                        if (s.authRequired) Caption(stringResource(if (s.signedOut) Res.string.settings_signed_out else Res.string.settings_session_expired), color = Fz.colors.warning)
                         s.serverVersion?.let { Caption(stringResource(Res.string.settings_server_version, it)) }
                         if (s.user?.isAdmin == true && !s.authRequired) ServerUpdateNotice(hub, s.account.id)
                         when {

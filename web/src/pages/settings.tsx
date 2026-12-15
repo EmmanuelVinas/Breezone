@@ -67,6 +67,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { AccountsTab } from "@/components/accounts-tab"
+import { useLogout } from "@/lib/use-logout"
 import {
   Select,
   SelectContent,
@@ -1140,6 +1141,7 @@ function DevicesTab() {
 }
 
 function AccountTab() {
+  const logout = useLogout()
   const [current, setCurrent] = useState("")
   const [next, setNext] = useState("")
   const change = useMutation({
@@ -1189,6 +1191,21 @@ function AccountTab() {
             disabled={!current || next.length < 8 || change.isPending}
           >
             {t("Modifier")}
+          </Button>
+        </CardFooter>
+      </Card>
+      <Card className="rounded-3xl sm:max-w-lg">
+        <CardHeader>
+          <CardTitle>{t("Session")}</CardTitle>
+          <CardDescription>
+            {t(
+              "Ce navigateur ne pourra plus piloter la maison tant que vous ne vous reconnectez pas."
+            )}
+          </CardDescription>
+        </CardHeader>
+        <CardFooter>
+          <Button variant="outline" onClick={logout}>
+            <LogOut /> {t("Se déconnecter")}
           </Button>
         </CardFooter>
       </Card>
