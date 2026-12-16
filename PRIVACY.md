@@ -29,4 +29,4 @@ reports and, if you accept them, anonymous usage statistics (see below).
   talk to Airzone Cloud, which is subject to Airzone's own privacy policy.
 
 Deleting the app removes all its data from the phone. Questions:
-[open an issue](https://github.com/EmmanuelVinas/breezone/issues).
+[open an issue](https://github.com/breezone-cloud/breezone/issues).

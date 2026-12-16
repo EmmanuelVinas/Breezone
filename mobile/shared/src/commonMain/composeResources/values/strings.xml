@@ -298,7 +298,7 @@
     <string name="update_app_text">Ce serveur demande une version plus récente de l’application. Mettez-la à jour depuis le store.</string>
     <string name="update_app_version_text">Pour piloter ce serveur, installez la version %1$s de l’application ou une plus récente depuis le store (version actuelle : %2$s).</string>
     <string name="update_server_title">%1$s : serveur à mettre à jour</string>
-    <string name="update_server_text">Le serveur (version %1$s) est trop ancien pour cette application. Mettez à jour son image Docker (ghcr.io/emmanuelvinas/breezone:latest).</string>
+    <string name="update_server_text">Le serveur (version %1$s) est trop ancien pour cette application. Mettez à jour son image Docker (ghcr.io/breezone-cloud/breezone:latest).</string>
     <string name="update_app_available">Une version plus récente de l’application apporte de nouvelles fonctions pour ce serveur.</string>
     <string name="update_app_store">Ouvrir le store</string>
     <string name="update_store_dialog_title">Mettre à jour l’application</string>

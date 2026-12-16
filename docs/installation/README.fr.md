@@ -17,7 +17,7 @@ mini-PC), dans 300 Mo de mémoire au plus.
 
 ## Docker
 
-L'image est publiée sur GitHub Container Registry : `ghcr.io/emmanuelvinas/breezone`
+L'image est publiée sur GitHub Container Registry : `ghcr.io/breezone-cloud/breezone`
 (`linux/amd64` et `linux/arm64`). Tags : `latest`, la version (`0.12.0`) et la série (`0.12`), et
 `beta`, qui suit toutes les versions, bêtas comprises (`0.12.0-beta.4`).
 
@@ -26,7 +26,7 @@ Créez un dossier `breezone` contenant ce `docker-compose.yml`, puis lancez `doc
 ```yaml
 services:
   breezone:
-    image: ghcr.io/emmanuelvinas/breezone:latest
+    image: ghcr.io/breezone-cloud/breezone:latest
     container_name: breezone
     restart: unless-stopped
     # Réseau de l'hôte (Linux) : Breezone trouve tout seul les WebServers et les appareils du réseau local.
@@ -49,7 +49,7 @@ Sans compose :
 
 ```bash
 docker run -d --name breezone --restart unless-stopped --network host \
-  -v breezone_data:/data -e TZ=Europe/Paris ghcr.io/emmanuelvinas/breezone:latest
+  -v breezone_data:/data -e TZ=Europe/Paris ghcr.io/breezone-cloud/breezone:latest
 ```
 
 ## Réseau

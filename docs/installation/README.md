@@ -16,7 +16,7 @@ Linux machine on your local network (a NAS, a Raspberry Pi, a mini PC), within 3
 
 ## Docker
 
-The image is published on GitHub Container Registry: `ghcr.io/emmanuelvinas/breezone`
+The image is published on GitHub Container Registry: `ghcr.io/breezone-cloud/breezone`
 (`linux/amd64` and `linux/arm64`). Tags: `latest`, the version (`0.12.0`) and the minor line
 (`0.12`), and `beta`, which follows every version, betas included (`0.12.0-beta.4`).
 
@@ -25,7 +25,7 @@ Create a `breezone` folder with this `docker-compose.yml`, then run `docker comp
 ```yaml
 services:
   breezone:
-    image: ghcr.io/emmanuelvinas/breezone:latest
+    image: ghcr.io/breezone-cloud/breezone:latest
     container_name: breezone
     restart: unless-stopped
     # Host network (Linux): Breezone finds the WebServers and devices of your LAN by itself.
@@ -48,7 +48,7 @@ Without compose:
 
 ```bash
 docker run -d --name breezone --restart unless-stopped --network host \
-  -v breezone_data:/data -e TZ=Europe/Paris ghcr.io/emmanuelvinas/breezone:latest
+  -v breezone_data:/data -e TZ=Europe/Paris ghcr.io/breezone-cloud/breezone:latest
 ```
 
 ## Network

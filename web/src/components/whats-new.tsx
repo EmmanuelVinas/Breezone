@@ -21,7 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-const RELEASES_URL = "https://github.com/EmmanuelVinas/breezone/releases"
+const RELEASES_URL = "https://github.com/breezone-cloud/breezone/releases"
 
 /** At most this many points at first; the others on demand. */
 const SHOWN = 4

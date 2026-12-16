@@ -117,7 +117,7 @@ Ouvrez une issue.
 
 ```bash
 docker run -d --name breezone --restart unless-stopped --network host \
-  -v breezone_data:/data -e TZ=Europe/Paris ghcr.io/emmanuelvinas/breezone:latest
+  -v breezone_data:/data -e TZ=Europe/Paris ghcr.io/breezone-cloud/breezone:latest
 ```
 
 Ouvrez ensuite `http://<votre-serveur>:8427` : la première page crée le compte administrateur.

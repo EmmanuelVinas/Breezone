@@ -6,7 +6,7 @@ tunnel), so security reports are taken seriously.
 ## Reporting a vulnerability
 
 Please **do not open a public issue**. Report it privately through
-[GitHub security advisories](https://github.com/EmmanuelVinas/breezone/security/advisories/new),
+[GitHub security advisories](https://github.com/breezone-cloud/breezone/security/advisories/new),
 with the affected version, how to reproduce it and its impact. You should get an answer within a
 week; a fix is released as soon as possible and you are credited if you wish.
 

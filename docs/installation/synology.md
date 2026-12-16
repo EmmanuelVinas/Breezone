@@ -29,7 +29,7 @@ Intel, AMD ou ARM 64 bits). Deux cas :
 ```yaml
 services:
   breezone:
-    image: ghcr.io/emmanuelvinas/breezone:latest
+    image: ghcr.io/breezone-cloud/breezone:latest
     container_name: breezone
     restart: unless-stopped
     # Réseau de l'hôte : Breezone trouve tout seul les WebServers Airzone du réseau local.
@@ -79,11 +79,11 @@ Tâche déclenchée › Script défini par l'utilisateur**, utilisateur **root**
 le script :
 
 ```bash
-docker pull ghcr.io/emmanuelvinas/breezone:latest
+docker pull ghcr.io/breezone-cloud/breezone:latest
 ```
 
 Validez, sélectionnez la tâche et cliquez sur **Exécuter**. Après une minute, l'image apparaît dans
-**Docker › Image**. (En SSH : `sudo docker pull ghcr.io/emmanuelvinas/breezone:latest`.)
+**Docker › Image**. (En SSH : `sudo docker pull ghcr.io/breezone-cloud/breezone:latest`.)
 
 **Créer le conteneur** : sélectionnez l'image puis **Launch**.
 
@@ -302,7 +302,7 @@ Hyper Backup.
 |----------|----------|
 | « Registry returned bad result » | Normal avec `ghcr.io` : n'utilisez pas l'onglet Registre, créez le projet (étape 2). |
 | « Invalid Docker Repository Url » ou « Failed to query registry » (ancien paquet Docker) | Téléchargez l'image avec `docker pull` (étape 2 bis). |
-| Le téléchargement de l'image échoue (`denied`, `unauthorized`) | L'image n'est pas encore publique, ou le nom est mal saisi : `ghcr.io/emmanuelvinas/breezone` (en minuscules). |
+| Le téléchargement de l'image échoue (`denied`, `unauthorized`) | L'image n'est pas encore publique, ou le nom est mal saisi : `ghcr.io/breezone-cloud/breezone` (en minuscules). |
 | Le conteneur redémarre en boucle, « address already in use » | Le port 8427 est pris : changez `BREEZONE_PORT` (ex. `8099`). |
 | Le conteneur redémarre en boucle, « (code: 14) unable to open database file » | Le dossier monté sur `/data` n'est pas accessible en écriture : `sudo chown -R 10001:10001 /volume1/docker/breezone` en SSH (étape 2 bis, « Droits du dossier »). |
 | « Temps réel indisponible » (app) ou « Reconnexion… » permanent (web) | Le proxy inversé ne transmet pas le WebSocket : ajoutez les en-têtes `Upgrade` et `Connection` (section 5, onglet En-tête personnalisé). |

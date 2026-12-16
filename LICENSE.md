@@ -1,4 +1,4 @@
-Required Notice: Copyright 2026 Emmanuel Vinas (https://github.com/EmmanuelVinas/breezone)
+Required Notice: Copyright 2026 Emmanuel Vinas (https://github.com/breezone-cloud/breezone)
 
 # PolyForm Noncommercial License 1.0.0
 

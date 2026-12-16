@@ -1,6 +1,6 @@
 # Breezone — docker compose
 #
-#   docker compose up -d                      # pulls ghcr.io/emmanuelvinas/breezone and starts it
+#   docker compose up -d                      # pulls ghcr.io/breezone-cloud/breezone and starts it
 #   BREEZONE_VERSION=0.1.0 docker compose up -d   # a given version (default: latest)
 #
 # From a clone of the repository, to build the image yourself:
@@ -14,7 +14,7 @@ name: breezone
 
 services:
   breezone:
-    image: ${BREEZONE_IMAGE:-ghcr.io/emmanuelvinas/breezone}:${BREEZONE_VERSION:-latest}
+    image: ${BREEZONE_IMAGE:-ghcr.io/breezone-cloud/breezone}:${BREEZONE_VERSION:-latest}
     container_name: breezone
     restart: unless-stopped
     env_file:
@@ -40,7 +40,7 @@ services:
 
   mock-airzone:
     profiles: ["demo"]
-    image: ${BREEZONE_IMAGE:-ghcr.io/emmanuelvinas/breezone}:${BREEZONE_VERSION:-latest}
+    image: ${BREEZONE_IMAGE:-ghcr.io/breezone-cloud/breezone}:${BREEZONE_VERSION:-latest}
     container_name: breezone-mock-airzone
     entrypoint: ["mock-airzone"]
     environment:

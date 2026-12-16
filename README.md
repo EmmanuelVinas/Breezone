@@ -4,9 +4,9 @@
 energy, solar panels, EV charging and ventilation. Local first, for one home or several, on the web
 and on your phone.**
 
-![CI](https://github.com/EmmanuelVinas/breezone/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/breezone-cloud/breezone/actions/workflows/ci.yml/badge.svg)
 ![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)
-![Image](https://img.shields.io/badge/image-ghcr.io%2Femmanuelvinas%2Fbreezone-2496ED?logo=docker&logoColor=white)
+![Image](https://img.shields.io/badge/image-ghcr.io%2Fbreezone--cloud%2Fbreezone-2496ED?logo=docker&logoColor=white)
 
 🌐 [breezone.cloud](https://breezone.cloud) · 🇫🇷 [Lire en français](README.fr.md)
 
@@ -111,7 +111,7 @@ Modbus SunSpec inverters, EZVIZ cameras, garden watering… A common device is m
 
 ```bash
 docker run -d --name breezone --restart unless-stopped --network host \
-  -v breezone_data:/data -e TZ=Europe/Paris ghcr.io/emmanuelvinas/breezone:latest
+  -v breezone_data:/data -e TZ=Europe/Paris ghcr.io/breezone-cloud/breezone:latest
 ```
 
 Then open `http://<your-server>:8427`: the first page creates the administrator account.

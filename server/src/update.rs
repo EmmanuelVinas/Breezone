@@ -22,11 +22,11 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 /// The official repository, the only source of updates.
-pub const REPOSITORY: &str = "EmmanuelVinas/breezone";
+pub const REPOSITORY: &str = "breezone-cloud/breezone";
 /// The latest stable release: GitHub never answers a pre-release here.
-const LATEST_RELEASE: &str = "https://api.github.com/repos/EmmanuelVinas/breezone/releases/latest";
+const LATEST_RELEASE: &str = "https://api.github.com/repos/breezone-cloud/breezone/releases/latest";
 /// The recent releases, pre-releases included (beta channel).
-const RELEASES: &str = "https://api.github.com/repos/EmmanuelVinas/breezone/releases?per_page=30";
+const RELEASES: &str = "https://api.github.com/repos/breezone-cloud/breezone/releases?per_page=30";
 /// Setting (`settings` table) that subscribes this server to the beta channel: "beta" or absent.
 pub const CHANNEL_SETTING: &str = "update_channel";
 /// Setting that installs the releases on their own, as soon as they are found: "on" or absent.
@@ -935,13 +935,13 @@ mod tests {
     fn downloads_only_come_from_the_official_repository() {
         assert_eq!(
             download_url(v("0.8.1"), "breezone-0.8.1-linux-arm64.tar.gz"),
-            "https://github.com/EmmanuelVinas/breezone/releases/download/v0.8.1/breezone-0.8.1-linux-arm64.tar.gz"
+            "https://github.com/breezone-cloud/breezone/releases/download/v0.8.1/breezone-0.8.1-linux-arm64.tar.gz"
         );
         let ok = |u: &str| allowed_url(&reqwest::Url::parse(u).unwrap());
-        assert!(ok("https://github.com/EmmanuelVinas/breezone/releases/download/v1.0.0/x"));
+        assert!(ok("https://github.com/breezone-cloud/breezone/releases/download/v1.0.0/x"));
         assert!(ok("https://release-assets.githubusercontent.com/github-production-release-asset/1/2?sig=x"));
-        assert!(ok("https://api.github.com/repos/EmmanuelVinas/breezone/releases/latest"));
-        assert!(!ok("http://github.com/EmmanuelVinas/breezone"), "plain HTTP");
+        assert!(ok("https://api.github.com/repos/breezone-cloud/breezone/releases/latest"));
+        assert!(!ok("http://github.com/breezone-cloud/breezone"), "plain HTTP");
         assert!(!ok("https://github.com.evil.example/x"), "lookalike host");
         assert!(!ok("https://evil.example/github.com"));
         assert!(!ok("https://user@github.com/x"), "credentials");

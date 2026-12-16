@@ -70,7 +70,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # Image names must be lowercase (the owner is EmmanuelVinas).
+      # Image names must be lowercase (the owner is breezone-cloud).
       - run: |
           echo "IMAGE=ghcr.io/${OWNER,,}/breezone" >> "$GITHUB_ENV"
           echo "ARCH=${PLATFORM#linux/}" >> "$GITHUB_ENV"
@@ -167,6 +167,29 @@ jobs:
       - run: docker buildx imagetools inspect "$IMAGE:$VERSION"
         env:
           VERSION: ${{ steps.meta.outputs.version }}
+      # The project moved from the EmmanuelVinas account to the breezone-cloud organization, and
+      # existing installations still pull the former image name: the same tags are also copied
+      # there. The token (write:packages) belongs to the former owner; without it the copy is
+      # skipped, and from the former repository there is nothing to copy.
+      - name: Copy the tags to the former image name
+        env:
+          LEGACY_TOKEN: ${{ secrets.GHCR_LEGACY_TOKEN }}
+          LEGACY_IMAGE: ghcr.io/emmanuelvinas/breezone
+        run: |
+          set -euo pipefail
+          if [ "$IMAGE" = "$LEGACY_IMAGE" ]; then
+            echo "Released from the former repository: $IMAGE is already the former name"
+            exit 0
+          fi
+          if [ -z "$LEGACY_TOKEN" ]; then
+            echo "::warning::GHCR_LEGACY_TOKEN is not set: $LEGACY_IMAGE is not updated"
+            exit 0
+          fi
+          echo "$LEGACY_TOKEN" | docker login ghcr.io -u EmmanuelVinas --password-stdin
+          version=$(jq -r '.labels["org.opencontainers.image.version"]' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          mapfile -t tags < <(jq -r --arg legacy "$LEGACY_IMAGE" '.tags[] | ("-t", ($legacy + ":" + (split(":") | last)))' <<< "$DOCKER_METADATA_OUTPUT_JSON")
+          docker buildx imagetools create "${tags[@]}" "$IMAGE:$version"
+          docker buildx imagetools inspect "$LEGACY_IMAGE:$version"
 
   github-release:
     needs: [channel, image]
