@@ -56,7 +56,11 @@ async fn each_user_may_have_an_overview_over_the_installations_one() {
     let (_, v) = admin.call(Method::POST, "/api/installations", Some(json!({"name": "Maison", "host": "127.0.0.1", "port": ws}))).await;
     let home = v["id"].as_i64().unwrap();
     admin
-        .call(Method::POST, "/api/users", Some(json!({"username":"camille","password":"motdepasse1","role":"user","access":[{"installation_id": home, "permission":"control"}]})))
+        .call(
+            Method::POST,
+            "/api/users",
+            Some(json!({"username":"camille","password":"motdepasse1","role":"user","grants":[{"scope":"part","ref":"climate","permission":"control"}]})),
+        )
         .await;
     let user = Client { token: token(&http, &base, "/api/auth/login", "camille").await, base: base.clone(), http: http.clone() };
     let path = format!("/api/installations/{home}/dashboard");

@@ -70,7 +70,7 @@ async fn administrators_set_the_prices_everyone_reads() {
         .call(
             Method::POST,
             "/api/users",
-            Some(json!({"username": "camille", "password": "motdepasse1", "role": "user", "access": [{"installation_id": home, "permission": "read"}]})),
+            Some(json!({"username": "camille", "password": "motdepasse1", "role": "user", "grants": [{"scope": "part", "ref": "climate", "permission": "read"}]})),
         )
         .await;
     let user = Client { token: token(&http, &base, "/api/auth/login", "camille").await, base: base.clone(), http: http.clone() };
@@ -125,8 +125,9 @@ async fn administrators_set_the_prices_everyone_reads() {
     assert!(v["contract"].is_null() && v["versions"] == json!([]), "{v}");
     let (_, v) = admin.call(Method::GET, &format!("/api/installations/{office}/electricity/price"), None).await;
     assert!(v["now"].is_null(), "{v}");
-    let (status, _) = user.call(Method::GET, &format!("/api/installations/{office}/electricity"), None).await;
-    assert_eq!(status, StatusCode::NOT_FOUND, "not an installation of this user");
+    let (status, v) = user.call(Method::GET, &format!("/api/installations/{office}/electricity"), None).await;
+    assert_eq!(status, StatusCode::OK, "the climate of the home opens each of its installations: {v}");
+    assert_eq!(v["can_edit"], false);
 }
 
 const TEMPO: &str = "DATE_DEBUT;DATE_FIN;P_SOUSCRITE;PART_FIXE_HT;PART_FIXE_TTC;PART_VARIABLE_HCBleu_HT;PART_VARIABLE_HCBleu_TTC;PART_VARIABLE_HPBleu_HT;PART_VARIABLE_HPBleu_TTC;PART_VARIABLE_HCBlanc_HT;PART_VARIABLE_HCBlanc_TTC;PART_VARIABLE_HPBlanc_HT;PART_VARIABLE_HPBlanc_TTC;PART_VARIABLE_HCRouge_HT;PART_VARIABLE_HCRouge_TTC;PART_VARIABLE_HPRouge_HT;PART_VARIABLE_HPRouge_TTC\r\n\

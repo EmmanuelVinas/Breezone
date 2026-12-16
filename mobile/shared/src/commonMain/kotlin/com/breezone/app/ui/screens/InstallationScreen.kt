@@ -200,7 +200,7 @@ private fun ClimateModes(serverId: String, inst: Installation, header: Boolean, 
     val modes = remember(inst.zones) { systemModePlacement(inst.zones) }
     var pendingMode by remember { mutableStateOf<Pair<Zone, Mode>?>(null) }
     val masters = if (header) modes.header else modes.byGroup[group].orEmpty()
-    if (!inst.controllable || masters.isEmpty()) return
+    if (!inst.controllable || masters.isEmpty() || inst.zones.any { !it.controllable }) return
     pendingMode?.let { (master, mode) ->
         ModeConfirmation(
             mode = mode,

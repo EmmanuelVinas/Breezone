@@ -537,29 +537,33 @@ export type UserRights = {
   schedules: boolean
 }
 
-export const ALL_RIGHTS: UserRights = {
-  zones: true,
-  routines: true,
-  schedules: true,
-}
-
 export type UserDetails = User & {
   created_at: number
+  /** What they are given, home by home. */
+  grants: DeviceGrant[]
+  /** The homes where they may create and change routines and automations. */
+  routines: number[]
+  /** The Airzone installations they see, as `grants` give them (read only). */
   access: AccessEntry[]
-  /** What they may see and drive among the devices of the modules. */
-  devices: DeviceGrant[]
 }
 
 /**
- * A grant on the devices of the modules (Shelly, Hue, shutters…): all of them, a room, a type
- * (`deviceType` id) or one device; the most a grant gives wins.
+ * A grant of a home (this server: 0, else the `id` of the server it receives): the whole home, a
+ * part of the menu (`SharePartId`, the zones of Airzone in "climate") or a room — the most they
+ * give wins — or one device, whose own grant decides ("none" hides it).
  */
 export type DeviceGrant = {
-  scope: "all" | "room" | "type" | "device"
-  /** The room id, the type or the device id; empty for "all". */
+  home: number
+  scope: "all" | "part" | "room" | "device"
+  /** The part, the room id or the device id; empty for "all". */
   ref: string
-  permission: "read" | "control"
+  /** "admin" with "all" or the part "climate" only (also the settings of its installations);
+   * "none" with a device only. */
+  permission: "none" | "read" | "control" | "admin"
 }
+
+/** What a user is given, as the users' screen edits it. */
+export type UserGrants = { grants: DeviceGrant[]; routines: number[] }
 
 export type Me = User & {
   session_id: number
@@ -2341,23 +2345,21 @@ export const api = {
     username: string,
     password: string,
     role: string,
-    access: AccessEntry[] = [],
-    devices: DeviceGrant[] = []
+    given: UserGrants = { grants: [], routines: [] }
   ) =>
     request<UserDetails>("POST", "/api/users", {
       username,
       password,
       role,
-      access,
-      devices,
+      ...given,
     }),
   updateUser: (
     id: number,
     data: {
       role?: string
       password?: string
-      access?: AccessEntry[]
-      devices?: DeviceGrant[]
+      grants?: DeviceGrant[]
+      routines?: number[]
     }
   ) => request<UserDetails>("PUT", `/api/users/${id}`, data),
   deleteUser: (id: number) => request<void>("DELETE", `/api/users/${id}`),

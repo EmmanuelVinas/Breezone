@@ -384,7 +384,7 @@ export function AppShell({
     queryKey: ["status"],
     queryFn: api.status,
     staleTime: 60_000,
-  }).data?.some((i) => i.airzone)
+  }).data?.some((i) => i.airzone && (i.zones.length > 0 || i.rights.admin))
   const heaters = !!useQuery({
     queryKey: ["devices"],
     queryFn: api.devices,

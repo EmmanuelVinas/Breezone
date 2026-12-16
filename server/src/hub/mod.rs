@@ -85,6 +85,8 @@ pub struct ZoneView {
     pub air_quality: Option<AirQualityView>,
     pub battery_low: bool,
     pub errors: Vec<String>,
+    /// The user who reads it may drive it (see `Access::apply`; `true` inside the server).
+    pub controllable: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -544,6 +546,7 @@ fn zone_view(installation_id: i64, z: &ZoneData, is_master: bool, meta: Option<&
         }),
         battery_low: z.battery == Some(0),
         errors,
+        controllable: true,
     }
 }
 

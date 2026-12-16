@@ -88,9 +88,9 @@ pub async fn export(db: &Db, version: &str) -> sqlx::Result<Value> {
         tables.insert(t.name.into(), Value::Array(rows(&mut conn, t.name, &cols, t.filter).await?));
     }
     let users = rows(&mut conn, "users", &["id".into(), "username".into(), "role".into(), "language".into(), "web_theme".into(), "created_at".into()], "1").await?;
-    let access_cols = columns(&mut conn, "user_installations").await?;
-    let access = rows(&mut conn, "user_installations", &access_cols, LOCAL).await?;
-    let device_access = rows(&mut conn, "user_device_access", &["user_id".into(), "scope".into(), "ref".into(), "permission".into()], "1").await?;
+    // What the users are given on this server (not on the servers it receives).
+    let grants = rows(&mut conn, "user_grants", &["user_id".into(), "scope".into(), "ref".into(), "permission".into()], "home = 0").await?;
+    let homes = rows(&mut conn, "user_homes", &["user_id".into(), "routines".into()], "home = 0").await?;
     let mut settings = Map::new();
     for key in SETTINGS {
         if let Some(v) = db::get_setting(db, key).await? {
@@ -105,8 +105,8 @@ pub async fn export(db: &Db, version: &str) -> sqlx::Result<Value> {
         "exported_at": db::now(),
         "tables": tables,
         "users": users,
-        "user_installations": access,
-        "user_device_access": device_access,
+        "user_grants": grants,
+        "user_homes": homes,
         "settings": settings,
     }))
 }
@@ -238,6 +238,50 @@ async fn replace(conn: &mut SqliteConnection, file: &Value, importer: i64, insta
     }
 }
 
+/// The rights of a file of a version up to 0.17: an installation given becomes the climate, the
+/// devices of the modules given become their parts.
+fn legacy_grants(file: &Value) -> Result<(Vec<Value>, Vec<Value>), ImportError> {
+    let level = |p: &str| ["read", "control", "admin"].iter().position(|x| *x == p).unwrap_or(0);
+    let mut grants: Vec<Value> = vec![];
+    let mut add = |user: i64, scope: &str, reference: &str, permission: &str| match grants.iter_mut().find(|g| g["user_id"] == user && g["scope"] == scope && g["ref"] == reference)
+    {
+        Some(g) if level(permission) > level(g["permission"].as_str().unwrap_or("read")) => g["permission"] = json!(permission),
+        Some(_) => {}
+        None => grants.push(json!({"user_id": user, "scope": scope, "ref": reference, "permission": permission})),
+    };
+    let mut homes: Vec<Value> = vec![];
+    for a in list(file, &["user_installations"])? {
+        let (Some(user), Some(permission)) = (a.get("user_id").and_then(Value::as_i64), a.get("permission").and_then(Value::as_str)) else { continue };
+        add(user, "part", "climate", permission);
+        let routines = permission == "admin" || (permission == "control" && a.get("edit_routines").and_then(Value::as_i64) != Some(0));
+        if routines && !homes.iter().any(|h| h["user_id"] == user) {
+            homes.push(json!({"user_id": user, "routines": 1}));
+        }
+    }
+    for a in list(file, &["user_device_access"])? {
+        let (Some(user), Some(scope), Some(permission)) =
+            (a.get("user_id").and_then(Value::as_i64), a.get("scope").and_then(Value::as_str), a.get("permission").and_then(Value::as_str))
+        else {
+            continue;
+        };
+        let reference = a.get("ref").and_then(Value::as_str).unwrap_or("");
+        match scope {
+            "all" => {
+                for part in crate::node_devices::PARTS.iter().filter(|p| **p != "climate" && **p != crate::node_devices::ACCOUNTS) {
+                    add(user, "part", part, permission);
+                }
+            }
+            "type" => add(user, "part", crate::node_devices::part_of(reference), permission),
+            "room" | "device" => add(user, scope, reference, permission),
+            _ => continue,
+        }
+        if permission == "control" && !homes.iter().any(|h| h["user_id"] == user) {
+            homes.push(json!({"user_id": user, "routines": 1}));
+        }
+    }
+    Ok((grants, homes))
+}
+
 async fn replace_in(conn: &mut SqliteConnection, file: &Value, importer: i64, installations: &[Value], devices: &[Value], sources: &[Value]) -> Result<Imported, ImportError> {
     // Secrets kept for the same module (same driver and hardware).
     let secrets: Vec<(i64, String, String, String)> =
@@ -245,8 +289,6 @@ async fn replace_in(conn: &mut SqliteConnection, file: &Value, importer: i64, in
     // The secrets of the accounts, kept for the same account (same kind and configuration).
     let accounts: Vec<(String, String, String)> = sqlx::query_as("SELECT kind, config, secret FROM accounts WHERE secret IS NOT NULL").fetch_all(&mut *conn).await?;
 
-    // Before the installations its filter looks at.
-    sqlx::query(AssertSqlSafe(format!("DELETE FROM user_installations WHERE {LOCAL}"))).execute(&mut *conn).await?;
     for t in TABLES.iter().rev() {
         sqlx::query(AssertSqlSafe(format!("DELETE FROM \"{}\" WHERE {}", t.name, t.filter))).execute(&mut *conn).await?;
     }
@@ -298,32 +340,45 @@ async fn replace_in(conn: &mut SqliteConnection, file: &Value, importer: i64, in
         };
         user_ids.insert(file_id, id);
     }
-    let access: Vec<Value> = list(file, &["user_installations"])?
-        .iter()
-        .filter_map(|a| {
-            let user = user_ids.get(&a.get("user_id")?.as_i64()?)?;
-            let mut a = a.clone();
-            a["user_id"] = json!(user);
-            Some(a)
-        })
-        .collect();
-    insert(conn, "user_installations", &access, &[]).await?;
-    // What the users were given among the devices of the modules (a file of an older version has
-    // none: what they have is kept).
-    if file.get("user_device_access").is_some() {
+    // What the users were given on this server (a file of an older version: translated; none at
+    // all: what they have is kept).
+    let given = match file.get("user_grants") {
+        Some(_) => Some((list(file, &["user_grants"])?.to_vec(), list(file, &["user_homes"])?.to_vec())),
+        None if file.get("user_installations").is_some() || file.get("user_device_access").is_some() => Some(legacy_grants(file)?),
+        None => None,
+    };
+    if let Some((grants, homes)) = given {
         for id in user_ids.values() {
-            sqlx::query("DELETE FROM user_device_access WHERE user_id = ?").bind(id).execute(&mut *conn).await?;
+            sqlx::query("DELETE FROM user_grants WHERE user_id = ? AND home = 0").bind(id).execute(&mut *conn).await?;
+            sqlx::query("DELETE FROM user_homes WHERE user_id = ? AND home = 0").bind(id).execute(&mut *conn).await?;
         }
-        let devices: Vec<Value> = list(file, &["user_device_access"])?
-            .iter()
-            .filter_map(|a| {
-                let user = user_ids.get(&a.get("user_id")?.as_i64()?)?;
-                let mut a = a.clone();
-                a["user_id"] = json!(user);
-                Some(a)
-            })
-            .collect();
-        insert(conn, "user_device_access", &devices, &[]).await?;
+        let mapped = |rows: &[Value]| -> Vec<Value> {
+            rows.iter()
+                .filter_map(|a| {
+                    let user = user_ids.get(&a.get("user_id")?.as_i64()?)?;
+                    let mut a = a.clone();
+                    a["user_id"] = json!(user);
+                    a["home"] = json!(0);
+                    Some(a)
+                })
+                .collect()
+        };
+        for g in mapped(&grants) {
+            sqlx::query("INSERT OR REPLACE INTO user_grants (user_id, home, scope, ref, permission) VALUES (?, 0, ?, ?, ?)")
+                .bind(g["user_id"].as_i64())
+                .bind(g["scope"].as_str().unwrap_or("all"))
+                .bind(g["ref"].as_str().unwrap_or(""))
+                .bind(g["permission"].as_str().unwrap_or("read"))
+                .execute(&mut *conn)
+                .await?;
+        }
+        for h in mapped(&homes) {
+            sqlx::query("INSERT OR REPLACE INTO user_homes (user_id, home, routines) VALUES (?, 0, ?)")
+                .bind(h["user_id"].as_i64())
+                .bind(h["routines"].as_i64().unwrap_or(0))
+                .execute(&mut *conn)
+                .await?;
+        }
     }
 
     let settings = file.get("settings").and_then(Value::as_object).cloned().unwrap_or_default();

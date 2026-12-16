@@ -73,7 +73,7 @@ async fn configuration_moves_without_secrets_and_restores_in_place() {
     a.sql("INSERT INTO accounts (kind, config, secret, created_at, updated_at) VALUES ('airzone', '{\"email\":\"moi@exemple.fr\"}', 'CLOUD-PASSWORD', 1, 1), ('rte', '{\"client_id\":\"abc\"}', 'RTE-SECRET', 1, 1)").await;
     let (s, alice) = a.call("POST", "/api/users", Some(json!({"username": "alice", "password": "motdepasse2", "role": "user"}))).await;
     assert!(s.is_success(), "{alice}");
-    a.sql(&format!("INSERT OR REPLACE INTO user_installations (user_id, installation_id, permission) VALUES ({}, 7, 'control')", alice["id"])).await;
+    a.sql(&format!("INSERT OR REPLACE INTO user_grants (user_id, home, scope, ref, permission) VALUES ({}, 0, 'part', 'climate', 'control')", alice["id"])).await;
     let signing_key = a.one("SELECT value FROM settings WHERE key = 'node.signing_key'").await;
 
     let (s, file) = a.call("GET", "/api/system/config", None).await;
@@ -102,7 +102,7 @@ async fn configuration_moves_without_secrets_and_restores_in_place() {
     assert_eq!(b.one("SELECT json_extract(config, '$.email') FROM accounts WHERE kind = 'airzone'").await.as_deref(), Some("moi@exemple.fr"));
     assert_eq!(b.one("SELECT secret FROM accounts WHERE kind = 'airzone'").await, None);
     assert_eq!(done["to_connect"], json!(["rte"]));
-    assert_eq!(b.count("SELECT COUNT(*) FROM user_installations ui JOIN users u ON u.id = ui.user_id WHERE u.username = 'alice' AND ui.installation_id = 7").await, 1);
+    assert_eq!(b.count("SELECT COUNT(*) FROM user_grants g JOIN users u ON u.id = g.user_id WHERE u.username = 'alice' AND g.scope = 'part' AND g.ref = 'climate' AND g.permission = 'control'").await, 1);
     let (s, _) = b.call("POST", "/api/auth/login", Some(json!({"username": "alice", "password": "motdepasse2", "device_name": "test"}))).await;
     assert_ne!(s, 200, "no password came with the file");
     assert_eq!(b.one("SELECT role FROM users WHERE username = 'admin'").await.as_deref(), Some("admin"));

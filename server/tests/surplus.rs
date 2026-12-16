@@ -374,7 +374,7 @@ async fn a_charger_follows_its_profile_and_charges_now() {
 
     // Seen read-only: read, not changed; the profiles are the administrators'.
     let (s, _) =
-        call(&admin, "POST", "/api/users", Some(json!({"username": "ana", "password": "motdepasse1", "role": "user", "devices": [{"scope": "all", "permission": "read"}]}))).await;
+        call(&admin, "POST", "/api/users", Some(json!({"username": "ana", "password": "motdepasse1", "role": "user", "grants": [{"scope": "all", "permission": "read"}]}))).await;
     assert_eq!(s, StatusCode::CREATED);
     let ana = login("/api/auth/login", json!({"username": "ana", "password": "motdepasse1"})).await;
     let (s, v) = call(&ana, "GET", &path, None).await;

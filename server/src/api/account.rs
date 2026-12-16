@@ -10,6 +10,7 @@ use axum::http::StatusCode;
 use axum::Json;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 
 #[derive(Deserialize)]
 pub struct Credentials {
@@ -89,9 +90,10 @@ pub async fn logout(State(state): State<AppState>, Json(req): Json<RefreshReques
 
 pub async fn me(State(state): State<AppState>, user: AuthUser) -> ApiResult<Json<Value>> {
     // Installations this user can see and whether they can drive them (null: all, administrator).
-    let access = if user.is_admin() { None } else { Some(access_entries(&state, user.id).await?) };
+    let a = Access::of(&state.db, &user).await?;
+    let access = a.entries();
     // What they may change somewhere; each installation also carries its own `rights`.
-    let rights = Access::of(&state.db, &user).await?.any_rights();
+    let rights = a.any_rights();
     let profile = db::user_by_id(&state.db, user.id).await?;
     let (language, web_theme, news_seen, first_steps_hidden) = profile.map_or((None, None, None, false), |u| (u.language, u.web_theme, u.news_seen, u.first_steps_hidden));
     Ok(Json(json!({
@@ -207,89 +209,68 @@ pub struct UserDetails {
     #[serde(flatten)]
     pub user: UserView,
     pub created_at: i64,
-    /// Installations a user (role "user") can see; administrators see everything.
-    pub access: Vec<AccessEntry>,
-    /// What they may see and drive among the devices of the modules.
-    pub devices: Vec<db::DeviceGrant>,
-}
-
-/// One installation given to a user.
-#[derive(Serialize, Deserialize, Clone)]
-pub struct AccessEntry {
-    pub installation_id: i64,
-    /// "read" | "control" | "admin" (also the installation's settings)
-    pub permission: String,
-    /// With "control": what they may change besides driving (everything by default).
-    #[serde(default)]
-    pub rights: db::UserRights,
-}
-
-async fn access_entries(state: &AppState, user_id: i64) -> ApiResult<Vec<AccessEntry>> {
-    Ok(db::user_access(&state.db, user_id).await?.into_iter().map(|g| AccessEntry { installation_id: g.installation_id, permission: g.permission, rights: g.rights }).collect())
+    /// What a user (role "user") is given, home by home; administrators see everything.
+    pub grants: Vec<db::DeviceGrant>,
+    /// The homes where they may create and change routines and automations.
+    pub routines: Vec<i64>,
+    /// The Airzone installations they see, as `grants` give them (read only, for the clients up
+    /// to 0.17).
+    pub access: Vec<crate::access::InstallationEntry>,
 }
 
 async fn user_details(state: &AppState, u: &db::User) -> ApiResult<UserDetails> {
-    Ok(UserDetails { user: u.into(), created_at: u.created_at, access: access_entries(state, u.id).await?, devices: db::user_device_access(&state.db, u.id).await? })
+    let access = Access::for_role(&state.db, u.id, &u.role).await?.entries().unwrap_or_default();
+    Ok(UserDetails { user: u.into(), created_at: u.created_at, grants: db::user_grants(&state.db, u.id).await?, routines: db::user_routine_homes(&state.db, u.id).await?, access })
 }
 
-/// Checks and stores the installations given to a user.
-async fn save_access(state: &AppState, user_id: i64, entries: &[AccessEntry]) -> ApiResult<()> {
-    let mut clean: Vec<db::Grant> = vec![];
-    for e in entries {
-        if !["read", "control", "admin"].contains(&e.permission.as_str()) {
-            return Err(ApiError::bad_request("droit attendu : read, control ou admin"));
-        }
-        db::installation_by_id(&state.db, e.installation_id)
-            .await?
-            .ok_or_else(|| ApiError::bad_request(crate::text!("installation {0} inconnue", "unknown installation {0}", "instalación {0} desconocida", e.installation_id)))?;
-        if !clean.iter().any(|g| g.installation_id == e.installation_id) {
-            clean.push(db::Grant { installation_id: e.installation_id, permission: e.permission.clone(), rights: e.rights });
-        }
-    }
-    db::set_user_access(&state.db, user_id, &clean).await?;
-    state.hub.access_changed(user_id);
-    Ok(())
-}
-
-/// Checks what a user would be given among the devices of the modules: one grant per scope, the
-/// most it gives.
-async fn checked_device_access(state: &AppState, grants: &[db::DeviceGrant]) -> ApiResult<Vec<db::DeviceGrant>> {
-    let devices = db::list_devices(&state.db).await?;
+/// Checks what a user would be given: one grant per home and scope, the most it gives.
+async fn checked_grants(state: &AppState, grants: &[db::DeviceGrant], routines: &[i64]) -> ApiResult<(Vec<db::DeviceGrant>, Vec<i64>)> {
+    let homes: Vec<i64> = std::iter::once(crate::access::LOCAL_HOME).chain(db::list_nodes(&state.db).await?.into_iter().map(|n| n.id)).collect();
+    let devices: HashMap<i64, i64> = db::device_homes(&state.db).await?.into_iter().map(|(id, _, _, _, home)| (id, home)).collect();
     let rooms = db::list_rooms(&state.db).await?;
+    let invalid =
+        |g: &db::DeviceGrant| ApiError::bad_request(crate::text!("accès invalide : {0} {1}", "invalid access: {0} {1}", "acceso no válido: {0} {1}", g.scope, g.reference));
     let mut clean: Vec<db::DeviceGrant> = vec![];
     for g in grants {
-        if !["read", "control"].contains(&g.permission.as_str()) {
-            return Err(ApiError::bad_request("droit attendu : read ou control"));
+        if !["none", "read", "control", "admin"].contains(&g.permission.as_str()) {
+            return Err(ApiError::bad_request("droit attendu : none, read, control ou admin"));
+        }
+        if !homes.contains(&g.home) {
+            return Err(ApiError::bad_request(crate::text!("maison {0} inconnue", "unknown home {0}", "casa {0} desconocida", g.home)));
         }
         let known = match g.scope.as_str() {
             "all" => g.reference.is_empty(),
+            "part" => crate::node_devices::PARTS.contains(&g.reference.as_str()) && g.reference != crate::node_devices::ACCOUNTS,
             "room" => rooms.iter().any(|r| r.id.to_string() == g.reference),
-            "type" => crate::devices::TYPES.contains(&g.reference.as_str()),
-            "device" => devices.iter().any(|d| d.installation_id.is_none() && d.id.to_string() == g.reference),
+            "device" => g.reference.parse::<i64>().ok().and_then(|id| devices.get(&id)) == Some(&g.home),
             _ => false,
         };
-        if !known {
-            return Err(ApiError::bad_request(crate::text!(
-                "accès aux appareils invalide : {0} {1}",
-                "invalid access to devices: {0} {1}",
-                "acceso a dispositivos no válido: {0} {1}",
-                g.scope,
-                g.reference
-            )));
+        let admin_allowed = g.scope == "all" || (g.scope == "part" && g.reference == "climate");
+        if !known || (g.permission == "admin" && !admin_allowed) || (g.permission == "none" && g.scope != "device") {
+            return Err(invalid(g));
         }
-        // One grant per scope: the most it gives.
-        match clean.iter_mut().find(|c| c.scope == g.scope && c.reference == g.reference) {
-            Some(c) if g.permission == "control" => c.permission = "control".into(),
+        let level = |p: &str| ["none", "read", "control", "admin"].iter().position(|x| *x == p);
+        match clean.iter_mut().find(|c| c.home == g.home && c.scope == g.scope && c.reference == g.reference) {
+            Some(c) if level(&g.permission) > level(&c.permission) => c.permission = g.permission.clone(),
             Some(_) => {}
             None => clean.push(g.clone()),
         }
     }
-    Ok(clean)
+    let mut homes_with_routines: Vec<i64> = vec![];
+    for h in routines {
+        if !homes.contains(h) {
+            return Err(ApiError::bad_request(crate::text!("maison {0} inconnue", "unknown home {0}", "casa {0} desconocida", h)));
+        }
+        if !homes_with_routines.contains(h) {
+            homes_with_routines.push(*h);
+        }
+    }
+    Ok((clean, homes_with_routines))
 }
 
-async fn save_device_access(state: &AppState, user_id: i64, grants: &[db::DeviceGrant]) -> ApiResult<()> {
-    let clean = checked_device_access(state, grants).await?;
-    db::set_user_device_access(&state.db, user_id, &clean).await?;
+async fn save_grants(state: &AppState, user_id: i64, grants: &[db::DeviceGrant], routines: &[i64]) -> ApiResult<()> {
+    let (grants, routines) = checked_grants(state, grants, routines).await?;
+    db::set_user_grants(&state.db, user_id, &grants, &routines).await?;
     state.hub.access_changed(user_id);
     Ok(())
 }
@@ -308,12 +289,12 @@ pub struct NewUser {
     pub password: String,
     #[serde(default = "default_role")]
     pub role: String,
-    /// Installations given to the user (none by default).
+    /// What the user is given, home by home (nothing by default).
     #[serde(default)]
-    pub access: Vec<AccessEntry>,
-    /// Devices of the modules given to the user (none by default).
+    pub grants: Vec<db::DeviceGrant>,
+    /// Homes where they may create and change routines and automations.
     #[serde(default)]
-    pub devices: Vec<db::DeviceGrant>,
+    pub routines: Vec<i64>,
 }
 
 fn default_role() -> String {
@@ -333,11 +314,10 @@ pub async fn create_user(State(state): State<AppState>, AdminUser(admin): AdminU
     auth::validate_password(&req.password)?;
     check_role(&req.role)?;
     // Checked before the user exists: a refusal leaves nothing behind.
-    checked_device_access(&state, &req.devices).await?;
+    checked_grants(&state, &req.grants, &req.routines).await?;
     let hash = auth::hash_password(req.password).await?;
     let user = db::insert_user(&state.db, username, &hash, &req.role).await?;
-    save_access(&state, user.id, &req.access).await?;
-    save_device_access(&state, user.id, &req.devices).await?;
+    save_grants(&state, user.id, &req.grants, &req.routines).await?;
     let user = db::user_by_id(&state.db, user.id).await?.ok_or_else(|| ApiError::not_found("user not found"))?;
     state
         .hub
@@ -359,12 +339,12 @@ pub struct UserUpdate {
     pub role: Option<String>,
     #[serde(default)]
     pub password: Option<String>,
-    /// Replaces the installations given to the user (unchanged if absent).
+    /// Replaces what the user is given (unchanged if absent).
     #[serde(default)]
-    pub access: Option<Vec<AccessEntry>>,
-    /// Replaces the devices of the modules given to the user (unchanged if absent).
+    pub grants: Option<Vec<db::DeviceGrant>>,
+    /// Replaces the homes where they may change routines (unchanged if absent).
     #[serde(default)]
-    pub devices: Option<Vec<db::DeviceGrant>>,
+    pub routines: Option<Vec<i64>>,
 }
 
 pub async fn update_user(State(state): State<AppState>, AdminUser(admin): AdminUser, Path(id): Path<i64>, Json(req): Json<UserUpdate>) -> ApiResult<Json<UserDetails>> {
@@ -376,11 +356,16 @@ pub async fn update_user(State(state): State<AppState>, AdminUser(admin): AdminU
         }
         state.hub.access_changed(id);
     }
-    if let Some(access) = &req.access {
-        save_access(&state, id, access).await?;
-    }
-    if let Some(devices) = &req.devices {
-        save_device_access(&state, id, devices).await?;
+    if req.grants.is_some() || req.routines.is_some() {
+        let grants = match req.grants {
+            Some(g) => g,
+            None => db::user_grants(&state.db, id).await?,
+        };
+        let routines = match req.routines {
+            Some(r) => r,
+            None => db::user_routine_homes(&state.db, id).await?,
+        };
+        save_grants(&state, id, &grants, &routines).await?;
     }
     if let Some(password) = req.password {
         auth::validate_password(&password)?;

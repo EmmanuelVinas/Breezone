@@ -21,14 +21,13 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import type {
-  AccessEntry,
   DeviceGrant,
   Found,
   InstallationConfig,
   SyncReport,
-  UserRights,
+  UserGrants,
 } from "@/lib/api"
-import { ALL_RIGHTS, api, currentUser } from "@/lib/api"
+import { api, currentUser } from "@/lib/api"
 import { dateTime, errorText, relativeTime } from "@/lib/format"
 import { PageHeader } from "@/components/app-shell"
 import { InstallationMap } from "@/components/installation-map"
@@ -38,8 +37,8 @@ import { HistoryRetention } from "@/components/history-retention"
 import { ConfigTransfer } from "@/components/config-transfer"
 import { RoomsTab } from "@/components/rooms-tab"
 import {
-  DeviceAccessEditor,
-  deviceAccessSummary,
+  UserAccessEditor,
+  userAccessSummary,
 } from "@/components/device-access-editor"
 import { ElectricityTab } from "@/components/electricity/electricity-tab"
 import { ModulesTab } from "@/components/modules-tab"
@@ -587,161 +586,26 @@ function CloudTab({ admin }: { admin: boolean }) {
 // Users
 // ---------------------------------------------------------------------------------------
 
-/** What may be changed on an installation driven with the "control" permission. */
-const RIGHTS: { key: keyof UserRights; label: string }[] = [
-  { key: "zones", label: t("Renommer et regrouper les zones") },
-  { key: "routines", label: t("Créer et modifier les routines") },
-  {
-    key: "schedules",
-    label: t("Créer et modifier les programmations Airzone"),
-  },
-]
-
-/** Per installation: no access, read-only, control (with chosen rights) or administrator. */
-function AccessEditor({
-  value,
-  onChange,
-}: {
-  value: AccessEntry[]
-  onChange: (v: AccessEntry[]) => void
-}) {
-  const installations = useQuery({
-    queryKey: ["installations"],
-    queryFn: api.installations,
-  })
-  const list = installations.data ?? []
-  const entry = (id: number) => value.find((a) => a.installation_id === id)
-  const replace = (id: number, next: AccessEntry | null) =>
-    onChange([
-      ...value.filter((a) => a.installation_id !== id),
-      ...(next ? [next] : []),
-    ])
-  return (
-    <div className="grid gap-2">
-      {list.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          {t("Aucune installation.")}
-        </p>
-      )}
-      {list.map((i) => {
-        const e = entry(i.id)
-        return (
-          <div
-            key={i.id}
-            className="grid gap-2 rounded-xl border p-2.5 text-sm"
-          >
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="min-w-0 flex-1">
-                {i.name}
-                <span className="block text-xs text-muted-foreground">
-                  {i.node_id !== null
-                    ? t("via un autre serveur Breezone")
-                    : (i.location ?? `${i.host}:${i.port}`)}
-                </span>
-              </span>
-              <Select
-                value={e?.permission ?? "none"}
-                onValueChange={(l) =>
-                  replace(
-                    i.id,
-                    l === "none"
-                      ? null
-                      : {
-                          installation_id: i.id,
-                          permission: l as AccessEntry["permission"],
-                          rights: e?.rights ?? ALL_RIGHTS,
-                        }
-                  )
-                }
-              >
-                <SelectTrigger className="w-48">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">{t("Aucun accès")}</SelectItem>
-                  <SelectItem value="read">{t("Lecture seule")}</SelectItem>
-                  <SelectItem value="control">{t("Pilotage")}</SelectItem>
-                  <SelectItem value="admin">
-                    {t("Administrateur de l'installation")}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            {e?.permission === "control" && (
-              <div className="grid gap-1.5 border-t pt-2">
-                {RIGHTS.map((r) => (
-                  <label
-                    key={r.key}
-                    className="flex cursor-pointer items-center gap-2 text-xs"
-                  >
-                    <Checkbox
-                      checked={e.rights[r.key]}
-                      onCheckedChange={(on) =>
-                        replace(i.id, {
-                          ...e,
-                          rights: { ...e.rights, [r.key]: on === true },
-                        })
-                      }
-                    />
-                    {r.label}
-                  </label>
-                ))}
-              </div>
-            )}
-            {e?.permission === "admin" && (
-              <p className="border-t pt-2 text-xs text-muted-foreground">
-                {t(
-                  "Tous les droits sur cette installation, y compris ses réglages (adresse, lien Airzone, suppression)."
-                )}
-              </p>
-            )}
-          </div>
-        )
-      })}
-      <p className="text-xs text-muted-foreground">
-        {t(
-          "Les installations ajoutées plus tard ne sont données à personne : revenez ici pour les attribuer."
-        )}
-      </p>
-    </div>
-  )
-}
-
-function accessSummary(access: AccessEntry[]) {
-  if (access.length === 0) return t("Aucune installation")
-  const n = access.length
-  const count = (p: AccessEntry["permission"]) =>
-    access.filter((a) => a.permission === p).length
-  const limited = access.some(
-    (a) => a.permission === "control" && RIGHTS.some((r) => !a.rights[r.key])
-  )
-  return [
-    tn(n, "{n} installation", "{n} installations"),
-    ...(count("admin")
-      ? [t("{n} en administration", { n: count("admin") })]
-      : []),
-    ...(count("control")
-      ? [t("{n} en pilotage", { n: count("control") })]
-      : []),
-    ...(count("read") ? [t("{n} en lecture seule", { n: count("read") })] : []),
-    ...(limited ? [t("droits limités")] : []),
-  ].join(" · ")
-}
-
 function UsersTab() {
   const qc = useQueryClient()
   const me = currentUser()
   const users = useQuery({ queryKey: ["users"], queryFn: api.users })
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ username: "", password: "", role: "user" })
-  const [newAccess, setNewAccess] = useState<AccessEntry[]>([])
-  const [newDevices, setNewDevices] = useState<DeviceGrant[]>([])
-  const [editing, setEditing] = useState<{
-    id: number
-    username: string
-    access: AccessEntry[]
-    devices: DeviceGrant[]
-  } | null>(null)
+  const none: UserGrants = { grants: [], routines: [] }
+  const [newGrants, setNewGrants] = useState<UserGrants>(none)
+  const [editing, setEditing] = useState<
+    ({ id: number; username: string } & UserGrants) | null
+  >(null)
+  const nodes = useQuery({ queryKey: ["nodes"], queryFn: api.nodes })
+  const identity = useQuery({
+    queryKey: ["node-identity"],
+    queryFn: api.identity,
+  })
+  const homeNames = new Map<number, string>([
+    [0, identity.data?.name ?? t("Ce serveur")],
+    ...(nodes.data ?? []).map((n) => [n.id, n.name] as [number, string]),
+  ])
   const [reset, setReset] = useState<{ id: number; username: string } | null>(
     null
   )
@@ -754,15 +618,13 @@ function UsersTab() {
         form.username,
         form.password,
         form.role,
-        form.role === "user" ? newAccess : [],
-        form.role === "user" ? newDevices : []
+        form.role === "user" ? newGrants : none
       ),
     onSuccess: () => {
       toast.success(t("Utilisateur créé"))
       setOpen(false)
       setForm({ username: "", password: "", role: "user" })
-      setNewAccess([])
-      setNewDevices([])
+      setNewGrants(none)
       refresh()
     },
     onError: (e) => toast.error(errorText(e)),
@@ -776,8 +638,8 @@ function UsersTab() {
       data: {
         role?: string
         password?: string
-        access?: AccessEntry[]
-        devices?: DeviceGrant[]
+        grants?: DeviceGrant[]
+        routines?: number[]
       }
     }) => api.updateUser(id, data),
     onSuccess: () => {
@@ -801,7 +663,7 @@ function UsersTab() {
         <CardTitle>{t("Utilisateurs")}</CardTitle>
         <CardDescription>
           {t(
-            "Les administrateurs voient et pilotent tout, et configurent le serveur. Un utilisateur ne voit que ce que vous lui donnez : des installations, et des appareils des modules (tous, par type, par pièce ou un à un), en lecture seule ou avec le pilotage."
+            "Les administrateurs voient et pilotent tout, et configurent le serveur. Un utilisateur ne voit, dans le web et l'application, que ce que vous lui ouvrez, installation par installation : tout, par famille, par pièce ou appareil par appareil (zones de climatisation comprises), en lecture seule ou avec le pilotage."
           )}
         </CardDescription>
       </CardHeader>
@@ -826,10 +688,7 @@ function UsersTab() {
               <div className="text-xs text-muted-foreground">
                 {u.role === "admin"
                   ? t("Toutes les installations")
-                  : [
-                      accessSummary(u.access),
-                      deviceAccessSummary(u.devices),
-                    ].join(" · ")}{" "}
+                  : userAccessSummary(u.grants, homeNames)}{" "}
                 · {t("créé le {date}", { date: dateTime(u.created_at) })}
               </div>
             </div>
@@ -841,8 +700,8 @@ function UsersTab() {
                   setEditing({
                     id: u.id,
                     username: u.username,
-                    access: u.access,
-                    devices: u.devices,
+                    grants: u.grants,
+                    routines: u.routines,
                   })
                 }
               >
@@ -942,13 +801,8 @@ function UsersTab() {
             </div>
             {form.role === "user" ? (
               <div className="grid gap-2">
-                <Label>{t("Installations")}</Label>
-                <AccessEditor value={newAccess} onChange={setNewAccess} />
-                <Label className="mt-2">{t("Appareils des modules")}</Label>
-                <DeviceAccessEditor
-                  value={newDevices}
-                  onChange={setNewDevices}
-                />
+                <Label>{t("Accès")}</Label>
+                <UserAccessEditor value={newGrants} onChange={setNewGrants} />
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
@@ -975,34 +829,23 @@ function UsersTab() {
         open={editing !== null}
         onOpenChange={(o) => !o && setEditing(null)}
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
               {t("Accès de {name}", { name: editing?.username ?? "" })}
             </DialogTitle>
             <DialogDescription>
               {t(
-                "Ce qu'il voit dans le web et l'application, ce qu'il peut piloter et modifier. Le changement s'applique aussitôt sur ses appareils."
+                "Ce que {name} voit dans le web et l'application, et ce qu'il ou elle peut piloter, installation par installation. Le plus large l'emporte. Le changement s'applique aussitôt sur ses appareils.",
+                { name: editing?.username ?? "" }
               )}
             </DialogDescription>
           </DialogHeader>
           {editing && (
-            <div className="grid gap-4">
-              <div className="grid gap-2">
-                <Label>{t("Installations")}</Label>
-                <AccessEditor
-                  value={editing.access}
-                  onChange={(access) => setEditing({ ...editing, access })}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label>{t("Appareils des modules")}</Label>
-                <DeviceAccessEditor
-                  value={editing.devices}
-                  onChange={(devices) => setEditing({ ...editing, devices })}
-                />
-              </div>
-            </div>
+            <UserAccessEditor
+              value={editing}
+              onChange={(v) => setEditing({ ...editing, ...v })}
+            />
           )}
           <DialogFooter>
             <Button variant="ghost" onClick={() => setEditing(null)}>
@@ -1013,7 +856,7 @@ function UsersTab() {
                 editing &&
                 update.mutate({
                   id: editing.id,
-                  data: { access: editing.access, devices: editing.devices },
+                  data: { grants: editing.grants, routines: editing.routines },
                 })
               }
               disabled={update.isPending}

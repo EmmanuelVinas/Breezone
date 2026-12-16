@@ -59,7 +59,8 @@
         { "name": "demand", "type": "boolean", "doc": "The zone is currently asking for heat or cold." },
         { "name": "air_quality", "type": "AirQuality | null", "doc": "Thermostats with an air quality sensor only." },
         { "name": "battery_low", "type": "boolean" },
-        { "name": "errors", "type": "string[]" }
+        { "name": "errors", "type": "string[]" },
+        { "name": "controllable", "type": "boolean", "doc": "The user who reads it may drive it (not a zone given read-only, nor one of an installation shared read-only)." }
       ]
     },
     "NodeRef": {

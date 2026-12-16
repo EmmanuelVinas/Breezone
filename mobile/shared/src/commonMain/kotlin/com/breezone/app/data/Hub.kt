@@ -359,9 +359,9 @@ class Hub(
         runCatching { api.status() }.onSuccess { list -> updateServer(serverId) { it.copy(installations = list) } }
     }
 
-    /** Installation this user can only look at (read-only access, or shared read-only by its node): commands are not sent. */
+    /** Installation of a zone this user can only look at (read-only access, or shared read-only by its node): commands are not sent. */
     private fun readOnly(serverId: String, zones: List<Zone>): Installation? =
-        server(serverId)?.installations?.firstOrNull { inst -> !inst.controllable && zones.any { it.installationId == inst.id } }
+        server(serverId)?.installations?.firstOrNull { inst -> zones.any { it.installationId == inst.id && (!inst.controllable || !it.controllable) } }
 
     private val _devices = MutableStateFlow<Map<String, ServerDevices>>(emptyMap())
     /** The devices of each server's modules, by server id (read by [refreshDevices]). */

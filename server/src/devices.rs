@@ -253,20 +253,13 @@ pub fn module_device(d: &DeviceView) -> crate::access::ModuleDevice {
     crate::access::ModuleDevice { id: d.id, room_id: d.room_id, kind: type_of(&d.kind, &d.traits) }
 }
 
-/// The devices as a user sees them: those of the installations they see, and the devices of the
-/// modules they were given, each saying whether they may drive it.
+/// The devices as a user sees them (the zones too), each saying whether they may drive it.
 pub fn for_user(devices: Vec<DeviceView>, access: &crate::access::Access) -> Vec<DeviceView> {
     devices
         .into_iter()
-        .filter(|d| match d.installation_id {
-            Some(i) => access.can_view(i),
-            None => access.can_view_module(&module_device(d)),
-        })
+        .filter(|d| access.can_view_module(&module_device(d)))
         .map(|mut d| {
-            d.can_control = match d.installation_id {
-                Some(i) => access.can_control(i),
-                None => access.can_control_module(&module_device(&d)),
-            };
+            d.can_control = access.can_control_module(&module_device(&d));
             d
         })
         .collect()

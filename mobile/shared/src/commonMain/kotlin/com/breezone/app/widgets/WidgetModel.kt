@@ -553,7 +553,7 @@ suspend fun widgetChoices(api: BreezoneApi, serverId: String): List<WidgetChoice
         c("d${d.id}", d.name, listOfNotNull(room, what).joinToString(" · "), kind, WidgetGroup.Devices, category, WidgetConfig(serverId, WidgetElement.Device, deviceId = d.id, title = d.name))
     }
     installations.filter { it.controllable }.forEach { i ->
-        i.zones.sortedBy { it.position }.forEach { z ->
+        i.zones.filter { it.controllable }.sortedBy { it.position }.forEach { z ->
             c("z${i.id}-${z.systemId}-${z.zoneId}", z.name, getString(Res.string.widget_choice_zone), WidgetIcon.Thermometer, WidgetGroup.Devices, WidgetCategory.Climate,
                 WidgetConfig(serverId, WidgetElement.Zone, installationId = i.id, systemId = z.systemId, zoneId = z.zoneId, title = z.name))
         }
@@ -576,7 +576,7 @@ suspend fun widgetChoices(api: BreezoneApi, serverId: String): List<WidgetChoice
     }
     // Measures
     installations.forEach { i ->
-        i.zones.sortedBy { it.position }.forEach { z ->
+        i.zones.filter { it.controllable }.sortedBy { it.position }.forEach { z ->
             val base = WidgetConfig(serverId, WidgetElement.ZoneTemperature, installationId = i.id, systemId = z.systemId, zoneId = z.zoneId, title = z.name)
             c("zt${i.id}-${z.systemId}-${z.zoneId}", getString(Res.string.widget_measure_of, getString(Res.string.field_temperature), z.name), getString(Res.string.widget_choice_measure), WidgetIcon.Chart, WidgetGroup.Measures, WidgetCategory.Climate, base)
             if (z.airQuality != null) {

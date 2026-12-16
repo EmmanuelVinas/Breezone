@@ -86,34 +86,29 @@ pub fn installation_of(actions: &[RoutineAction]) -> Option<i64> {
     actions.iter().all(|a| a.installation_id() == Some(first)).then_some(first)
 }
 
-/// What an action needs the right to drive: an installation, a device of a module, or (a device
-/// no longer there) an administrator.
+/// What an action needs the right to drive: a zone of an installation (installation, system,
+/// zone), a device (a zone too, when the action names its device), or (a device no longer there)
+/// an administrator.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
-    Installation(i64),
+    Zone(i64, i64, i64),
     Module(crate::access::ModuleDevice),
     Gone,
 }
 
-/// Where each device belongs: its installation, or (a device of a module) its room and type.
+/// Where each device is, as an access to it is judged: its room and its type.
 pub struct DeviceScopes(HashMap<i64, Scope>);
 
 impl DeviceScopes {
     pub async fn load(state: &crate::AppState) -> crate::error::ApiResult<DeviceScopes> {
-        Ok(DeviceScopes(
-            crate::devices::list(state)
-                .await?
-                .iter()
-                .map(|d| (d.id, d.installation_id.map_or_else(|| Scope::Module(crate::devices::module_device(d)), Scope::Installation)))
-                .collect(),
-        ))
+        Ok(DeviceScopes(crate::devices::list(state).await?.iter().map(|d| (d.id, Scope::Module(crate::devices::module_device(d)))).collect()))
     }
 
     pub fn of(&self, actions: &[RoutineAction]) -> Vec<Scope> {
         actions
             .iter()
             .map(|a| match a {
-                RoutineAction::Zone(z) => Scope::Installation(z.installation_id),
+                RoutineAction::Zone(z) => Scope::Zone(z.installation_id, z.system_id, z.zone_id),
                 RoutineAction::Device(d) => self.device(d.device_id),
             })
             .collect()
@@ -356,7 +351,8 @@ mod tests {
     #[test]
     fn a_device_of_a_module_needs_the_right_to_drive_it() {
         let lamp = crate::access::ModuleDevice { id: 7, room_id: Some(2), kind: "light" };
-        let scopes = DeviceScopes(HashMap::from([(7, Scope::Module(lamp)), (8, Scope::Installation(3))]));
+        let zone_device = crate::access::ModuleDevice { id: 8, room_id: None, kind: "climate" };
+        let scopes = DeviceScopes(HashMap::from([(7, Scope::Module(lamp)), (8, Scope::Module(zone_device))]));
         let device = |id| {
             RoutineAction::Device(DeviceAction {
                 device_id: id,
@@ -368,6 +364,6 @@ mod tests {
                 then: None,
             })
         };
-        assert_eq!(scopes.of(&[zone(None), device(7), device(8), device(99)]), vec![Scope::Installation(1), Scope::Module(lamp), Scope::Installation(3), Scope::Gone]);
+        assert_eq!(scopes.of(&[zone(None), device(7), device(8), device(99)]), vec![Scope::Zone(1, 1, 1), Scope::Module(lamp), Scope::Module(zone_device), Scope::Gone]);
     }
 }

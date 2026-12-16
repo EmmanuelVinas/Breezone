@@ -99,6 +99,8 @@ data class Zone(
     val airQuality: AirQuality? = null,
     val batteryLow: Boolean = false,
     val errors: List<String> = emptyList(),
+    /** False for a zone given read-only, its installation being driven through other zones. */
+    val controllable: Boolean = true,
 ) {
     fun sameAs(other: Zone) = installationId == other.installationId && systemId == other.systemId && zoneId == other.zoneId
 }

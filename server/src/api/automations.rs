@@ -5,7 +5,7 @@ use crate::auth::{AdminUser, AuthUser};
 use crate::automations::{self, Automation, AutomationInput, AutomationView, Branch, Context, RunView};
 use crate::db::{self, AutomationFields, AutomationRow};
 use crate::error::{ApiError, ApiResult};
-use crate::routines;
+use crate::routines::{self, Scope};
 use crate::AppState;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -26,10 +26,7 @@ async fn scene_scopes(state: &AppState, rule: &Automation) -> ApiResult<Vec<rout
 
 /// A user sees a rule when they see every installation and device of a module it reads or drives.
 pub(super) async fn sees(state: &AppState, access: &Access, rule: &Automation, ctx: &Context) -> ApiResult<bool> {
-    let seen = rule.read_devices().into_iter().chain(rule.driven_devices()).filter_map(|id| ctx.device(id)).all(|d| match d.installation_id {
-        Some(i) => access.can_view(i),
-        None => access.can_view_module(&crate::devices::module_device(d)),
-    });
+    let seen = rule.read_devices().into_iter().chain(rule.driven_devices()).filter_map(|id| ctx.device(id)).all(|d| access.can_view_module(&crate::devices::module_device(d)));
     let groups = rule.driven_groups().into_iter().all(|g| access.can_view_module(&group_scope(g)));
     Ok(seen && groups && access.sees_scopes(&scene_scopes(state, rule).await?))
 }
@@ -41,15 +38,12 @@ pub(super) fn group_scope((kind, room_id): (&str, Option<i64>)) -> crate::access
     crate::access::ModuleDevice { id: 0, room_id, kind }
 }
 
-/// Driving what the rule drives: the zones of an installation need the right to drive it, a device
-/// of a module the right to drive it (one no longer there: an administrator).
+/// Driving what the rule drives: each device (a zone too) needs the right to drive it (one no
+/// longer there: an administrator).
 async fn check_control(state: &AppState, access: &Access, rule: &Automation, ctx: &Context) -> ApiResult<()> {
     for id in rule.driven_devices() {
         match ctx.device(id) {
-            Some(d) => match d.installation_id {
-                Some(i) => access.control(i)?,
-                None => access.control_module(&crate::devices::module_device(d))?,
-            },
+            Some(d) => access.control_module(&crate::devices::module_device(d))?,
             None if !access.is_admin() => return Err(ApiError::forbidden("administrators only")),
             None => {}
         }
@@ -67,19 +61,20 @@ async fn check_control(state: &AppState, access: &Access, rule: &Automation, ctx
 }
 
 /// Creating, changing or deleting a rule: driving what it drives, with the right to change the
-/// routines of these installations, and seeing what it reads.
+/// routines of their homes, and seeing what it reads.
 async fn check_edit(state: &AppState, access: &Access, rule: &Automation, ctx: &Context) -> ApiResult<()> {
     for id in rule.read_devices() {
-        if let Some(i) = ctx.device(id).and_then(|d| d.installation_id) {
-            access.view(i)?;
+        if let Some(d) = ctx.device(id) {
+            if !access.can_view_module(&crate::devices::module_device(d)) {
+                return Err(ApiError::not_found("device not found"));
+            }
         }
     }
     check_control(state, access, rule, ctx).await?;
-    let driven = rule.driven_devices().into_iter().filter_map(|id| ctx.device(id)?.installation_id);
-    if driven.into_iter().any(|i| !access.rights(i).routines) {
-        return Err(ApiError::forbidden("vous n'avez pas le droit de modifier les routines"));
-    }
-    access.edit_routine(&scene_scopes(state, rule).await?)
+    let driven = rule.driven_devices().into_iter().filter_map(|id| ctx.device(id)).map(|d| Scope::Module(crate::devices::module_device(d)));
+    let groups = rule.driven_groups().into_iter().map(|g| Scope::Module(group_scope(g)));
+    let scopes: Vec<Scope> = driven.chain(groups).chain(scene_scopes(state, rule).await?).collect();
+    access.edit_routine(&scopes)
 }
 
 /// The row and its rule, for a user who sees it.

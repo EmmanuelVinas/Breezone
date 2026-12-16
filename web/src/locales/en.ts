@@ -23,9 +23,6 @@ const en: Record<string, string> = {
   "{label} : ": "{label}: ",
   "{n} action": "{n} action",
   "{n} actions": "{n} actions",
-  "{n} en administration": "{n} as administrator",
-  "{n} en lecture seule": "{n} read-only",
-  "{n} en pilotage": "{n} with control",
   "{n} installation": "{n} installation",
   "{n} installations": "{n} installations",
   "{n} jours": "{n} days",
@@ -78,7 +75,6 @@ const en: Record<string, string> = {
   Activité: "Activity",
   Actualiser: "Refresh",
   Administrateur: "Administrator",
-  "Administrateur de l'installation": "Installation administrator",
   Adresse: "Address",
   "Adresse (facultatif)": "Address (optional)",
   "Adresse {address}": "Address {address}",
@@ -125,7 +121,6 @@ const en: Record<string, string> = {
     "No free installation on this server: choose another way.",
   "Aucune installation locale à partager.": "No local installation to share.",
   "Aucune installation partagée": "No shared installation",
-  "Aucune installation.": "No installation.",
   "Aucune programmation dans l'application Airzone.":
     "No schedule in the Airzone app.",
   "Aucune scène. Exemple : « Je pars » — tout éteindre sauf la chambre, qui s'éteint après 1 h.":
@@ -141,8 +136,6 @@ const en: Record<string, string> = {
     "It is an installation already here",
   "C'est une installation déjà présente sur ce serveur":
     "It is an installation already on this server",
-  "Ce qu'il voit dans le web et l'application, ce qu'il peut piloter et modifier. Le changement s'applique aussitôt sur ses appareils.":
-    "What they see in the web UI and the app, what they may drive and change. The change applies at once on their devices.",
   "Ce serveur": "This server",
   "Ce serveur n'est partagé avec aucun autre.":
     "This server is not shared with any other.",
@@ -224,9 +217,6 @@ const en: Record<string, string> = {
   "créé le {date}": "created on {date}",
   "Créée(s) automatiquement : {list}": "Created automatically: {list}",
   Créer: "Create",
-  "Créer et modifier les programmations Airzone":
-    "Create and change Airzone schedules",
-  "Créer et modifier les routines": "Create and change routines",
   "Créer le compte": "Create the account",
   "Créer le jeton": "Create the token",
   "Créez le compte administrateur de ce serveur Breezone.":
@@ -252,7 +242,6 @@ const en: Record<string, string> = {
   Déshumidification: "Dry",
   Dimanche: "Sunday",
   Droit: "Permission",
-  "droits limités": "limited rights",
   "du {date}": "from {date}",
   "E-mail Airzone": "Airzone e-mail",
   Échec: "Failed",
@@ -382,8 +371,6 @@ const en: Record<string, string> = {
   "Lecture seule": "Read-only",
   "Lecture seule : vous pouvez consulter cette installation, pas la piloter.":
     "Read-only: you can view this installation, not drive it.",
-  "Les installations ajoutées plus tard ne sont données à personne : revenez ici pour les attribuer.":
-    "Installations added later are given to nobody: come back here to give them.",
   "Les mots de passe ne correspondent pas": "The passwords do not match",
   "Les serveurs d'autres sites qui partagent une partie d'eux-mêmes avec celui-ci : vous la pilotez d'ici, sans VPN. Les serveurs se parlent entre eux ; la clé n'arrive jamais sur les téléphones.":
     "The servers of other sites that share part of themselves with this one: you drive it from here, without a VPN. The servers talk to each other; the key never reaches the phones.",
@@ -483,7 +470,6 @@ const en: Record<string, string> = {
   Relier: "Link",
   "Relier « {name} »": "Link “{name}”",
   "Relier « {name} » à Airzone": "Link “{name}” to Airzone",
-  "Renommer et regrouper les zones": "Rename and regroup the zones",
   "Renseignez d'abord l'adresse publique de ce serveur (Réglages › Serveurs › Ce serveur) : l'autre serveur en a besoin pour le joindre.":
     "First set the public address of this server (Settings › Servers › This server): the other server needs it to reach it.",
   "Réseau de ce serveur": "This server's network",
@@ -545,8 +531,6 @@ const en: Record<string, string> = {
   "Temps réel": "Live",
   Terminé: "Done",
   Tester: "Test",
-  "Tous les droits sur cette installation, y compris ses réglages (adresse, lien Airzone, suppression).":
-    "Every right on this installation, including its settings (address, Airzone link, deletion).",
   "Tous les jours": "Every day",
   "Tous ses appareils seront déconnectés.":
     "All their devices will be signed out.",
@@ -576,7 +560,6 @@ const en: Record<string, string> = {
   "via {name}": "via {name}",
   "Via {name}": "Via {name}",
   "Via un autre serveur": "Through another server",
-  "via un autre serveur Breezone": "through another Breezone server",
   "Vide = l'adresse publique de ce serveur. HTTP n'est accepté que vers une adresse locale.":
     "Empty = the public address of this server. HTTP is only accepted towards a local address.",
   "vide = recherche": "empty = search",
@@ -1674,20 +1657,7 @@ const en: Record<string, string> = {
   "Contrat de {name}": "Contract of {name}",
   "Chaque installation a le sien : changez d'installation pour régler celui d'un autre lieu. Prix TTC, comme sur la facture.":
     "Each installation has its own: switch installation to set that of another place. Prices including taxes, as on the bill.",
-  "Aucun appareil de module sur ce serveur.":
-    "No device of a module on this server.",
-  "Tous les appareils des modules": "All the devices of the modules",
   "Appareil par appareil": "Device by device",
-  "Le plus large l'emporte : « Lumières en pilotage » et « Salon en lecture seule » laissent piloter les lumières du salon. Les noms, les pièces et les réglages des appareils restent aux administrateurs. L'énergie de la maison est visible avec les types Énergie ou Solaire.":
-    "The widest wins: “Lights with control” and “Living room read-only” let one drive the living room lights. Names, rooms and settings of the devices stay with the administrators. The energy of the home is visible with the Energy or Solar types.",
-  "aucun appareil de module": "no device of a module",
-  "tous les appareils en pilotage": "all the devices with control",
-  "tous les appareils en lecture": "all the devices read-only",
-  "{n} type": "{n} type",
-  "{n} types": "{n} types",
-  "Les administrateurs voient et pilotent tout, et configurent le serveur. Un utilisateur ne voit que ce que vous lui donnez : des installations, et des appareils des modules (tous, par type, par pièce ou un à un), en lecture seule ou avec le pilotage.":
-    "Administrators see and drive everything, and set up the server. A user only sees what you give them: installations, and devices of the modules (all, by type, by room or one by one), read-only or with control.",
-  "Appareils des modules": "Devices of the modules",
   Afficher: "Show",
   "À gauche, votre compte Airzone ; à droite, le WebServer par lequel ce serveur joint chaque installation, sur son réseau.":
     "On the left, your Airzone account; on the right, the WebServer through which this server reaches each installation on its network.",
@@ -2962,6 +2932,44 @@ const en: Record<string, string> = {
   Continuer: "Continue",
   "Recherche terminée · {n} trouvé": "Search done · {n} found",
   "Recherche terminée · {n} trouvés": "Search done · {n} found",
+  "rien par la famille ni la pièce": "nothing from the family or the room",
+  "Lecture seule par la famille ou la pièce":
+    "Read only from the family or the room",
+  "Pilotage par la famille ou la pièce": "Control from the family or the room",
+  "reçue d'un autre serveur": "received from another server",
+  "ce serveur": "this server",
+  "Toute l'installation {name}": "The whole {name} installation",
+  "Sur mesure": "Custom",
+  "Aucun appareil dans cette installation.": "No device in this installation.",
+  "Par famille": "By family",
+  "ce que {name} partage avec ce serveur":
+    "what {name} shares with this server",
+  "{n} · avec le pilotage : programmations Airzone, noms et groupes des zones":
+    "{n} · with control: Airzone schedules, zone names and groups",
+  "non partagé par {name}": "not shared by {name}",
+  "le plus large l'emporte sur la famille": "the broadest wins over the family",
+  "{n}, zones comprises": "{n}, zones included",
+  "Comme la famille": "Like the family",
+  Masqué: "Hidden",
+  "Peut aussi": "Can also",
+  "Créer et modifier les routines et les automatisations":
+    "Create and change routines and automations",
+  "Seulement avec les appareils de {name} que ce compte pilote.":
+    "Only with the devices of {name} this account controls.",
+  "Le plus large l'emporte : « Lumières en pilotage » et « Salon en lecture seule » laissent piloter les lumières du salon. Un réglage appareil par appareil décide pour cet appareil, et peut le masquer. Les noms, les pièces et les réglages des appareils restent aux administrateurs.":
+    "The broadest wins: “Lights with control” and “Living room read only” let the living room lights be controlled. A device-by-device setting decides for that device, and can hide it. Device names, rooms and settings stay with administrators.",
+  "rien d'ouvert": "nothing open",
+  "tout en {level}": "everything {level}",
+  "{names} en administration": "{names} as administrator",
+  "{names} en pilotage": "{names} with control",
+  "{names} en lecture": "{names} read only",
+  "Rien d'ouvert": "Nothing open",
+  "{n} masqué": "{n} hidden",
+  "{n} masqués": "{n} hidden",
+  "Les administrateurs voient et pilotent tout, et configurent le serveur. Un utilisateur ne voit, dans le web et l'application, que ce que vous lui ouvrez, installation par installation : tout, par famille, par pièce ou appareil par appareil (zones de climatisation comprises), en lecture seule ou avec le pilotage.":
+    "Administrators see and control everything, and configure the server. A user sees, on the web and in the app, only what you open to them, installation by installation: everything, by family, by room or device by device (climate zones included), read only or with control.",
+  "Ce que {name} voit dans le web et l'application, et ce qu'il ou elle peut piloter, installation par installation. Le plus large l'emporte. Le changement s'applique aussitôt sur ses appareils.":
+    "What {name} sees on the web and in the app, and what they can control, installation by installation. The broadest wins. The change applies at once on their devices.",
 }
 
 export default en

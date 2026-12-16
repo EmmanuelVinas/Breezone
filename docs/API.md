@@ -107,40 +107,42 @@ claude mcp add --transport http breezone https://breezone.example.org/mcp --head
 
 | Méthode | Chemin | Description |
 |---------|--------|-------------|
-| GET | `/api/users` | Liste, avec `access:[{installation_id, permission:"read"\|"control"\|"admin", rights:{zones, routines, schedules}}]` et `devices:[{scope:"all"\|"room"\|"type"\|"device", ref, permission:"read"\|"control"}]` |
-| POST | `/api/users` | `{username, password, role: "admin"\|"user", access?, devices?}` (`rights` d'une entrée : tout autorisé par défaut ; rien n'est donné par défaut) |
-| PUT | `/api/users/{id}` | `{role?, password?, access?, devices?}` — un nouveau mot de passe déconnecte l'utilisateur partout ; `access` remplace les installations données et leurs droits, `devices` les appareils des modules donnés |
-
-Les **appareils des modules** (ceux d'aucune installation : Shelly, Hue, volets, VMC…) se donnent à
-part, en lecture ou en pilotage : tous (`all`, `ref` vide), ceux d'une pièce (`room`, son id), d'un
-type (`type` : `climate`, `charger`, `light`, `shutter`, `window`, `door`, `ventilation`,
-`room-air`, `switch`, `solar`, `energy`, `remote`, `other`) ou un appareil (`device`, son id). Le
-plus large l'emporte. Un appareil non donné n'apparaît pas dans `/api/devices` et répond 404 ; donné
-en lecture, `can_control` est faux et le piloter répond 403. Leurs noms, pièces et rôles restent aux
-administrateurs. L'énergie de la maison (`/api/energy/*`, `/api/surplus`) demande les types `energy`
-ou `solar` (ou tous les appareils) ; sinon 403. Les comptes d'avant cette version gardent tous les
-appareils en lecture seule.
+| GET | `/api/users` | Liste, avec `grants:[{home, scope:"all"\|"part"\|"room"\|"device", ref, permission:"none"\|"read"\|"control"\|"admin"}]`, `routines:[home…]` et `access:[{installation_id, permission, rights:{zones, routines, schedules}}]` (ce qui en découle, installation par installation) |
+| POST | `/api/users` | `{username, password, role: "admin"\|"user", grants?, routines?}` (rien n'est donné par défaut) |
+| PUT | `/api/users/{id}` | `{role?, password?, grants?, routines?}` — un nouveau mot de passe déconnecte l'utilisateur partout ; `grants` et `routines` remplacent ce qui était donné |
 | DELETE | `/api/users/{id}` | Impossible pour soi-même ou le dernier administrateur |
 
-Un administrateur voit et pilote toutes les installations. Un utilisateur (`role: "user"`) ne voit
-que celles de son `access` : les autres sont absentes de toutes les réponses et du WebSocket (404 si
-on les demande), une installation en `read` est envoyée avec `controllable: false` et ses commandes
-répondent 403. Les minuteries et routines ne peuvent viser que des installations pilotables par
-l'utilisateur (la cible « toutes » est réservée aux administrateurs). Une installation ajoutée
-ensuite (à la main, depuis le compte Airzone ou via un autre nœud) n'est donnée à personne.
+Un administrateur voit et pilote tout. Un utilisateur (`role: "user"`) ne voit que ce qui lui est
+donné, **installation par installation** : `home` vaut `0` pour ce serveur, ou l'id du nœud reçu
+(`/api/nodes`). Les zones de climatisation sont des appareils comme les autres. Dans une
+installation, on donne :
 
-Les droits se donnent par installation. `read` : consulter ; `control` : piloter, et modifier ce
-que les `rights` de l'entrée autorisent (`{zones, routines, schedules}`, trois booléens, tous à
-`true` par défaut) ; `admin` : tous les droits sur l'installation, y compris ses réglages (🛠 :
-adresse, lien Airzone, suppression). Un administrateur du serveur a tous les droits partout.
-`zones` : nom, groupe et ordre des zones (`…/meta`) ; `routines` :
-créer, modifier et supprimer des routines (les lancer ne demande que le pilotage) ; `schedules` :
-créer, modifier et supprimer des programmations Airzone (les activer ou désactiver ne demande que
-le pilotage). Sans le droit, ces requêtes répondent 403. Chaque `Installation` renvoyée porte
+- tout (`all`, `ref` vide) ;
+- une famille (`part`, `ref` : `climate`, `energy`, `solar`, `lights`, `shutters`, `ventilation`,
+  `charging`, `cameras`, `other`) ;
+- une pièce (`room`, son id) ;
+- un appareil (`device`, son id dans `/api/devices` ; une zone y figure avec le type `climate`).
+
+En lecture (`read`) ou avec le pilotage (`control`). Entre tout, famille et pièce, le plus large
+l'emporte. Un réglage `device` décide pour son appareil, et `none` le masque (réservé à `device`).
+`admin` n'est accepté que sur `all` ou la famille `climate` : il donne les réglages des
+installations Airzone de cette maison (🛠 : adresse, lien Airzone, suppression).
+
+Un appareil ou une zone non donné est absent de toutes les réponses et du WebSocket (404 si on le
+demande) ; donné en lecture, `can_control` (appareils) ou `controllable` (zones) est faux et le
+piloter répond 403. Une installation Airzone apparaît dès qu'une de ses zones est vue, avec ces
+seules zones ; `controllable` vaut vrai quand l'une d'elles est pilotable. Piloter toutes ses zones
+(la famille `climate`, ou chaque zone donnée) donne aussi ses programmations Airzone, les noms et
+groupes de ses zones (`…/meta`) et les minuteries sur l'installation entière ; une installation
+Airzone ajoutée ensuite vient avec la famille `climate` de sa maison. `routines` liste les maisons
+où l'utilisateur crée et modifie routines et automatisations, seulement avec les appareils qu'il
+pilote (les lancer ne demande que le pilotage). Chaque `Installation` renvoyée porte
 `rights: {zones, routines, schedules, admin}`, ce que l'utilisateur qui la lit peut y modifier. Les
+noms, pièces et rôles des appareils restent aux administrateurs. L'énergie de la maison
+(`/api/energy/*`, `/api/surplus`) demande les familles `energy` ou `solar` (ou tout) ; sinon 403. Les
 réglages du serveur (ajout d'installation, compte Airzone, recherche réseau, nœuds, partages,
-utilisateurs : 👑) restent réservés aux administrateurs du serveur. Un changement d'accès ou de droits envoie un nouveau `snapshot` sur le WebSocket
-de l'utilisateur ; les clients relisent alors `/api/me`.
+utilisateurs : 👑) restent réservés aux administrateurs du serveur. Un changement d'accès envoie un
+nouveau `snapshot` sur le WebSocket de l'utilisateur ; les clients relisent alors `/api/me`.
 
 ## Installations et zones
 

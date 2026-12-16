@@ -75,21 +75,24 @@ function climateTargets(installations: Installation[]) {
       target: { kind: "all" },
     })
   for (const i of installations.filter((i) => i.controllable)) {
-    list.push({
-      key: `i-${i.id}`,
-      label: t("{name} (toute l'installation)", { name: i.name }),
-      target: { kind: "installation", installation_id: i.id },
-    })
+    // Only the zones given with control (an installation can be given zone by zone).
+    const zones = i.zones.filter((z) => z.controllable)
+    if (zones.length === i.zones.length)
+      list.push({
+        key: `i-${i.id}`,
+        label: t("{name} (toute l'installation)", { name: i.name }),
+        target: { kind: "installation", installation_id: i.id },
+      })
     const groups = Array.from(
-      new Set(i.zones.map((z) => z.group).filter((g): g is string => !!g))
-    )
+      new Set(zones.map((z) => z.group).filter((g): g is string => !!g))
+    ).filter((g) => i.zones.every((z) => z.group !== g || z.controllable))
     for (const g of groups)
       list.push({
         key: `g-${i.id}-${g}`,
         label: named(i, t("Groupe {name}", { name: g })),
         target: { kind: "group", installation_id: i.id, group: g },
       })
-    for (const z of i.zones)
+    for (const z of zones)
       list.push({
         key: `z-${i.id}-${z.system_id}-${z.zone_id}`,
         label: named(i, z.name),

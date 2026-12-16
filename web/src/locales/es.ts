@@ -23,9 +23,6 @@ const es: Record<string, string> = {
   "{label} : ": "{label}: ",
   "{n} action": "{n} acción",
   "{n} actions": "{n} acciones",
-  "{n} en administration": "{n} como administrador",
-  "{n} en lecture seule": "{n} en solo lectura",
-  "{n} en pilotage": "{n} con control",
   "{n} installation": "{n} instalación",
   "{n} installations": "{n} instalaciones",
   "{n} jours": "{n} días",
@@ -79,7 +76,6 @@ const es: Record<string, string> = {
   Activité: "Actividad",
   Actualiser: "Actualizar",
   Administrateur: "Administrador",
-  "Administrateur de l'installation": "Administrador de la instalación",
   Adresse: "Dirección",
   "Adresse (facultatif)": "Dirección (opcional)",
   "Adresse {address}": "Dirección {address}",
@@ -127,7 +123,6 @@ const es: Record<string, string> = {
   "Aucune installation locale à partager.":
     "Ninguna instalación local que compartir.",
   "Aucune installation partagée": "Ninguna instalación compartida",
-  "Aucune installation.": "Ninguna instalación.",
   "Aucune programmation dans l'application Airzone.":
     "Ninguna programación en la aplicación Airzone.",
   "Aucune scène. Exemple : « Je pars » — tout éteindre sauf la chambre, qui s'éteint après 1 h.":
@@ -143,8 +138,6 @@ const es: Record<string, string> = {
     "Es una instalación que ya está aquí",
   "C'est une installation déjà présente sur ce serveur":
     "Es una instalación que ya está en este servidor",
-  "Ce qu'il voit dans le web et l'application, ce qu'il peut piloter et modifier. Le changement s'applique aussitôt sur ses appareils.":
-    "Lo que ve en la web y en la aplicación, lo que puede controlar y modificar. El cambio se aplica de inmediato en sus dispositivos.",
   "Ce serveur": "Este servidor",
   "Ce serveur n'est partagé avec aucun autre.":
     "Este servidor no se comparte con ningún otro.",
@@ -230,9 +223,6 @@ const es: Record<string, string> = {
   "créé le {date}": "creado el {date}",
   "Créée(s) automatiquement : {list}": "Creada(s) automáticamente: {list}",
   Créer: "Crear",
-  "Créer et modifier les programmations Airzone":
-    "Crear y modificar programaciones de Airzone",
-  "Créer et modifier les routines": "Crear y modificar rutinas",
   "Créer le compte": "Crear la cuenta",
   "Créer le jeton": "Crear el token",
   "Créez le compte administrateur de ce serveur Breezone.":
@@ -258,7 +248,6 @@ const es: Record<string, string> = {
   Déshumidification: "Deshumidificación",
   Dimanche: "Domingo",
   Droit: "Permiso",
-  "droits limités": "permisos limitados",
   "du {date}": "del {date}",
   "E-mail Airzone": "Correo de Airzone",
   Échec: "Fallo",
@@ -389,8 +378,6 @@ const es: Record<string, string> = {
   "Lecture seule": "Solo lectura",
   "Lecture seule : vous pouvez consulter cette installation, pas la piloter.":
     "Solo lectura: puede consultar esta instalación, no controlarla.",
-  "Les installations ajoutées plus tard ne sont données à personne : revenez ici pour les attribuer.":
-    "Las instalaciones añadidas más tarde no se asignan a nadie: vuelva aquí para asignarlas.",
   "Les mots de passe ne correspondent pas": "Las contraseñas no coinciden",
   "Les serveurs d'autres sites qui partagent une partie d'eux-mêmes avec celui-ci : vous la pilotez d'ici, sans VPN. Les serveurs se parlent entre eux ; la clé n'arrive jamais sur les téléphones.":
     "Los servidores de otros sitios que comparten una parte de sí mismos con este: la controla desde aquí, sin VPN. Los servidores hablan entre ellos; la clave nunca llega a los teléfonos.",
@@ -491,7 +478,6 @@ const es: Record<string, string> = {
   Relier: "Vincular",
   "Relier « {name} »": "Vincular «{name}»",
   "Relier « {name} » à Airzone": "Vincular «{name}» a Airzone",
-  "Renommer et regrouper les zones": "Renombrar y agrupar las zonas",
   "Renseignez d'abord l'adresse publique de ce serveur (Réglages › Serveurs › Ce serveur) : l'autre serveur en a besoin pour le joindre.":
     "Indique primero la dirección pública de este servidor (Ajustes › Servidores › Este servidor): el otro servidor la necesita para alcanzarlo.",
   "Réseau de ce serveur": "Red de este servidor",
@@ -552,8 +538,6 @@ const es: Record<string, string> = {
   "Temps réel": "Tiempo real",
   Terminé: "Hecho",
   Tester: "Probar",
-  "Tous les droits sur cette installation, y compris ses réglages (adresse, lien Airzone, suppression).":
-    "Todos los permisos sobre esta instalación, incluidos sus ajustes (dirección, vínculo con Airzone, eliminación).",
   "Tous les jours": "Todos los días",
   "Tous ses appareils seront déconnectés.":
     "Se cerrará la sesión en todos sus dispositivos.",
@@ -584,7 +568,6 @@ const es: Record<string, string> = {
   "via {name}": "vía {name}",
   "Via {name}": "Vía {name}",
   "Via un autre serveur": "A través de otro servidor",
-  "via un autre serveur Breezone": "a través de otro servidor Breezone",
   "Vide = l'adresse publique de ce serveur. HTTP n'est accepté que vers une adresse locale.":
     "Vacío = la dirección pública de este servidor. HTTP solo se acepta hacia una dirección local.",
   "vide = recherche": "vacío = buscar",
@@ -1697,20 +1680,7 @@ const es: Record<string, string> = {
   "Contrat de {name}": "Contrato de {name}",
   "Chaque installation a le sien : changez d'installation pour régler celui d'un autre lieu. Prix TTC, comme sur la facture.":
     "Cada instalación tiene el suyo: cambie de instalación para ajustar el de otro lugar. Precios con impuestos, como en la factura.",
-  "Aucun appareil de module sur ce serveur.":
-    "Ningún dispositivo de módulo en este servidor.",
-  "Tous les appareils des modules": "Todos los dispositivos de los módulos",
   "Appareil par appareil": "Dispositivo por dispositivo",
-  "Le plus large l'emporte : « Lumières en pilotage » et « Salon en lecture seule » laissent piloter les lumières du salon. Les noms, les pièces et les réglages des appareils restent aux administrateurs. L'énergie de la maison est visible avec les types Énergie ou Solaire.":
-    "Gana el más amplio: «Luces con control» y «Salón solo lectura» permiten controlar las luces del salón. Los nombres, las habitaciones y los ajustes de los dispositivos quedan para los administradores. La energía de la casa es visible con los tipos Energía o Solar.",
-  "aucun appareil de module": "ningún dispositivo de módulo",
-  "tous les appareils en pilotage": "todos los dispositivos con control",
-  "tous les appareils en lecture": "todos los dispositivos solo lectura",
-  "{n} type": "{n} tipo",
-  "{n} types": "{n} tipos",
-  "Les administrateurs voient et pilotent tout, et configurent le serveur. Un utilisateur ne voit que ce que vous lui donnez : des installations, et des appareils des modules (tous, par type, par pièce ou un à un), en lecture seule ou avec le pilotage.":
-    "Los administradores ven y controlan todo, y configuran el servidor. Un usuario solo ve lo que usted le da: instalaciones y dispositivos de los módulos (todos, por tipo, por habitación o uno a uno), solo lectura o con control.",
-  "Appareils des modules": "Dispositivos de los módulos",
   Afficher: "Mostrar",
   "À gauche, votre compte Airzone ; à droite, le WebServer par lequel ce serveur joint chaque installation, sur son réseau.":
     "A la izquierda, su cuenta Airzone; a la derecha, el WebServer por el que este servidor llega a cada instalación, en su red.",
@@ -2995,6 +2965,47 @@ const es: Record<string, string> = {
   Continuer: "Continuar",
   "Recherche terminée · {n} trouvé": "Búsqueda terminada · {n} encontrado",
   "Recherche terminée · {n} trouvés": "Búsqueda terminada · {n} encontrados",
+  "rien par la famille ni la pièce": "nada por la familia ni la habitación",
+  "Lecture seule par la famille ou la pièce":
+    "Solo lectura por la familia o la habitación",
+  "Pilotage par la famille ou la pièce":
+    "Control por la familia o la habitación",
+  "reçue d'un autre serveur": "recibida de otro servidor",
+  "ce serveur": "este servidor",
+  "Toute l'installation {name}": "Toda la instalación {name}",
+  "Sur mesure": "A medida",
+  "Aucun appareil dans cette installation.":
+    "Ningún dispositivo en esta instalación.",
+  "Par famille": "Por familia",
+  "ce que {name} partage avec ce serveur":
+    "lo que {name} comparte con este servidor",
+  "{n} · avec le pilotage : programmations Airzone, noms et groupes des zones":
+    "{n} · con el control: programaciones Airzone, nombres y grupos de las zonas",
+  "non partagé par {name}": "no compartido por {name}",
+  "le plus large l'emporte sur la famille":
+    "lo más amplio prevalece sobre la familia",
+  "{n}, zones comprises": "{n}, zonas incluidas",
+  "Comme la famille": "Como la familia",
+  Masqué: "Oculto",
+  "Peut aussi": "También puede",
+  "Créer et modifier les routines et les automatisations":
+    "Crear y modificar las rutinas y las automatizaciones",
+  "Seulement avec les appareils de {name} que ce compte pilote.":
+    "Solo con los dispositivos de {name} que esta cuenta controla.",
+  "Le plus large l'emporte : « Lumières en pilotage » et « Salon en lecture seule » laissent piloter les lumières du salon. Un réglage appareil par appareil décide pour cet appareil, et peut le masquer. Les noms, les pièces et les réglages des appareils restent aux administrateurs.":
+    "Lo más amplio prevalece: «Luces con control» y «Salón en solo lectura» permiten controlar las luces del salón. Un ajuste dispositivo por dispositivo decide para ese dispositivo y puede ocultarlo. Los nombres, las habitaciones y los ajustes de los dispositivos quedan para los administradores.",
+  "rien d'ouvert": "nada abierto",
+  "tout en {level}": "todo en {level}",
+  "{names} en administration": "{names} en administración",
+  "{names} en pilotage": "{names} con control",
+  "{names} en lecture": "{names} en lectura",
+  "Rien d'ouvert": "Nada abierto",
+  "{n} masqué": "{n} oculto",
+  "{n} masqués": "{n} ocultos",
+  "Les administrateurs voient et pilotent tout, et configurent le serveur. Un utilisateur ne voit, dans le web et l'application, que ce que vous lui ouvrez, installation par installation : tout, par famille, par pièce ou appareil par appareil (zones de climatisation comprises), en lecture seule ou avec le pilotage.":
+    "Los administradores ven y controlan todo, y configuran el servidor. Un usuario solo ve, en la web y en la aplicación, lo que usted le abre, instalación por instalación: todo, por familia, por habitación o dispositivo por dispositivo (zonas de climatización incluidas), en solo lectura o con el control.",
+  "Ce que {name} voit dans le web et l'application, et ce qu'il ou elle peut piloter, installation par installation. Le plus large l'emporte. Le changement s'applique aussitôt sur ses appareils.":
+    "Lo que {name} ve en la web y en la aplicación, y lo que puede controlar, instalación por instalación. Lo más amplio prevalece. El cambio se aplica enseguida en sus dispositivos.",
 }
 
 export default es

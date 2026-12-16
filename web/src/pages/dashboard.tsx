@@ -356,7 +356,7 @@ function ZoneGroup({
           <ZoneCard
             key={`${z.system_id}-${z.zone_id}`}
             zone={z}
-            readOnly={readOnly}
+            readOnly={readOnly || !z.controllable}
             trend={trends.get(`${z.system_id}-${z.zone_id}`)}
           />
         ))}
@@ -393,7 +393,7 @@ export function ClimateZonesBlock({ group }: { group: string | null }) {
     <ZoneGroup
       name={g.name}
       zones={g.zones}
-      readOnly={!installation.controllable}
+      readOnly={!g.zones.every((z) => z.controllable)}
       masters={modes.byGroup.get(g.name) ?? []}
       labelled={modes.systems > 1}
       trends={trends}
@@ -680,9 +680,10 @@ export function DashboardPage({
             )}
           </div>
         </div>
-        {selected.controllable && (
-          <SystemModes masters={modes.header} labelled={modes.systems > 1} />
-        )}
+        {selected.controllable &&
+          selected.zones.every((z) => z.controllable) && (
+            <SystemModes masters={modes.header} labelled={modes.systems > 1} />
+          )}
       </div>
     )
     if (selected.airzone && selected.zones.length === 0 && !sources.length)

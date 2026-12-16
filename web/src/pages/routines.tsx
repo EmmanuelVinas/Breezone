@@ -557,7 +557,9 @@ function RoutineEditor({
   const qc = useQueryClient()
   const { installations } = useChosenInstallations()
   const options = zoneOptions(
-    installations.filter((i) => i.controllable && i.rights.routines)
+    installations
+      .filter((i) => i.controllable && i.rights.routines)
+      .map((i) => ({ ...i, zones: i.zones.filter((z) => z.controllable) }))
   )
   const home = useHome()
   const devices = moduleDevices(home)

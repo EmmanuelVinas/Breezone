@@ -438,4 +438,6 @@ export type Zone = {
   air_quality: AirQuality | null
   battery_low: boolean
   errors: string[]
+  /** The user who reads it may drive it (not a zone given read-only, nor one of an installation shared read-only). */
+  controllable: boolean
 }

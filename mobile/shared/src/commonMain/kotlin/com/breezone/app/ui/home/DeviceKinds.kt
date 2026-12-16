@@ -170,7 +170,7 @@ fun ZoneLine(zone: Zone, ctx: HomeContext) {
         onClick = { ctx.nav.openZone(zone) },
     ) {
         CommandIndicator(status, Modifier.padding(end = 6.dp))
-        Switch(checked = zone.on, enabled = ctx.installation?.controllable == true, onCheckedChange = { ctx.hub.control(ctx.serverId, zone, ZoneCommand(on = it)) })
+        Switch(checked = zone.on, enabled = ctx.installation?.controllable == true && zone.controllable, onCheckedChange = { ctx.hub.control(ctx.serverId, zone, ZoneCommand(on = it)) })
     }
 }
 

@@ -187,7 +187,7 @@ async fn a_shelly_source_provides_devices_driven_through_their_traits() {
     assert_eq!(d["measures"]["device_id"], Value::Null);
 
     // A user given the devices read-only sees them but neither drives them nor manages the sources.
-    server.call("POST", "/api/users", t, Some(json!({"username":"bob","password":"motdepasse1","role":"user","devices":[{"scope":"all","permission":"read"}]}))).await;
+    server.call("POST", "/api/users", t, Some(json!({"username":"bob","password":"motdepasse1","role":"user","grants":[{"scope":"all","permission":"read"}]}))).await;
     let (_, v) = server.call("POST", "/api/auth/login", None, Some(json!({"username":"bob","password":"motdepasse1"}))).await;
     let bob = v["access_token"].as_str().unwrap().to_string();
     let (_, seen) = server.call("GET", "/api/devices", Some(&bob), None).await;
@@ -965,7 +965,7 @@ async fn a_routine_drives_the_devices_of_the_modules() {
     assert!(*relay.lock().unwrap(), "the timer drove the relay");
 
     // A user given the devices read-only sees the routine but does not run or change it.
-    server.call("POST", "/api/users", t, Some(json!({"username":"bob","password":"motdepasse1","role":"user","devices":[{"scope":"all","permission":"read"}]}))).await;
+    server.call("POST", "/api/users", t, Some(json!({"username":"bob","password":"motdepasse1","role":"user","grants":[{"scope":"all","permission":"read"}]}))).await;
     let (_, v) = server.call("POST", "/api/auth/login", None, Some(json!({"username":"bob","password":"motdepasse1"}))).await;
     let bob = v["access_token"].as_str().unwrap().to_string();
     let (_, seen) = server.call("GET", "/api/routines", Some(&bob), None).await;

@@ -73,16 +73,6 @@ pub async fn update_user_first_steps_hidden(db: &Db, id: i64, hidden: bool) -> s
     Ok(())
 }
 
-/// An installation given to a user (role "user").
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Grant {
-    pub installation_id: i64,
-    /// "read" | "control" | "admin"
-    pub permission: String,
-    /// What they may change when the permission is "control".
-    pub rights: UserRights,
-}
-
 pub async fn count_users(db: &Db) -> sqlx::Result<i64> {
     sqlx::query_scalar("SELECT COUNT(*) FROM users").fetch_one(db).await
 }

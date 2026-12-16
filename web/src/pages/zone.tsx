@@ -357,6 +357,7 @@ export function ZonePage() {
   const zone = installation?.zones.find(
     (z) => z.system_id === Number(sys) && z.zone_id === Number(zoneId)
   )
+  const drivable = !!installation?.controllable && !!zone?.controllable
 
   return (
     <>
@@ -377,7 +378,7 @@ export function ZonePage() {
             </p>
           </div>
         </div>
-        {zone && installation?.controllable && installation.rights.zones && (
+        {zone && drivable && installation?.rights.zones && (
           <EditZone key={`${zone.name}-${zone.group}`} zone={zone} />
         )}
       </div>
@@ -385,7 +386,7 @@ export function ZonePage() {
         <Skeleton className="h-96 rounded-3xl" />
       ) : zone ? (
         <>
-          {!installation?.controllable && (
+          {zone && !drivable && (
             <p className="mb-4 rounded-2xl border p-3 text-sm text-muted-foreground">
               {t(
                 "Lecture seule : vous pouvez consulter cette installation, pas la piloter."
@@ -394,11 +395,10 @@ export function ZonePage() {
           )}
           {/* A disabled fieldset disables every control of the zone at once. */}
           <fieldset
-            disabled={!installation?.controllable}
+            disabled={!drivable}
             className={cn(
               "contents",
-              !installation?.controllable &&
-                "[&_.setpoint-dial]:pointer-events-none"
+              !drivable && "[&_.setpoint-dial]:pointer-events-none"
             )}
           >
             <ZoneDetail zone={zone} />

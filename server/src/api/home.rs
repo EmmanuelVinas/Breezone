@@ -259,18 +259,13 @@ pub async fn delete_room(State(state): State<AppState>, _admin: AdminUser, Path(
 pub async fn act(State(state): State<AppState>, user: AuthUser, Path(id): Path<i64>, Json(input): Json<ActionInput>) -> ApiResult<Json<DeviceView>> {
     let access = Access::of(&state.db, &user).await?;
     let view = devices::get(&state, id).await?.ok_or_else(|| ApiError::not_found("device not found"))?;
-    match view.installation_id {
-        Some(i) => access.view(i)?,
-        // Not revealed to whom it was not given.
-        None if !access.can_view_module(&devices::module_device(&view)) => return Err(ApiError::not_found("device not found")),
-        None => {}
+    // Not revealed to whom it was not given.
+    if !access.can_view_module(&devices::module_device(&view)) {
+        return Err(ApiError::not_found("device not found"));
     }
     devices::check_action(&view, &input)?;
-    match view.installation_id {
-        Some(inst) => access.control(inst)?,
-        // A device of a module: given to the user by itself, its room or its type.
-        None => access.control_module(&devices::module_device(&view))?,
-    }
+    // Given to the user by itself, its room, its part or its whole home (a zone too).
+    access.control_module(&devices::module_device(&view))?;
     devices::apply(&state, &view, &input, &user.username).await?;
     // A charger driven by hand: the solar surplus no longer undoes it (until it is unplugged).
     if input.trait_name == "ev.charger" && matches!(input.action.as_str(), "start" | "stop" | "set_limit") {

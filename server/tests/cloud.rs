@@ -225,17 +225,12 @@ async fn airzone_schedules_are_mirrored_and_edited_on_airzone_cloud() {
         .await;
     assert_eq!(s, StatusCode::BAD_REQUEST);
 
-    // A user who drives the installation but may not edit schedules: switching on and off only.
-    let home = wake["installation_id"].as_i64().unwrap();
+    // A user who only sees the climate: no schedule may be changed, nor switched on or off.
     let (s, v) = c
-        .call(
-            reqwest::Method::POST,
-            "/api/users",
-            Some(json!({"username":"camille","password":"motdepasse1","access":[{"installation_id": home, "permission":"control",
-                        "rights": {"zones": true, "routines": true, "schedules": false}}]})),
-        )
+        .call(reqwest::Method::POST, "/api/users", Some(json!({"username":"camille","password":"motdepasse1","grants":[{"scope":"part","ref":"climate","permission":"read"}]})))
         .await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
+    let user_id = v["id"].as_i64().unwrap();
     let (_, v) = c.call(reqwest::Method::POST, "/api/auth/login", Some(json!({"username":"camille","password":"motdepasse1"}))).await;
     let user = Client { base: c.base.clone(), http: c.http.clone(), token: Some(v["access_token"].as_str().unwrap().into()) };
     let (s, v) = user
@@ -248,7 +243,13 @@ async fn airzone_schedules_are_mirrored_and_edited_on_airzone_cloud() {
     assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
     let (s, _) = user.call(reqwest::Method::DELETE, &format!("/api/airzone/schedules/inst-home/{id}"), None).await;
     assert_eq!(s, StatusCode::FORBIDDEN);
-    let (s, v) = user.call(reqwest::Method::PUT, &format!("/api/airzone/schedules/inst-home/{id}/enabled"), Some(json!({"enabled": true}))).await;
+    let enabled = format!("/api/airzone/schedules/inst-home/{id}/enabled");
+    let (s, _) = user.call(reqwest::Method::PUT, &enabled, Some(json!({"enabled": true}))).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    // Driving the climate gives its schedules.
+    let (s, v) = c.call(reqwest::Method::PUT, &format!("/api/users/{user_id}"), Some(json!({"grants":[{"scope":"part","ref":"climate","permission":"control"}]}))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = user.call(reqwest::Method::PUT, &enabled, Some(json!({"enabled": true}))).await;
     assert_eq!(s, StatusCode::OK, "{v}");
 
     // All of them switched off at once, so that Breezone's own do not compete with them: an

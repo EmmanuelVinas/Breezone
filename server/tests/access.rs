@@ -1,4 +1,5 @@
-//! A user (role "user") only sees the installations given to them, read-only or with control.
+//! A user (role "user") only sees what is given to them, home by home: the zones of Airzone are
+//! devices of the part "climate" like the others.
 
 mod support;
 
@@ -37,6 +38,28 @@ async fn token(http: &reqwest::Client, base: &str, path: &str, user: &str) -> St
     v["access_token"].as_str().unwrap_or_else(|| panic!("{v}")).to_string()
 }
 
+/// The zones of an installation, given device by device.
+async fn zones(admin: &Client, installation: i64, permission: &str) -> Value {
+    let (_, devices) = admin.call(Method::GET, "/api/devices", None).await;
+    let grants: Vec<Value> = devices
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["installation_id"] == installation)
+        .map(|d| json!({"scope": "device", "ref": d["id"].as_i64().unwrap().to_string(), "permission": permission}))
+        .collect();
+    assert!(!grants.is_empty(), "the zones are recorded as devices");
+    Value::Array(grants)
+}
+
+/// The device of a zone.
+async fn zone_device(admin: &Client, installation: i64, system: i64, zone: i64) -> i64 {
+    let (_, devices) = admin.call(Method::GET, "/api/devices", None).await;
+    devices.as_array().unwrap().iter().find(|d| d["installation_id"] == installation && d["reference"] == json!({"system_id": system, "zone_id": zone})).unwrap()["id"]
+        .as_i64()
+        .unwrap()
+}
+
 fn ids(v: &Value) -> Vec<i64> {
     v.as_array().unwrap().iter().map(|i| i["id"].as_i64().unwrap()).collect()
 }
@@ -61,12 +84,11 @@ async fn users_only_see_and_drive_the_installations_given_to_them() {
     }
     let (home, office) = (inst[0], inst[1]);
 
-    // A user who can only look at the home installation.
-    let (s, v) = admin
-        .call(Method::POST, "/api/users", Some(json!({"username":"camille","password":"motdepasse1","role":"user","access":[{"installation_id": home, "permission":"read"}]})))
-        .await;
+    // A user who can only look at the zones of the home installation.
+    let (s, v) =
+        admin.call(Method::POST, "/api/users", Some(json!({"username":"camille","password":"motdepasse1","role":"user","grants": zones(&admin, home, "read").await}))).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
-    assert_eq!(v["access"][0]["permission"], "read");
+    assert_eq!(v["access"][0]["permission"], "read", "{v}");
     let user_id = v["id"].as_i64().unwrap();
     let user = Client { token: token(&http, &base, "/api/auth/login", "camille").await, base: base.clone(), http: http.clone() };
 
@@ -78,6 +100,7 @@ async fn users_only_see_and_drive_the_installations_given_to_them() {
     let (_, status) = user.call(Method::GET, "/api/status", None).await;
     assert_eq!(ids(&status), vec![home]);
     assert_eq!(status[0]["controllable"], false, "read-only for this user");
+    assert!(status[0]["zones"].as_array().unwrap().iter().all(|z| z["controllable"] == false));
     let (_, list) = user.call(Method::GET, "/api/installations", None).await;
     assert_eq!(ids(&list), vec![home]);
     let (s, _) = user.call(Method::GET, &format!("/api/installations/{office}"), None).await;
@@ -92,6 +115,8 @@ async fn users_only_see_and_drive_the_installations_given_to_them() {
         let (s, _) = user.call(Method::GET, &format!("/api/installations/{home}/{path}"), None).await;
         assert_eq!(s, StatusCode::OK, "{path}");
     }
+    let (_, devices) = user.call(Method::GET, "/api/devices", None).await;
+    assert!(devices.as_array().unwrap().iter().all(|d| d["installation_id"] == home), "nothing of the office: {devices}");
 
     // Read only: no command, no batch, no timer.
     let (s, v) = user.call(Method::PATCH, &format!("/api/installations/{home}/zones/1/1"), Some(json!({"on": false}))).await;
@@ -107,7 +132,7 @@ async fn users_only_see_and_drive_the_installations_given_to_them() {
     assert!(events.as_array().unwrap().iter().all(|e| e["installation_id"] == home), "{events}");
 
     // Control given: commands work; "all installations" stays reserved to administrators.
-    let (s, v) = admin.call(Method::PUT, &format!("/api/users/{user_id}"), Some(json!({"access":[{"installation_id": home, "permission":"control"}]}))).await;
+    let (s, v) = admin.call(Method::PUT, &format!("/api/users/{user_id}"), Some(json!({"grants": zones(&admin, home, "control").await}))).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     let (s, v) = user.call(Method::PATCH, &format!("/api/installations/{home}/zones/1/1"), Some(json!({"on": false}))).await;
     assert_eq!(s, StatusCode::OK, "{v}");
@@ -127,24 +152,53 @@ async fn users_only_see_and_drive_the_installations_given_to_them() {
     let (_, routines) = admin.call(Method::GET, "/api/routines", None).await;
     assert_eq!(routines.as_array().unwrap().len(), 1);
 
-    // A new installation is given to nobody.
+    // A zone hidden from the whole climate: not shown, not driven, and the installation is no
+    // longer driven as a whole.
+    let hidden = zone_device(&admin, home, 1, 2).await;
+    let grants = json!({"grants": [{"scope": "part", "ref": "climate", "permission": "control"}, {"scope": "device", "ref": hidden.to_string(), "permission": "none"}]});
+    let (s, v) = admin.call(Method::PUT, &format!("/api/users/{user_id}"), Some(grants)).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (_, status) = user.call(Method::GET, "/api/status", None).await;
+    let shown: Vec<(i64, i64, i64)> = status
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|i| i["zones"].as_array().unwrap().iter().map(|z| (z["installation_id"].as_i64().unwrap(), z["system_id"].as_i64().unwrap(), z["zone_id"].as_i64().unwrap())))
+        .collect();
+    assert!(!shown.contains(&(home, 1, 2)) && shown.contains(&(home, 1, 1)) && shown.contains(&(office, 1, 1)), "{shown:?}");
+    let (s, _) = user.call(Method::PATCH, &format!("/api/installations/{home}/zones/1/2"), Some(json!({"on": false}))).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _) =
+        user.call(Method::POST, "/api/timers", Some(json!({"delay_minutes": 60, "target": {"kind":"installation","installation_id": home}, "command": {"on": false}}))).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "not every zone of the installation");
+    let (s, _) =
+        user.call(Method::POST, "/api/timers", Some(json!({"delay_minutes": 60, "target": {"kind":"installation","installation_id": office}, "command": {"on": false}}))).await;
+    assert_eq!(s, StatusCode::CREATED);
+
+    // A new installation of the home comes with its climate; given zone by zone, it would not.
     let ws = serve(mock::router_with_mac(Arc::new(Mutex::new(mock::preset("bureau"))) as MockState, "11:22:33:44:55:66")).await;
     let (_, v) = admin.call(Method::POST, "/api/installations", Some(json!({"name":"Atelier","host":"127.0.0.1","port": ws}))).await;
     let atelier = v["id"].as_i64().unwrap();
     let (_, status) = user.call(Method::GET, "/api/status", None).await;
-    assert_eq!(ids(&status), vec![home]);
-    let (_, status) = admin.call(Method::GET, "/api/status", None).await;
     assert!(ids(&status).contains(&atelier));
+    let (s, v) = admin.call(Method::PUT, &format!("/api/users/{user_id}"), Some(json!({"grants": zones(&admin, home, "control").await}))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (_, status) = user.call(Method::GET, "/api/status", None).await;
+    assert_eq!(ids(&status), vec![home]);
 
-    // Unknown installations and permissions are refused.
-    let (s, _) = admin.call(Method::PUT, &format!("/api/users/{user_id}"), Some(json!({"access":[{"installation_id": 999, "permission":"read"}]}))).await;
-    assert_eq!(s, StatusCode::BAD_REQUEST);
-    let (s, _) = admin.call(Method::PUT, &format!("/api/users/{user_id}"), Some(json!({"access":[{"installation_id": home, "permission":"owner"}]}))).await;
-    assert_eq!(s, StatusCode::BAD_REQUEST);
+    // Unknown devices, homes and permissions are refused.
+    for bad in [
+        json!({"scope": "device", "ref": "999", "permission": "read"}),
+        json!({"home": 3, "scope": "all", "permission": "read"}),
+        json!({"scope": "part", "ref": "climate", "permission": "owner"}),
+    ] {
+        let (s, _) = admin.call(Method::PUT, &format!("/api/users/{user_id}"), Some(json!({"grants": [bad]}))).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{bad}");
+    }
 }
 
 #[tokio::test]
-async fn administrators_choose_what_users_may_change_per_installation() {
+async fn driving_the_climate_gives_its_schedules_and_zone_names_and_routines_are_given_apart() {
     let dir = std::env::temp_dir().join(format!("breezone-rights-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut cfg = support::config(&dir);
@@ -156,15 +210,13 @@ async fn administrators_choose_what_users_may_change_per_installation() {
     let ws = serve(mock::router(Arc::new(Mutex::new(mock::preset("maison"))) as MockState)).await;
     let (_, v) = admin.call(Method::POST, "/api/installations", Some(json!({"name": "Maison", "host": "127.0.0.1", "port": ws}))).await;
     let home = v["id"].as_i64().unwrap();
-    let ws = serve(mock::router_with_mac(Arc::new(Mutex::new(mock::preset("bureau"))) as MockState, "AA:BB:CC:DD:EE:FF")).await;
-    let (_, v) = admin.call(Method::POST, "/api/installations", Some(json!({"name": "Bureau", "host": "127.0.0.1", "port": ws}))).await;
-    let office = v["id"].as_i64().unwrap();
 
-    // Everything is allowed by default.
-    let (s, v) =
-        admin.call(Method::POST, "/api/users", Some(json!({"username":"camille","password":"motdepasse1","access":[{"installation_id": home, "permission":"control"}]}))).await;
+    // The climate driven, with the routines: everything but the installation's settings.
+    let climate = json!([{"scope": "part", "ref": "climate", "permission": "control"}]);
+    let (s, v) = admin.call(Method::POST, "/api/users", Some(json!({"username":"camille","password":"motdepasse1","grants": climate, "routines": [0]}))).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     assert_eq!(v["access"][0]["rights"], json!({"zones": true, "routines": true, "schedules": true}));
+    assert_eq!(v["routines"], json!([0]));
     let user_id = v["id"].as_i64().unwrap();
     let user = Client { token: token(&http, &base, "/api/auth/login", "camille").await, base: base.clone(), http: http.clone() };
     let (_, me) = admin.call(Method::GET, "/api/me", None).await;
@@ -177,32 +229,15 @@ async fn administrators_choose_what_users_may_change_per_installation() {
     let (s, v) = user.call(Method::POST, "/api/routines", Some(routine.clone())).await;
     assert_eq!(s, StatusCode::CREATED, "{v}");
     let routine_id = v["id"].as_i64().unwrap();
+    let (s, _) = user.call(Method::PUT, &format!("/api/installations/{home}"), Some(json!({"name": "Maison 2", "host": "127.0.0.1", "port": ws}))).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "the settings are the administrators'");
 
-    // Rights taken away on the home, administrator of the office: driving and running routines
-    // still work at home, editing does not; the office's settings can be changed.
-    let none = json!({"zones": false, "routines": false, "schedules": false});
-    let access = json!({"access": [
-        {"installation_id": home, "permission": "control", "rights": none},
-        {"installation_id": office, "permission": "admin"},
-    ]});
-    let (s, v) = admin.call(Method::PUT, &format!("/api/users/{user_id}"), Some(access)).await;
+    // The routines taken away: driving and running them still work, editing does not.
+    let (s, v) = admin.call(Method::PUT, &format!("/api/users/{user_id}"), Some(json!({"routines": []}))).await;
     assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["grants"].as_array().unwrap().len(), 1, "the grants are kept: {v}");
     let (_, status) = user.call(Method::GET, "/api/status", None).await;
-    let rights = |id: i64| status.as_array().unwrap().iter().find(|i| i["id"] == id).unwrap()["rights"].clone();
-    assert_eq!(rights(home), json!({"zones": false, "routines": false, "schedules": false, "admin": false}));
-    assert_eq!(rights(office), json!({"zones": true, "routines": true, "schedules": true, "admin": true}));
-
-    let (s, v) = user.call(Method::PUT, &format!("/api/installations/{office}"), Some(json!({"name": "Bureau 2", "host": "127.0.0.1", "port": ws}))).await;
-    assert_eq!(s, StatusCode::OK, "{v}");
-    let (s, _) = user.call(Method::PUT, &format!("/api/installations/{home}"), Some(json!({"name": "Maison 2", "host": "127.0.0.1", "port": 9}))).await;
-    assert_eq!(s, StatusCode::FORBIDDEN);
-    let (s, v) = user.call(Method::PUT, &format!("/api/installations/{office}/zones/1/1/meta"), Some(json!({"display_name": "Accueil"}))).await;
-    assert_eq!(s, StatusCode::OK, "{v}");
-    let (s, _) = user.call(Method::GET, "/api/users", None).await;
-    assert_eq!(s, StatusCode::FORBIDDEN, "users stay reserved to the server's administrators");
-
-    let (s, v) = user.call(Method::PUT, &meta, Some(json!({"display_name": "Séjour"}))).await;
-    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    assert_eq!(status[0]["rights"], json!({"zones": true, "routines": false, "schedules": true, "admin": false}));
     let (s, _) = user.call(Method::POST, "/api/routines", Some(routine.clone())).await;
     assert_eq!(s, StatusCode::FORBIDDEN);
     let (s, _) = user.call(Method::PUT, &format!("/api/routines/{routine_id}"), Some(routine.clone())).await;
@@ -211,8 +246,26 @@ async fn administrators_choose_what_users_may_change_per_installation() {
     assert_eq!(s, StatusCode::FORBIDDEN);
     let (s, v) = user.call(Method::POST, &format!("/api/routines/{routine_id}/run"), None).await;
     assert_eq!(s, StatusCode::OK, "{v}");
+
+    // One zone only: driven, but neither the names of the zones nor the schedules.
+    let zone = zone_device(&admin, home, 1, 1).await;
+    let (s, v) = admin.call(Method::PUT, &format!("/api/users/{user_id}"), Some(json!({"grants": [{"scope": "device", "ref": zone.to_string(), "permission": "control"}]}))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
     let (s, v) = user.call(Method::PATCH, &format!("/api/installations/{home}/zones/1/1"), Some(json!({"on": true}))).await;
     assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = user.call(Method::PUT, &meta, Some(json!({"display_name": "Séjour"}))).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "{v}");
+    let (_, status) = user.call(Method::GET, "/api/status", None).await;
+    assert_eq!(status[0]["rights"], json!({"zones": false, "routines": false, "schedules": false, "admin": false}));
+    assert_eq!(status[0]["zones"].as_array().unwrap().len(), 1, "only the zone given");
+
+    // Administrator of the climate: the installation's settings too, never the users.
+    let (s, v) = admin.call(Method::PUT, &format!("/api/users/{user_id}"), Some(json!({"grants": [{"scope": "part", "ref": "climate", "permission": "admin"}]}))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, v) = user.call(Method::PUT, &format!("/api/installations/{home}"), Some(json!({"name": "Maison 2", "host": "127.0.0.1", "port": ws}))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (s, _) = user.call(Method::GET, "/api/users", None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN, "users stay reserved to the server's administrators");
 
     // Administrators keep every right, whatever is stored for them.
     let (s, v) = admin.call(Method::PUT, &meta, Some(json!({"display_name": "Séjour"}))).await;

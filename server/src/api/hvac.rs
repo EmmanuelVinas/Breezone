@@ -284,7 +284,7 @@ pub async fn control_zone(
     Json(cmd): Json<serde_json::Value>,
 ) -> ApiResult<Json<ZoneView>> {
     let cmd = ZoneCommand::from_value_strict(cmd)?;
-    Access::of(&state.db, &user).await?.control(id)?;
+    Access::of(&state.db, &user).await?.control_zone(id, system_id, zone_id)?;
     Ok(Json(state.hub.control(id, system_id, zone_id, &cmd, &user.username).await?))
 }
 
