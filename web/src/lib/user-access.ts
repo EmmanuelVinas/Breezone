@@ -91,3 +91,15 @@ export function homeLevel(
   if (mine.some((g) => g.scope !== "all")) return "custom"
   return all?.permission ?? "none"
 }
+
+/** The grants with the whole home set to one level, its finer grants dropped (`none`: nothing left). */
+export function withHomeLevel(
+  grants: DeviceGrant[],
+  home: number,
+  level: Level
+): DeviceGrant[] {
+  const rest = grants.filter((g) => g.home !== home)
+  return level === "none"
+    ? rest
+    : [...rest, { home, scope: "all", ref: "", permission: level }]
+}

@@ -20,6 +20,7 @@ import {
   inherited,
   LOCAL_HOME,
   withGrant,
+  withHomeLevel,
   type Level,
 } from "@/lib/user-access"
 import { cn } from "@/lib/utils"
@@ -246,7 +247,12 @@ function HomeCard({
           value={level}
           levels={["none", "read", "control", "admin"]}
           extra={[{ value: "custom", label: t("Sur mesure"), disabled: true }]}
-          onChange={(l) => set("all", "", l === "none" ? null : (l as Level))}
+          onChange={(l) =>
+            onChange({
+              ...value,
+              grants: withHomeLevel(grants, home.id, l as Level),
+            })
+          }
         />
         <button
           type="button"

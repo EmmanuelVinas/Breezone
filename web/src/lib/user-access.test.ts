@@ -6,6 +6,7 @@ import {
   homeOf,
   inherited,
   withGrant,
+  withHomeLevel,
 } from "@/lib/user-access"
 
 const zone = {
@@ -63,5 +64,21 @@ describe("the rights of a user", () => {
       homeLevel([g(0, "all", "", "read"), g(0, "room", "5", "control")], 0)
     ).toBe("custom")
     expect(homeLevel([g(7, "room", "5", "control")], 0)).toBe("none")
+  })
+  it("set the whole home to one level, dropping its finer grants only", () => {
+    const grants = [
+      g(0, "part", "climate", "read"),
+      g(0, "device", "20", "none"),
+      g(7, "room", "5", "control"),
+    ]
+    const read = withHomeLevel(grants, 0, "read")
+    expect(read).toEqual([
+      g(7, "room", "5", "control"),
+      g(0, "all", "", "read"),
+    ])
+    expect(homeLevel(read, 0)).toBe("read")
+    expect(withHomeLevel(grants, 0, "none")).toEqual([
+      g(7, "room", "5", "control"),
+    ])
   })
 })
