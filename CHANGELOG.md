@@ -6,6 +6,16 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-16
+
+A fix to the rights of the accounts.
+
+### Fixed
+
+- Accounts: choosing read only, control or administrator for a whole installation did nothing once
+  a family, a room or a device had its own rights (the choice stayed « Sur mesure »). It now applies
+  to the whole installation and replaces its finer rights; « Aucun accès » removes them all.
+
 ## [0.18.0] - 2026-12-16
 
 Rights given to the accounts home by home, for everything, a family, a room or a device, climate
@@ -2762,7 +2772,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.18.1...HEAD
+[0.18.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.14...v0.17.1
 [0.17.1-beta.14]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.13...v0.17.1-beta.14
