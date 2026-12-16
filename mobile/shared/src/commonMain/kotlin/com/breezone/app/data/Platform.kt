@@ -14,6 +14,9 @@ expect class SecureStore {
 /** Human readable name of this device, shown in the server's "connected devices" list. */
 expect fun deviceName(): String
 
+/** The page of this app in the platform's store, to update it when a server asks for it: the store app's own link first, then the web page. */
+expect val STORE_URLS: List<String>
+
 /**
  * The system blocks this app from the local network (Android 17+ "local network" permission
  * refused). Used to explain a connection failure instead of showing a timeout.

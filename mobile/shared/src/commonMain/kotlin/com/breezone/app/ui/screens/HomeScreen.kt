@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -32,6 +33,7 @@ import com.breezone.app.data.CloudInstallation
 import com.breezone.app.data.LinkedNode
 import com.breezone.app.data.Hub
 import com.breezone.app.data.ServerState
+import com.breezone.app.data.STORE_URLS
 import com.breezone.app.data.UpdateNeeded
 import com.breezone.app.data.Live
 import com.breezone.app.APP_VERSION
@@ -77,6 +79,8 @@ fun HomeScreen(onOpenInstallation: (serverId: String, installationId: Long) -> U
     }
     val expired = servers.filter { it.authRequired }
     val outdated = servers.filter { it.update != null }
+    var storeFor by remember { mutableStateOf<ServerState?>(null) }
+    storeFor?.let { StoreUpdateDialog(it) { storeFor = null } }
     var reviewing by remember { mutableStateOf<Pair<String, LinkedNode>?>(null) }
     val notices = expired.map { s ->
         Notice(
@@ -90,6 +94,7 @@ fun HomeScreen(onOpenInstallation: (serverId: String, installationId: Long) -> U
             key = "update-${s.account.id}",
             title = stringResource(if (s.update == UpdateNeeded.App) Res.string.update_app_title else Res.string.update_server_title, s.account.label),
             text = if (s.update == UpdateNeeded.App) appUpdateText(s) else stringResource(Res.string.update_server_text, s.serverVersion ?: "?"),
+            action = if (s.update == UpdateNeeded.App) NoticeAction(stringResource(Res.string.update_app_store)) { storeFor = s } else null,
         )
     } + servers.flatMap { s -> nodeNotices(s) { node -> reviewing = s.account.id to node } }
     val empty = servers.isEmpty() || (!loading && servers.all { it.loaded && it.installations.isEmpty() } && remote.isEmpty())
@@ -169,6 +174,24 @@ fun HomeScreen(onOpenInstallation: (serverId: String, installationId: Long) -> U
             confirmButton = { TextButton(onClick = { remoteInfo = null }) { Text(stringResource(Res.string.common_close)) } },
         )
     }
+}
+
+/** Says why the app must be updated before sending to its store page. */
+@Composable
+internal fun StoreUpdateDialog(server: ServerState, onDismiss: () -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.update_store_dialog_title)) },
+        text = { Text(stringResource(Res.string.update_store_dialog_text, server.account.label, APP_VERSION)) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                STORE_URLS.firstOrNull { runCatching { uriHandler.openUri(it) }.isSuccess }
+            }) { Text(stringResource(Res.string.update_store_dialog_confirm)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.update_store_later)) } },
+    )
 }
 
 /** Why the app must be updated for this server, with the version it asks for when it tells. */

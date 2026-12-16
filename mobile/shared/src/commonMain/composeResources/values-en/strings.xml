@@ -293,6 +293,11 @@
     <string name="update_server_title">%1$s: update the server</string>
     <string name="update_server_text">The server (version %1$s) is too old for this app. Update its Docker image (ghcr.io/emmanuelvinas/breezone:latest).</string>
     <string name="update_app_available">A newer version of the app brings new features for this server.</string>
+    <string name="update_app_store">Open the store</string>
+    <string name="update_store_dialog_title">Update the app</string>
+    <string name="update_store_dialog_text">The server “%1$s” is more recent than this mobile app (version %2$s). Update the app from the store to keep controlling it.</string>
+    <string name="update_store_later">Later</string>
+    <string name="update_store_dialog_confirm">Update</string>
     <string name="settings_server_version">Breezone server %1$s</string>
     <string name="settings_server_update">Breezone %1$s available: update the server from its web UI (Settings › Breezone).</string>
 

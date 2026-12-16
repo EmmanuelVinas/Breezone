@@ -70,6 +70,8 @@ fun SettingsScreen(onAddServer: () -> Unit, onReauth: (String) -> Unit, onLicens
     val telemetry = koinInject<Telemetry>()
     val servers by hub.servers.collectAsState()
     var removing by remember { mutableStateOf<ServerState?>(null) }
+    var storeFor by remember { mutableStateOf<ServerState?>(null) }
+    storeFor?.let { StoreUpdateDialog(it) { storeFor = null } }
     val current by hub.current.collectAsState()
     val scope = rememberCoroutineScope()
     var news by remember { mutableStateOf<News?>(null) }
@@ -110,6 +112,9 @@ fun SettingsScreen(onAddServer: () -> Unit, onReauth: (String) -> Unit, onLicens
                         }
                     }
                     if (s.authRequired) TextButton(onClick = { onReauth(s.account.id) }) { Text(stringResource(Res.string.settings_reconnect)) }
+                    if (s.update == UpdateNeeded.App || s.appUpdateAvailable) {
+                        TextButton(onClick = { storeFor = s }) { Text(stringResource(Res.string.update_app_store)) }
+                    }
                     TextButton(onClick = { removing = s }) { Text(stringResource(Res.string.settings_remove), color = MaterialTheme.colorScheme.error) }
                 }
             }

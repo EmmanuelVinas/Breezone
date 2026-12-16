@@ -28,6 +28,8 @@ actual class SecureStore {
     }
 }
 
+actual val STORE_URLS = listOf("itms-apps://apps.apple.com/app/id6837482814", "https://apps.apple.com/app/id6837482814")
+
 actual fun deviceName(): String = "${UIDevice.currentDevice.name} (iOS)"
 
 /** iOS asks for the local network itself (NSLocalNetworkUsageDescription) and cannot be checked. */

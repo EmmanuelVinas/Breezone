@@ -231,7 +231,8 @@ pub fn router() -> Router<AppState> {
 /// Version of the HTTP API, raised on breaking changes only: new routes and new fields keep it
 /// (clients ignore unknown fields). Policy in `docs/API.md`, "Versions de l'API".
 pub const API_VERSION: u32 = 1;
-/// Oldest client API version still served. Raise it only when the older API is really dropped.
+/// Oldest client API version still served. Raise it only when the older API is really dropped:
+/// older apps then get 426 and are sent to the stores, so publish the apps first.
 pub const MIN_CLIENT_API: u32 = 1;
 /// Oldest version of the mobile app able to drive this server (its own numbering, not the
 /// server's). Raised when the server needs a screen or a behaviour only a newer app has: older apps

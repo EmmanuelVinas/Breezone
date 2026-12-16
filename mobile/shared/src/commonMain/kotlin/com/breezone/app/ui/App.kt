@@ -35,6 +35,10 @@ import org.jetbrains.compose.resources.getString
 import com.breezone.app.resources.demo_label
 import com.breezone.app.data.Onboarding
 import com.breezone.app.ui.screens.WelcomeScreen
+import com.breezone.app.ui.screens.StoreUpdateDialog
+import com.breezone.app.data.UpdateNeeded
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -184,6 +188,11 @@ fun App() {
         val snackbar = remember { SnackbarHostState() }
         LaunchedEffect(Unit) { hub.messages.collect { snackbar.showSnackbar(it) } }
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { hub.refresh() }
+        // Asked once per launch for each server whose API this app no longer speaks.
+        var storeAsked by remember { mutableStateOf(emptySet<String>()) }
+        servers.firstOrNull { it.update == UpdateNeeded.App && it.account.id !in storeAsked }?.let { s ->
+            StoreUpdateDialog(s) { storeAsked = storeAsked + s.account.id }
+        }
         InstallationNavigation(current) { nav ->
             val backStack by nav.currentBackStackEntryAsState()
             val destination = backStack?.destination

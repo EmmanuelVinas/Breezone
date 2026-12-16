@@ -60,6 +60,8 @@ actual class SecureStore(context: Context) {
     }
 }
 
+actual val STORE_URLS = listOf("market://details?id=com.breezone.app", "https://play.google.com/store/apps/details?id=com.breezone.app")
+
 actual fun deviceName(): String {
     val maker = Build.MANUFACTURER.replaceFirstChar { it.uppercase() }
     val model = Build.MODEL
