@@ -6,6 +6,35 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-16
+
+Rights given to the accounts home by home, for everything, a family, a room or a device, climate
+zones included; signing out from the web and the app; and an app too old for its server says so and
+opens the store.
+
+### Changed
+
+- Accounts: what a user sees and drives is given installation by installation (this server, and
+  each server received from another one): everything, a family of devices (Confort thermique,
+  Énergie, Solaire, Lumières, Volets, Ventilation, Recharge, Caméras, Autres), a room or a device,
+  read only or with control. Climate zones are devices like the others: an installation can be
+  given zone by zone, and each zone of `/api/status` tells whether the user may drive it
+  (`controllable`). Between everything, a family and a room the broadest wins; a device set apart
+  decides for itself and can be hidden. Controlling the Confort thermique family also gives the
+  Airzone schedules and the names and groups of the zones; administering it gives the settings of
+  its installations. Routines and automations are given per home, and only with the devices the
+  user controls. `/api/users` takes `grants` and `routines` instead of `access` and `devices`; the
+  former rights are carried over, and older backups are still read.
+- Web: the zones, groups, system modes and timers given read only are shown without their controls,
+  and the climate menu only appears with zones to see.
+
+### Added
+
+- Accounts: sign out from « Mon compte » on the web and from the app settings; the server stays in
+  the app's list, to sign in to it again.
+- App: when the server's API needs a newer app, a dialog says so on opening and opens the store
+  (the store app, or its web page); the home notice and the settings lead to it too.
+
 ## [0.17.1] - 2026-12-15
 
 The stable release of 0.17.1: everything of its betas below, above all a choice of themes for the
@@ -2733,7 +2762,8 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1...HEAD
+[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.14...v0.17.1
 [0.17.1-beta.14]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.13...v0.17.1-beta.14
 [0.17.1-beta.13]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.12...v0.17.1-beta.13

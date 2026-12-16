@@ -1,5 +1,30 @@
 [
   {
+    "version": "0.18.0",
+    "items": [
+      {
+        "icon": "server",
+        "target": "users",
+        "title": { "fr": "Des droits plus fins pour chaque compte", "en": "Finer rights for each account", "es": "Permisos más finos para cada cuenta" },
+        "text": {
+          "fr": "Ouvrez à chacun, installation par installation, tout, une famille d'appareils, une pièce ou un appareil précis, zones de climatisation comprises, en lecture ou avec le pilotage. Un appareil peut aussi être masqué.",
+          "en": "Give each person, installation by installation, everything, a family of devices, a room or one device, climate zones included, read only or with control. A device can also be hidden.",
+          "es": "Abra a cada uno, instalación por instalación, todo, una familia de dispositivos, una habitación o un dispositivo, zonas de climatización incluidas, en lectura o con el control. Un dispositivo también puede ocultarse."
+        }
+      },
+      {
+        "icon": "account",
+        "target": "account",
+        "title": { "fr": "Se déconnecter", "en": "Sign out", "es": "Cerrar sesión" },
+        "text": {
+          "fr": "Déconnectez-vous depuis « Mon compte » sur le web ou depuis les réglages de l'appli ; le serveur reste dans l'appli pour vous reconnecter.",
+          "en": "Sign out from « My account » on the web or from the app settings; the server stays in the app to sign in again.",
+          "es": "Cierre la sesión desde « Mi cuenta » en la web o desde los ajustes de la app; el servidor sigue en la app para volver a conectarse."
+        }
+      }
+    ]
+  },
+  {
     "version": "0.17.1",
     "items": [
       {

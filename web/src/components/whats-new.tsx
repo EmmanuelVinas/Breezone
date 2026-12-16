@@ -48,6 +48,7 @@ const ACCENTS: Record<string, string> = {
 export const NEWS_TARGETS: Record<string, string> = {
   account: "/settings?tab=account",
   breezone: "/settings?tab=breezone",
+  users: "/settings?tab=users",
   modules: "/settings?tab=modules",
   home: "/maison",
   climate: "/climatisation",
