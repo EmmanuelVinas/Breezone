@@ -6,6 +6,17 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-12-16
+
+Breezone moves to the breezone-cloud organization on GitHub.
+
+### Changed
+
+- Updates, the library of modules, the links and the Docker image now come from
+  github.com/breezone-cloud/breezone (image `ghcr.io/breezone-cloud/breezone`). Installations
+  that update themselves follow without doing anything; the former image name
+  `ghcr.io/emmanuelvinas/breezone` keeps receiving the new versions for a while.
+
 ## [0.18.1] - 2026-12-16
 
 A fix to the rights of the accounts.
@@ -2772,77 +2783,78 @@ solar surplus for the air conditioning…), and what follows.
 - Project renamed from FreeZone to Breezone (former `FREEZONE_*` variables and `freezone.db` are
   still recognised).
 
-[Unreleased]: https://github.com/EmmanuelVinas/breezone/compare/v0.18.1...HEAD
-[0.18.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.18.0...v0.18.1
-[0.18.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1...v0.18.0
-[0.17.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.14...v0.17.1
-[0.17.1-beta.14]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.13...v0.17.1-beta.14
-[0.17.1-beta.13]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.12...v0.17.1-beta.13
-[0.17.1-beta.12]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.11...v0.17.1-beta.12
-[0.17.1-beta.11]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.10...v0.17.1-beta.11
-[0.17.1-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.9...v0.17.1-beta.10
-[0.17.1-beta.9]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.8...v0.17.1-beta.9
-[0.17.1-beta.8]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.7...v0.17.1-beta.8
-[0.17.1-beta.7]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.6...v0.17.1-beta.7
-[0.17.1-beta.6]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.5...v0.17.1-beta.6
-[0.17.1-beta.5]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.4...v0.17.1-beta.5
-[0.17.1-beta.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.3...v0.17.1-beta.4
-[0.17.1-beta.3]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.2...v0.17.1-beta.3
-[0.17.1-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.1-beta.1...v0.17.1-beta.2
-[0.17.1-beta.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0...v0.17.1-beta.1
-[0.17.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0-beta.2...v0.17.0
-[0.17.0-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.17.0-beta.1...v0.17.0-beta.2
-[0.17.0-beta.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.1...v0.17.0-beta.1
-[0.16.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0...v0.16.1
-[0.16.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.11...v0.16.0
-[0.16.0-beta.11]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.10...v0.16.0-beta.11
-[0.16.0-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.9...v0.16.0-beta.10
-[0.16.0-beta.9]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.8...v0.16.0-beta.9
-[0.16.0-beta.8]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.7...v0.16.0-beta.8
-[0.16.0-beta.7]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.6...v0.16.0-beta.7
-[0.16.0-beta.6]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.5...v0.16.0-beta.6
-[0.16.0-beta.5]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.4...v0.16.0-beta.5
-[0.16.0-beta.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.3...v0.16.0-beta.4
-[0.16.0-beta.3]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.2...v0.16.0-beta.3
-[0.16.0-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.16.0-beta.1...v0.16.0-beta.2
-[0.16.0-beta.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.1...v0.16.0-beta.1
-[0.15.0-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.9...v0.15.0-beta.10
-[0.15.0-beta.9]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.8...v0.15.0-beta.9
-[0.15.0-beta.8]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.7...v0.15.0-beta.8
-[0.15.0-beta.7]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.6...v0.15.0-beta.7
-[0.15.0-beta.6]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.5...v0.15.0-beta.6
-[0.15.0-beta.5]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.4...v0.15.0-beta.5
-[0.15.0-beta.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.15.0-beta.3...v0.15.0-beta.4
-[0.14.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0...v0.14.0
-[0.13.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.12.0...v0.13.0
-[0.13.0-beta.10]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.9...v0.13.0-beta.10
-[0.13.0-beta.9]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.8...v0.13.0-beta.9
-[0.13.0-beta.8]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.7...v0.13.0-beta.8
-[0.13.0-beta.7]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.6...v0.13.0-beta.7
-[0.13.0-beta.6]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.5...v0.13.0-beta.6
-[0.13.0-beta.5]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.4...v0.13.0-beta.5
-[0.13.0-beta.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.3...v0.13.0-beta.4
-[0.13.0-beta.3]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.2...v0.13.0-beta.3
-[0.13.0-beta.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.13.0-beta.1...v0.13.0-beta.2
-[0.13.0-beta.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.12.0...v0.13.0-beta.1
-[0.12.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.11.0...v0.12.0
-[0.11.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.10.1...v0.11.0
-[0.10.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.10.0...v0.10.1
-[0.10.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.9.1...v0.10.0
-[0.9.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.9.0...v0.9.1
-[0.9.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.8.0...v0.9.0
-[0.8.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.7.4...v0.8.0
-[0.7.4]: https://github.com/EmmanuelVinas/breezone/compare/v0.7.3...v0.7.4
-[0.7.3]: https://github.com/EmmanuelVinas/breezone/compare/v0.7.2...v0.7.3
-[0.7.2]: https://github.com/EmmanuelVinas/breezone/compare/v0.7.1...v0.7.2
-[0.7.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.7.0...v0.7.1
-[0.7.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.6.1...v0.7.0
-[0.6.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.6.0...v0.6.1
-[0.6.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.4.1...v0.5.0
-[0.4.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.4.0...v0.4.1
-[0.4.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.2.1...v0.3.0
-[0.2.1]: https://github.com/EmmanuelVinas/breezone/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/EmmanuelVinas/breezone/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/EmmanuelVinas/breezone/releases/tag/v0.1.0
+[Unreleased]: https://github.com/breezone-cloud/breezone/compare/v0.18.2...HEAD
+[0.18.2]: https://github.com/breezone-cloud/breezone/compare/v0.18.1...v0.18.2
+[0.18.1]: https://github.com/breezone-cloud/breezone/compare/v0.18.0...v0.18.1
+[0.18.0]: https://github.com/breezone-cloud/breezone/compare/v0.17.1...v0.18.0
+[0.17.1]: https://github.com/breezone-cloud/breezone/compare/v0.17.1-beta.14...v0.17.1
+[0.17.1-beta.14]: https://github.com/breezone-cloud/breezone/compare/v0.17.1-beta.13...v0.17.1-beta.14
+[0.17.1-beta.13]: https://github.com/breezone-cloud/breezone/compare/v0.17.1-beta.12...v0.17.1-beta.13
+[0.17.1-beta.12]: https://github.com/breezone-cloud/breezone/compare/v0.17.1-beta.11...v0.17.1-beta.12
+[0.17.1-beta.11]: https://github.com/breezone-cloud/breezone/compare/v0.17.1-beta.10...v0.17.1-beta.11
+[0.17.1-beta.10]: https://github.com/breezone-cloud/breezone/compare/v0.17.1-beta.9...v0.17.1-beta.10
+[0.17.1-beta.9]: https://github.com/breezone-cloud/breezone/compare/v0.17.1-beta.8...v0.17.1-beta.9
+[0.17.1-beta.8]: https://github.com/breezone-cloud/breezone/compare/v0.17.1-beta.7...v0.17.1-beta.8
+[0.17.1-beta.7]: https://github.com/breezone-cloud/breezone/compare/v0.17.1-beta.6...v0.17.1-beta.7
+[0.17.1-beta.6]: https://github.com/breezone-cloud/breezone/compare/v0.17.1-beta.5...v0.17.1-beta.6
+[0.17.1-beta.5]: https://github.com/breezone-cloud/breezone/compare/v0.17.1-beta.4...v0.17.1-beta.5
+[0.17.1-beta.4]: https://github.com/breezone-cloud/breezone/compare/v0.17.1-beta.3...v0.17.1-beta.4
+[0.17.1-beta.3]: https://github.com/breezone-cloud/breezone/compare/v0.17.1-beta.2...v0.17.1-beta.3
+[0.17.1-beta.2]: https://github.com/breezone-cloud/breezone/compare/v0.17.1-beta.1...v0.17.1-beta.2
+[0.17.1-beta.1]: https://github.com/breezone-cloud/breezone/compare/v0.17.0...v0.17.1-beta.1
+[0.17.0]: https://github.com/breezone-cloud/breezone/compare/v0.17.0-beta.2...v0.17.0
+[0.17.0-beta.2]: https://github.com/breezone-cloud/breezone/compare/v0.17.0-beta.1...v0.17.0-beta.2
+[0.17.0-beta.1]: https://github.com/breezone-cloud/breezone/compare/v0.16.1...v0.17.0-beta.1
+[0.16.1]: https://github.com/breezone-cloud/breezone/compare/v0.16.0...v0.16.1
+[0.16.0]: https://github.com/breezone-cloud/breezone/compare/v0.16.0-beta.11...v0.16.0
+[0.16.0-beta.11]: https://github.com/breezone-cloud/breezone/compare/v0.16.0-beta.10...v0.16.0-beta.11
+[0.16.0-beta.10]: https://github.com/breezone-cloud/breezone/compare/v0.16.0-beta.9...v0.16.0-beta.10
+[0.16.0-beta.9]: https://github.com/breezone-cloud/breezone/compare/v0.16.0-beta.8...v0.16.0-beta.9
+[0.16.0-beta.8]: https://github.com/breezone-cloud/breezone/compare/v0.16.0-beta.7...v0.16.0-beta.8
+[0.16.0-beta.7]: https://github.com/breezone-cloud/breezone/compare/v0.16.0-beta.6...v0.16.0-beta.7
+[0.16.0-beta.6]: https://github.com/breezone-cloud/breezone/compare/v0.16.0-beta.5...v0.16.0-beta.6
+[0.16.0-beta.5]: https://github.com/breezone-cloud/breezone/compare/v0.16.0-beta.4...v0.16.0-beta.5
+[0.16.0-beta.4]: https://github.com/breezone-cloud/breezone/compare/v0.16.0-beta.3...v0.16.0-beta.4
+[0.16.0-beta.3]: https://github.com/breezone-cloud/breezone/compare/v0.16.0-beta.2...v0.16.0-beta.3
+[0.16.0-beta.2]: https://github.com/breezone-cloud/breezone/compare/v0.16.0-beta.1...v0.16.0-beta.2
+[0.16.0-beta.1]: https://github.com/breezone-cloud/breezone/compare/v0.15.1...v0.16.0-beta.1
+[0.15.0-beta.10]: https://github.com/breezone-cloud/breezone/compare/v0.15.0-beta.9...v0.15.0-beta.10
+[0.15.0-beta.9]: https://github.com/breezone-cloud/breezone/compare/v0.15.0-beta.8...v0.15.0-beta.9
+[0.15.0-beta.8]: https://github.com/breezone-cloud/breezone/compare/v0.15.0-beta.7...v0.15.0-beta.8
+[0.15.0-beta.7]: https://github.com/breezone-cloud/breezone/compare/v0.15.0-beta.6...v0.15.0-beta.7
+[0.15.0-beta.6]: https://github.com/breezone-cloud/breezone/compare/v0.15.0-beta.5...v0.15.0-beta.6
+[0.15.0-beta.5]: https://github.com/breezone-cloud/breezone/compare/v0.15.0-beta.4...v0.15.0-beta.5
+[0.15.0-beta.4]: https://github.com/breezone-cloud/breezone/compare/v0.15.0-beta.3...v0.15.0-beta.4
+[0.14.0]: https://github.com/breezone-cloud/breezone/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/breezone-cloud/breezone/compare/v0.12.0...v0.13.0
+[0.13.0-beta.10]: https://github.com/breezone-cloud/breezone/compare/v0.13.0-beta.9...v0.13.0-beta.10
+[0.13.0-beta.9]: https://github.com/breezone-cloud/breezone/compare/v0.13.0-beta.8...v0.13.0-beta.9
+[0.13.0-beta.8]: https://github.com/breezone-cloud/breezone/compare/v0.13.0-beta.7...v0.13.0-beta.8
+[0.13.0-beta.7]: https://github.com/breezone-cloud/breezone/compare/v0.13.0-beta.6...v0.13.0-beta.7
+[0.13.0-beta.6]: https://github.com/breezone-cloud/breezone/compare/v0.13.0-beta.5...v0.13.0-beta.6
+[0.13.0-beta.5]: https://github.com/breezone-cloud/breezone/compare/v0.13.0-beta.4...v0.13.0-beta.5
+[0.13.0-beta.4]: https://github.com/breezone-cloud/breezone/compare/v0.13.0-beta.3...v0.13.0-beta.4
+[0.13.0-beta.3]: https://github.com/breezone-cloud/breezone/compare/v0.13.0-beta.2...v0.13.0-beta.3
+[0.13.0-beta.2]: https://github.com/breezone-cloud/breezone/compare/v0.13.0-beta.1...v0.13.0-beta.2
+[0.13.0-beta.1]: https://github.com/breezone-cloud/breezone/compare/v0.12.0...v0.13.0-beta.1
+[0.12.0]: https://github.com/breezone-cloud/breezone/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/breezone-cloud/breezone/compare/v0.10.1...v0.11.0
+[0.10.1]: https://github.com/breezone-cloud/breezone/compare/v0.10.0...v0.10.1
+[0.10.0]: https://github.com/breezone-cloud/breezone/compare/v0.9.1...v0.10.0
+[0.9.1]: https://github.com/breezone-cloud/breezone/compare/v0.9.0...v0.9.1
+[0.9.0]: https://github.com/breezone-cloud/breezone/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/breezone-cloud/breezone/compare/v0.7.4...v0.8.0
+[0.7.4]: https://github.com/breezone-cloud/breezone/compare/v0.7.3...v0.7.4
+[0.7.3]: https://github.com/breezone-cloud/breezone/compare/v0.7.2...v0.7.3
+[0.7.2]: https://github.com/breezone-cloud/breezone/compare/v0.7.1...v0.7.2
+[0.7.1]: https://github.com/breezone-cloud/breezone/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/breezone-cloud/breezone/compare/v0.6.1...v0.7.0
+[0.6.1]: https://github.com/breezone-cloud/breezone/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/breezone-cloud/breezone/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/breezone-cloud/breezone/compare/v0.4.1...v0.5.0
+[0.4.1]: https://github.com/breezone-cloud/breezone/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/breezone-cloud/breezone/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/breezone-cloud/breezone/compare/v0.2.1...v0.3.0
+[0.2.1]: https://github.com/breezone-cloud/breezone/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/breezone-cloud/breezone/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/breezone-cloud/breezone/releases/tag/v0.1.0
